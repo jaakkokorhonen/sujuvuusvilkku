@@ -7,13 +7,14 @@
 // kulkee Overpass-rajapintaan, mutta käyttäjien sijainnit eivät.
 //
 // Käyttö:
-//   node scripts/build-network.mjs                 Uusimaa (käyttäjän päätös 4.12.2026)
-//   node scripts/build-network.mjs --area 3600037355
+//   node scripts/build-network.mjs --pbf finland-latest.osm.pbf
+//       Oletusalue: Helsinki, Espoo, Vantaa ja Kemiönsaari (käyttäjän päätös 4.12.2026).
+//   node scripts/build-network.mjs --pbf finland-latest.osm.pbf --relations 34914,36097
+//       OSM-relaatiot, joiden rajojen sisältä tiet otetaan.
 //   node scripts/build-network.mjs --bbox 60.13,24.80,60.30,25.20
 //   node scripts/build-network.mjs --from-json tiedosto.json   Aiemmin haettu Overpass-vastaus
-//   node scripts/build-network.mjs --pbf finland-latest.osm.pbf
-//       Geofabrikin Suomi-ote. Rajaa Uudenmaan rajaan osmium-työkalulla.
-//       Overpass ei jaksa palauttaa koko Uuttamaata, joten tämä on suositeltu tapa.
+//   Geofabrikin Suomi-ote rajataan kuntien rajoihin osmium-työkalulla.
+//   Overpass ei jaksanut palauttaa suurta aluetta, joten --pbf on suositeltu tapa.
 import { execFileSync } from 'node:child_process';
 import { createReadStream } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -22,7 +23,20 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 
-/** Uudenmaan maakunnan OSM-relaatio 37355 Overpassin aluetunnuksena. */
+/**
+ * Oletusalueen kuntien OSM-relaatiot. Käyttäjä rajasi 4.12.2026: "rajaa vain
+ * helsinki, espoo, vantaa, kemiönsaari", koska koko Uudenmaan tieverkko oli liian iso.
+ */
+const DEFAULT_RELATIONS = {
+  Helsinki: [34914],
+  Espoo: [36097],
+  Vantaa: [34920],
+  // Kemiönsaaren oma raja 2373192 ei muodosta suljettua aluetta OSM-datassa
+  // 3.12.2026, joten käytetään sen neljää entistä kuntaa: Västanfjärd, Kemiö,
+  // Dragsfjärd ja Hiittinen.
+  Kemiönsaari: [20579739, 20579740, 20579742, 20579743],
+};
+/** Overpassia varten: Uudenmaan maakunnan relaatio 37355 aluetunnuksena. */
 const UUSIMAA_AREA = '3600037355';
 /** Tiet, joilla ei liikuta millään kulkutavalla. */
 const EXCLUDE = 'construction|proposed|abandoned|razed|bus_guideway|raceway|elevator|platform|corridor|escape|emergency_bay|rest_area|services';
@@ -93,9 +107,9 @@ const unOpl = (s) => s.replace(/%([0-9a-fA-F]+)%/g, (_, h) => String.fromCodePoi
 async function readPbf(file) {
   const dir = await mkdtemp(join(tmpdir(), 'sujuvuusvilkku-'));
   const run = (...a) => execFileSync('osmium', a, { stdio: ['ignore', 'ignore', 'inherit'] });
-  const relation = (opt('--area') ?? UUSIMAA_AREA).replace(/^36/, '').replace(/^0+/, '');
-  console.error(`Rajataan alue relaation ${relation} mukaan osmiumilla…`);
-  run('getid', '-r', '-O', '-o', join(dir, 'raja.osm.pbf'), file, `r${relation}`);
+  const relations = opt('--relations')?.split(',').map(Number) ?? Object.values(DEFAULT_RELATIONS).flat();
+  console.error(`Rajataan alue relaatioiden ${relations.join(', ')} mukaan osmiumilla…`);
+  run('getid', '-r', '-O', '-o', join(dir, 'raja.osm.pbf'), file, ...relations.map((r) => `r${r}`));
   run('tags-filter', '-O', '-o', join(dir, 'tiet-suomi.osm.pbf'), file, 'w/highway');
   run('extract', '-s', 'smart', '-O', '-p', join(dir, 'raja.osm.pbf'), '-o', join(dir, 'tiet.osm.pbf'), join(dir, 'tiet-suomi.osm.pbf'));
   run('cat', '-O', '-f', 'opl', '-o', join(dir, 'tiet.opl'), join(dir, 'tiet.osm.pbf'));
@@ -165,7 +179,7 @@ for (const id of used) {
 }
 const insMeta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
 insMeta.run('osm_base', data.osm3s?.timestamp_osm_base ?? 'tuntematon');
-insMeta.run('area', opt('--bbox') ?? opt('--area') ?? UUSIMAA_AREA);
+insMeta.run('area', opt('--pbf') ? `relaatiot ${opt('--relations') ?? Object.values(DEFAULT_RELATIONS).flat().join(',')}` : opt('--bbox') ?? opt('--area') ?? UUSIMAA_AREA);
 insMeta.run('cell_lon', String(CELL_LON));
 insMeta.run('cell_lat', String(CELL_LAT));
 insMeta.run('attribution', '© OpenStreetMapin tekijät, ODbL');

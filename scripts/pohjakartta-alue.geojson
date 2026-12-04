@@ -1,0 +1,11 @@
+{
+  "type": "Feature",
+  "properties": { "kuvaus": "Pohjakartan rajaus: Helsinki, Espoo ja Vantaa sekä Kemiönsaari. Tieverkon solmujen äärirajat 0,01 asteen marginaalilla." },
+  "geometry": {
+    "type": "MultiPolygon",
+    "coordinates": [
+      [[[24.49, 60.12], [25.30, 60.12], [25.30, 60.41], [24.49, 60.41], [24.49, 60.12]]],
+      [[[22.13, 59.71], [22.93, 59.71], [22.93, 60.28], [22.13, 60.28], [22.13, 59.71]]]
+    ]
+  }
+}

@@ -27,8 +27,8 @@ Kun `main`-haaraan lisätään tagi muotoa `v0.1.0`, työnkulku `.github/workflo
 
 | Työ | Ajoympäristö | Tuotos |
 | --- | --- | --- |
-| Tieverkko | ubuntu | `tieverkkoSQLite.db` Uudeltamaalta. Työ lataa Geofabrikin Suomi-otteen ja ajaa `npm run network`, joka rajaa Uudenmaan tiet osmiumilla. |
-| Pohjakartta | ubuntu | `kartta.pmtiles` Uudeltamaalta. `pmtiles extract` rajaa sen Protomapsin koosteesta. |
+| Tieverkko | ubuntu | `tieverkkoSQLite.db`. Työ lataa Geofabrikin Suomi-otteen ja ajaa `npm run network`, joka rajaa Helsingin, Espoon, Vantaan ja Kemiönsaaren tiet osmiumilla. |
+| Pohjakartta | ubuntu | `kartta.pmtiles`. `pmtiles extract` rajaa sen Protomapsin koosteesta alueeseen `scripts/pohjakartta-alue.geojson`. |
 | Android | ubuntu | Allekirjoitettu APK ja AAB. `npx cap sync android` ja Gradlen `assembleRelease` ja `bundleRelease`. |
 | iOS | macos | Allekirjoitettu IPA. `npx cap sync ios`, `xcodebuild archive` ja `exportArchive`. |
 
@@ -75,4 +75,4 @@ Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun k
 3. **Lisenssi ja App Store.** Repon lisenssi on AGPL-3.0. GPL-perheen lisenssien yhteensopivuus App Storen käyttöehtojen kanssa on kiistanalainen. Tämä on juridinen kysymys, joka pitää selvittää ennen App Store -jakelua.
 4. **OSM-datan lisenssi.** Tieverkko ja pohjakartta ovat ODbL-lisensoitua OSM-dataa. Sovelluksessa ja julkaisussa pitää näkyä lähdemaininta, ja jos tieverkkotiedostoa jaetaan erikseen, ODbL:n jakoehdot koskevat sitä.
 5. **Pohjakartan lähde.** `pmtiles extract` -komennon muoto ja Protomapsin koosteen osoite pitää tarkistaa ennen julkaisutyönkulun kirjoittamista.
-6. **Tiedostojen koko.** Uudenmaan tieverkon ja pohjakartan koko vaikuttaa sovelluksen latauskokoon. Se pitää mitata ensimmäisestä rakennuksesta.
+6. **Tiedostojen koko.** Tieverkko on 32,3 Mt. Pohjakartan koko pitää mitata ensimmäisestä rakennuksesta.

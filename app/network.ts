@@ -1,5 +1,5 @@
 // OSM-tieverkko. Puhelimessa se tulee sovelluksen mukana SQLite-tiedostona
-// (Uusimaa, käyttäjän päätös 4.12.2026), josta haetaan tiet sijainnin ympäriltä.
+// (Helsinki, Espoo, Vantaa ja Kemiönsaari, käyttäjän päätös 4.12.2026), josta haetaan tiet sijainnin ympäriltä.
 // Selaimessa kehityksen aikana käytetään tiedostoa public/tieverkko.json.
 import { Capacitor } from '@capacitor/core';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';

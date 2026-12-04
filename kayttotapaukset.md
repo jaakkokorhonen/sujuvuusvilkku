@@ -54,5 +54,5 @@ Käyttäjä hyväksyi 4.12.2026 kaikki ehdotukset sanoin "hyväksyn ehdotukset".
 - **Karttatiilet:** sovelluksen mukana tuleva PMTiles-paketti samasta syystä.
 - **Vientimuoto:** GPX matkoille ja GeoJSON sujuvuuskartalle, koska molemmat aukeavat yleisissä karttatyökaluissa.
 
-- **Alue:** Uusimaa. Käyttäjä päätti 4.12.2026: "alue on uusimaa. lataa se sqliteen valmiiksi". Tieverkko tulee sovelluksen mukana SQLite-tiedostona.
+- **Alue:** Helsinki, Espoo, Vantaa ja Kemiönsaari. Käyttäjä päätti ensin 4.12.2026: "alue on uusimaa. lataa se sqliteen valmiiksi". Uudenmaan tieverkko oli 83,4 Mt, ja käyttäjä rajasi: "tieverkko on liian iso. rajaa vain helsinki, espoo, vantaa, kemiönsaari". Neljän kunnan tieverkko on 32,3 Mt. Se tulee sovelluksen mukana SQLite-tiedostona, ja pohjakartta rajataan samoille alueille.
 - **Kulkutapa ja tieosuudet:** kukin kulkutapa käyttää vain sille sallittuja OSM-teitä. Autoilu ei käytä jalkakäytäviä, polkuja eikä pyöräteitä, eivätkä kävely ja pyöräily käytä moottoriteitä. Lista on tiedostossa `src/tracker.ts`.
