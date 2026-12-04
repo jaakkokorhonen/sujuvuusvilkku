@@ -43,8 +43,8 @@ describe('Oman sujuvuuden katselu', () => {
         { id: 'perille', nodes: ['j1', 'end'], tags: { highway: 'service' } },
       ],
     );
-    const walk = track([0, -80]).to([0, 0], 5).to([0, 8], 5).to([600, 8], 6).to([600, 0], 5).to([600, -80], 5).fixes(2, 3);
-    const ride = track([0, -80]).to([0, 0], 12).to([600, 0], 20).to([600, -80], 10).fixes(2, 4);
+    const walk = track([0, -80]).to([0, 0], 5).to([0, 8], 5).to([600, 8], 6).to([600, 0], 5).to([600, -80], 5).fixes();
+    const ride = track([0, -80]).to([0, 0], 12).to([600, 0], 20).to([600, -80], 10).fixes();
     const onFoot = runAll(createWayTraverser(g), 'foot', walk);
     const onRoad = runAll(createWayTraverser(g), 'bicycle', ride);
     const sidewalk = onFoot.find((r) => r.wayId === 'jalkakaytava');

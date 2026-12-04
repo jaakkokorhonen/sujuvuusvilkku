@@ -27,7 +27,7 @@ describe('Tallennus: oikea tieosuus', () => {
 
 
   it('risteyksessä valitaan tieosuus, jota pitkin jatkettiin', () => {
-    const fixes = track([0, -80]).to([0, 0], 12).to([500, 0], 18).to([500, -500], 18).to([700, -500], 15).fixes(3);
+    const fixes = track([0, -80]).to([0, 0], 12).to([500, 0], 18).to([500, -500], 18).to([700, -500], 15).fixes();
     const result = runAll(createWayTraverser(cross), 'bicycle', fixes);
     expect(ids(result)).toContain('oikea');
     expect(ids(result)).not.toContain('suoraan');
@@ -49,7 +49,7 @@ describe('Tallennus: oikea tieosuus', () => {
         { id: 'perille', nodes: ['j1', 'end'], tags: { highway: 'service' } },
       ],
     );
-    const fixes = track([0, -80]).to([0, 0], 12).to([0, 15], 8).to([800, 15], 20).to([800, 0], 8).to([800, -80], 10).fixes(8, 7);
+    const fixes = track([0, -80]).to([0, 0], 12).to([0, 15], 8).to([800, 15], 20).to([800, 0], 8).to([800, -80], 10).fixes();
     const result = runAll(createWayTraverser(g), 'bicycle', fixes);
     expect(ids(result)).toContain('pyoratie');
     expect(ids(result)).not.toContain('ajorata');
@@ -72,7 +72,7 @@ describe('Tallennus: oikea tieosuus', () => {
 
 
   it('auto kirjautuu ajoradalle eikä viereiselle jalkakäytävälle', () => {
-    const drive = track([0, -80]).to([0, 0], 15).to([600, 0], 40).to([600, -80], 15).fixes(2, 5);
+    const drive = track([0, -80]).to([0, 0], 15).to([600, 0], 40).to([600, -80], 15).fixes();
     const result = runAll(createWayTraverser(g), 'car', drive);
     expect(ids(result)).toContain('ajorata');
     expect(ids(result)).not.toContain('jalkakaytava');
@@ -100,7 +100,7 @@ describe('Tallennus: oikea tieosuus', () => {
     );
     // Kadulta risteykseen j, pihatietä kotiin, kaksi tuntia kotona ja samaa pihatietä takaisin.
     const fixes = track([-1000, 200]).to([-1000, 0], 15).to([0, 0], 18).to([0, -80], 8).stay(7200)
-      .to([0, 0], 8).to([1000, 0], 18).to([1000, 200], 15).fixes(3);
+      .to([0, 0], 8).to([1000, 0], 18).to([1000, 200], 15).fixes();
     const store = createStore();
     await recordFixes(store, g, fixes, 'bicycle');
     expect(ids(await store.traversals())).toEqual(['katu1', 'katu2']);

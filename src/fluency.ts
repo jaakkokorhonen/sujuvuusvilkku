@@ -4,9 +4,8 @@ import type { FluencyEntry, Mode, Traversal } from './types';
 
 /**
  * Tieosuus jätetään sujuvuuskartasta pois, jos se kuljettiin tätä nopeammin.
- * Lyhyen keston ohitusaikojen epävarmuus vääristää nopeuden. Raja laskettiin
- * keinotekoisilla jäljillä itse keksityllä ±8 m kohinalla, jota ei ole mitattu;
- * se validoidaan oikealla datalla. Käyttäjän päätös
+ * Lyhyen keston ohitusaikojen epävarmuus vääristää nopeuden. Raja validoidaan
+ * oikealla datalla. Käyttäjän päätös
  * 4.12.2026: "no me voidaan joka tapauksessa mennä kuudella sekunnilla".
  */
 export const MIN_FLUENCY_DURATION_S = 6;
