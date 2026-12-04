@@ -52,7 +52,7 @@ Koko tieverkko ladataan kerran sovelluksen käynnistyessä. Tieosuusmalli hakee 
 
 Päätös: `maplibre-gl` 6.21.0, BSD-3-Clause. Sujuvuus piirretään GeoJSON-tasona.
 
-Karttatiilet: päätös on sovelluksen mukana tuleva `pmtiles`-paketti. Aiempi ehdotus oli verkosta haettavat OSM-tiilet. OpenStreetMap Foundationin oman tiilipalvelimen käyttöehtojen arvioitiin rajoittavan sovelluskäyttöä (ehtoja ei tarkistettu lähteestä), joten tiilet tarvitsevat joko kaupallisen tarjoajan tai sovelluksen mukana tulevan `pmtiles`-paketin (`pmtiles` 4.5.0, BSD-3-Clause). Mukana tuleva paketti on johdonmukainen tieverkkoehdotuksen kanssa, koska kartan katselu ei silloin paljasta aluetta tiilitarjoajalle.
+Karttatiilet: päätös on sovelluksen mukana tuleva `pmtiles`-paketti. Aiempi ehdotus oli verkosta haettavat OSM-tiilet. OpenStreetMap Foundationin tiilipalvelimen käyttöehdot kieltävät tiilien lataamisen etukäteen offline-käyttöön ja edellyttävät, että paljon tiiliä käyttävät sovellukset käyttävät omaa tai kolmannen osapuolen palvelinta ([OSMF:n tiilien käyttöehdot](https://operations.osmfoundation.org/policies/tiles/)), joten tiilet tarvitsevat joko kaupallisen tarjoajan tai sovelluksen mukana tulevan `pmtiles`-paketin (`pmtiles` 4.5.0, BSD-3-Clause). Mukana tuleva paketti on johdonmukainen tieverkkoehdotuksen kanssa, koska kartan katselu ei silloin paljasta aluetta tiilitarjoajalle.
 
 ## Laitetestit
 
