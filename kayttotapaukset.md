@@ -46,7 +46,7 @@ Aloitusristeys: ensimmäinen risteys, jota on lähestytty ja joka on sitten ohit
 
 ## Päätetyt valinnat
 
-- **Väriasteikko:** yksi yhteinen jatkuva nopeusasteikko kaikille kulkutaville, turbo-paletti logaritmisena 3–140 km/h. Käyttäjän sanat 4.12.2026 järjestyksessä: "turbo", "eei mitään harmaata reunaa", "alle 3 ei tarvita. mutta yli 80 tarvitaan. saadaanko välisävyjä?", "jatketaan asteikko yli 140 asti. stepit on 3, 6, 8, 12, 15, 18, 25, 30, 40, 50, 60, 70, 80, 100, 120, 140" ja "vie tämä väriasteikko sovellukseen". Askeleet ovat selitteen merkkejä, ja väri liukuu niiden välillä. Viivoilla ei ole reunusta. Kulkutapojen erottelu viivatyylillä ja sivuttaissiirrolla on toteutettu, mutta sitä käyttäjä ei ole erikseen hyväksynyt.
+- **Väriasteikko:** yksi yhteinen jatkuva nopeusasteikko kaikille kulkutaville, turbo-paletti logaritmisena 3–140 km/h. Käyttäjän sanat 4.12.2026 järjestyksessä: "turbo", "eei mitään harmaata reunaa", "alle 3 ei tarvita. mutta yli 80 tarvitaan. saadaanko välisävyjä?", "jatketaan asteikko yli 140 asti. stepit on 3, 6, 8, 12, 15, 18, 25, 30, 40, 50, 60, 70, 80, 100, 120, 140" ja "vie tämä väriasteikko sovellukseen". Askeleet ovat selitteen merkkejä, ja väri liukuu niiden välillä. Viivoilla ei ole reunusta. Kulkutapojen erottelu viivatyylillä ja sivuttaissiirrolla on toteutettu, mutta sitä käyttäjä ei ole erikseen hyväksynyt. Kävelyn pisteistä käyttäjä päätti: "kävelyssä voi olla niin että pisteitä on vain joka toinen, eli pisteiden väli on yhtä pitkä kuin pisteen halkaisija".
 
 Käyttäjä hyväksyi 4.12.2026 kaikki ehdotukset sanoin "hyväksyn ehdotukset". Perustelut ja kirjastot ovat tiedostossa [laitekerros.md](laitekerros.md).
 

@@ -35,8 +35,11 @@ const LOG_MAX = Math.log(SPEED_SCALE[SPEED_SCALE.length - 1].kmh);
 export const scalePosition = (kmh: number) => ((Math.log(kmh) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 100;
 
 /** Kulkutavan viivatyyli ja sivuttaissiirto, jotta saman tien kulkutavat näkyvät vierekkäin. */
-export const MODE_STYLE: Record<Mode, { label: string; dash?: number[]; offset: number }> = {
-  foot: { label: 'Kävely', dash: [0.6, 1.6], offset: -5 },
+export const MODE_STYLE: Record<Mode, { label: string; dash?: number[]; offset: number; round?: boolean }> = {
+  // Kävely: pyöreät pisteet, joiden väli on yhtä pitkä kuin pisteen halkaisija.
+  // Nollan pituinen viiva pyöreällä päällä piirtyy viivan levyiseksi pisteeksi,
+  // joten jakso 2 viivan leveyttä jättää pisteiden väliin yhden leveyden.
+  foot: { label: 'Kävely', dash: [0, 2], offset: -5, round: true },
   bicycle: { label: 'Pyöräily', dash: [2, 1.2], offset: 0 },
   car: { label: 'Autoilu', offset: 5 },
 };
@@ -77,7 +80,7 @@ export async function createMap(container: HTMLElement, center: [number, number]
       type: 'line',
       source: 'nopeudet',
       filter: ['==', ['get', 'mode'], mode],
-      layout: { 'line-cap': style.dash ? 'butt' : 'round', 'line-join': 'round' },
+      layout: { 'line-cap': style.dash && !style.round ? 'butt' : 'round', 'line-join': 'round' },
       paint: {
         'line-width': 4,
         'line-offset': style.offset,
