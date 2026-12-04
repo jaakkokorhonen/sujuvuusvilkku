@@ -98,10 +98,19 @@ describe('kulku.js TypeScript-siirto vastaa alkuperäistä', () => {
 
   it('itinerary watcher', () => {
     const partial = linestring((R.input.line as Position[]).slice(0, 5));
-    expect(fixes().map(createItineraryWatcher(line()))).toEqual(R.itinerary.defaults);
-    expect(fixes().map(createItineraryWatcher(partial))).toEqual(R.itinerary.partial);
-    expect(fixes().map(createItineraryWatcher(partial, 0.05, 2))).toEqual(R.itinerary.small);
-    expect(appFixes().map(createItineraryWatcher(appLine(), 0.01))).toEqual(R.itinerary.app);
+    // Korjattu bugi: alkuperäinen tulkitsi rajan kilometreiksi. Alkuperäisen 0.05 km ja
+    // 0.01 km ovat korjatussa 50 m ja 10 m, joten tulosten pitää olla samat.
+    expect(fixes().map(createItineraryWatcher(partial, 50, 2))).toEqual(R.itinerary.small);
+    expect(appFixes().map(createItineraryWatcher(appLine(), 10))).toEqual(R.itinerary.app);
+  });
+
+  it('itinerary watcher käyttää metrejä (korjattu bugi)', () => {
+    const l = linestring([[24.9, 60.17], [24.92, 60.17]]);
+    // Leveysasteen 0.00054 astetta on noin 60 m, 0.00018 noin 20 m.
+    const far = [0, 1, 2, 3].map((i) => fixOf([24.905 + i * 0.001, 60.17054], i * 1000));
+    const near = [0, 1, 2, 3].map((i) => fixOf([24.905 + i * 0.001, 60.17018], i * 1000));
+    expect(far.map(createItineraryWatcher(l))).toEqual([true, true, true, false]);
+    expect(near.map(createItineraryWatcher(l))).toEqual([true, true, true, true]);
   });
 
   it('isFix ja isLineString', () => {
