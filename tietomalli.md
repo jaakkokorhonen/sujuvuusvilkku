@@ -11,26 +11,20 @@ classDiagram
     lon
     lat
   }
-  class way {
-    id
-    tags
+  class tieverkon_segmentti["segmentti tieverkossa"] {
+    start_node
+    end_node
+    solmut
   }
-  class way_node {
-    way_id
-    seq
-    node_id
-  }
-  class segment {
+  class segment["kuljettu segmentti, taulu segment"] {
     start_node
     end_node
     end_timestamp
     average_speed
     mode
   }
-  way "1" --> "*" way_node
-  node "1" --> "*" way_node
-  segment --> node : start_node
-  segment --> node : end_node
+  tieverkon_segmentti --> node : start_node, end_node, solmut
+  segment --> tieverkon_segmentti : start_node, end_node
 ```
 
 ## Solmu
