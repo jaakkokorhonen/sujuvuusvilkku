@@ -1,16 +1,12 @@
-// Store-rajapinta SQLitellä. Sama käyttäytyminen kuin src/store.ts:n muistitoteutuksella,
+// Store-rajapinta SQLitellä. Tallentaa vain matkat ja niiden tunnistetut
+// tieosuudet, ei GPS-pisteitä. Käyttäytyy kuten src/store.ts:n muistitoteutus,
 // jota yksikkötestit vartioivat.
 import { CapacitorSQLite, SQLiteConnection, type SQLiteDBConnection } from '@capacitor-community/sqlite';
-import type { Fix, Mode, Store, Traversal } from '../src/index';
+import type { Mode, Store, Traversal } from '../src/index';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS journey (
-  id TEXT PRIMARY KEY, mode TEXT NOT NULL, started_at INTEGER NOT NULL, finished INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS fix (
-  journey_id TEXT NOT NULL REFERENCES journey(id) ON DELETE CASCADE,
-  t INTEGER NOT NULL, lon REAL NOT NULL, lat REAL NOT NULL,
-  PRIMARY KEY (journey_id, t)
+  id TEXT PRIMARY KEY, mode TEXT NOT NULL, started_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS traversal (
   journey_id TEXT NOT NULL REFERENCES journey(id) ON DELETE CASCADE,
@@ -37,14 +33,11 @@ export async function createSqliteStore(name = 'sujuvuusvilkku'): Promise<Store>
   await db.execute(SCHEMA);
   const rows = async (sql: string, values: unknown[] = []) => (await db.query(sql, values)).values ?? [];
 
-  const store: Store = {
+  return {
     async startJourney(mode, startedAt) {
       const id = `matka-${startedAt}-${Math.random().toString(36).slice(2, 8)}`;
       await db.run('INSERT INTO journey (id, mode, started_at) VALUES (?, ?, ?)', [id, mode, startedAt]);
       return id;
-    },
-    async addFix(id, f) {
-      await db.run('INSERT OR IGNORE INTO fix (journey_id, t, lon, lat) VALUES (?, ?, ?, ?)', [id, f.t, f.lon, f.lat]);
     },
     async addTraversals(id, list) {
       for (const t of list) {
@@ -54,22 +47,9 @@ export async function createSqliteStore(name = 'sujuvuusvilkku'): Promise<Store>
         );
       }
     },
-    async finishJourney(id, from, to) {
-      if (from === null || to === null) await db.run('DELETE FROM fix WHERE journey_id = ?', [id]);
-      else await db.run('DELETE FROM fix WHERE journey_id = ? AND (t < ? OR t > ?)', [id, from, to]);
-      await db.run('UPDATE journey SET finished = 1 WHERE id = ?', [id]);
-    },
-    async unfinishedJourneys() {
-      return (await rows('SELECT id FROM journey WHERE finished = 0')).map((r) => String(r.id));
-    },
     async journeyInfo(id) {
-      const [r] = await rows('SELECT mode, started_at, finished FROM journey WHERE id = ?', [id]);
-      return r && { mode: r.mode as Mode, startedAt: Number(r.started_at), finished: Number(r.finished) === 1 };
-    },
-    async fixes(id) {
-      return (await rows('SELECT t, lon, lat FROM fix WHERE journey_id = ? ORDER BY t', [id])).map(
-        (r): Fix => ({ t: Number(r.t), lon: Number(r.lon), lat: Number(r.lat) }),
-      );
+      const [r] = await rows('SELECT mode, started_at FROM journey WHERE id = ?', [id]);
+      return r && { mode: r.mode as Mode, startedAt: Number(r.started_at) };
     },
     async traversals(id) {
       const list = id === undefined
@@ -84,8 +64,7 @@ export async function createSqliteStore(name = 'sujuvuusvilkku'): Promise<Store>
       await db.run('DELETE FROM journey WHERE id = ?', [id]);
     },
     async deleteAll() {
-      await db.execute('DELETE FROM traversal; DELETE FROM fix; DELETE FROM journey;');
+      await db.execute('DELETE FROM traversal; DELETE FROM journey;');
     },
   };
-  return store;
 }

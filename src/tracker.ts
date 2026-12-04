@@ -76,22 +76,7 @@ interface Network {
   out: Map<string, Oriented[]>;
 }
 
-// OSM:n highway-arvot, joita kukin kulkutapa ei voi käyttää. Lisäksi tie on
-// suljettu, jos sen foot-, bicycle- tai motor_vehicle-tagi on "no".
-const BLOCKED: Record<Mode, Set<string>> = {
-  foot: new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link']),
-  bicycle: new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 'steps']),
-  car: new Set(['footway', 'path', 'cycleway', 'pedestrian', 'steps', 'bridleway', 'track', 'corridor']),
-};
-const ACCESS_TAG: Record<Mode, string> = { foot: 'foot', bicycle: 'bicycle', car: 'motor_vehicle' };
-
-export function usableBy(tags: Record<string, string>, mode: Mode): boolean {
-  if (BLOCKED[mode].has(tags.highway ?? '')) return false;
-  if (tags[ACCESS_TAG[mode]] === 'no') return false;
-  return true;
-}
-
-function buildNetwork(graph: Graph, toXY: (lon: number, lat: number) => XY, mode: Mode): Network {
+function buildNetwork(graph: Graph, toXY: (lon: number, lat: number) => XY): Network {
   const xy = new Map(Object.entries(graph.nodes).map(([id, [lon, lat]]) => [id, toXY(lon, lat)]));
   const uses = new Map<string, number>();
   for (const w of graph.ways) for (const n of w.nodes) uses.set(n, (uses.get(n) ?? 0) + 1);
@@ -100,7 +85,6 @@ function buildNetwork(graph: Graph, toXY: (lon: number, lat: number) => XY, mode
     i === 0 || i === w.nodes.length - 1 || (uses.get(w.nodes[i]) ?? 0) > 1;
   const edges: Edge[] = [];
   for (const w of graph.ways) {
-    if (!usableBy(w.tags, mode)) continue;
     let start = 0;
     for (let i = 1; i < w.nodes.length; i++) {
       if (!isJunction(w, i)) continue;
@@ -122,7 +106,7 @@ export function createWayTracker(graph: Graph, opts: { mode: Mode }) {
   const nodeIds = Object.keys(graph.nodes);
   const [lon0, lat0] = nodeIds.length ? graph.nodes[nodeIds[0]] : [0, 0];
   const proj = projection(lon0, lat0);
-  const net = buildNetwork(graph, proj.toXY, opts.mode);
+  const net = buildNetwork(graph, proj.toXY);
   // Ruutuindeksi: etsintätilassa käydään läpi vain lähellä olevat risteykset.
   const CELL_M = SEARCH_RADIUS_M;
   const cellKey = (p: XY) => `${Math.floor(p[0] / CELL_M)}:${Math.floor(p[1] / CELL_M)}`;

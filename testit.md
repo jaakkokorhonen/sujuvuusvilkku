@@ -12,8 +12,7 @@ Testiaineistoksi tarvitaan muutama oikea pyöräilyjälki. Niitä ei vielä ole,
 | Taso | Testi | Odotettu tulos |
 | --- | --- | --- |
 | Laite | Tallennus käynnistetään ja näyttö lukitaan 10 minuutiksi simulaattorin liikkuessa reittiä pitkin. | Pisteitä tallentuu koko ajalta, eikä yli 30 sekunnin aukkoja ole. |
-| Laite | Sovellus suljetaan kesken tallennuksen ja avataan uudelleen. | Ennen sulkemista tallennetut pisteet ovat tallessa, ja tallennus jatkuu samaan matkaan. |
-| Yksikkö | Sama piste tulee kahdesti samalla aikaleimalla. | Piste tallentuu kerran. Regressiotesti navigaattorin kaksinkertaiselle `start_recording`-rekisteröinnille. |
+| Yksikkö | Sovellus sulkeutuu kesken matkan ensimmäisen kokonaan kuljetun tieosuuden jälkeen. | Valmistunut tieosuus on tallessa. GPS-pisteitä ei tallenneta. |
 
 ## Matkan päättyminen
 

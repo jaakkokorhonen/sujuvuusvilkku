@@ -4,7 +4,6 @@ import {
   computeFluency,
   createStore,
   MIN_FLUENCY_LENGTH_M,
-  recoverUnfinished,
   startSession,
   type Fix,
   type Graph,
@@ -12,10 +11,9 @@ import {
   type Session,
   type Store,
 } from '../src/index';
-import { distanceM } from '../src/geo';
 import { watchLocation, openLocationSettings } from './location';
 import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
-import { openNetwork, type NetworkSource } from './network';
+import { loadNetwork } from './network';
 import { createSqliteStore } from './sqlite-store';
 import './style.css';
 
@@ -24,9 +22,6 @@ const MODES: { mode: Mode; label: string }[] = [
   { mode: 'bicycle', label: 'Pyöräily' },
   { mode: 'car', label: 'Autoilu' },
 ];
-/** Tiet ladataan tältä säteeltä. Kun liikutaan latausalueen reunalle, alue ladataan uudelleen. */
-const LOAD_RADIUS_M = 15_000;
-const RELOAD_AT_M = 12_000;
 const DEFAULT_CENTER: [number, number] = [24.94, 60.17];
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -35,11 +30,9 @@ const fmtTime = (t: number) => new Date(t).toLocaleString('fi-FI', { dateStyle: 
 const modeLabel = (m: Mode) => MODES.find((x) => x.mode === m)?.label ?? m;
 
 let store: Store;
-let network: NetworkSource;
+let graph: Graph;
 let selectedMode: Mode = 'bicycle';
 let session: Session | null = null;
-let sessionGraph: Graph | null = null;
-let loadCenter: Fix | null = null;
 let stopWatching: (() => Promise<void>) | null = null;
 let fixCount = 0;
 let map: Awaited<ReturnType<typeof createMap>>;
@@ -50,28 +43,11 @@ function status(text: string, isError = false) {
   el.classList.toggle('virhe', isError);
 }
 
-async function graphAround(lon: number, lat: number) {
-  return network.around(lon, lat, LOAD_RADIUS_M);
-}
-
-/** Aloittaa uuden matkan annetun pisteen ympäristön tieverkolla. */
-async function beginSession(first: Fix) {
-  sessionGraph = await graphAround(first.lon, first.lat);
-  loadCenter = first;
-  session = await startSession(store, sessionGraph, selectedMode, first.t);
-}
-
 async function onFix(fix: Fix) {
   fixCount += 1;
   $('pisteet').textContent = `${fixCount} sijaintia`;
-  if (!session) await beginSession(fix);
-  else if (loadCenter && distanceM(fix, loadCenter) > RELOAD_AT_M) {
-    // Latausalueen reuna: matka päätetään ja uusi alkaa uudella alueella.
-    // Rajan kohdalla keskeneräinen tieosuus jää tallentamatta.
-    await session.finish();
-    await beginSession(fix);
-  }
-  const over = await session!.push(fix);
+  if (!session) session = await startSession(store, graph, selectedMode, fix.t);
+  const over = await session.push(fix);
   if (over) {
     await stopRecording(false);
     status('Matka päättyi, koska olit pysähtynyt yli viisi minuuttia.');
@@ -103,7 +79,6 @@ async function stopRecording(finish = true) {
   stopWatching = null;
   if (session && finish) await session.finish();
   session = null;
-  loadCenter = null;
   $('tallennus').textContent = 'Aloita tallennus';
   $('pisteet').textContent = '';
   setModeButtonsDisabled(false);
@@ -172,9 +147,7 @@ async function renderJourneys() {
 
 async function showJourney(id: string) {
   const trs = await store.traversals(id);
-  const fixes = await store.fixes(id);
-  const [lon, lat] = fixes.length ? [fixes[0].lon, fixes[0].lat] : map.center();
-  map.show(trs.map((t) => ({ wayId: t.wayId, mode: t.mode, speedKmh: kmh(t.speedMps) })), await graphAround(lon, lat));
+  map.show(trs.map((t) => ({ wayId: t.wayId, mode: t.mode, speedKmh: kmh(t.speedMps) })), graph);
   $('nakyma').textContent = 'Valittu matka';
 }
 
@@ -185,8 +158,7 @@ async function showFluency() {
   const lines = MODES.flatMap(({ mode }) =>
     [...computeFluency(traversals, mode)].map(([wayId, e]) => ({ wayId, mode, speedKmh: kmh(e.meanSpeedMps), count: e.count })),
   );
-  const [lon, lat] = map.center();
-  map.show(lines, await graphAround(lon, lat));
+  map.show(lines, graph);
   const counts = MODES.map(({ mode, label }) => `${label} ${lines.filter((l) => l.mode === mode).length}`).join(', ');
   $('nakyma').textContent = `Oma sujuvuus: ${counts} tieosuutta`;
 }
@@ -226,23 +198,18 @@ function renderLegend() {
 async function main() {
   renderLegend();
   renderModes();
-  const net = await openNetwork();
+  status('Ladataan tieverkkoa…');
+  const net = await loadNetwork();
   if (!net) {
     status('Tieverkkoa ei löytynyt.', true);
     $<HTMLButtonElement>('tallennus').disabled = true;
     return;
   }
-  network = net;
+  graph = net;
   store = Capacitor.isNativePlatform() ? await createSqliteStore() : createStore();
   map = await createMap($('kartta'), DEFAULT_CENTER);
-  // Keskeneräiset matkat päätetään niiden ensimmäisen pisteen ympäristön tieverkolla.
-  const unfinished = await store.unfinishedJourneys();
-  for (const id of unfinished) {
-    const [first] = await store.fixes(id);
-    if (first) await recoverUnfinished(store, await graphAround(first.lon, first.lat));
-  }
   if (!map.hasBase) $('nakyma').textContent = 'Pohjakarttaa ei ole asennettu';
-  status(unfinished.length ? 'Keskeneräinen matka päätettiin, ja sen alku ja loppu poistettiin.' : 'Valmis.');
+  status('Valmis.');
 
   $('tallennus').addEventListener('click', () => (stopWatching ? stopRecording() : startRecording()));
   $('sujuvuus').addEventListener('click', showFluency);

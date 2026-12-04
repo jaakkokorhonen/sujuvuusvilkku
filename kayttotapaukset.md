@@ -8,10 +8,10 @@ Sovellus toimii kokonaan puhelimessa ilman omaa palvelinta. Sujuvuus lasketaan v
 
 Käyttäjä vahvisti listan 4.12.2026 sanalla "Vahvistan". Samana päivänä käyttäjä poisti reittiehdotuksen sanoin "reititystä ei tarvita.", joten sovellus ei hae eikä ehdota reittejä.
 
-1. **Matkan tallennus.** Käyttäjä valitsee kulkutavan, joka on kävely, pyöräily tai autoilu, ja käynnistää tallennuksen, ja puhelin tallentaa sijainnin myös näytön ollessa lukittuna. Esimerkki: työmatka Kalliosta Otaniemeen, 35 minuuttia, puhelin taskussa.
+1. **Matkan tallennus.** Käyttäjä valitsee kulkutavan, joka on kävely, pyöräily tai autoilu, ja käynnistää tallennuksen. Puhelin seuraa sijaintia myös näytön ollessa lukittuna, ja tunnistetut tieosuudet tallentuvat. GPS-pisteitä tai kuljettua reittiä ei tallenneta. Käyttäjä päätti 4.12.2026: "me tunnistetaan ne pätkät mitä tallennetaan ja se on se tuote mikä on speksattu. miksi tallentaisit matkaa?" Esimerkki: työmatka Kalliosta Otaniemeen, 35 minuuttia, puhelin taskussa.
 2. **Matkan päättyminen.** Tallennus päättyy itsestään, kun pyöräilijä on pysähtynyt riittävän pitkäksi aikaa. Lähtökohta on kulku.js:n `createJourneyWatcher` oletusarvoilla 100 metriä ja 5 minuuttia.
 3. **Omat matkat.** Käyttäjä selaa tallennettuja matkojaan ja näkee kartalta, millä osuuksilla nopeus oli hidas ja millä sujuva.
-4. **Oma sujuvuuskartta.** Kaikkien omien matkojen keskinopeudet tieosuuksittain samalla kartalla kaikilta kulkutavoilta. Käyttäjä päätti 4.12.2026: "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista". Kulkutavat erottuvat viivatyylistä ja sivuttaissiirrosta, ja kunkin kulkutavan nopeudet lasketaan erikseen. Muiden ihmisten dataa ei näytetä. Esimerkki: Mannerheimintien osuus, jolla on ajettu 40 kertaa ja keskinopeus on 14 km/h.
+4. **Oma sujuvuuskartta.** Kaikkien omien matkojen keskinopeudet tieosuuksittain samalla kartalla kaikilta kulkutavoilta. Käyttäjä päätti 4.12.2026: "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista". Kulkutavat erottuvat viivatyylistä, ja kunkin kulkutavan nopeudet lasketaan erikseen. Muiden ihmisten dataa ei näytetä. Esimerkki: Mannerheimintien osuus, jolla on ajettu 40 kertaa ja keskinopeus on 14 km/h.
 5. **Datan hallinta.** Käyttäjä poistaa yksittäisen matkan tai kaiken datan. Dataa ei viedä sovelluksesta. Käyttäjä päätti 4.12.2026: "joo ei mitään vientiä. dataa kerätään puhelimen gps sensorilla."
 
 ## Osuuksien muodostus tieosuuksista
@@ -46,7 +46,7 @@ Aloitusristeys: ensimmäinen risteys, jota on lähestytty ja joka on sitten ohit
 
 ## Päätetyt valinnat
 
-- **Väriasteikko:** yksi yhteinen jatkuva nopeusasteikko kaikille kulkutaville, turbo-paletti logaritmisena 3–140 km/h. Käyttäjän sanat 4.12.2026 järjestyksessä: "turbo", "eei mitään harmaata reunaa", "alle 3 ei tarvita. mutta yli 80 tarvitaan. saadaanko välisävyjä?", "jatketaan asteikko yli 140 asti. stepit on 3, 6, 8, 12, 15, 18, 25, 30, 40, 50, 60, 70, 80, 100, 120, 140" ja "vie tämä väriasteikko sovellukseen". Askeleet ovat selitteen merkkejä, ja väri liukuu niiden välillä. Viivoilla ei ole reunusta. Kulkutapojen erottelu viivatyylillä ja sivuttaissiirrolla on toteutettu, mutta sitä käyttäjä ei ole erikseen hyväksynyt. Kävelyn pisteistä käyttäjä päätti: "kävelyssä voi olla niin että pisteitä on vain joka toinen, eli pisteiden väli on yhtä pitkä kuin pisteen halkaisija".
+- **Väriasteikko:** yksi yhteinen jatkuva nopeusasteikko kaikille kulkutaville, turbo-paletti logaritmisena 3–140 km/h. Käyttäjän sanat 4.12.2026 järjestyksessä: "turbo", "eei mitään harmaata reunaa", "alle 3 ei tarvita. mutta yli 80 tarvitaan. saadaanko välisävyjä?", "jatketaan asteikko yli 140 asti. stepit on 3, 6, 8, 12, 15, 18, 25, 30, 40, 50, 60, 70, 80, 100, 120, 140" ja "vie tämä väriasteikko sovellukseen". Askeleet ovat selitteen merkkejä, ja väri liukuu niiden välillä. Viivoilla ei ole reunusta. Kulkutavat erottuvat viivatyylistä: kävely pisteinä, pyöräily katkoviivana ja autoilu yhtenäisenä viivana. Käyttäjä: "Pyöräilyn katkoviiva, autoilun yhtenäinen viiva ja Kävelyn pisteet on yhdessä suunniteltu ja katselmoitu." Viivoja ei siirretä sivuttain. Kävelyn pisteistä käyttäjä päätti: "kävelyssä voi olla niin että pisteitä on vain joka toinen, eli pisteiden väli on yhtä pitkä kuin pisteen halkaisija".
 
 Käyttäjä hyväksyi 4.12.2026 kaikki ehdotukset sanoin "hyväksyn ehdotukset". Perustelut ja kirjastot ovat tiedostossa [laitekerros.md](laitekerros.md).
 
@@ -56,4 +56,5 @@ Käyttäjä hyväksyi 4.12.2026 kaikki ehdotukset sanoin "hyväksyn ehdotukset".
 - **Karttatiilet:** sovelluksen mukana tuleva PMTiles-paketti samasta syystä.
 
 - **Alue:** Helsinki, Espoo, Vantaa ja Kemiönsaari. Käyttäjä päätti ensin 4.12.2026: "alue on uusimaa. lataa se sqliteen valmiiksi". Uudenmaan tieverkko oli 83,4 Mt, ja käyttäjä rajasi: "tieverkko on liian iso. rajaa vain helsinki, espoo, vantaa, kemiönsaari". Neljän kunnan tieverkko on 32,3 Mt. Se tulee sovelluksen mukana SQLite-tiedostona, ja pohjakartta rajataan samoille alueille.
-- **Kulkutapa ja tieosuudet:** kukin kulkutapa käyttää vain sille sallittuja OSM-teitä. Autoilu ei käytä jalkakäytäviä, polkuja eikä pyöräteitä, eivätkä kävely ja pyöräily käytä moottoriteitä. Lista on tiedostossa `src/tracker.ts`.
+- **Kulkutapa ja tieosuudet:** kaikki kulkutavat käyttävät samaa tieverkkoa. Käyttäjä: "auton jälki ei voi kohdistua viereiselle jalkakäytävälle koska jalkakäytävä on eri paikassa kun missä auto meni." Tieosuuden valinta koko sen matkan sopivuudesta erottaa ajoradan ja jalkakäytävän.
+- **Tieverkko ladataan kokonaan** sovelluksen käynnistyessä. Matkaa ei katkaista alueen reunalla.

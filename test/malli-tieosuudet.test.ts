@@ -1,7 +1,7 @@
 // Tieosuusmalli, jonka varaan käyttötapaukset 3 ja 4 rakentuvat.
 import { describe, expect, it } from 'vitest';
-import { createStore, createWayTracker, recordJourney, usableBy } from '../src/index';
-import { graph, kmh, runAll, toLonLat, track, type XY } from './helpers';
+import { createStore, createWayTracker, recordJourney } from '../src/index';
+import { graph, kmh, runAll, track } from './helpers';
 
 const ids = (rs: { wayId: string }[]) => rs.map((r) => r.wayId);
 
@@ -61,20 +61,12 @@ describe('Osuuksien muodostus tieosuuksista', () => {
     expect(ids(result)).toEqual(['tulo', 'suoraan']);
   });
 
-  it('aloitus- ja lopputieosuuden pisteitä ei ole tietokannassa', async () => {
+  it('aloitus- ja lopputieosuudesta ei tallennu mitään', async () => {
     const fixes = track([0, -80]).to([0, 0], 12).to([500, 0], 18).to([1000, 0], 18).to([1000, 200], 10).fixes();
     const store = createStore();
     const id = await recordJourney(store, cross, fixes, 'bicycle');
-    const near = (p: { lon: number; lat: number }, xy: XY, m: number) => {
-      const [lon, lat] = toLonLat(xy);
-      return Math.hypot((p.lon - lon) * 55400, (p.lat - lat) * 110540) < m;
-    };
-    const kept = await store.fixes(id);
-    expect(kept.length).toBeGreaterThan(0);
-    expect(kept.some((p) => near(p, [0, -80], 40))).toBe(false);
-    expect(kept.some((p) => near(p, [1000, 200], 100))).toBe(false);
+    // Kotipiha ja viimeinen tieosuus jäävät pois. GPS-pisteitä ei tallenneta lainkaan.
     expect(ids(await store.traversals(id))).toEqual(['tulo', 'suoraan']);
-
   });
 
   it('puiston polku valitaan tieosuudeksi kuten katu', () => {
@@ -145,10 +137,4 @@ describe('Kulkutavat: kävely, pyöräily ja autoilu', () => {
     expect(result.every((r) => r.mode === 'car')).toBe(true);
   });
 
-  it('kävelijä ei kirjaudu moottoritielle', () => {
-    expect(usableBy({ highway: 'motorway' }, 'foot')).toBe(false);
-    expect(usableBy({ highway: 'footway' }, 'foot')).toBe(true);
-    expect(usableBy({ highway: 'footway' }, 'car')).toBe(false);
-    expect(usableBy({ highway: 'residential', bicycle: 'no' }, 'bicycle')).toBe(false);
-  });
 });

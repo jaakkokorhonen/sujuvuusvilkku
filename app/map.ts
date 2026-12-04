@@ -34,14 +34,14 @@ const LOG_MAX = Math.log(SPEED_SCALE[SPEED_SCALE.length - 1].kmh);
 /** Askeleen kohta selitepalkilla prosentteina. */
 export const scalePosition = (kmh: number) => ((Math.log(kmh) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 100;
 
-/** Kulkutavan viivatyyli ja sivuttaissiirto, jotta saman tien kulkutavat näkyvät vierekkäin. */
-export const MODE_STYLE: Record<Mode, { label: string; dash?: number[]; offset: number; round?: boolean }> = {
+/** Kulkutavan viivatyyli: kävely pisteinä, pyöräily katkoviivana, autoilu yhtenäisenä. */
+export const MODE_STYLE: Record<Mode, { label: string; dash?: number[]; round?: boolean }> = {
   // Kävely: pyöreät pisteet, joiden väli on yhtä pitkä kuin pisteen halkaisija.
   // Nollan pituinen viiva pyöreällä päällä piirtyy viivan levyiseksi pisteeksi,
   // joten jakso 2 viivan leveyttä jättää pisteiden väliin yhden leveyden.
-  foot: { label: 'Kävely', dash: [0, 2], offset: -5, round: true },
-  bicycle: { label: 'Pyöräily', dash: [2, 1.2], offset: 0 },
-  car: { label: 'Autoilu', offset: 5 },
+  foot: { label: 'Kävely', dash: [0, 2], round: true },
+  bicycle: { label: 'Pyöräily', dash: [2, 1.2] },
+  car: { label: 'Autoilu' },
 };
 
 /** Tarkistaa PMTiles-tiedoston tunnisteen, koska kehityspalvelin palauttaa puuttuvan tiedoston tilalle sivun. */
@@ -83,7 +83,6 @@ export async function createMap(container: HTMLElement, center: [number, number]
       layout: { 'line-cap': style.dash && !style.round ? 'butt' : 'round', 'line-join': 'round' },
       paint: {
         'line-width': 4,
-        'line-offset': style.offset,
         // Väri liukuu logaritmisesti askelten välillä. Alle 3 ja yli 140 km/h saavat ääripään värin.
         'line-color': [
           'interpolate', ['linear'], ['ln', ['max', 0.1, ['get', 'speedKmh']]],

@@ -28,7 +28,6 @@ describe('5. Datan hallinta', async () => {
     const never = createStore();
     await recordJourney(never, g, trip(15, 0), 'bicycle');
 
-    expect(await withAll.fixes(removed)).toHaveLength(0);
     expect(await withAll.traversals(removed)).toHaveLength(0);
     expect(computeFluency(await withAll.traversals(), 'bicycle')).toEqual(computeFluency(await never.traversals(), 'bicycle'));
   });

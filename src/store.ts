@@ -1,52 +1,31 @@
-// Käyttötapaukset 1 ja 5. Muistissa toimiva tietokanta testejä varten.
+// Muistissa toimiva tietokanta testejä ja selainversiota varten.
 // Puhelimessa sama rajapinta on toteutettu SQLitellä tiedostossa app/sqlite-store.ts.
-import type { Fix, Mode, Store, Traversal } from './types';
+import type { Mode, Store, Traversal } from './types';
 
 interface JourneyRow {
   mode: Mode;
   startedAt: number;
-  finished: boolean;
-  fixes: Fix[];
   traversals: Traversal[];
 }
 
 export function createStore(): Store {
   let rows = new Map<string, JourneyRow>();
   let seq = 0;
-  const row = (id: string) => {
-    const r = rows.get(id);
-    if (!r) throw new Error(`Matkaa ${id} ei ole`);
-    return r;
-  };
   return {
     async startJourney(mode, startedAt) {
       let id: string;
       do id = `matka-${++seq}`; while (rows.has(id));
-      rows.set(id, { mode, startedAt, finished: false, fixes: [], traversals: [] });
+      rows.set(id, { mode, startedAt, traversals: [] });
       return id;
     },
-    async addFix(id, fix) {
-      const r = row(id);
-      if (r.fixes.some((f) => f.t === fix.t)) return;
-      r.fixes.push({ lon: fix.lon, lat: fix.lat, t: fix.t });
-    },
     async addTraversals(id, list) {
-      row(id).traversals.push(...list.map((t) => ({ ...t })));
-    },
-    async finishJourney(id, from, to) {
-      const r = row(id);
-      r.fixes = from === null || to === null ? [] : r.fixes.filter((f) => f.t >= from && f.t <= to);
-      r.finished = true;
-    },
-    async unfinishedJourneys() {
-      return [...rows].filter(([, r]) => !r.finished).map(([id]) => id);
+      const r = rows.get(id);
+      if (!r) throw new Error(`Matkaa ${id} ei ole`);
+      r.traversals.push(...list.map((t) => ({ ...t })));
     },
     async journeyInfo(id) {
       const r = rows.get(id);
-      return r && { mode: r.mode, startedAt: r.startedAt, finished: r.finished };
-    },
-    async fixes(id) {
-      return (rows.get(id)?.fixes ?? []).map((f) => ({ ...f }));
+      return r && { mode: r.mode, startedAt: r.startedAt };
     },
     async traversals(id) {
       const list = id === undefined ? [...rows.values()] : rows.has(id) ? [rows.get(id)!] : [];

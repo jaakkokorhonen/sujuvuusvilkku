@@ -36,16 +36,7 @@ Pistetiheys: ytimen testit olettavat pisteen sekunnin välein. Liitännäisen et
 
 Päätös: `@capacitor-community/sqlite` 8.1.1, MIT, vaatii `@capacitor/core` 8.0.0 tai uudemman. Yhteensopivuutta Capacitor 9:n kanssa en ole kokeillut.
 
-Taulut: `journey` (tunniste, kulkutapa, alku, tila), `fix` (matka, aika, lon, lat, yksilöivä matka ja aika) ja `traversal` (matka, tieosuus, ajat, pituus, nopeus, kulkutapa). Ehto "matka ja aika yksilöivät pisteen" toteuttaa käyttötapauksen 1 kaksoispisteiden testin tietokannan tasolla.
-
-Käsittely matkan aikana:
-
-1. Jokainen piste tallennetaan heti `fix`-tauluun, jotta se säilyy sovelluksen kaatuessa tai sulkeutuessa.
-2. Sama piste syötetään tieosuusmallille, ja valmistuneet tieosuudet tallennetaan heti.
-3. Kun matka päättyy, aloitus- ja lopputieosuuden pisteet poistetaan, kuten `recordJourney` tekee nyt.
-4. Jos sovellus käynnistyy ja keskeneräinen matka löytyy, se päätetään ja sen pisteet karsitaan samalla tavalla.
-
-Yksityisyyden kannalta tämä tarkoittaa, että aloituksen pisteet ovat puhelimen tietokannassa matkan ajan, kunnes matka päättyy. Ne eivät koskaan lähde laitteesta.
+Taulut: `journey` (tunniste, kulkutapa, alkuaika) ja `traversal` (matka, tieosuus, ajat, pituus, nopeus, kulkutapa). GPS-pisteitä ei tallenneta: ne käsitellään vain muistissa, ja tieosuus tallennetaan heti, kun se valmistuu. Jos sovellus sulkeutuu kesken matkan, valmistuneet tieosuudet ovat tallessa ja keskeneräinen jää pois.
 
 ### 4. OSM-tieverkko puhelimessa
 
@@ -56,19 +47,13 @@ Tieosuusmalli tarvitsee tieverkon. Vaihtoehdot ovat:
 
 Päätös: sovelluksen mukana tuleva alue, koska se on ainoa vaihtoehto, joka pitää lupauksen siitä, että mikään ei lähde laitteesta.
 
-Ytimeen tarvitaan muutos: tieosuusmalli käy nyt läpi kaikki risteykset jokaisella pisteellä. Kaupungin verkossa niitä on kymmeniätuhansia, joten tarvitaan ruutuindeksi, jolla haetaan vain lähellä olevat.
+Koko tieverkko ladataan kerran sovelluksen käynnistyessä. Tieosuusmalli hakee risteykset ruutuindeksillä, joten se käy läpi vain lähellä olevat.
 
 ### 5. Kartta
 
 Päätös: `maplibre-gl` 6.21.0, BSD-3-Clause. Matkat ja sujuvuus piirretään GeoJSON-tasoina.
 
 Karttatiilet: päätös on sovelluksen mukana tuleva `pmtiles`-paketti. Aiempi ehdotus oli verkosta haettavat OSM-tiilet. OpenStreetMap Foundationin oman tiilipalvelimen käyttöehdot rajoittavat sovelluskäyttöä, joten tiilet tarvitsevat joko kaupallisen tarjoajan tai sovelluksen mukana tulevan `pmtiles`-paketin (`pmtiles` 4.5.0, BSD-3-Clause). Mukana tuleva paketti on johdonmukainen tieverkkoehdotuksen kanssa, koska kartan katselu ei silloin paljasta aluetta tiilitarjoajalle.
-
-## Muutokset ytimeen
-
-1. **`Store` muuttuu asynkroniseksi.** SQLite-liitännäisen kutsut palauttavat Promisen, joten rajapinnan metodit palauttavat jatkossa Promisen. Testit muutetaan vastaavasti, ja muistissa toimiva toteutus säilyy testejä varten.
-2. **Tieosuusmalli saa ruutuindeksin** lähellä olevien risteysten hakuun.
-3. **`recordJourney` jaetaan kahtia:** pisteen käsittely matkan aikana ja karsinta matkan päättyessä. Nykyiset testit vartioivat lopputulosta, joten ne pysyvät ennallaan.
 
 ## Laitetestit
 
@@ -77,7 +62,6 @@ Testimäärittelyn neljä laitetestiä ajetaan näin:
 | Testi | Miten |
 | --- | --- |
 | Tallennus lukitulla näytöllä | iOS-simulaattorin ja Android-emulaattorin reittisimulaatio sekä kerran oikealla puhelimella pyöräillen |
-| Sovelluksen uudelleenkäynnistys | Simulaattorissa sovellus suljetaan kesken simuloidun reitin |
 | Matka kartalla | Simulaattorissa valmiiksi tallennettu matka avataan |
 
 Lukitun näytön testi pitää ajaa oikealla puhelimella, koska simulaattori ei toista käyttöjärjestelmän virransäästöä luotettavasti.
