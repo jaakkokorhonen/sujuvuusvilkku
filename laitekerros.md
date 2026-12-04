@@ -67,5 +67,5 @@ Lukitun näytön testi pitää ajaa oikealla puhelimella, koska simulaattori ei 
 ## Avoimet kohdat
 
 - Mukana tulevan tieverkon ja karttatiilten alue.
-- Mitattavat oletusarvot: ohituksen tunnistuksen raja-arvot, sujuvuuskartan 50 metrin raja, 5 metrin etäisyyssuodatin sekä tieverkon ja tiilipaketin koko.
+- Sujuvuuskartan 6 sekunnin raja, tieverkon ja tiilipaketin koko sekä akunkulutus todetaan oikeassa käytössä.
 - SQLite-liitännäisen yhteensopivuus Capacitor 9:n kanssa.
