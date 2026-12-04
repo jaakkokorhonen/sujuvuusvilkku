@@ -1,0 +1,58 @@
+# Sujuvuusvilkku
+
+Käyttäjän määrittämä scope 4.12.2026: "Pyöräilyn, kävelyn ja autoilun sujuvuus omista matkoista suoraan puhelimessa paikallisesti. Nopeudet OSM-tieosuuksittain." ja "ei vain pyöräily."
+
+Sovellus toimii kokonaan puhelimessa ilman omaa palvelinta. Sujuvuus lasketaan vain käyttäjän omista matkoista, kullekin kulkutavalle erikseen. Lähtökohta on okffi:n sujuvuusnavigaattori ja sen katselmointi: https://claude.ai/artifact/RZFPPcBw56uXAEUqp5AnTp
+
+## Vahvistetut käyttötapaukset
+
+Käyttäjä vahvisti listan 4.12.2026 sanalla "Vahvistan". Samana päivänä käyttäjä poisti reittiehdotuksen sanoin "reititystä ei tarvita.", joten sovellus ei hae eikä ehdota reittejä.
+
+1. **Matkan tallennus.** Käyttäjä valitsee kulkutavan, joka on kävely, pyöräily tai autoilu, ja käynnistää tallennuksen, ja puhelin tallentaa sijainnin myös näytön ollessa lukittuna. Esimerkki: työmatka Kalliosta Otaniemeen, 35 minuuttia, puhelin taskussa.
+2. **Matkan päättyminen.** Tallennus päättyy itsestään, kun pyöräilijä on pysähtynyt riittävän pitkäksi aikaa. Lähtökohta on kulku.js:n `createJourneyWatcher` oletusarvoilla 100 metriä ja 5 minuuttia.
+3. **Omat matkat.** Käyttäjä selaa tallennettuja matkojaan ja näkee kartalta, millä osuuksilla nopeus oli hidas ja millä sujuva.
+4. **Oma sujuvuuskartta.** Kaikkien omien matkojen keskinopeudet tieosuuksittain kartalla, kullekin kulkutavalle oma kartta. Esimerkki: Mannerheimintien osuus, jolla on ajettu 40 kertaa ja keskinopeus on 14 km/h.
+5. **Datan hallinta.** Käyttäjä poistaa yksittäisen matkan tai kaiken datan ja voi viedä datansa tiedostona.
+
+## Osuuksien muodostus tieosuuksista
+
+Käyttäjä päätti 4.12.2026, että sovellus ei käytä reititystä. Alkuperäisessä sovelluksessa kulku.js laski osuudet suunnitellun reitin solmujen väleinä. Reitin tilalle tulevat OSM-tieosuudet. Malli syntyi keskustelussa käyttäjän ehdotuksista:
+
+- Käyttäjä: "voidaan tunnistaa minkä osm objektin päällä ollaan siinä missä voitiin tunnistaa että ollaan reitillä"
+- Käyttäjä: "voidaan odottaa, minkä osm objektin päälle käyttäjä seuraavaksi menee"
+- Käyttäjä: "tarvitseeko tieosuutta päättää ennen kuin sen päätepiste on ohitettu"
+- Käyttäjä: "aloitustieosuus on hyödyllistäkin että ei nauhoitu, niin lähtijän koti tai muuta yksityistä paikkaa ei turhaan kerätä"
+- Käyttäjä: "myös loppu jätetään tallentamatta"
+- Käyttäjä: "kyllä osm sisältää yleensä myös puistojen polut"
+- Käyttäjä: "jalkakäytävä myös. sille kertyy eri nopeus"
+- Käyttäjä: "jätä lyhyet tieosuudet pois sujuvuuskartasta"
+
+Malli:
+
+1. **Ehdokkaat.** Kun tieosuuden päätepiste on ohitettu, ehdokkaiksi otetaan kaikki tieosuudet, jotka jatkuvat siitä risteyksestä.
+2. **Rinnakkainen seuranta.** Jokaista ehdokasta seurataan samoilla pisteillä kulku.js:n ohitustunnistuksella, jossa ehdokkaan geometria on reittiviivan paikalla.
+3. **Päätös päätepisteessä.** Tieosuutta ei päätetä ennen kuin jonkin ehdokkaan päätepisteen ohitus tunnistetaan. Silloin valitaan ehdokas, jonka geometria sopii pisteisiin parhaiten koko matkalta, esimerkiksi pienimmän keskimääräisen etäisyyden perusteella. Valitun tieosuuden osuudet ja ohitusajat tallennetaan, ja muut ehdokkaat hylätään.
+4. **Aloitustieosuutta ei tallenneta.** Matkan alusta ensimmäiseen tunnistettuun päätepisteeseen ei ole edellistä risteystä, josta ehdokkaat määräytyisivät. Tämän matkan pisteet hylätään, jotta lähtijän kotia tai muuta yksityistä paikkaa ei kerätä turhaan. Seuranta alkaa ensimmäisestä tunnistetusta päätepisteestä.
+5. **Lopputieosuutta ei tallenneta.** Pisteet viimeisestä tunnistetusta päätepisteestä matkan loppuun hylätään samasta syystä kuin aloituksessa: määränpäätä ei kerätä.
+6. **Polut ovat tieosuuksia.** OSM sisältää yleensä myös puistojen ja viheralueiden polut, joten ne seurataan kuten muutkin tieosuudet.
+7. **Jalkakäytävä on oma tieosuutensa.** Jalkakäytävälle kertyy eri nopeus kuin viereiselle ajoradalle tai pyörätielle, joten sen sujuvuus pidetään erillään.
+8. **Lyhyet tieosuudet eivät kerry sujuvuuskarttaan.** GPS:n kohina tekee lyhyen tieosuuden ohitusajoista liian epätarkkoja. Kohinakokeessa ±8 metrin kohinalla 15 metrin tieosuudet saivat nopeuksia 4,9–54 km/h, kun 800 metrin tieosuus sai 19,3–20,1 km/h. Raja on oletuksena 50 metriä, eikä sitä ole mitattu. Lyhyet tieosuudet tallentuvat edelleen matkalle.
+
+Kulku.js:n 50 metrin raja ja kolmen pisteen sääntö eivät ole mallissa mukana, koska tieosuus valitaan koko sen matkalta eikä yksittäisten pisteiden etäisyydestä. 50 metriä oli kulku.js:n perustelematon oletusarvo.
+
+Avoin: OSM:ssä jalkakäytävä on joko oma viivansa (`footway=sidewalk`) tai pelkkä ajoradan ominaisuus (`sidewalk=both`). Jälkimmäisessä tapauksessa jalkakäytävällä ei ole omaa geometriaa, jolle nopeus voisi kertyä. Lisäksi jalkakäytävän ja ajoradan väli on usein muutama metri, mikä on puhelimen GPS:n tarkkuuden luokkaa.
+
+Aloitusristeys: ensimmäinen risteys, jota on lähestytty ja joka on sitten ohitettu, aloittaa seurannan. Kotiovesta vain lähdetään, joten se ei kelpaa. Käyttäjä hyväksyi 4.12.2026 kaikki ehdotukset sanoin "hyväksyn ehdotukset".
+
+## Päätetyt valinnat
+
+Käyttäjä hyväksyi 4.12.2026 kaikki ehdotukset sanoin "hyväksyn ehdotukset". Perustelut ja kirjastot ovat tiedostossa [laitekerros.md](laitekerros.md).
+
+- **Sovelluskehys:** Capacitor, koska pelkkä PWA ei tallenna sijaintia lukitulla näytöllä ja käyttötapaus 1 vaatii sen.
+- **Taustasijainti:** `@capacitor-community/background-geolocation`, koska lisenssi on MIT.
+- **Tieverkko:** sovelluksen mukana, koska silloin mikään ei lähde laitteesta.
+- **Karttatiilet:** sovelluksen mukana tuleva PMTiles-paketti samasta syystä.
+- **Vientimuoto:** GPX matkoille ja GeoJSON sujuvuuskartalle, koska molemmat aukeavat yleisissä karttatyökaluissa.
+
+- **Alue:** Uusimaa. Käyttäjä päätti 4.12.2026: "alue on uusimaa. lataa se sqliteen valmiiksi". Tieverkko tulee sovelluksen mukana SQLite-tiedostona.
+- **Kulkutapa ja tieosuudet:** kukin kulkutapa käyttää vain sille sallittuja OSM-teitä. Autoilu ei käytä jalkakäytäviä, polkuja eikä pyöräteitä, eivätkä kävely ja pyöräily käytä moottoriteitä. Lista on tiedostossa `src/tracker.ts`.

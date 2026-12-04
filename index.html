@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sujuvuusvilkku</title>
+</head>
+<body>
+<header>
+  <h1>Sujuvuusvilkku</h1>
+  <p id="tila" role="status">Käynnistetään…</p>
+  <div id="kulkutapa" class="rivi" role="group" aria-label="Kulkutapa"></div>
+  <span id="pisteet"></span>
+  <button id="tallennus" type="button">Aloita tallennus</button>
+</header>
+<div class="kartta-otsake"><span id="nakyma"></span><button id="sujuvuus" type="button">Näytä oma sujuvuus</button></div>
+<div id="kartta" role="img" aria-label="Kartta nopeuksista tieosuuksittain"></div>
+<div id="selite"></div>
+<p id="lyhyet"></p>
+<section>
+  <h2>Omat matkat</h2>
+  <ul id="matkat"></ul>
+</section>
+<section>
+  <h2>Data</h2>
+  <p>Kaikki data on vain tässä puhelimessa.</p>
+  <div class="rivi">
+    <button id="vie-gpx" type="button">Vie matkat GPX:nä</button>
+    <button id="vie-geojson" type="button">Vie sujuvuus GeoJSONina</button>
+    <button id="asetukset" type="button">Sijaintiasetukset</button>
+    <button id="poista-kaikki" type="button" class="poista">Poista kaikki</button>
+  </div>
+</section>
+<dialog id="vahvistus">
+  <p id="vahvistus-teksti"></p>
+  <form method="dialog" class="rivi">
+    <button value="peru">Peru</button>
+    <button id="vahvistus-kylla" type="button" class="poista">Poista</button>
+  </form>
+</dialog>
+<script type="module" src="/app/main.ts"></script>
+</body>
+</html>

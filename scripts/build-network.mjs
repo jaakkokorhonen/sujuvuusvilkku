@@ -1,0 +1,133 @@
+#!/usr/bin/env node
+// Rakentaa sovelluksen mukana tulevan OSM-tieverkon SQLite-tiedostoksi
+// public/assets/databases/tieverkkoSQLite.db. Sovellus kopioi tiedoston
+// ensimmäisellä käynnistyksellä ja hakee siitä tiet sijainnin ympäriltä.
+//
+// Ajetaan kehityskoneella tai julkaisun rakennuksessa, ei puhelimessa. Alue
+// kulkee Overpass-rajapintaan, mutta käyttäjien sijainnit eivät.
+//
+// Käyttö:
+//   node scripts/build-network.mjs                 Uusimaa (käyttäjän päätös 4.12.2026)
+//   node scripts/build-network.mjs --area 3600037355
+//   node scripts/build-network.mjs --bbox 60.13,24.80,60.30,25.20
+//   node scripts/build-network.mjs --from-json tiedosto.json   Aiemmin haettu Overpass-vastaus
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
+
+/** Uudenmaan maakunnan OSM-relaatio 37355 Overpassin aluetunnuksena. */
+const UUSIMAA_AREA = '3600037355';
+/** Tiet, joilla ei liikuta millään kulkutavalla. */
+const EXCLUDE = 'construction|proposed|abandoned|razed|bus_guideway|raceway|elevator|platform|corridor|escape|emergency_bay|rest_area|services';
+/** Ruudun koko asteina, noin 1 km kumpaankin suuntaan Uudellamaalla. */
+export const CELL_LON = 0.018;
+export const CELL_LAT = 0.009;
+const OUT = 'public/assets/databases/tieverkkoSQLite.db';
+const KEEP_TAGS = ['highway', 'footway', 'cycleway', 'sidewalk', 'name', 'surface', 'oneway', 'bicycle', 'foot', 'motor_vehicle', 'service', 'access'];
+
+const args = process.argv.slice(2);
+const opt = (name) => {
+  const i = args.indexOf(name);
+  return i >= 0 ? args[i + 1] : undefined;
+};
+
+const ENDPOINTS = (process.env.OVERPASS_URL ?? 'https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter,https://overpass.private.coffee/api/interpreter').split(',');
+/** Uudenmaan rajaava suorakulmio, jaetaan ruutuihin. Aluesuodatin rajaa tulokset maakuntaan. */
+const UUSIMAA_BBOX = [59.75, 23.35, 60.95, 26.55];
+const TILE_LAT = 0.3;
+const TILE_LON = 0.4;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function overpass(query) {
+  let last;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const url = ENDPOINTS[attempt % ENDPOINTS.length];
+    try {
+      const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: query }), headers: { 'User-Agent': 'sujuvuusvilkku-build' } });
+      if (res.ok) return await res.json();
+      last = new Error(`${url} vastasi ${res.status}`);
+    } catch (e) {
+      last = e;
+    }
+    console.error(`  ${last.message}, yritetään uudelleen`);
+    await sleep(5000 * (attempt + 1));
+  }
+  throw last;
+}
+
+async function fetchOverpass() {
+  const filter = `["highway"]["highway"!~"^(${EXCLUDE})$"]["access"!~"^(private|no)$"]`;
+  const bboxArg = opt('--bbox');
+  const area = bboxArg ? null : opt('--area') ?? UUSIMAA_AREA;
+  const [s0, w0, n0, e0] = bboxArg ? bboxArg.split(',').map(Number) : UUSIMAA_BBOX;
+  const tiles = [];
+  for (let s = s0; s < n0; s += TILE_LAT) for (let w = w0; w < e0; w += TILE_LON) tiles.push([s, w, Math.min(s + TILE_LAT, n0), Math.min(w + TILE_LON, e0)]);
+  const elements = new Map();
+  let osmBase;
+  for (const [i, t] of tiles.entries()) {
+    const box = t.map((v) => v.toFixed(4)).join(',');
+    const query = area
+      ? `[out:json][timeout:300];area(${area})->.a;way${filter}(area.a)(${box});(._;>;);out body;`
+      : `[out:json][timeout:300];way${filter}(${box});(._;>;);out body;`;
+    console.error(`Ruutu ${i + 1}/${tiles.length} (${box})`);
+    const data = await overpass(query);
+    osmBase ??= data.osm3s?.timestamp_osm_base;
+    for (const el of data.elements) elements.set(`${el.type}${el.id}`, el);
+    await sleep(2000);
+  }
+  const merged = { osm3s: { timestamp_osm_base: osmBase }, elements: [...elements.values()] };
+  if (opt('--save-json')) await writeFile(opt('--save-json'), JSON.stringify(merged));
+  return merged;
+}
+
+const data = opt('--from-json') ? JSON.parse(await readFile(opt('--from-json'), 'utf8')) : await fetchOverpass();
+
+const nodes = new Map();
+for (const el of data.elements) if (el.type === 'node') nodes.set(el.id, [el.lon, el.lat]);
+const ways = data.elements.filter((el) => el.type === 'way' && el.nodes.filter((n) => nodes.has(n)).length >= 2);
+
+await mkdir('public/assets/databases', { recursive: true });
+await rm(OUT, { force: true });
+const db = new DatabaseSync(OUT);
+db.exec(`
+  PRAGMA journal_mode = OFF;
+  PRAGMA synchronous = OFF;
+  CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE node (id INTEGER PRIMARY KEY, lon REAL NOT NULL, lat REAL NOT NULL);
+  CREATE TABLE way (id INTEGER PRIMARY KEY, tags TEXT NOT NULL);
+  CREATE TABLE way_node (way_id INTEGER NOT NULL, seq INTEGER NOT NULL, node_id INTEGER NOT NULL, PRIMARY KEY (way_id, seq)) WITHOUT ROWID;
+  CREATE TABLE way_cell (cx INTEGER NOT NULL, cy INTEGER NOT NULL, way_id INTEGER NOT NULL, PRIMARY KEY (cx, cy, way_id)) WITHOUT ROWID;
+`);
+const insNode = db.prepare('INSERT INTO node (id, lon, lat) VALUES (?, ?, ?)');
+const insWay = db.prepare('INSERT INTO way (id, tags) VALUES (?, ?)');
+const insWayNode = db.prepare('INSERT INTO way_node (way_id, seq, node_id) VALUES (?, ?, ?)');
+const insCell = db.prepare('INSERT OR IGNORE INTO way_cell (cx, cy, way_id) VALUES (?, ?, ?)');
+
+db.exec('BEGIN');
+const used = new Set();
+for (const w of ways) {
+  const ids = w.nodes.filter((n) => nodes.has(n));
+  const tags = Object.fromEntries(KEEP_TAGS.filter((k) => w.tags?.[k]).map((k) => [k, w.tags[k]]));
+  insWay.run(w.id, JSON.stringify(tags));
+  ids.forEach((n, seq) => {
+    insWayNode.run(w.id, seq, n);
+    used.add(n);
+    const [lon, lat] = nodes.get(n);
+    insCell.run(Math.floor(lon / CELL_LON), Math.floor(lat / CELL_LAT), w.id);
+  });
+}
+for (const id of used) {
+  const [lon, lat] = nodes.get(id);
+  insNode.run(id, Math.round(lon * 1e7) / 1e7, Math.round(lat * 1e7) / 1e7);
+}
+const insMeta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
+insMeta.run('osm_base', data.osm3s?.timestamp_osm_base ?? 'tuntematon');
+insMeta.run('area', opt('--bbox') ?? opt('--area') ?? UUSIMAA_AREA);
+insMeta.run('cell_lon', String(CELL_LON));
+insMeta.run('cell_lat', String(CELL_LAT));
+insMeta.run('attribution', '© OpenStreetMapin tekijät, ODbL');
+db.exec('COMMIT');
+db.exec('VACUUM');
+db.close();
+
+const { size } = await import('node:fs').then((fs) => fs.promises.stat(OUT));
+console.error(`Valmis: ${ways.length} tietä, ${used.size} solmua, ${(size / 1e6).toFixed(1)} Mt tiedostossa ${OUT}`);
