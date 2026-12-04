@@ -23,16 +23,15 @@ Tämä on kevyt ja nopea, eikä se tarvitse salaisuuksia.
 
 ### 2. Julkaisu tagista
 
-Kun `main`-haaraan lisätään tagi muotoa `v0.1.0`, työnkulku `.github/workflows/release.yml` ajaa neljä työtä:
+Kun `main`-haaraan lisätään tagi muotoa `v0.1.0`, työnkulku `.github/workflows/release.yml` ajaa kolme työtä:
 
 | Työ | Ajoympäristö | Tuotos |
 | --- | --- | --- |
-| Tieverkko | ubuntu | `tieverkkoSQLite.db`. Työ lataa Geofabrikin Suomi-otteen ja ajaa `npm run network`, joka rajaa Helsingin, Espoon, Vantaan ja Kemiönsaaren tiet osmiumilla. |
 | Pohjakartta | ubuntu | `kartta.pmtiles`. `pmtiles extract` rajaa sen Protomapsin koosteesta alueeseen `scripts/pohjakartta-alue.geojson`. |
 | Android | ubuntu | Allekirjoitettu APK ja AAB. `npx cap sync android` ja Gradlen `assembleRelease` ja `bundleRelease`. |
 | iOS | macos | Allekirjoitettu IPA. `npx cap sync ios`, `xcodebuild archive` ja `exportArchive`. |
 
-Tieverkko ja pohjakartta tehdään ensin. Android- ja iOS-työt lataavat ne työnkulun artefakteina hakemistoon `public` ennen käännöstä.
+Tieverkko on valmis tiedosto repossa, eikä työnkulku rakenna sitä. Käyttäjä päätti 4.12.2026: "tieverkko on nyt se mikä on, ei sille tule mitään työnkulkua". Pohjakartta tehdään ensin, ja Android- ja iOS-työt lataavat sen työnkulun artefaktina hakemistoon `public` ennen käännöstä.
 
 Lopuksi työnkulku luo GitHub Releasen, johon liitetään:
 

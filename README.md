@@ -12,7 +12,8 @@ Pyöräilyn, kävelyn ja autoilun sujuvuus omista matkoista suoraan puhelimessa 
 - `src`: ydin ilman laiteriippuvuuksia. Tieosuusmalli, matkan päättyminen, sujuvuuskartta, matkasessio, vienti ja muistissa toimiva tietokanta.
 - `test`: yksikkötestit käyttötapauksittain.
 - `app`: laitekerros. SQLite, taustasijainti, kartta, jakovalikko ja käyttöliittymä.
-- `scripts/build-network.mjs`: rakentaa sovelluksen mukana tulevan tieverkon.
+- `scripts/build-network.mjs`: skripti, jolla tieverkkotiedosto rakennettiin.
+- `public/assets/databases/tieverkkoSQLite.db`: sovelluksen mukana tuleva tieverkko.
 - `ios`, `android`: Capacitorin luomat natiiviprojektit.
 
 ## Kehitys
@@ -22,14 +23,7 @@ npm install
 npm test
 ```
 
-Sovellus tarvitsee Helsingin, Espoon, Vantaan ja Kemiönsaaren tieverkon SQLite-tiedostona. Tiedosto on liian suuri versionhallintaan, joten se rakennetaan ennen käännöstä:
-
-```sh
-curl -L -o finland-latest.osm.pbf https://download.geofabrik.de/europe/finland-latest.osm.pbf
-npm run network
-```
-
-Skripti rajaa Geofabrikin Suomi-otteesta Helsingin, Espoon, Vantaan ja Kemiönsaaren tiet [osmium](https://osmcode.org/osmium-tool/)-työkalulla ja kirjoittaa tiedoston `public/assets/databases/tieverkkoSQLite.db`. Osmium asennetaan macOS:llä komennolla `brew install osmium-tool` ja Ubuntulla `apt install osmium-tool`. Overpass-rajapinta ei jaksanut palauttaa suurta aluetta, mutta pienille alueille skripti toimii myös valitsimella `--bbox`. Pohjakartta `public/kartta.pmtiles` on toistaiseksi lisättävä käsin, katso [julkaisu.md](julkaisu.md).
+Tieverkko on valmis tiedosto `public/assets/databases/tieverkkoSQLite.db` repossa: Helsinki, Espoo, Vantaa ja Kemiönsaari, OpenStreetMap-data 3.12.2026, 32,3 Mt. Se rakennettiin kerran skriptillä `scripts/build-network.mjs` Geofabrikin Suomi-otteesta osmium-työkalulla, eikä sitä rakenneta käännöksen tai julkaisun yhteydessä. Pohjakartta `public/kartta.pmtiles` tehdään julkaisutyönkulussa, katso [julkaisu.md](julkaisu.md).
 
 Käännös puhelimeen:
 

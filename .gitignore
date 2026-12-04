@@ -2,4 +2,3 @@ node_modules/
 dist/
 public/tieverkko.json
 public/kartta.pmtiles
-public/assets/databases/

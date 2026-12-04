@@ -1,5 +1,8 @@
 # Julkaisu versiotagista. Suunnitelma: julkaisu.md.
 #
+# Tieverkko on valmis tiedosto public/assets/databases/tieverkkoSQLite.db repossa,
+# eikä työnkulku rakenna sitä.
+#
 # Tagi vX.Y.Z käynnistää koko julkaisun ja luo GitHub Releasen. Käsin
 # käynnistettynä (workflow_dispatch) työnkulku rakentaa kaiken mutta ei julkaise.
 #
@@ -38,28 +41,6 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
 
-  tieverkko:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - run: sudo apt-get update && sudo apt-get install -y osmium-tool sqlite3
-      - run: curl -fsSL -o finland-latest.osm.pbf https://download.geofabrik.de/europe/finland-latest.osm.pbf
-      - run: npm ci
-      - run: npm run network
-      - name: OSM-datan aikaleima
-        run: sqlite3 public/assets/databases/tieverkkoSQLite.db "SELECT value FROM meta WHERE key = 'osm_base'" | tee osm-aikaleima.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tieverkko
-          path: |
-            public/assets/databases/tieverkkoSQLite.db
-            osm-aikaleima.txt
-          if-no-files-found: error
-
   pohjakartta:
     runs-on: ubuntu-latest
     steps:
@@ -83,7 +64,7 @@ jobs:
           if-no-files-found: error
 
   android:
-    needs: [versio, tieverkko, pohjakartta]
+    needs: [versio, pohjakartta]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -95,10 +76,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: actions/download-artifact@v4
-        with:
-          name: tieverkko
-          path: public/assets/databases
       - uses: actions/download-artifact@v4
         with:
           name: pohjakartta
@@ -139,7 +116,7 @@ jobs:
           if-no-files-found: error
 
   ios:
-    needs: [versio, tieverkko, pohjakartta]
+    needs: [versio, pohjakartta]
     if: vars.IOS_RELEASE == 'true'
     runs-on: macos-latest
     steps:
@@ -148,10 +125,6 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - uses: actions/download-artifact@v4
-        with:
-          name: tieverkko
-          path: public/assets/databases
       - uses: actions/download-artifact@v4
         with:
           name: pohjakartta
@@ -218,12 +191,13 @@ jobs:
           if-no-files-found: error
 
   julkaisu:
-    needs: [versio, tieverkko, pohjakartta, android, ios]
+    needs: [versio, pohjakartta, android, ios]
     if: always() && github.ref_type == 'tag' && needs.android.result == 'success' && needs.ios.result != 'failure'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artefaktit
@@ -231,7 +205,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          osm=$(cat artefaktit/tieverkko/osm-aikaleima.txt)
+          osm=$(sqlite3 public/assets/databases/tieverkkoSQLite.db "SELECT value FROM meta WHERE key = 'osm_base'")
           day=$(cat artefaktit/pohjakartta/pohjakartta-paiva.txt)
           cat > notes.md <<NOTES
           Alue: Helsinki, Espoo, Vantaa ja Kemiönsaari.
@@ -240,7 +214,7 @@ jobs:
 
           Kartta- ja tieverkkodata © OpenStreetMapin tekijät, ODbL.
           NOTES
-          files=(artefaktit/android/* artefaktit/tieverkko/tieverkkoSQLite.db artefaktit/pohjakartta/kartta.pmtiles)
+          files=(artefaktit/android/* public/assets/databases/tieverkkoSQLite.db artefaktit/pohjakartta/kartta.pmtiles)
           if [[ -d artefaktit/ios ]]; then files+=(artefaktit/ios/*); fi
           # Väliviivallinen tagi, kuten v0.0.1-testi.1, on esijulkaisu.
           pre=(); if [[ "$GITHUB_REF_NAME" == *-* ]]; then pre=(--prerelease); fi
