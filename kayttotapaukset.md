@@ -28,22 +28,29 @@ Käyttäjä päätti 4.12.2026, että sovellus ei käytä reititystä. Alkuperä
 - Käyttäjä: "jalkakäytävä myös. sille kertyy eri nopeus"
 - Käyttäjä: "jätä lyhyet tieosuudet pois sujuvuuskartasta"
 
+Käyttäjä tarkensi mallin 5.12.2026:
+
+- Käyttäjä: "se valitsisi risteyksestä gps dataa lähinnä olevan tienpätkän, ja jos niitä on useampi, valitsisi sen mitä lähellä on enemmän pisteitä, ja sitten kun tienpätkä loppuu mihin siihen mennessä nauhoitetut pisteet sopii parhaiten, odotetaan vielä kolme pistettä ja sitten tallennetaan tienpätkä nopeuksineen tietokantaan"
+- Käyttäjä: "kun seurataan yhtä tienpätkää, voidaan verrata sitä toiseen ja päättää kumpaa ollaan seuraamassa"
+- Käyttäjä: "onhan ne pisteet risteyksen kohdalla muistissa"
+- Käyttäjä: "vertailtavalle tienpätkälle ei tarvitse syöttää pisteitä. logiikka voi olla että pisteet syötetään kun joku yksi kuvio on valikoitunut seurattavaksi ja sen pää on ylitetty. sitten sille syötetään pisteet"
+
 Malli:
 
-1. **Ehdokkaat.** Kun tieosuuden päätepiste on ohitettu, ehdokkaiksi otetaan kaikki tieosuudet, jotka jatkuvat siitä risteyksestä.
-2. **Rinnakkainen seuranta.** Jokaista ehdokasta seurataan samoilla pisteillä kulku.js:n ohitustunnistuksella, jossa ehdokkaan geometria on reittiviivan paikalla.
-3. **Päätös päätepisteessä.** Tieosuutta ei päätetä ennen kuin jonkin ehdokkaan päätepisteen ohitus tunnistetaan. Silloin valitaan ehdokas, jonka geometria sopii pisteisiin parhaiten koko matkalta, esimerkiksi pienimmän keskimääräisen etäisyyden perusteella. Valitun tieosuuden osuudet ja ohitusajat tallennetaan, ja muut ehdokkaat hylätään.
-4. **Aloitustieosuutta ei tallenneta.** Tallennuksen alusta ensimmäiseen tunnistettuun päätepisteeseen ei ole edellistä risteystä, josta ehdokkaat määräytyisivät. Nämä pisteet hylätään, jotta lähtijän kotia tai muuta yksityistä paikkaa ei kerätä turhaan. Seuranta alkaa ensimmäisestä tunnistetusta päätepisteestä.
-5. **Lopputieosuutta ei tallenneta.** Pisteet viimeisestä tunnistetusta päätepisteestä tallennuksen loppuun hylätään samasta syystä kuin aloituksessa: määränpäätä ei kerätä.
-6. **Polut ovat tieosuuksia.** OSM sisältää yleensä myös puistojen ja viheralueiden polut, joten ne seurataan kuten muutkin tieosuudet.
-7. **Jalkakäytävä on oma tieosuutensa.** Jalkakäytävälle kertyy eri nopeus kuin viereiselle ajoradalle tai pyörätielle, joten sen sujuvuus pidetään erillään.
-8. **Lyhyet tieosuudet eivät kerry sujuvuuskarttaan.** Tieosuus jätetään pois, jos se kuljettiin alle 6 sekunnissa, koska lyhyen keston ohitusaikojen epävarmuus vääristää nopeuden. Raja on laskettu keinotekoisilla jäljillä, joihin lisättiin itse keksitty ±8 m tasainen satunnaiskohina. Kohinaa ei ole mitattu, eikä se vastaa oikeaa GPS-dataa. Raja validoidaan oikealla datalla. Käyttäjä: "lyhyt tieosuus jätetään pois vain silloin kun se on niin lyhyt että sillä ei ole arvoa tai se on helposti virheellinen" ja "no me voidaan joka tapauksessa mennä kuudella sekunnilla". Tieosuudet tallentuvat silti tietokantaan.
+1. **Aloitus.** Ensimmäisen pisteen kohdalla otetaan sitä lähin risteys. Erillistä aloitushakua tai etäisyysrajaa ei ole. Kotiovi ei ole risteys, koska sitä käyttää vain yksi tie, joten kotipihasta ei tallennu mitään.
+2. **Seurattava tienpätkä.** Kustakin pisteestä katsotaan, mikä risteyksestä lähtevä tienpätkä on sitä lähinnä. Seurattavana on tienpätkä, jota lähimpänä on eniten risteyksen jälkeisiä pisteitä, joten seurattava voi vaihtua.
+3. **Pään ylitys.** Vain seurattavan tienpätkän päätesolmulle on kulku.js:n tasoitin ja ohitusarvio. Kun seurattava vaihtuu, uuden päätesolmun tasoittimelle syötetään muistissa olevat pisteet. Muisti on kulku.js:n: pisteet 25 sekunnin ajalta ennen risteyksen ohitusaikaa ja kaikki sen jälkeiset.
+4. **Ohitusajat kulku.js:llä.** Kun seurattavan tienpätkän pää on ylitetty, tienpätkä annetaan kulku.js:n segment analystille reitiksi ja sille syötetään muistissa olevat pisteet. Vertailtaville tienpätkille ei syötetä pisteitä kulku.js:lle.
+5. **Tallennus.** Kun seurattavan tienpätkän pää on ylitetty, odotetaan vielä kolme pistettä ja tallennetaan tienpätkä nopeuksineen. Sen päätepiste on seuraava risteys. Nopeudet lasketaan kulku.js:n tapaan: segment analyst antaa jokaiselle solmuvälille oman keskinopeutensa, ja ne tallennetaan sellaisinaan. Käyttäjä 5.12.2026: "käytetään kulku.js tapaa".
+6. **Loppu.** Viimeistä risteystä seuraava tienpätkä ei valmistu, joten siitä ei tallennu mitään.
+7. **Polut ja jalkakäytävät.** OSM:n polut ja omana viivanaan merkityt jalkakäytävät ovat tienpätkiä muiden joukossa, joten jalkakäytävälle kertyy oma nopeus.
+8. **Lyhyet tienpätkät eivät kerry sujuvuuskarttaan.** Tienpätkä jätetään pois, jos se kuljettiin alle 6 sekunnissa, koska lyhyen keston ohitusaikojen epävarmuus vääristää nopeuden. Raja validoidaan oikealla datalla. Käyttäjä: "lyhyt tieosuus jätetään pois vain silloin kun se on niin lyhyt että sillä ei ole arvoa tai se on helposti virheellinen" ja "no me voidaan joka tapauksessa mennä kuudella sekunnilla". Tienpätkät tallentuvat silti tietokantaan.
 
 **Ohituksen ja tieosuudella pysymisen tunnistus** tehdään kulku.js-kirjastolla sellaisenaan. Kirjasto siirretään TypeScriptiin täsmälleen samalla logiikalla ja samoilla arvoilla, ja siihen korjataan vain nimetyt bugit. Käyttäjä: "voit toteuttaa kulku.js typescriptillä mutta täsmälleen sillä samalla speksillä ja koodilogiikalla niin kuin se on ja korjata ne bugit. mutta silti sitä käytetään niin kuin se on kehitetty ja testattu ja käyttäjä pyytänyt." ja "vain nimetyt bugit oli lupa korjata eikä mitään muuta."
 
-Avoin: OSM:ssä jalkakäytävä on joko oma viivansa (`footway=sidewalk`) tai pelkkä ajoradan ominaisuus (`sidewalk=both`). Jälkimmäisessä tapauksessa jalkakäytävällä ei ole omaa geometriaa, jolle nopeus voisi kertyä. Lisäksi jalkakäytävän ja ajoradan väli on usein muutama metri, mikä on puhelimen GPS:n tarkkuuden luokkaa.
+Kulku.js:n 50 metrin raja ja kolmen pisteen sääntö eivät ole mallissa.
 
-Aloitusristeys: ensimmäinen risteys, jota on lähestytty ja joka on sitten ohitettu, aloittaa seurannan. Kotiovesta vain lähdetään, joten se ei kelpaa. Käyttäjä hyväksyi 4.12.2026 kaikki ehdotukset sanoin "hyväksyn ehdotukset".
+Avoin: OSM:ssä jalkakäytävä on joko oma viivansa, `footway=sidewalk`, tai pelkkä ajoradan ominaisuus, `sidewalk=both`. Jälkimmäisessä tapauksessa jalkakäytävällä ei ole omaa geometriaa, jolle nopeus voisi kertyä.
 
 ## Päätetyt valinnat
 

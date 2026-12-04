@@ -1,5 +1,5 @@
 // Keinotekoiset tieverkot ja GPS-jäljet metreinä Helsingin keskustan ympärillä.
-import { fromGraph, type CompactNetwork, type Fix, type Traversal } from '../src/index';
+import { fromGraph, toKulkuFix, toTraversal, type CompactNetwork, type Fix, type KulkuFix, type Traversal, type WaySegment } from '../src/index';
 
 const LAT0 = 60.17;
 const LON0 = 24.94;
@@ -26,15 +26,6 @@ export function graph(
   });
 }
 
-/** Toistettava satunnaislukugeneraattori kohinaa varten. */
-function rng(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 2 ** 32;
-  };
-}
-
 /**
  * Jäljen rakentaja. Piste joka sekunti. to() kulkee suoraa viivaa annetulla
  * nopeudella, stay() pysyy paikallaan.
@@ -58,11 +49,9 @@ export function track(start: XY, startT = 0) {
       for (let i = 1; i <= seconds; i++) pts.push({ xy, t: t0 + i * 1000 });
       return api;
     },
-    /** noiseM: keinotekoinen tasainen siirtymä ±noiseM. Ei kuvaa oikeaa GPS-virhettä. */
-    fixes(noiseM = 0, seed = 1): Fix[] {
-      const r = rng(seed);
+    fixes(): Fix[] {
       return pts.map(({ xy: [x, y], t }) => {
-        const [lon, lat] = toLonLat([x + (r() * 2 - 1) * noiseM, y + (r() * 2 - 1) * noiseM]);
+        const [lon, lat] = toLonLat([x, y]);
         return { lon, lat, t };
       });
     },
@@ -72,14 +61,14 @@ export function track(start: XY, startT = 0) {
 
 export const kmh = (mps: number) => mps * 3.6;
 
-/** Ajaa kaikki pisteet tieosuusmallin läpi ja palauttaa kaikki tieosuudet. */
+/** Ajaa kaikki pisteet kulku.js:n tieosuustunnistuksen läpi ja palauttaa kaikki tieosuudet sovelluksen muodossa. */
 export function runAll(
-  tracker: { push(f: Fix): Traversal[]; finish(): Traversal[] },
+  traverseWays: (f: KulkuFix) => WaySegment[],
+  mode: Traversal['mode'],
   fixes: Fix[],
 ): Traversal[] {
   const out: Traversal[] = [];
-  for (const f of fixes) out.push(...tracker.push(f));
-  out.push(...tracker.finish());
+  for (const f of fixes) out.push(...traverseWays(toKulkuFix(f)).map((s) => toTraversal(s, mode)));
   return out;
 }
 

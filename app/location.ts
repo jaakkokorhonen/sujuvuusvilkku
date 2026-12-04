@@ -6,9 +6,6 @@ import type { Fix } from '../src/index';
 
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
 
-/** Etäisyyssuodatin metreinä. Oletus, jonka vaikutus akkuun ja tarkkuuteen pitää mitata. */
-const DISTANCE_FILTER_M = 5;
-
 export async function watchLocation(onFix: (fix: Fix) => void, onError: (message: string) => void): Promise<() => Promise<void>> {
   // Android 13 ja uudemmat vaativat ilmoitusluvan, jotta tallennuksen ilmoitus näkyy.
   if (Capacitor.getPlatform() === 'android') {
@@ -21,7 +18,6 @@ export async function watchLocation(onFix: (fix: Fix) => void, onError: (message
       backgroundMessage: 'Sijainti tallentuu vain tähän puhelimeen.',
       requestPermissions: true,
       stale: false,
-      distanceFilter: DISTANCE_FILTER_M,
     },
     (location, error) => {
       if (error) {
