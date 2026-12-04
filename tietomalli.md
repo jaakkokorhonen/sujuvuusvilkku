@@ -42,8 +42,6 @@ Missä:
 - Tieverkkotiedoston taulu `node`.
 - Muistissa `CompactNetwork`-rakenteen taulukot `nodeIds`, `lon` ja `lat` tiedostossa [src/network.ts](src/network.ts).
 
-Avoin: `CompactNetwork` sisältää myös solmujen metrikoordinaatit `x` ja `y` vanhaa tunnistusta varten. Koodi ei enää käytä niitä.
-
 ## Tie
 
 Lähde: OSM `way`. Tie kulkee solmujensa kautta järjestyksessä.
@@ -56,11 +54,10 @@ Lähde: OSM `way`. Tie kulkee solmujensa kautta järjestyksessä.
 
 Missä:
 
-- Tieverkkotiedoston taulut `way` ja `way_node` eli `way_id`, `seq` ja `node_id`. Taulu `way_cell` on ruutuhakemisto tien hakuun alueelta.
-- Muistissa `CompactNetwork`-rakenteen taulukot `wayIds`, `wayOffsets` ja `wayNodes`.
+- Tieverkon rakennus `scripts/build-network.mjs` lukee tiet OSM-otteesta ja pilkkoo ne segmenteiksi. Sovelluksen tieverkkotiedostossa teitä ei ole.
 - Testeissä tyypit `Graph` ja `Way` tiedostossa [src/types.ts](src/types.ts).
 
-Tieverkkotiedostosta puuttuu OSM:n `maxspeed`, koska tieverkon rakennus ei ota sitä mukaan.
+Sovelluksen tieverkkotiedostoon ei tallenneta OSM:n tageja.
 
 ## Risteys
 
@@ -78,11 +75,11 @@ Lähde: kulku.js `fix`.
 Missä:
 
 - Kulku.js:n tyyppi `KulkuFix` tiedostossa [src/kulku/fix.ts](src/kulku/fix.ts).
-- Sovelluksen tyyppi `Fix` tiedostossa [src/types.ts](src/types.ts) eli `lon`, `lat` ja `t` millisekunteina. Se muunnetaan kulku.js:n muotoon funktiolla `toKulkuFix`.
+- Sovelluksen tyyppi `Fix` tiedostossa [src/types.ts](src/types.ts) eli `lon`, `lat` ja `timestamp` millisekunteina. Se muunnetaan kulku.js:n muotoon funktiolla `toKulkuFix`.
 
 GPS-pisteitä ei tallenneta.
 
-Avoin: sovelluksen tyypin nimi `Fix` ja kenttä `t` eivät tule kulku.js:stä.
+Avoin: sovelluksen tyypin nimi `Fix` ei tule kulku.js:stä.
 
 ## Segment
 
@@ -138,7 +135,7 @@ Lähde: speksin päätös. Jakso on joukko peräkkäisiä segmenttejä, jotka ke
 
 Missä: tiedosto [src/jakso.ts](src/jakso.ts).
 
-Avoin: nopeusluokkien rajat ovat kahdessa paikassa, tiedostossa src/jakso.ts ja kartan väriasteikossa tiedostossa [app/map.ts](app/map.ts).
+Kartan väriasteikko tiedostossa [app/map.ts](app/map.ts) käyttää samoja askeleita.
 
 ## Sujuvuus
 
@@ -147,9 +144,9 @@ Lähde: speksin päätös. Sujuvuus on saman segmentin ja kulkutavan `average_sp
 | Kenttä | Tyyppi | Yksikkö |
 |---|---|---|
 | avain | `start_node`, `end_node` ja `mode` | |
-| `meanSpeedMps` | luku | m/s |
+| `speed` | luku | m/s |
 | `count` | kokonaisluku | |
 
 Missä: tyyppi `FluencyEntry` tiedostossa [src/types.ts](src/types.ts) ja laskenta tiedostossa [src/fluency.ts](src/fluency.ts).
 
-Avoin: nimet `FluencyEntry`, `meanSpeedMps` ja `count` eivät tule mistään lähteestä. maas-server laski saman `AVG(speed)` ja `COUNT(*)` taulusta `route`.
+Kenttien nimet `speed` ja `count` tulevat maas-serveristä, joka laski saman `AVG(speed)` ja `COUNT(*)` taulusta `route`. Avoin: tyypin nimi `FluencyEntry` ei tule mistään lähteestä.
