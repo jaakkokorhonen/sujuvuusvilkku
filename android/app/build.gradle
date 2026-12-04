@@ -24,6 +24,15 @@ android {
         }
     }
     signingConfigs {
+        // Kiinteä debug-avain repossa, jotta testiversiot asentuvat toistensa päälle.
+        // Käyttäjän päätös 4.12.2026: "debug". Avain on julkinen, eikä sillä
+        // allekirjoitettua sovellusta voi päivittää myöhemmin oikealla avaimella.
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
         release {
             // Avaimet tulevat julkaisutyönkulun salaisuuksista. Ilman niitä release jää allekirjoittamatta.
             def keystore = System.getenv("ANDROID_KEYSTORE_FILE")
@@ -37,9 +46,8 @@ android {
     }
     buildTypes {
         release {
-            if (System.getenv("ANDROID_KEYSTORE_FILE")) {
-                signingConfig signingConfigs.release
-            }
+            // Ilman julkaisuavainta release allekirjoitetaan debug-avaimella, jotta APK asentuu.
+            signingConfig System.getenv("ANDROID_KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

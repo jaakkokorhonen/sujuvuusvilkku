@@ -92,7 +92,7 @@ jobs:
             echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
           else
-            echo "::warning::Android-allekirjoitusavainta ei ole, APK ja AAB jäävät allekirjoittamatta."
+            echo "::warning::Android-julkaisuavainta ei ole, APK ja AAB allekirjoitetaan repon debug-avaimella."
           fi
       - name: Käännä
         working-directory: android
