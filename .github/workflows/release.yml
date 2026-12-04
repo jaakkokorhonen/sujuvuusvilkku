@@ -242,6 +242,8 @@ jobs:
           NOTES
           files=(artefaktit/android/* artefaktit/tieverkko/tieverkkoSQLite.db artefaktit/pohjakartta/kartta.pmtiles)
           if [[ -d artefaktit/ios ]]; then files+=(artefaktit/ios/*); fi
-          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+          # Väliviivallinen tagi, kuten v0.0.1-testi.1, on esijulkaisu.
+          pre=(); if [[ "$GITHUB_REF_NAME" == *-* ]]; then pre=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" "${pre[@]}" \
             --repo "$GITHUB_REPOSITORY" --title "Sujuvuusvilkku $GITHUB_REF_NAME" \
             --notes-file notes.md --generate-notes --verify-tag
