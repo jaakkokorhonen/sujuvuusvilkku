@@ -7,7 +7,6 @@ export { createWayTracker, usableBy } from './tracker';
 export { computeFluency, createFluencyMap, MIN_FLUENCY_LENGTH_M } from './fluency';
 export { createStore } from './store';
 export { recoverUnfinished, startSession, type Session } from './session';
-export { toGeoJson, toGpx } from './export';
 
 /**
  * Tallentaa valmiin pistesarjan matkana samalla tavalla kuin puhelin tekee

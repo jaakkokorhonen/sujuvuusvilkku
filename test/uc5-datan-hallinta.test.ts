@@ -1,6 +1,6 @@
 // Käyttötapaus 5. Datan hallinta. Jakovalikon avautuminen on laitetesti.
 import { describe, expect, it } from 'vitest';
-import { computeFluency, createStore, recordJourney, toGeoJson, toGpx } from '../src/index';
+import { computeFluency, createStore, recordJourney } from '../src/index';
 import { graph, track } from './helpers';
 
 const g = graph(
@@ -40,41 +40,5 @@ describe('5. Datan hallinta', async () => {
     await store.deleteAll();
     expect(await store.journeys()).toHaveLength(0);
     expect(await store.traversals()).toHaveLength(0);
-  });
-
-  it('vienti ja tuonti tyhjään sovellukseen säilyttää matkat, pisteet ja sujuvuuden', async () => {
-    const src = createStore();
-    await recordJourney(src, g, trip(15, 0), 'bicycle');
-    await recordJourney(src, g, trip(20, 3_600_000), 'bicycle');
-    const dst = createStore();
-    await dst.importData(await src.exportData());
-    expect((await dst.journeys()).sort()).toEqual((await src.journeys()).sort());
-    for (const id of await src.journeys()) expect(await dst.fixes(id)).toEqual(await src.fixes(id));
-    expect(computeFluency(await dst.traversals(), 'bicycle')).toEqual(computeFluency(await src.traversals(), 'bicycle'));
-  });
-});
-
-describe('5. Vienti karttamuotoihin', () => {
-  it('GPX sisältää yhden reitin matkaa kohti ja kaikki tallennetut pisteet', async () => {
-    const store = createStore();
-    await recordJourney(store, g, trip(15, 0), 'bicycle');
-    await recordJourney(store, g, trip(20, 3_600_000), 'bicycle');
-    const journeys = await Promise.all((await store.journeys()).map(async (id) => ({ id, fixes: await store.fixes(id) })));
-    const gpx = toGpx(journeys);
-    expect(gpx.match(/<trk>/g)).toHaveLength(2);
-    expect(gpx.match(/<trkpt /g)).toHaveLength(journeys.reduce((n, j) => n + j.fixes.length, 0));
-  });
-
-  it('GeoJSON sisältää viivan jokaista sujuvuuskartan tietä kohti nopeuksineen', async () => {
-    const store = createStore();
-    await recordJourney(store, g, trip(18, 0), 'bicycle');
-    const fluency = computeFluency(await store.traversals(), 'bicycle');
-    const geo = JSON.parse(toGeoJson({ bicycle: fluency }, g));
-    expect(geo.type).toBe('FeatureCollection');
-    expect(geo.features.map((f: { properties: { wayId: string } }) => f.properties.wayId).sort()).toEqual([...fluency.keys()].sort());
-    const a = geo.features.find((f: { properties: { wayId: string } }) => f.properties.wayId === 'a');
-    expect(a.geometry.type).toBe('LineString');
-    expect(a.properties.mode).toBe('bicycle');
-    expect(Math.abs(a.properties.speedKmh - 18)).toBeLessThanOrEqual(1);
   });
 });

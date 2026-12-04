@@ -61,7 +61,7 @@ describe('Osuuksien muodostus tieosuuksista', () => {
     expect(ids(result)).toEqual(['tulo', 'suoraan']);
   });
 
-  it('aloitus- ja lopputieosuuden pisteitä ei ole tietokannassa eikä viennissä', async () => {
+  it('aloitus- ja lopputieosuuden pisteitä ei ole tietokannassa', async () => {
     const fixes = track([0, -80]).to([0, 0], 12).to([500, 0], 18).to([1000, 0], 18).to([1000, 200], 10).fixes();
     const store = createStore();
     const id = await recordJourney(store, cross, fixes, 'bicycle');
@@ -74,10 +74,7 @@ describe('Osuuksien muodostus tieosuuksista', () => {
     expect(kept.some((p) => near(p, [0, -80], 40))).toBe(false);
     expect(kept.some((p) => near(p, [1000, 200], 100))).toBe(false);
     expect(ids(await store.traversals(id))).toEqual(['tulo', 'suoraan']);
-    const exported = await store.exportData();
-    // Kotiovi on samalla pituuspiirillä kuin risteys j0, joten tarkistetaan leveysaste.
-    const [, homeLat] = toLonLat([0, -80]);
-    expect(exported).not.toContain(homeLat.toFixed(5));
+
   });
 
   it('puiston polku valitaan tieosuudeksi kuten katu', () => {

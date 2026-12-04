@@ -6,8 +6,6 @@ import {
   MIN_FLUENCY_LENGTH_M,
   recoverUnfinished,
   startSession,
-  toGeoJson,
-  toGpx,
   type Fix,
   type Graph,
   type Mode,
@@ -18,7 +16,6 @@ import { distanceM } from '../src/geo';
 import { watchLocation, openLocationSettings } from './location';
 import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
 import { openNetwork, type NetworkSource } from './network';
-import { shareFile } from './share';
 import { createSqliteStore } from './sqlite-store';
 import './style.css';
 
@@ -208,19 +205,6 @@ function confirmAction(question: string, action: () => Promise<void>) {
   dlg.showModal();
 }
 
-async function exportGpx() {
-  const journeys = await Promise.all((await store.journeys()).map(async (id) => ({ id, fixes: await store.fixes(id) })));
-  await shareFile('sujuvuusvilkku-matkat.gpx', toGpx(journeys), 'Matkat GPX-muodossa');
-}
-
-async function exportGeoJson() {
-  const traversals = await store.traversals();
-  const byMode = Object.fromEntries(MODES.map(({ mode }) => [mode, computeFluency(traversals, mode)]));
-  // Vientiin tarvitaan kaikkien kuljettujen teiden geometria, joten haetaan koko latausalue kartan keskeltä.
-  const [lon, lat] = map.center();
-  await shareFile('sujuvuusvilkku-sujuvuus.geojson', toGeoJson(byMode, await graphAround(lon, lat)), 'Sujuvuuskartta GeoJSON-muodossa');
-}
-
 function renderLegend() {
   const gradient = SPEED_SCALE.map((s) => `${s.color} ${scalePosition(s.kmh).toFixed(1)}%`).join(', ');
   const ticks = SPEED_SCALE.map(
@@ -262,8 +246,6 @@ async function main() {
 
   $('tallennus').addEventListener('click', () => (stopWatching ? stopRecording() : startRecording()));
   $('sujuvuus').addEventListener('click', showFluency);
-  $('vie-gpx').addEventListener('click', () => exportGpx().catch((e) => status(e.message, true)));
-  $('vie-geojson').addEventListener('click', () => exportGeoJson().catch((e) => status(e.message, true)));
   $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status('Asetuksia ei voitu avata.', true)));
   $('poista-kaikki').addEventListener('click', () =>
     confirmAction('Poistetaanko kaikki matkat ja sujuvuuskartat? Poistoa ei voi perua.', async () => {

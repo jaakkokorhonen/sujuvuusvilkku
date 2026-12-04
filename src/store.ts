@@ -61,13 +61,5 @@ export function createStore(): Store {
     async deleteAll() {
       rows = new Map();
     },
-    async exportData() {
-      return JSON.stringify({ version: 1, journeys: Object.fromEntries(rows) });
-    },
-    async importData(data) {
-      const parsed = JSON.parse(data) as { version: number; journeys: Record<string, JourneyRow> };
-      if (parsed.version !== 1) throw new Error(`Tuntematon varmuuskopioversio ${parsed.version}`);
-      for (const [id, r] of Object.entries(parsed.journeys)) rows.set(id, r);
-    },
   };
 }

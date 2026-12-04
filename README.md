@@ -9,9 +9,9 @@ Pyöräilyn, kävelyn ja autoilun sujuvuus omista matkoista suoraan puhelimessa 
 
 ## Rakenne
 
-- `src`: ydin ilman laiteriippuvuuksia. Tieosuusmalli, matkan päättyminen, sujuvuuskartta, matkasessio, vienti ja muistissa toimiva tietokanta.
+- `src`: ydin ilman laiteriippuvuuksia. Tieosuusmalli, matkan päättyminen, sujuvuuskartta, matkasessio ja muistissa toimiva tietokanta.
 - `test`: yksikkötestit käyttötapauksittain.
-- `app`: laitekerros. SQLite, taustasijainti, kartta, jakovalikko ja käyttöliittymä.
+- `app`: laitekerros. SQLite, taustasijainti, kartta ja käyttöliittymä.
 - `scripts/build-network.mjs`: skripti, jolla tieverkkotiedosto rakennettiin.
 - `public/assets/databases/tieverkkoSQLite.db`: sovelluksen mukana tuleva tieverkko.
 - `ios`, `android`: Capacitorin luomat natiiviprojektit.

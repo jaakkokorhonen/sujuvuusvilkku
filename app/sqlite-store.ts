@@ -86,26 +86,6 @@ export async function createSqliteStore(name = 'sujuvuusvilkku'): Promise<Store>
     async deleteAll() {
       await db.execute('DELETE FROM traversal; DELETE FROM fix; DELETE FROM journey;');
     },
-    async exportData() {
-      const journeys: Record<string, unknown> = {};
-      for (const id of await store.journeys()) {
-        const info = await store.journeyInfo(id);
-        journeys[id] = { ...info, fixes: await store.fixes(id), traversals: await store.traversals(id) };
-      }
-      return JSON.stringify({ version: 1, journeys });
-    },
-    async importData(data) {
-      const parsed = JSON.parse(data) as {
-        version: number;
-        journeys: Record<string, { mode: Mode; startedAt: number; finished: boolean; fixes: Fix[]; traversals: Traversal[] }>;
-      };
-      if (parsed.version !== 1) throw new Error(`Tuntematon varmuuskopioversio ${parsed.version}`);
-      for (const [id, j] of Object.entries(parsed.journeys)) {
-        await db.run('INSERT OR REPLACE INTO journey (id, mode, started_at, finished) VALUES (?, ?, ?, ?)', [id, j.mode, j.startedAt, j.finished ? 1 : 0]);
-        for (const f of j.fixes) await store.addFix(id, f);
-        await store.addTraversals(id, j.traversals);
-      }
-    },
   };
   return store;
 }

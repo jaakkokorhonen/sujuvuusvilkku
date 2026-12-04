@@ -12,7 +12,7 @@ Käyttäjä vahvisti listan 4.12.2026 sanalla "Vahvistan". Samana päivänä kä
 2. **Matkan päättyminen.** Tallennus päättyy itsestään, kun pyöräilijä on pysähtynyt riittävän pitkäksi aikaa. Lähtökohta on kulku.js:n `createJourneyWatcher` oletusarvoilla 100 metriä ja 5 minuuttia.
 3. **Omat matkat.** Käyttäjä selaa tallennettuja matkojaan ja näkee kartalta, millä osuuksilla nopeus oli hidas ja millä sujuva.
 4. **Oma sujuvuuskartta.** Kaikkien omien matkojen keskinopeudet tieosuuksittain samalla kartalla kaikilta kulkutavoilta. Käyttäjä päätti 4.12.2026: "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista". Kulkutavat erottuvat viivatyylistä ja sivuttaissiirrosta, ja kunkin kulkutavan nopeudet lasketaan erikseen. Muiden ihmisten dataa ei näytetä. Esimerkki: Mannerheimintien osuus, jolla on ajettu 40 kertaa ja keskinopeus on 14 km/h.
-5. **Datan hallinta.** Käyttäjä poistaa yksittäisen matkan tai kaiken datan ja voi viedä datansa tiedostona.
+5. **Datan hallinta.** Käyttäjä poistaa yksittäisen matkan tai kaiken datan. Dataa ei viedä sovelluksesta. Käyttäjä päätti 4.12.2026: "joo ei mitään vientiä. dataa kerätään puhelimen gps sensorilla."
 
 ## Osuuksien muodostus tieosuuksista
 
@@ -54,7 +54,6 @@ Käyttäjä hyväksyi 4.12.2026 kaikki ehdotukset sanoin "hyväksyn ehdotukset".
 - **Taustasijainti:** `@capacitor-community/background-geolocation`, koska lisenssi on MIT.
 - **Tieverkko:** sovelluksen mukana, koska silloin mikään ei lähde laitteesta.
 - **Karttatiilet:** sovelluksen mukana tuleva PMTiles-paketti samasta syystä.
-- **Vientimuoto:** GPX matkoille ja GeoJSON sujuvuuskartalle, koska molemmat aukeavat yleisissä karttatyökaluissa.
 
 - **Alue:** Helsinki, Espoo, Vantaa ja Kemiönsaari. Käyttäjä päätti ensin 4.12.2026: "alue on uusimaa. lataa se sqliteen valmiiksi". Uudenmaan tieverkko oli 83,4 Mt, ja käyttäjä rajasi: "tieverkko on liian iso. rajaa vain helsinki, espoo, vantaa, kemiönsaari". Neljän kunnan tieverkko on 32,3 Mt. Se tulee sovelluksen mukana SQLite-tiedostona, ja pohjakartta rajataan samoille alueille.
 - **Kulkutapa ja tieosuudet:** kukin kulkutapa käyttää vain sille sallittuja OSM-teitä. Autoilu ei käytä jalkakäytäviä, polkuja eikä pyöräteitä, eivätkä kävely ja pyöräily käytä moottoriteitä. Lista on tiedostossa `src/tracker.ts`.

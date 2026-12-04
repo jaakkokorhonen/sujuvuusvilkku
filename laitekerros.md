@@ -6,11 +6,11 @@ Laitekerros yhdistää puhelimen ominaisuudet ytimeen, joka on jo toteutettu ja 
 
 | Käyttötapaus | Laitekerroksen tehtävä |
 | --- | --- |
-| 1. Matkan tallennus | Sijainti myös lukitulla näytöllä, pisteiden tallennus heti tietokantaan |
-| 2. Matkan päättyminen | Ei omaa tehtävää. Ydin tunnistaa päättymisen pisteistä. |
-| 3. Omat matkat | Matkalista ja kartta, jolla tieosuudet on väritetty nopeuden mukaan |
-| 4. Oma sujuvuuskartta | Kartta sujuvuudesta |
-| 5. Datan hallinta | Poisto ja vienti tiedostona puhelimen jakovalikon kautta |
+| Matkan tallennus | Sijainti myös lukitulla näytöllä, pisteiden tallennus heti tietokantaan |
+| Matkan päättyminen | Ei omaa tehtävää. Ydin tunnistaa päättymisen pisteistä. |
+| Omat matkat | Matkalista ja kartta, jolla tieosuudet on väritetty nopeuden mukaan |
+| Oma sujuvuuskartta | Kartta sujuvuudesta |
+| Datan hallinta | Matkan tai kaiken datan poisto |
 | Tieosuusmalli | OSM-tieverkko puhelimessa |
 
 ## Osat
@@ -64,10 +64,6 @@ Päätös: `maplibre-gl` 6.21.0, BSD-3-Clause. Matkat ja sujuvuus piirretään G
 
 Karttatiilet: päätös on sovelluksen mukana tuleva `pmtiles`-paketti. Aiempi ehdotus oli verkosta haettavat OSM-tiilet. OpenStreetMap Foundationin oman tiilipalvelimen käyttöehdot rajoittavat sovelluskäyttöä, joten tiilet tarvitsevat joko kaupallisen tarjoajan tai sovelluksen mukana tulevan `pmtiles`-paketin (`pmtiles` 4.5.0, BSD-3-Clause). Mukana tuleva paketti on johdonmukainen tieverkkoehdotuksen kanssa, koska kartan katselu ei silloin paljasta aluetta tiilitarjoajalle.
 
-### 6. Vienti
-
-Päätös: `@capacitor/filesystem` 9.0.0 kirjoittaa tiedoston ja `@capacitor/share` 9.0.2 avaa jakovalikon. Molemmat ovat MIT-lisensoituja. Vientimuoto on GPX matkoille ja GeoJSON sujuvuuskartalle.
-
 ## Muutokset ytimeen
 
 1. **`Store` muuttuu asynkroniseksi.** SQLite-liitännäisen kutsut palauttavat Promisen, joten rajapinnan metodit palauttavat jatkossa Promisen. Testit muutetaan vastaavasti, ja muistissa toimiva toteutus säilyy testejä varten.
@@ -83,7 +79,6 @@ Testimäärittelyn neljä laitetestiä ajetaan näin:
 | Tallennus lukitulla näytöllä | iOS-simulaattorin ja Android-emulaattorin reittisimulaatio sekä kerran oikealla puhelimella pyöräillen |
 | Sovelluksen uudelleenkäynnistys | Simulaattorissa sovellus suljetaan kesken simuloidun reitin |
 | Matka kartalla | Simulaattorissa valmiiksi tallennettu matka avataan |
-| Vienti jakovalikkoon | Simulaattorissa |
 
 Lukitun näytön testi pitää ajaa oikealla puhelimella, koska simulaattori ei toista käyttöjärjestelmän virransäästöä luotettavasti.
 

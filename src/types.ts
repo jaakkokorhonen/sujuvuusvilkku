@@ -54,6 +54,4 @@ export interface Store {
   journeys(): Promise<string[]>;
   deleteJourney(journeyId: string): Promise<void>;
   deleteAll(): Promise<void>;
-  exportData(): Promise<string>;
-  importData(data: string): Promise<void>;
 }
