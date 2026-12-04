@@ -58,7 +58,7 @@ export function track(start: XY, startT = 0) {
       for (let i = 1; i <= seconds; i++) pts.push({ xy, t: t0 + i * 1000 });
       return api;
     },
-    /** noiseM: tasainen kohina ±noiseM kumpaankin suuntaan. */
+    /** noiseM: keinotekoinen tasainen siirtymä ±noiseM. Ei kuvaa oikeaa GPS-virhettä. */
     fixes(noiseM = 0, seed = 1): Fix[] {
       const r = rng(seed);
       return pts.map(({ xy: [x, y], t }) => {

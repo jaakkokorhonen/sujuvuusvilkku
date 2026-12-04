@@ -74,6 +74,6 @@ Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun k
 
 1. **Jakelukanavat.** Pelkkä GitHub Release, vai myös Google Play ja TestFlight tai App Store.
 2. **Tilit.** Kauppajakelu vaatii Apple Developer -jäsenyyden ja Google Play Console -tilin. Sovelluksen tunniste on `fi.sujuvuusvilkku.app`. Käyttäjä päätti 4.12.2026: "fi.sujuvuusvilkku.app on ihan hyvä."
-3. **Lisenssi ja App Store.** Repon lisenssi on AGPL-3.0. GPL-perheen lisenssien yhteensopivuus App Storen käyttöehtojen kanssa on kiistanalainen. Tämä on juridinen kysymys, joka pitää selvittää ennen App Store -jakelua.
+3. **Lisenssi ja App Store.** Repon lisenssi on AGPL-3.0. GPL-perheen lisenssien yhteensopivuudesta App Storen käyttöehtojen kanssa on esitetty epäilyjä, mutta väitettä ei ole tarkistettu lähteestä. Tämä on juridinen kysymys, joka pitää selvittää ennen App Store -jakelua.
 4. **OSM-datan lisenssi.** Tieverkko ja pohjakartta ovat ODbL-lisensoitua OSM-dataa. Sovelluksessa ja julkaisussa pitää näkyä lähdemaininta, ja jos tieverkkotiedostoa jaetaan erikseen, ODbL:n jakoehdot koskevat sitä.
 5. **Tiedostojen koko.** Pohjakartta on 81,3 Mt ja tieverkko 32,3 Mt.

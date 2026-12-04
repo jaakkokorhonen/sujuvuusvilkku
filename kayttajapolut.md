@@ -41,7 +41,7 @@ Testit:
 | Taso | Testi | Vartioi |
 | --- | --- | --- |
 | Yksikkö | Risteyksessä valitaan tieosuus, jota pitkin jatkettiin. | Oikea tieosuus |
-| Yksikkö | Pyörätie 15 m ajoradan vieressä valitaan, kun jälki seuraa sitä ±8 m kohinalla. | Rinnakkaiset väylät |
+| Yksikkö | Ajoradan vieressä kulkeva pyörätie valitaan, kun jälki seuraa pyörätietä. | Rinnakkaiset väylät |
 | Yksikkö | Auto kirjautuu ajoradalle eikä viereiselle jalkakäytävälle. | Rinnakkaiset väylät |
 | Yksikkö | Aloitus- ja lopputieosuudesta ei tallennu mitään. | Kotiovi ja määränpää |
 | Yksikkö | Kotona käynti ei tallenna kotipihaa, vaikka koti on umpikujassa ja sieltä lähdetään samaa tietä. | Kotipiha ja nopeusraja |
@@ -57,7 +57,7 @@ Testit:
 - **Tavoite:** nähdä, missä oma liikkuminen on sujuvaa ja missä hidasta, kaikilla kulkutavoilla.
 - **Laukaisija:** käyttäjä avaa sovelluksen tai painaa Näytä oma sujuvuus.
 - **Vaiheet:** kartta näyttää kaikkien kulkutapojen keskinopeudet tieosuuksittain yhteisellä väriasteikolla, ja viivatyyli kertoo kulkutavan.
-- **Ongelmat:** kulkutapojen nopeudet sekoittuvat, lyhyiden tieosuuksien kohinaiset nopeudet vääristävät karttaa, kulkutavat eivät erotu.
+- **Ongelmat:** kulkutapojen nopeudet sekoittuvat, lyhyiden tieosuuksien epätarkat nopeudet vääristävät karttaa, kulkutavat eivät erotu.
 - **Onnistuminen:** saman tien kävely-, pyöräily- ja autoilunopeus näkyvät erikseen oikeilla väreillä.
 - **Todiste:** näyttökuva kartasta, jolla on tunnettuja matkoja.
 

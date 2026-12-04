@@ -34,7 +34,7 @@ describe('Tallennus: oikea tieosuus', () => {
     expect(ids(result)).not.toContain('vasen');
   });
 
-  it('pyörätie 15 m ajoradan vieressä valitaan, kun jälki seuraa sitä ±8 m kohinalla', () => {
+  it('ajoradan vieressä kulkeva pyörätie valitaan, kun jälki seuraa pyörätietä', () => {
     const g = graph(
       {
         home: [0, -80], j0: [0, 0], s0: [0, 200], cy0: [0, 15],
