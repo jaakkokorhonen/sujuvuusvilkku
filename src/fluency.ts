@@ -3,9 +3,9 @@ import type { FluencyEntry, Mode, Traversal } from './types';
 
 /**
  * Tieosuus jätetään sujuvuuskartasta pois, jos se kuljettiin tätä nopeammin.
- * Lyhyen keston ohitusaikojen epävarmuus vääristää nopeuden. Mittaus kulku.js:n
- * ohitustunnistuksella, ±8 m kohina: alle 6 s tieosuuksilla nopeusvirheen
- * 90. persentiili ylitti 10 % sekä kävelyssä että pyöräilyssä. Käyttäjän päätös
+ * Lyhyen keston ohitusaikojen epävarmuus vääristää nopeuden. Raja laskettiin
+ * keinotekoisilla jäljillä itse keksityllä ±8 m kohinalla, jota ei ole mitattu;
+ * se validoidaan oikealla datalla. Käyttäjän päätös
  * 4.12.2026: "no me voidaan joka tapauksessa mennä kuudella sekunnilla".
  */
 export const MIN_FLUENCY_DURATION_S = 6;
