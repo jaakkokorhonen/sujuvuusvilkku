@@ -4,7 +4,7 @@ import type { Fix, Mode, Store } from './types';
 
 export type { Fix, FluencyEntry, Graph, Mode, Store, Traversal, Way } from './types';
 export { createWayTracker } from './tracker';
-export { fromGraph, fromSqlite, wayCoordinates, type CompactNetwork, type SqlDatabase } from './network';
+export { fromGraph, fromSqlite, wayCoordinates, segmentCoordinates, type CompactNetwork, type SqlDatabase } from './network';
 export { computeFluency, createFluencyMap, MIN_FLUENCY_DURATION_S } from './fluency';
 export { createStore } from './store';
 export { startRecorder, type Recorder } from './session';

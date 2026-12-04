@@ -121,7 +121,7 @@ async function showFluency() {
   // "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista".
   const traversals = await store.traversals();
   const lines = MODES.flatMap(({ mode }) =>
-    [...computeFluency(traversals, mode)].map(([wayId, e]) => ({ wayId, mode, speedKmh: kmh(e.meanSpeedMps), count: e.count })),
+    [...computeFluency(traversals, mode)].map(([segment, e]) => ({ segment, mode, speedKmh: kmh(e.meanSpeedMps), count: e.count })),
   );
   map.show(lines, network);
   const counts = MODES.map(({ mode, label }) => `${label} ${lines.filter((l) => l.mode === mode).length}`).join(', ');

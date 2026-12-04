@@ -1,4 +1,5 @@
-// Käyttötapaus 4. Sujuvuus tieosuuksittain yhdelle kulkutavalle.
+// Sujuvuus tieosuuksittain yhdelle kulkutavalle. Kuten maas-server, nopeudet
+// ryhmitellään tieosuuden mukaan, ei koko OSM-tien mukaan.
 import type { FluencyEntry, Mode, Traversal } from './types';
 
 /**
@@ -16,14 +17,14 @@ export function createFluencyMap(mode: Mode) {
     add(traversals: Traversal[]) {
       for (const t of traversals) {
         if (t.mode !== mode || !Number.isFinite(t.speedMps) || (t.endT - t.startT) / 1000 < MIN_FLUENCY_DURATION_S) continue;
-        const s = sums.get(t.wayId) ?? { sum: 0, count: 0 };
+        const s = sums.get(t.segment) ?? { sum: 0, count: 0 };
         s.sum += t.speedMps;
         s.count += 1;
-        sums.set(t.wayId, s);
+        sums.set(t.segment, s);
       }
     },
-    get(wayId: string): FluencyEntry | undefined {
-      const s = sums.get(wayId);
+    get(segment: string): FluencyEntry | undefined {
+      const s = sums.get(segment);
       return s && { meanSpeedMps: s.sum / s.count, count: s.count };
     },
     entries(): Map<string, FluencyEntry> {

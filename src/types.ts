@@ -23,6 +23,12 @@ export interface Graph {
 /** Yksi kokonaan kuljettu tieosuus risteyksestä risteykseen. */
 export interface Traversal {
   wayId: string;
+  /**
+   * Tieosuuden tunniste: tie ja tieosuuden päätesolmujen paikat tien
+   * solmulistassa, esim. "w123:4-9". Sujuvuus ryhmitellään tämän mukaan kuten
+   * maas-server ryhmitteli nopeudet tallennetun osuuden geometrian mukaan.
+   */
+  segment: string;
   /** Alkupäätepisteen ohitusaika, ms. */
   startT: number;
   /** Loppupäätepisteen ohitusaika, ms. */

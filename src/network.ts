@@ -140,6 +140,20 @@ function findWay(net: CompactNetwork, wayId: string): number {
 }
 
 /** Tien koordinaatit [lon, lat] järjestyksessä, tai null jos tietä ei ole. */
+/** Tieosuuden koordinaatit tunnisteesta muotoa "w123:4-9". */
+export function segmentCoordinates(net: CompactNetwork, segment: string): [number, number][] | null {
+  const m = /^(.*):(\d+)-(\d+)$/.exec(segment);
+  if (!m) return null;
+  const w = findWay(net, m[1]);
+  if (w < 0) return null;
+  const from = net.wayOffsets[w] + Number(m[2]);
+  const to = net.wayOffsets[w] + Number(m[3]);
+  if (to >= net.wayOffsets[w + 1]) return null;
+  const out: [number, number][] = [];
+  for (let k = from; k <= to; k++) out.push([net.lon[net.wayNodes[k]], net.lat[net.wayNodes[k]]]);
+  return out;
+}
+
 export function wayCoordinates(net: CompactNetwork, wayId: string): [number, number][] | null {
   const w = findWay(net, wayId);
   if (w < 0) return null;

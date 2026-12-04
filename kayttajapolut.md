@@ -68,6 +68,7 @@ Testit:
 | Yksikkö | Saman tien keskinopeus ja kertojen määrä lasketaan usealta matkalta. | Keskinopeus |
 | Yksikkö | Kävely, pyöräily ja autoilu samalla tiellä kertyvät eri karttoihin. | Kulkutavat eivät sekoitu |
 | Yksikkö | Alle 6 sekunnissa kuljettu tieosuus jää sujuvuuskartasta pois. | Lyhyet tieosuudet |
+| Yksikkö | Saman OSM-tien kaksi tieosuutta saavat omat nopeutensa. | Sujuvuus tieosuuksittain |
 | Yksikkö | Jalkakäytävälle ja ajoradalle kertyvät eri nopeudet. | Jalkakäytävä omana tieosuutenaan |
 | Laite | Kartta näyttää kaikki kulkutavat oikeilla väreillä ja viivatyyleillä. | Väriasteikko ja viivatyylit |
 

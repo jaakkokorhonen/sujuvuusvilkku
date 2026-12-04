@@ -85,6 +85,7 @@ export function runAll(
 
 export const traversal = (wayId: string, speedKmh: number, mode: Traversal['mode'] = 'bicycle', startT = 0): Traversal => ({
   wayId,
+  segment: wayId,
   startT,
   endT: startT + 60_000,
   lengthM: (speedKmh / 3.6) * 60,

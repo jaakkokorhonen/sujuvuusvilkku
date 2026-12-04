@@ -290,8 +290,11 @@ export function createWayTracker(network: CompactNetwork | Graph, opts: { mode: 
     const winner = done.reduce((a, c) => (fit(c) < fit(a) ? c : a));
     const seconds = (winner.watch.tMin - junctionT) / 1000;
     const L = lengthOf(winner.o);
-    const wayId = wayIdOf(net, S.edgeWay[edgeOf(winner.o)]);
-    out.push({ wayId, startT: junctionT, endT: winner.watch.tMin, lengthM: L, speedMps: L / seconds, mode: opts.mode });
+    const e = edgeOf(winner.o);
+    const w = S.edgeWay[e];
+    const wayId = wayIdOf(net, w);
+    const segment = `${wayId}:${S.edgeStart[e] - net.wayOffsets[w]}-${S.edgeEnd[e] - net.wayOffsets[w]}`;
+    out.push({ wayId, segment, startT: junctionT, endT: winner.watch.tMin, lengthM: L, speedMps: L / seconds, mode: opts.mode });
     enterJunction(farOf(winner.o), winner.watch.tMin, edgeOf(winner.o), out);
   };
 

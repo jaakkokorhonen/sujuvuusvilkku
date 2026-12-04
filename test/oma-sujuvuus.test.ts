@@ -1,6 +1,6 @@
 // Polku: oman sujuvuuden katselu. Testit on johdettu tiedostosta kayttajapolut.md.
 import { describe, expect, it } from 'vitest';
-import { computeFluency, createFluencyMap, createWayTracker } from '../src/index';
+import { computeFluency, createFluencyMap, createStore, createWayTracker, recordFixes } from '../src/index';
 import { graph, kmh, runAll, track, traversal } from './helpers';
 
 const ids = (rs: { wayId: string }[]) => rs.map((r) => r.wayId);
@@ -53,5 +53,26 @@ describe('Oman sujuvuuden katselu', () => {
     expect(Math.abs(kmh(road!.speedMps) - 20)).toBeLessThanOrEqual(1);
     expect(ids(onFoot)).not.toContain('ajorata');
     expect(ids(onRoad)).not.toContain('jalkakaytava');
+  });
+
+  it('saman OSM-tien kaksi tieosuutta saavat omat nopeutensa (regressio: sujuvuus laskettiin koko tien mukaan)', async () => {
+    // Katu on yksi OSM-tie j0–j1–j2, ja sivukatu jakaa sen risteyksessä j1 kahteen tieosuuteen.
+    const g = graph(
+      { home: [0, -80], j0: [0, 0], s0: [0, 200], j1: [1000, 0], s1: [1000, 200], j2: [2000, 0], s2: [2000, 200], end: [2000, -80] },
+      [
+        { id: 'kotipiha', nodes: ['home', 'j0'], tags: { highway: 'service' } },
+        { id: 's0', nodes: ['j0', 's0'] },
+        { id: 'katu', nodes: ['j0', 'j1', 'j2'] },
+        { id: 's1', nodes: ['j1', 's1'] },
+        { id: 's2', nodes: ['j2', 's2'] },
+        { id: 'perille', nodes: ['j2', 'end'], tags: { highway: 'service' } },
+      ],
+    );
+    const fixes = track([0, -80]).to([0, 0], 12).to([1000, 0], 10).to([2000, 0], 25).to([2000, -80], 10).fixes();
+    const store = createStore();
+    await recordFixes(store, g, fixes, 'bicycle');
+    const fluency = computeFluency(await store.traversals(), 'bicycle');
+    expect([...fluency.keys()].sort()).toEqual(['katu:0-1', 'katu:1-2']);
+    expect(kmh(fluency.get('katu:0-1')!.meanSpeedMps)).toBeLessThan(kmh(fluency.get('katu:1-2')!.meanSpeedMps));
   });
 });
