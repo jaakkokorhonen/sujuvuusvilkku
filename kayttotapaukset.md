@@ -47,6 +47,8 @@ Aloitusristeys: ensimmäinen risteys, jota on lähestytty ja joka on sitten ohit
 
 ## Päätetyt valinnat
 
+- **Taustatallennus Androidilla:** natiivi taustapalvelu kerää GPS-pisteet puskuriin myös silloin, kun sovellus ei ole käynnissä, ja käynnistyy itse puhelimen uudelleenkäynnistyksen ja järjestelmän sammutuksen jälkeen. Sovellus käsittelee puskurin pisteet tieosuuksiksi, kun se on käynnissä, ja poistaa käsitellyt pisteet. Pisteitä on puhelimessa vain siihen asti, kunnes ne on käsitelty. Käyttäjä valitsi 4.12.2026 tämän vaihtoehdon sanoin: "2. on hyvä ja ihan linjassa sen kanssa miten softa toimii. on myös hyvä että ei tarvitse lisätä toiminnallisuuksia." Toteutusta ei ole vielä tehty.
+
 - **Väriasteikko:** yksi yhteinen jatkuva nopeusasteikko kaikille kulkutaville, turbo-paletti logaritmisena 3–140 km/h. Käyttäjän sanat 4.12.2026 järjestyksessä: "turbo", "eei mitään harmaata reunaa", "alle 3 ei tarvita. mutta yli 80 tarvitaan. saadaanko välisävyjä?", "jatketaan asteikko yli 140 asti. stepit on 3, 6, 8, 12, 15, 18, 25, 30, 40, 50, 60, 70, 80, 100, 120, 140" ja "vie tämä väriasteikko sovellukseen". Askeleet ovat selitteen merkkejä, ja väri liukuu niiden välillä. Viivoilla ei ole reunusta. Kulkutavat erottuvat viivatyylistä: kävely pisteinä, pyöräily katkoviivana ja autoilu yhtenäisenä viivana. Käyttäjä: "Pyöräilyn katkoviiva, autoilun yhtenäinen viiva ja Kävelyn pisteet on yhdessä suunniteltu ja katselmoitu." Viivoja ei siirretä sivuttain. Kävelyn pisteistä käyttäjä päätti: "kävelyssä voi olla niin että pisteitä on vain joka toinen, eli pisteiden väli on yhtä pitkä kuin pisteen halkaisija".
 
 Käyttäjä hyväksyi 4.12.2026 kaikki ehdotukset sanoin "hyväksyn ehdotukset". Perustelut ja kirjastot ovat tiedostossa [laitekerros.md](laitekerros.md).
