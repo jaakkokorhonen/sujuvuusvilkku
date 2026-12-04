@@ -37,7 +37,7 @@ Malli:
 5. **Lopputieosuutta ei tallenneta.** Pisteet viimeisestä tunnistetusta päätepisteestä tallennuksen loppuun hylätään samasta syystä kuin aloituksessa: määränpäätä ei kerätä.
 6. **Polut ovat tieosuuksia.** OSM sisältää yleensä myös puistojen ja viheralueiden polut, joten ne seurataan kuten muutkin tieosuudet.
 7. **Jalkakäytävä on oma tieosuutensa.** Jalkakäytävälle kertyy eri nopeus kuin viereiselle ajoradalle tai pyörätielle, joten sen sujuvuus pidetään erillään.
-8. **Lyhyet tieosuudet eivät kerry sujuvuuskarttaan.** GPS:n kohina tekee lyhyen tieosuuden ohitusajoista liian epätarkkoja. Kohinakokeessa ±8 metrin kohinalla 15 metrin tieosuudet saivat nopeuksia 4,9–54 km/h, kun 800 metrin tieosuus sai 19,3–20,1 km/h. Raja on oletuksena 50 metriä, eikä sitä ole mitattu. Lyhyet tieosuudet tallentuvat edelleen.
+8. **Lyhyet tieosuudet eivät kerry sujuvuuskarttaan.** Tieosuus jätetään pois, jos se kuljettiin alle 6 sekunnissa, koska lyhyen keston ohitusaikojen epävarmuus vääristää nopeuden. Raja mitattiin kulku.js:n ohitustunnistuksella ±8 m kohinalla: alle 6 s tieosuuksilla nopeusvirheen 90. persentiili ylitti 10 % sekä kävelyssä että pyöräilyssä. Käyttäjä: "lyhyt tieosuus jätetään pois vain silloin kun se on niin lyhyt että sillä ei ole arvoa tai se on helposti virheellinen" ja "no me voidaan joka tapauksessa mennä kuudella sekunnilla". Tieosuudet tallentuvat silti tietokantaan.
 
 Kulku.js:n 50 metrin raja ja kolmen pisteen sääntö eivät ole mallissa mukana, koska tieosuus valitaan koko sen matkalta eikä yksittäisten pisteiden etäisyydestä. 50 metriä oli kulku.js:n perustelematon oletusarvo.
 

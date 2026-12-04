@@ -7,7 +7,6 @@ import { Capacitor } from '@capacitor/core';
 import {
   computeFluency,
   createStore,
-  MIN_FLUENCY_LENGTH_M,
   startRecorder,
   type CompactNetwork,
   type Mode,
@@ -158,7 +157,6 @@ function renderLegend() {
     `<div class="asteikko" style="background:linear-gradient(to right, ${gradient})"></div>` +
     `<div class="merkit">${ticks}</div>` +
     `<div class="kulkutavat">${modes}</div>`;
-  $('lyhyet').textContent = `Alle ${MIN_FLUENCY_LENGTH_M} metrin tieosuudet eivät kerry sujuvuuskarttaan.`;
 }
 
 async function main() {

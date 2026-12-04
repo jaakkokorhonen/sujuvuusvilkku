@@ -21,9 +21,9 @@ describe('Oman sujuvuuden katselu', () => {
     expect(kmh(computeFluency(list, 'car').get('a')!.meanSpeedMps)).toBeCloseTo(40, 6);
   });
 
-  it('alle 50 metrin tieosuus jää sujuvuuskartasta pois', () => {
+  it('alle 6 sekunnissa kuljettu tieosuus jää sujuvuuskartasta pois', () => {
     const map = createFluencyMap('bicycle');
-    map.add([{ ...traversal('lyhyt', 50), lengthM: 15 }, traversal('pitka', 18)]);
+    map.add([{ ...traversal('lyhyt', 18), endT: 5_000 }, traversal('pitka', 18)]);
     expect(map.get('lyhyt')).toBeUndefined();
     expect(map.get('pitka')!.count).toBe(1);
   });

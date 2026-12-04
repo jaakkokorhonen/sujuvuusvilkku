@@ -12,7 +12,6 @@ button:focus-visible{outline:2px solid var(--em);outline-offset:2px}
 #kartta{height:52vh;min-height:280px}
 .kartta-otsake{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 16px;flex-wrap:wrap}
 #nakyma{font-weight:600}
-#lyhyet{padding:4px 16px 0;font-size:13px;color:var(--mute);margin:0}
 section{padding:16px;border-top:1px solid var(--line)}
 h2{font-size:18px;margin:0 0 8px}
 ul{list-style:none;padding:0;margin:0}

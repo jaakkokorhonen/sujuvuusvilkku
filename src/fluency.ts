@@ -2,19 +2,20 @@
 import type { FluencyEntry, Mode, Traversal } from './types';
 
 /**
- * Tätä lyhyemmät tieosuudet jätetään sujuvuuskartasta pois, koska GPS:n
- * kohina tekee niiden ohitusajoista liian epätarkkoja. Käyttäjä päätti
- * 4.12.2026: "jätä lyhyet tieosuudet pois sujuvuuskartasta". Raja on oletus:
- * kohinakokeessa 15 m tieosuudet saivat 4,9–54 km/h ja 800 m 19,3–20,1 km/h.
+ * Tieosuus jätetään sujuvuuskartasta pois, jos se kuljettiin tätä nopeammin.
+ * Lyhyen keston ohitusaikojen epävarmuus vääristää nopeuden. Mittaus kulku.js:n
+ * ohitustunnistuksella, ±8 m kohina: alle 6 s tieosuuksilla nopeusvirheen
+ * 90. persentiili ylitti 10 % sekä kävelyssä että pyöräilyssä. Käyttäjän päätös
+ * 4.12.2026: "no me voidaan joka tapauksessa mennä kuudella sekunnilla".
  */
-export const MIN_FLUENCY_LENGTH_M = 50;
+export const MIN_FLUENCY_DURATION_S = 6;
 
 export function createFluencyMap(mode: Mode) {
   const sums = new Map<string, { sum: number; count: number }>();
   return {
     add(traversals: Traversal[]) {
       for (const t of traversals) {
-        if (t.mode !== mode || !Number.isFinite(t.speedMps) || t.lengthM < MIN_FLUENCY_LENGTH_M) continue;
+        if (t.mode !== mode || !Number.isFinite(t.speedMps) || (t.endT - t.startT) / 1000 < MIN_FLUENCY_DURATION_S) continue;
         const s = sums.get(t.wayId) ?? { sum: 0, count: 0 };
         s.sum += t.speedMps;
         s.count += 1;
