@@ -33,7 +33,7 @@ const kmh = (mps: number) => Math.round(mps * 36) / 10;
 
 let store: Store;
 let network: CompactNetwork;
-let selectedMode: Mode = 'bicycle';
+let selectedMode: Mode = 'walk';
 let recorder: Recorder | null = null;
 let stopWatching: (() => Promise<void>) | null = null;
 let map: Awaited<ReturnType<typeof createMap>>;
