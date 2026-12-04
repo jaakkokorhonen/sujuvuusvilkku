@@ -1,29 +1,21 @@
-// Sujuvuus tieosuuksittain yhdelle kulkutavalle. Kuten maas-server, nopeudet
-// ryhmitellään tieosuuden mukaan, ei koko OSM-tien mukaan.
-import type { FluencyEntry, Mode, Traversal } from './types';
-
-/**
- * Tieosuus jätetään sujuvuuskartasta pois, jos se kuljettiin tätä nopeammin.
- * Lyhyen keston ohitusaikojen epävarmuus vääristää nopeuden. Raja validoidaan
- * oikealla datalla. Käyttäjän päätös
- * 4.12.2026: "no me voidaan joka tapauksessa mennä kuudella sekunnilla".
- */
-export const MIN_FLUENCY_DURATION_S = 6;
+// Sujuvuus teittäin yhdelle kulkutavalle. Käyttäjä: "way kertoo mikä viiva
+// piirretään." Tien nopeus on sen solmuvälien keskinopeuksien keskiarvo.
+import type { FluencyEntry, Interval, Mode } from './types';
 
 export function createFluencyMap(mode: Mode) {
   const sums = new Map<string, { sum: number; count: number }>();
   return {
-    add(traversals: Traversal[]) {
-      for (const t of traversals) {
-        if (t.mode !== mode || !Number.isFinite(t.speedMps) || (t.endT - t.startT) / 1000 < MIN_FLUENCY_DURATION_S) continue;
-        const s = sums.get(t.segment) ?? { sum: 0, count: 0 };
-        s.sum += t.speedMps;
+    add(intervals: Interval[]) {
+      for (const r of intervals) {
+        if (r.mode !== mode || !Number.isFinite(r.averageSpeed)) continue;
+        const s = sums.get(r.way) ?? { sum: 0, count: 0 };
+        s.sum += r.averageSpeed;
         s.count += 1;
-        sums.set(t.segment, s);
+        sums.set(r.way, s);
       }
     },
-    get(segment: string): FluencyEntry | undefined {
-      const s = sums.get(segment);
+    get(way: string): FluencyEntry | undefined {
+      const s = sums.get(way);
       return s && { meanSpeedMps: s.sum / s.count, count: s.count };
     },
     entries(): Map<string, FluencyEntry> {
@@ -32,8 +24,8 @@ export function createFluencyMap(mode: Mode) {
   };
 }
 
-export function computeFluency(traversals: Traversal[], mode: Mode): Map<string, FluencyEntry> {
+export function computeFluency(intervals: Interval[], mode: Mode): Map<string, FluencyEntry> {
   const map = createFluencyMap(mode);
-  map.add(traversals);
+  map.add(intervals);
   return map.entries();
 }

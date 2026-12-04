@@ -1,0 +1,64 @@
+// Jakso: peräkkäin kuljetut solmuvälit yhtenä tallennettavana sarjana.
+// kayttotapaukset.md, "Osuuksien muodostus tieosuuksista", kohdat 8–9.
+
+/**
+ * Nopeusluokkien rajat, km/h. Luokat ovat askelten välit ja yli 140 km/h.
+ * Käyttäjä: "käytetään noita jakson nopeusluokkina".
+ */
+export const SPEED_STEPS_KMH = [3, 6, 8, 12, 15, 18, 25, 30, 40, 50, 60, 70, 80, 100, 120, 140] as const;
+
+/**
+ * Hitain tallennettava nopeus, km/h. Käyttäjän päätös 4.12.2026: "ei kotipiha
+ * tallennu kun siinä ei ole osm tietä. kaksi tuntia kotona on alle 3km/h."
+ */
+export const MIN_SPEED_KMH = 3;
+
+/**
+ * Jakso jätetään tallentamatta, jos se kuljettiin alle tämän ajan. Lyhyen
+ * keston ohitusaikojen epävarmuus vääristää nopeuden. Raja validoidaan oikealla
+ * datalla. Käyttäjän päätös 4.12.2026: "no me voidaan joka tapauksessa mennä
+ * kuudella sekunnilla". Käyttäjä 5.12.2026: "6 sek sääntö koskee koko
+ * tallennettavaa sarjaa way elementtejä."
+ */
+export const MIN_FLUENCY_DURATION_S = 6;
+
+/**
+ * Nopeusluokka: askelvälin indeksi, 0 on 3–6 km/h ja viimeinen yli 140 km/h.
+ * Alle MIN_SPEED_KMH on luokka -1.
+ */
+export function speedClass(speedMps: number): number {
+  const kmh = speedMps * 3.6;
+  let c = -1;
+  for (let i = 0; i < SPEED_STEPS_KMH.length; i++) if (kmh >= SPEED_STEPS_KMH[i]) c = i;
+  return c;
+}
+
+/**
+ * Kerää solmuvälejä jaksoon. add palauttaa tallennettavat rivit, kun jakso
+ * valmistuu eli solmuvälin nopeusluokka eroaa jakson luokasta.
+ */
+export function createJakso<T>(speedOf: (row: T) => number, startOf: (row: T) => number, endOf: (row: T) => number) {
+  let rows: T[] = [];
+  // Speksi ei kerro jakson luokkaa sen alkaessa: jakso saa ensimmäisen solmuvälinsä luokan.
+  let cls = 0;
+  const finish = (): T[] => {
+    const done = rows;
+    rows = [];
+    if (!done.length) return [];
+    // AVOIN: speksi ei kerro, miten alle 3 km/h solmuväli ja jakso kohdellaan.
+    // Tässä alle 3 km/h on oma luokkansa, joka päättää jakson, eikä sen jaksoa
+    // tallenneta (MIN_SPEED_KMH).
+    if (cls < 0) return [];
+    const seconds = (endOf(done[done.length - 1]) - startOf(done[0])) / 1000;
+    return seconds >= MIN_FLUENCY_DURATION_S ? done : [];
+  };
+  return {
+    add(row: T): T[] {
+      const c = speedClass(speedOf(row));
+      const out = rows.length && c !== cls ? finish() : [];
+      if (!rows.length) cls = c;
+      rows.push(row);
+      return out;
+    },
+  };
+}

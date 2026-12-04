@@ -6,10 +6,10 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { layers, namedFlavor } from '@protomaps/basemaps';
 import { Protocol } from 'pmtiles';
-import { segmentCoordinates, type CompactNetwork, type Mode } from '../src/index';
+import { wayCoordinates, type CompactNetwork, type Mode } from '../src/index';
 
 export interface SpeedLine {
-  segment: string;
+  way: string;
   mode: Mode;
   speedKmh: number;
   count?: number;
@@ -39,7 +39,7 @@ export const MODE_STYLE: Record<Mode, { label: string; dash?: number[]; round?: 
   // Kävely: pyöreät pisteet, joiden väli on yhtä pitkä kuin pisteen halkaisija.
   // Nollan pituinen viiva pyöreällä päällä piirtyy viivan levyiseksi pisteeksi,
   // joten jakso 2 viivan leveyttä jättää pisteiden väliin yhden leveyden.
-  foot: { label: 'Kävely', dash: [0, 2], round: true },
+  walk: { label: 'Kävely', dash: [0, 2], round: true },
   bicycle: { label: 'Pyöräily', dash: [2, 1.2] },
   car: { label: 'Autoilu' },
 };
@@ -101,7 +101,7 @@ export async function createMap(container: HTMLElement, center: [number, number]
     },
     show(lines: SpeedLine[], network: CompactNetwork) {
       const features = lines.flatMap((l) => {
-        const coordinates = segmentCoordinates(network, l.segment);
+        const coordinates = wayCoordinates(network, l.way);
         return coordinates
           ? [{ type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates }, properties: { speedKmh: l.speedKmh, mode: l.mode } }]
           : [];

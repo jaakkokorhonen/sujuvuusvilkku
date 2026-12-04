@@ -20,7 +20,7 @@ import { createSqliteStore } from './sqlite-store';
 import './style.css';
 
 const MODES: { mode: Mode; label: string }[] = [
-  { mode: 'foot', label: 'Kävely' },
+  { mode: 'walk', label: 'Kävely' },
   { mode: 'bicycle', label: 'Pyöräily' },
   { mode: 'car', label: 'Autoilu' },
 ];
@@ -119,13 +119,13 @@ function renderModes() {
 async function showFluency() {
   // Kaikki kulkutavat samalla kartalla. Käyttäjän päätös 4.12.2026:
   // "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista".
-  const traversals = await store.traversals();
+  const intervals = await store.intervals();
   const lines = MODES.flatMap(({ mode }) =>
-    [...computeFluency(traversals, mode)].map(([segment, e]) => ({ segment, mode, speedKmh: kmh(e.meanSpeedMps), count: e.count })),
+    [...computeFluency(intervals, mode)].map(([way, e]) => ({ way, mode, speedKmh: kmh(e.meanSpeedMps), count: e.count })),
   );
   map.show(lines, network);
   const counts = MODES.map(({ mode, label }) => `${label} ${lines.filter((l) => l.mode === mode).length}`).join(', ');
-  $('nakyma').textContent = `Oma sujuvuus: ${counts} tieosuutta`;
+  $('nakyma').textContent = `Oma sujuvuus: ${counts} tietä`;
 }
 
 function confirmAction(question: string, action: () => Promise<void>) {
@@ -149,7 +149,7 @@ function renderLegend() {
   ).join('');
   const modes = MODES.map(({ mode }) => {
     const style = MODE_STYLE[mode];
-    const line = mode === 'foot' ? 'dotted' : style.dash ? 'dashed' : 'solid';
+    const line = mode === 'walk' ? 'dotted' : style.dash ? 'dashed' : 'solid';
     return `<span><span class="viiva" style="border-top-style:${line}"></span>${style.label}</span>`;
   }).join('');
   $('selite').innerHTML =

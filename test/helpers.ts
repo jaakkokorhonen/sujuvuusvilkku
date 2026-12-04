@@ -1,5 +1,5 @@
 // Keinotekoiset tieverkot ja GPS-jäljet metreinä Helsingin keskustan ympärillä.
-import { fromGraph, toKulkuFix, toTraversal, type CompactNetwork, type Fix, type KulkuFix, type Traversal, type WaySegment } from '../src/index';
+import { fromGraph, toKulkuFix, type CompactNetwork, type Fix, type Interval, type KulkuFix, type Mode, type WaySegment } from '../src/index';
 
 const LAT0 = 60.17;
 const LON0 = 24.94;
@@ -61,23 +61,19 @@ export function track(start: XY, startT = 0) {
 
 export const kmh = (mps: number) => mps * 3.6;
 
-/** Ajaa kaikki pisteet kulku.js:n tieosuustunnistuksen läpi ja palauttaa kaikki tieosuudet sovelluksen muodossa. */
-export function runAll(
-  traverseWays: (f: KulkuFix) => WaySegment[],
-  mode: Traversal['mode'],
-  fixes: Fix[],
-): Traversal[] {
-  const out: Traversal[] = [];
-  for (const f of fixes) out.push(...traverseWays(toKulkuFix(f)).map((s) => toTraversal(s, mode)));
+/** Ajaa kaikki pisteet tienpätkien seurannan läpi ja palauttaa kaikki solmuvälit. */
+export function runAll(traverseWays: (f: KulkuFix) => WaySegment[], fixes: Fix[]): WaySegment[] {
+  const out: WaySegment[] = [];
+  for (const f of fixes) out.push(...traverseWays(toKulkuFix(f)));
   return out;
 }
 
-export const traversal = (wayId: string, speedKmh: number, mode: Traversal['mode'] = 'bicycle', startT = 0): Traversal => ({
-  wayId,
-  segment: wayId,
-  startT,
-  endT: startT + 60_000,
-  lengthM: (speedKmh / 3.6) * 60,
-  speedMps: speedKmh / 3.6,
+/** Tiet kulkujärjestyksessä, peräkkäiset saman tien solmuvälit kerran. */
+export const ways = (rs: { way: string }[]) => rs.map((r) => r.way).filter((w, i, a) => i === 0 || a[i - 1] !== w);
+
+export const interval = (way: string, speedKmh: number, mode: Mode = 'bicycle', endT = 60_000): Interval => ({
+  way,
+  averageSpeed: speedKmh / 3.6,
+  end: { node: `${way}-loppu`, timestamp: endT },
   mode,
 });
