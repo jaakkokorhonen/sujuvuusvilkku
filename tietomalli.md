@@ -72,12 +72,6 @@ Tieverkkotiedostosta puuttuu OSM:n `maxspeed`, koska tieverkon rakennus ei ota s
 
 Lähde: johdettu OSM:stä. Risteys on solmu, joka esiintyy useamman tien solmulistassa. Risteyksellä ei ole omaa taulua eikä tyyppiä.
 
-## Tienpätkä
-
-Lähde: johdettu OSM:stä. Tienpätkä on sama kuin segmentti, joka kuvataan alempana. Se on tien solmulistan osa risteyksestä seuraavaan risteykseen tai tien päähän. Yksi OSM-tie voi muodostaa useita tienpätkiä, koska tietä ei ole pilkottu OSM:ssä risteysten kohdalta. Esimerkiksi Mechelininkadun 116 tietä muodostavat 202 tienpätkää.
-
-Tienpätkällä ei ole tunnistetta, taulua eikä tyyppiä. Se muodostetaan muistissa tiedostossa [src/kulku/way_traverser.ts](src/kulku/way_traverser.ts).
-
 ## GPS-piste
 
 Lähde: kulku.js `fix`.
@@ -96,37 +90,29 @@ GPS-pisteitä ei tallenneta.
 
 Avoin: sovelluksen tyypin nimi `Fix` ja kenttä `t` eivät tule kulku.js:stä.
 
-## Kulku.js:n tulos
-
-Lähde: kulku.js `createSegmentAnalyst` ja `analyseSegments`. Tulos on yksi kulku.js:lle annetun viivan peräkkäisten pisteiden väli.
-
-| Kenttä | Tyyppi | Yksikkö | Lähde |
-|---|---|---|---|
-| `start.node` | GeoJSON-piste | | kulku.js `PassedNode` |
-| `start.timestamp` | `Date` | | kulku.js |
-| `end.node` | GeoJSON-piste | | kulku.js |
-| `end.timestamp` | `Date` | | kulku.js |
-| `averageSpeed` | luku | m/s | kulku.js `calculateAverageSpeed` |
-
-Missä: kulku.js:n tyypit `SegmentAnalysis` ja `PassedNode` tiedostoissa [src/kulku/segment_analyst.ts](src/kulku/segment_analyst.ts) ja [src/kulku/linestring_traverser.ts](src/kulku/linestring_traverser.ts).
-
-Avoin: tienpätkien tunnistus muuntaa tuloksen omaan tyyppiinsä `WaySegment`, jossa on lisäksi `way` ja jossa solmu on tieverkkotiedoston tunniste. Tyyppien nimet `WaySegment` ja `PassedWayNode` eivät tule kulku.js:stä.
-
 ## Segment
 
-Lähde: kulku.js `segment`. Segmentti on tieverkon osa risteyssolmusta seuraavaan risteyssolmuun. Se ei perustu OSM-wayhin, koska way voi jatkua risteyksen yli, vaan se määräytyy alku- ja loppusolmustaan. Yksi tallennettu rivi on yksi segmentti.
+Lähde: kulku.js `segment`. Segmentti on tieverkon osa risteyssolmusta seuraavaan risteyssolmuun. Se ei perustu OSM-tiehen, koska tie voi jatkua risteyksen yli, vaan se määräytyy alku- ja loppusolmustaan. Esimerkiksi Mechelininkadun 116 tietä muodostavat 202 segmenttiä. Speksissä segmentistä käytetään myös sanaa tienpätkä.
+
+Kulku.js:n segment analyst antaa segmentistä muistissa seuraavat tiedot, kun sille annetaan reitiksi segmentin solmut:
+
+| Kenttä | Tyyppi | Yksikkö |
+|---|---|---|
+| `start.node` | tieverkkotiedoston solmu | |
+| `start.timestamp` | `Date` | |
+| `end.node` | tieverkkotiedoston solmu | |
+| `end.timestamp` | `Date` | |
+| `averageSpeed` | luku | m/s |
+
+Puhelimen tietokantaan tallennetaan taulu `segment`, jossa yksi rivi on yksi kuljettu segmentti:
 
 | Sarake | Tyyppi | Yksikkö | Lähde |
 |---|---|---|---|
-| `start_node` | tunniste | | kulku.js `start.node`, tieverkkotiedoston solmu |
-| `end_node` | tunniste | | kulku.js `end.node`, tieverkkotiedoston solmu |
+| `start_node` | tunniste | | kulku.js `start.node` |
+| `end_node` | tunniste | | kulku.js `end.node` |
 | `end_timestamp` | aikaleima | | kulku.js `end.timestamp` |
 | `average_speed` | luku | m/s | kulku.js `averageSpeed` |
 | `mode` | `walk`, `bicycle` tai `car` | | OpenTripPlannerin kulkutavat pienillä kirjaimilla |
-
-Missä: puhelimen tietokannan taulu `segment`. Koodi käyttää vielä vanhaa mallia, eli tyyppiä `Interval` ja taulua `interval` kentällä `way`.
-
-Avoin: jos samojen kahden risteyksen välillä kulkee kaksi eri tietä, alku- ja loppusolmu eivät erota niitä.
 
 ## Jakso
 
@@ -144,7 +130,7 @@ Avoin: nopeusluokkien rajat ovat kahdessa paikassa, tiedostossa src/jakso.ts ja 
 
 ## Sujuvuus
 
-Lähde: speksin päätös. Sujuvuus on saman segmentin ja kulkutavan rivien `average_speed`-arvojen keskiarvo ja rivien määrä. Kartta piirtää sen segmentin alku- ja loppusolmun väliin.
+Lähde: speksin päätös. Sujuvuus on saman segmentin ja kulkutavan `average_speed`-arvojen keskiarvo ja kulkukertojen määrä. Kartta piirtää sen segmentin alku- ja loppusolmun väliin.
 
 | Kenttä | Tyyppi | Yksikkö |
 |---|---|---|
