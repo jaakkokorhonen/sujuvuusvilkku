@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit",
     "dev": "vite",
     "build": "vite build",
-    "network": "node scripts/build-network.mjs",
+    "network": "node scripts/build-network.mjs --pbf finland-latest.osm.pbf",
     "sync": "vite build && cap sync"
   },
   "devDependencies": {

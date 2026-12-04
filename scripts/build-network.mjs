@@ -11,7 +11,15 @@
 //   node scripts/build-network.mjs --area 3600037355
 //   node scripts/build-network.mjs --bbox 60.13,24.80,60.30,25.20
 //   node scripts/build-network.mjs --from-json tiedosto.json   Aiemmin haettu Overpass-vastaus
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+//   node scripts/build-network.mjs --pbf finland-latest.osm.pbf
+//       Geofabrikin Suomi-ote. Rajaa Uudenmaan rajaan osmium-työkalulla.
+//       Overpass ei jaksa palauttaa koko Uuttamaata, joten tämä on suositeltu tapa.
+import { execFileSync } from 'node:child_process';
+import { createReadStream } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 
 /** Uudenmaan maakunnan OSM-relaatio 37355 Overpassin aluetunnuksena. */
@@ -79,7 +87,43 @@ async function fetchOverpass() {
   return merged;
 }
 
-const data = opt('--from-json') ? JSON.parse(await readFile(opt('--from-json'), 'utf8')) : await fetchOverpass();
+/** OPL-muodon merkkijonon koodatut merkit ovat muotoa %heksa%. */
+const unOpl = (s) => s.replace(/%([0-9a-fA-F]+)%/g, (_, h) => String.fromCodePoint(parseInt(h, 16)));
+
+async function readPbf(file) {
+  const dir = await mkdtemp(join(tmpdir(), 'sujuvuusvilkku-'));
+  const run = (...a) => execFileSync('osmium', a, { stdio: ['ignore', 'ignore', 'inherit'] });
+  const relation = (opt('--area') ?? UUSIMAA_AREA).replace(/^36/, '').replace(/^0+/, '');
+  console.error(`Rajataan alue relaation ${relation} mukaan osmiumilla…`);
+  run('getid', '-r', '-O', '-o', join(dir, 'raja.osm.pbf'), file, `r${relation}`);
+  run('tags-filter', '-O', '-o', join(dir, 'tiet-suomi.osm.pbf'), file, 'w/highway');
+  run('extract', '-s', 'smart', '-O', '-p', join(dir, 'raja.osm.pbf'), '-o', join(dir, 'tiet.osm.pbf'), join(dir, 'tiet-suomi.osm.pbf'));
+  run('cat', '-O', '-f', 'opl', '-o', join(dir, 'tiet.opl'), join(dir, 'tiet.osm.pbf'));
+  const osmBase = execFileSync('osmium', ['fileinfo', '-g', 'header.option.osmosis_replication_timestamp', file]).toString().trim();
+  const elements = [];
+  const lines = createInterface({ input: createReadStream(join(dir, 'tiet.opl')), crlfDelay: Infinity });
+  for await (const line of lines) {
+    const fields = line.split(' ');
+    const id = Number(fields[0].slice(1));
+    const get = (c) => fields.find((f) => f[0] === c)?.slice(1) ?? '';
+    if (line[0] === 'n') {
+      elements.push({ type: 'node', id, lon: Number(get('x')), lat: Number(get('y')) });
+    } else if (line[0] === 'w') {
+      const tags = Object.fromEntries(get('T').split(',').filter(Boolean).map((kv) => kv.split('=').map(unOpl)));
+      const highway = tags.highway ?? '';
+      if (new RegExp(`^(${EXCLUDE})$`).test(highway) || /^(private|no)$/.test(tags.access ?? '')) continue;
+      elements.push({ type: 'way', id, tags, nodes: get('N').split(',').filter(Boolean).map((n) => Number(n.slice(1))) });
+    }
+  }
+  await rm(dir, { recursive: true, force: true });
+  return { osm3s: { timestamp_osm_base: osmBase || 'tuntematon' }, elements };
+}
+
+const data = opt('--pbf')
+  ? await readPbf(opt('--pbf'))
+  : opt('--from-json')
+    ? JSON.parse(await readFile(opt('--from-json'), 'utf8'))
+    : await fetchOverpass();
 
 const nodes = new Map();
 for (const el of data.elements) if (el.type === 'node') nodes.set(el.id, [el.lon, el.lat]);

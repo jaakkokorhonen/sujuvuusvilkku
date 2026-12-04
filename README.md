@@ -25,10 +25,11 @@ npm test
 Sovellus tarvitsee Uudenmaan tieverkon SQLite-tiedostona. Tiedosto on liian suuri versionhallintaan, joten se rakennetaan ennen käännöstä:
 
 ```sh
+curl -L -o finland-latest.osm.pbf https://download.geofabrik.de/europe/finland-latest.osm.pbf
 npm run network
 ```
 
-Skripti hakee tiet Overpass-rajapinnasta ruutu kerrallaan ja kirjoittaa tiedoston `public/assets/databases/tieverkkoSQLite.db`. Pohjakartta `public/kartta.pmtiles` on toistaiseksi lisättävä käsin, katso [julkaisu.md](julkaisu.md).
+Skripti rajaa Geofabrikin Suomi-otteesta Uudenmaan tiet [osmium](https://osmcode.org/osmium-tool/)-työkalulla ja kirjoittaa tiedoston `public/assets/databases/tieverkkoSQLite.db`. Osmium asennetaan macOS:llä komennolla `brew install osmium-tool` ja Ubuntulla `apt install osmium-tool`. Overpass-rajapinta ei jaksanut palauttaa koko Uuttamaata, mutta pienille alueille skripti toimii myös valitsimella `--bbox`. Pohjakartta `public/kartta.pmtiles` on toistaiseksi lisättävä käsin, katso [julkaisu.md](julkaisu.md).
 
 Käännös puhelimeen:
 

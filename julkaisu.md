@@ -2,6 +2,8 @@
 
 Suunnitelma sille, miten Sujuvuusvilkku käännetään ja julkaistaan GitHub-reposta https://github.com/jaakkokorhonen/sujuvuusvilkku. Suunnitelma on katselmoitavaksi tarkoitettu ehdotus. Mitään sen valinnoista käyttäjä ei ole päättänyt.
 
+Työnkulut on kirjoitettu: [.github/workflows/ci.yml](.github/workflows/ci.yml) ja [.github/workflows/release.yml](.github/workflows/release.yml). Kumpaakaan ei ole vielä ajettu GitHubissa.
+
 ## Periaate
 
 Julkaisu käynnistyy versiotagista, ja kaikki sen osat rakennetaan GitHub Actionsissa. Kehityskoneella ei tarvita Xcodea, Android Studiota eikä allekirjoitusavaimia. Sama tagi tuottaa aina saman sovelluksen, tieverkon ja pohjakartan, joten julkaisu on toistettavissa.
@@ -25,7 +27,7 @@ Kun `main`-haaraan lisätään tagi muotoa `v0.1.0`, työnkulku `.github/workflo
 
 | Työ | Ajoympäristö | Tuotos |
 | --- | --- | --- |
-| Tieverkko | ubuntu | `tieverkkoSQLite.db` Uudeltamaalta. `npm run network` hakee tiet Overpassista ruutu kerrallaan. |
+| Tieverkko | ubuntu | `tieverkkoSQLite.db` Uudeltamaalta. Työ lataa Geofabrikin Suomi-otteen ja ajaa `npm run network`, joka rajaa Uudenmaan tiet osmiumilla. |
 | Pohjakartta | ubuntu | `kartta.pmtiles` Uudeltamaalta. `pmtiles extract` rajaa sen Protomapsin koosteesta. |
 | Android | ubuntu | Allekirjoitettu APK ja AAB. `npx cap sync android` ja Gradlen `assembleRelease` ja `bundleRelease`. |
 | iOS | macos | Allekirjoitettu IPA. `npx cap sync ios`, `xcodebuild archive` ja `exportArchive`. |
@@ -42,10 +44,16 @@ Lopuksi työnkulku luo GitHub Releasen, johon liitetään:
 
 ### 3. Allekirjoitus
 
-Allekirjoitusavaimet ovat repon salaisuuksia, eivät versionhallinnassa.
+Allekirjoitusavaimet ovat repon salaisuuksia, eivät versionhallinnassa. Työnkulku toimii myös ilman niitä: Android-paketit jäävät silloin allekirjoittamatta, ja iOS-käännös ohitetaan.
 
-- **Android:** keystore base64-muodossa, keystoren salasana, avaimen alias ja avaimen salasana.
-- **iOS:** jakeluvarmenne `.p12`-muodossa salasanoineen, provisioning profile ja App Store Connectin API-avain TestFlight-latausta varten.
+| Salaisuus tai muuttuja | Käyttö |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Androidin keystore base64-muodossa |
+| `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Keystoren salasana, avaimen nimi ja salasana |
+| `IOS_CERTIFICATE_P12_BASE64`, `IOS_CERTIFICATE_PASSWORD` | Applen jakeluvarmenne |
+| `IOS_PROVISIONING_PROFILE_BASE64`, `IOS_PROFILE_NAME`, `IOS_TEAM_ID` | Provisioning profile, sen nimi ja Applen tiimitunnus |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` | App Store Connectin API-avain TestFlight-latausta varten |
+| Muuttuja `IOS_RELEASE` | Arvo `true` ottaa iOS-käännöksen käyttöön |
 
 Keystore luodaan kerran ja säilytetään myös repon ulkopuolella. Jos se katoaa, Android-sovellusta ei voi enää päivittää samalla tunnisteella.
 

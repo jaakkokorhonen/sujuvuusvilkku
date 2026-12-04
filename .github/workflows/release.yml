@@ -1,0 +1,247 @@
+# Julkaisu versiotagista. Suunnitelma: julkaisu.md.
+#
+# Tagi vX.Y.Z käynnistää koko julkaisun ja luo GitHub Releasen. Käsin
+# käynnistettynä (workflow_dispatch) työnkulku rakentaa kaiken mutta ei julkaise.
+#
+# Salaisuudet:
+#   Android: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#            Ilman niitä APK ja AAB jäävät allekirjoittamatta.
+#   iOS:     IOS_CERTIFICATE_P12_BASE64, IOS_CERTIFICATE_PASSWORD, IOS_PROVISIONING_PROFILE_BASE64,
+#            IOS_TEAM_ID, IOS_PROFILE_NAME
+#            TestFlight: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64
+# Muuttujat:
+#   IOS_RELEASE: "true" ottaa iOS-käännöksen käyttöön. Oletuksena se ohitetaan.
+name: Julkaisu
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 24
+  PMTILES_VERSION: 1.31.2
+  # Uudenmaan rajaava suorakulmio pohjakartalle: länsi, etelä, itä, pohjoinen.
+  UUSIMAA_BBOX: 23.35,59.75,26.55,60.95
+
+jobs:
+  versio:
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+      code: ${{ steps.v.outputs.code }}
+    steps:
+      - id: v
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then name="${GITHUB_REF_NAME#v}"; else name="0.0.0-${GITHUB_SHA::7}"; fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+  tieverkko:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y osmium-tool sqlite3
+      - run: curl -fsSL -o finland-latest.osm.pbf https://download.geofabrik.de/europe/finland-latest.osm.pbf
+      - run: npm ci
+      - run: npm run network
+      - name: OSM-datan aikaleima
+        run: sqlite3 public/assets/databases/tieverkkoSQLite.db "SELECT value FROM meta WHERE key = 'osm_base'" | tee osm-aikaleima.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tieverkko
+          path: |
+            public/assets/databases/tieverkkoSQLite.db
+            osm-aikaleima.txt
+          if-no-files-found: error
+
+  pohjakartta:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Asenna pmtiles
+        run: |
+          curl -fsSL -o pmtiles.tar.gz "https://github.com/protomaps/go-pmtiles/releases/download/v${PMTILES_VERSION}/go-pmtiles_${PMTILES_VERSION}_Linux_x86_64.tar.gz"
+          tar -xzf pmtiles.tar.gz pmtiles
+      - name: Rajaa Uusimaa Protomapsin koosteesta
+        run: |
+          # Kooste julkaistaan päivittäin. Eilinen on varmasti valmis.
+          day=$(date -u -d yesterday +%Y%m%d)
+          ./pmtiles extract "https://build.protomaps.com/${day}.pmtiles" kartta.pmtiles --bbox="$UUSIMAA_BBOX"
+          echo "$day" > pohjakartta-paiva.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pohjakartta
+          path: |
+            kartta.pmtiles
+            pohjakartta-paiva.txt
+          if-no-files-found: error
+
+  android:
+    needs: [versio, tieverkko, pohjakartta]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v4
+        with:
+          name: tieverkko
+          path: public/assets/databases
+      - uses: actions/download-artifact@v4
+        with:
+          name: pohjakartta
+          path: public
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Allekirjoitusavain
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -n "$KEYSTORE" ]]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Android-allekirjoitusavainta ei ole, APK ja AAB jäävät allekirjoittamatta."
+          fi
+      - name: Käännä
+        working-directory: android
+        env:
+          APP_VERSION_NAME: ${{ needs.versio.outputs.name }}
+          APP_VERSION_CODE: ${{ needs.versio.outputs.code }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
+      - name: Nimeä tiedostot
+        run: |
+          v=${{ needs.versio.outputs.name }}
+          mkdir out
+          cp android/app/build/outputs/apk/release/*.apk "out/sujuvuusvilkku-$v.apk"
+          cp android/app/build/outputs/bundle/release/*.aab "out/sujuvuusvilkku-$v.aab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/
+          if-no-files-found: error
+
+  ios:
+    needs: [versio, tieverkko, pohjakartta]
+    if: vars.IOS_RELEASE == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: tieverkko
+          path: public/assets/databases
+      - uses: actions/download-artifact@v4
+        with:
+          name: pohjakartta
+          path: public
+      - run: npm ci
+      - run: npm run build
+      - run: npx cap sync ios
+      - uses: apple-actions/import-codesign-certs@v3
+        with:
+          p12-file-base64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          p12-password: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+      - name: Provisioning profile
+        env:
+          PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          dir="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$dir"
+          echo "$PROFILE" | base64 -d > "$dir/sujuvuusvilkku.mobileprovision"
+      - name: Arkistoi
+        env:
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+          PROFILE_NAME: ${{ secrets.IOS_PROFILE_NAME }}
+        run: |
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            MARKETING_VERSION="${{ needs.versio.outputs.name }}" CURRENT_PROJECT_VERSION="${{ needs.versio.outputs.code }}"
+      - name: Vie IPA
+        env:
+          TEAM: ${{ secrets.IOS_TEAM_ID }}
+          PROFILE_NAME: ${{ secrets.IOS_PROFILE_NAME }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key><dict><key>fi.sujuvuusvilkku.app</key><string>$PROFILE_NAME</string></dict>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
+          mkdir out
+          cp "$RUNNER_TEMP"/export/*.ipa "out/sujuvuusvilkku-${{ needs.versio.outputs.name }}.ipa"
+      - name: TestFlight
+        if: github.ref_type == 'tag'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          if [[ -z "$ASC_KEY" ]]; then echo "::warning::App Store Connect -avainta ei ole, TestFlight-lataus ohitetaan."; exit 0; fi
+          mkdir -p ~/private_keys
+          echo "$ASC_KEY" | base64 -d > ~/private_keys/"AuthKey_${ASC_KEY_ID}.p8"
+          xcrun altool --upload-app -t ios -f out/*.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: out/
+          if-no-files-found: error
+
+  julkaisu:
+    needs: [versio, tieverkko, pohjakartta, android, ios]
+    if: always() && github.ref_type == 'tag' && needs.android.result == 'success' && needs.ios.result != 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artefaktit
+      - name: Luo GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          osm=$(cat artefaktit/tieverkko/osm-aikaleima.txt)
+          day=$(cat artefaktit/pohjakartta/pohjakartta-paiva.txt)
+          cat > notes.md <<NOTES
+          Tieverkko: Uusimaa, OpenStreetMap-data ajalta $osm.
+          Pohjakartta: Protomapsin kooste $day, rajattu Uudellemaalle.
+
+          Kartta- ja tieverkkodata © OpenStreetMapin tekijät, ODbL.
+          NOTES
+          files=(artefaktit/android/* artefaktit/tieverkko/tieverkkoSQLite.db artefaktit/pohjakartta/kartta.pmtiles)
+          if [[ -d artefaktit/ios ]]; then files+=(artefaktit/ios/*); fi
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+            --repo "$GITHUB_REPOSITORY" --title "Sujuvuusvilkku $GITHUB_REF_NAME" \
+            --notes-file notes.md --generate-notes --verify-tag
