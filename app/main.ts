@@ -16,7 +16,7 @@ import {
 } from '../src/index';
 import { distanceM } from '../src/geo';
 import { watchLocation, openLocationSettings } from './location';
-import { createMap, SPEED_CLASSES } from './map';
+import { CLASS_COLORS, createMap, MODE_CLASSES, MODE_STYLE } from './map';
 import { openNetwork, type NetworkSource } from './network';
 import { shareFile } from './share';
 import { createSqliteStore } from './sqlite-store';
@@ -129,7 +129,6 @@ function renderModes() {
       b.addEventListener('click', async () => {
         selectedMode = mode;
         renderModes();
-        await showFluency();
       });
       return b;
     }),
@@ -178,15 +177,21 @@ async function showJourney(id: string) {
   const trs = await store.traversals(id);
   const fixes = await store.fixes(id);
   const [lon, lat] = fixes.length ? [fixes[0].lon, fixes[0].lat] : map.center();
-  map.show(trs.map((t) => ({ wayId: t.wayId, speedKmh: kmh(t.speedMps) })), await graphAround(lon, lat));
+  map.show(trs.map((t) => ({ wayId: t.wayId, mode: t.mode, speedKmh: kmh(t.speedMps) })), await graphAround(lon, lat));
   $('nakyma').textContent = 'Valittu matka';
 }
 
 async function showFluency() {
-  const fluency = computeFluency(await store.traversals(), selectedMode);
+  // Kaikki kulkutavat samalla kartalla. Käyttäjän päätös 4.12.2026:
+  // "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista".
+  const traversals = await store.traversals();
+  const lines = MODES.flatMap(({ mode }) =>
+    [...computeFluency(traversals, mode)].map(([wayId, e]) => ({ wayId, mode, speedKmh: kmh(e.meanSpeedMps), count: e.count })),
+  );
   const [lon, lat] = map.center();
-  map.show([...fluency].map(([wayId, e]) => ({ wayId, speedKmh: kmh(e.meanSpeedMps), count: e.count })), await graphAround(lon, lat));
-  $('nakyma').textContent = `${modeLabel(selectedMode)}: oma sujuvuus, ${fluency.size} tieosuutta`;
+  map.show(lines, await graphAround(lon, lat));
+  const counts = MODES.map(({ mode, label }) => `${label} ${lines.filter((l) => l.mode === mode).length}`).join(', ');
+  $('nakyma').textContent = `Oma sujuvuus: ${counts} tieosuutta`;
 }
 
 function confirmAction(question: string, action: () => Promise<void>) {
@@ -218,10 +223,16 @@ async function exportGeoJson() {
 
 function renderLegend() {
   $('selite').replaceChildren(
-    ...SPEED_CLASSES.map((c) => {
-      const span = document.createElement('span');
-      span.innerHTML = `<i style="background:${c.color}"></i>${c.label} km/h`;
-      return span;
+    ...MODES.map(({ mode }) => {
+      const row = document.createElement('div');
+      const style = MODE_STYLE[mode];
+      const limits = MODE_CLASSES[mode];
+      const dash = style.dash ? 'dashed' : 'solid';
+      const [a, b, c] = limits.map((v) => v.toLocaleString('fi-FI'));
+      const labels = [`alle ${a}`, `${a}–${b}`, `${b}–${c}`, `yli ${c}`];
+      row.innerHTML = `<b>${style.label}</b> <span class="viiva" style="border-top-style:${dash === 'dashed' && mode === 'foot' ? 'dotted' : dash}"></span> ` +
+        labels.map((l, i) => `<span><i style="background:${CLASS_COLORS[i]}"></i>${l}</span>`).join(' ') + ' km/h';
+      return row;
     }),
   );
   $('lyhyet').textContent = `Alle ${MIN_FLUENCY_LENGTH_M} metrin tieosuudet eivät kerry sujuvuuskarttaan.`;

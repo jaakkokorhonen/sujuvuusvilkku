@@ -11,7 +11,7 @@ Käyttäjä vahvisti listan 4.12.2026 sanalla "Vahvistan". Samana päivänä kä
 1. **Matkan tallennus.** Käyttäjä valitsee kulkutavan, joka on kävely, pyöräily tai autoilu, ja käynnistää tallennuksen, ja puhelin tallentaa sijainnin myös näytön ollessa lukittuna. Esimerkki: työmatka Kalliosta Otaniemeen, 35 minuuttia, puhelin taskussa.
 2. **Matkan päättyminen.** Tallennus päättyy itsestään, kun pyöräilijä on pysähtynyt riittävän pitkäksi aikaa. Lähtökohta on kulku.js:n `createJourneyWatcher` oletusarvoilla 100 metriä ja 5 minuuttia.
 3. **Omat matkat.** Käyttäjä selaa tallennettuja matkojaan ja näkee kartalta, millä osuuksilla nopeus oli hidas ja millä sujuva.
-4. **Oma sujuvuuskartta.** Kaikkien omien matkojen keskinopeudet tieosuuksittain kartalla, kullekin kulkutavalle oma kartta. Esimerkki: Mannerheimintien osuus, jolla on ajettu 40 kertaa ja keskinopeus on 14 km/h.
+4. **Oma sujuvuuskartta.** Kaikkien omien matkojen keskinopeudet tieosuuksittain samalla kartalla kaikilta kulkutavoilta. Käyttäjä päätti 4.12.2026: "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista". Kulkutavat erottuvat viivatyylistä ja sivuttaissiirrosta, ja kunkin kulkutavan nopeudet lasketaan erikseen. Muiden ihmisten dataa ei näytetä. Esimerkki: Mannerheimintien osuus, jolla on ajettu 40 kertaa ja keskinopeus on 14 km/h.
 5. **Datan hallinta.** Käyttäjä poistaa yksittäisen matkan tai kaiken datan ja voi viedä datansa tiedostona.
 
 ## Osuuksien muodostus tieosuuksista

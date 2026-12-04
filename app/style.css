@@ -12,7 +12,9 @@ button:focus-visible{outline:2px solid var(--em);outline-offset:2px}
 #kartta{height:52vh;min-height:280px}
 .kartta-otsake{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 16px;flex-wrap:wrap}
 #nakyma{font-weight:600}
-#selite{display:flex;gap:12px;flex-wrap:wrap;padding:0 16px;font-size:13px}
+#selite{display:grid;gap:4px;padding:0 16px;font-size:13px}
+#selite div{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#selite .viiva{display:inline-block;width:28px;border-top:3px solid var(--ink)}
 #selite i{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:4px;vertical-align:middle}
 #lyhyet{padding:4px 16px 0;font-size:13px;color:var(--mute);margin:0}
 section{padding:16px;border-top:1px solid var(--line)}

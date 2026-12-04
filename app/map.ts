@@ -6,21 +6,35 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { layers, namedFlavor } from '@protomaps/basemaps';
 import { Protocol } from 'pmtiles';
-import type { Graph } from '../src/index';
+import type { Graph, Mode } from '../src/index';
 
 export interface SpeedLine {
   wayId: string;
+  mode: Mode;
   speedKmh: number;
   count?: number;
 }
 
-/** Värit nopeusluokittain, km/h. */
-export const SPEED_CLASSES: { max: number; color: string; label: string }[] = [
-  { max: 10, color: '#d7301f', label: 'alle 10' },
-  { max: 15, color: '#fc8d59', label: '10–15' },
-  { max: 20, color: '#91cf60', label: '15–20' },
-  { max: Infinity, color: '#1a9850', label: 'yli 20' },
-];
+/** Nopeusluokkien värit hitaimmasta nopeimpaan. Väriasteikko on vielä päättämättä. */
+export const CLASS_COLORS = ['#d7301f', '#fc8d59', '#91cf60', '#1a9850'];
+
+/**
+ * Luokkarajat km/h kulkutavoittain. Oletuksia tutkimuslähteistä: kävely
+ * 1,0–1,4 m/s, pyöräily 15–20 km/h. Autoilun rajat ovat oletuksia, kunnes
+ * nopeusrajoitus on tieverkossa.
+ */
+export const MODE_CLASSES: Record<Mode, number[]> = {
+  foot: [3.6, 4.3, 5.0],
+  bicycle: [10, 15, 20],
+  car: [20, 30, 50],
+};
+
+/** Kulkutavan viivatyyli ja sivuttaissiirto, jotta saman tien kulkutavat näkyvät vierekkäin. */
+export const MODE_STYLE: Record<Mode, { label: string; dash?: number[]; offset: number }> = {
+  foot: { label: 'Kävely', dash: [0.6, 1.6], offset: -5 },
+  bicycle: { label: 'Pyöräily', dash: [2, 1.2], offset: 0 },
+  car: { label: 'Autoilu', offset: 5 },
+};
 
 /** Tarkistaa PMTiles-tiedoston tunnisteen, koska kehityspalvelin palauttaa puuttuvan tiedoston tilalle sivun. */
 async function isPmtiles(url: string) {
@@ -50,19 +64,25 @@ export async function createMap(container: HTMLElement, center: [number, number]
   const map = new maplibregl.Map({ container, style, center, zoom: 13, attributionControl: { compact: true } });
   await new Promise<void>((resolve) => map.on('load', () => resolve()));
 
-  const step: (string | number)[] = [];
-  SPEED_CLASSES.forEach((c, i) => {
-    if (i === 0) step.push(c.color);
-    else step.push(SPEED_CLASSES[i - 1].max, c.color);
-  });
   map.addSource('nopeudet', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({
-    id: 'nopeudet',
-    type: 'line',
-    source: 'nopeudet',
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-width': 5, 'line-color': ['step', ['get', 'speedKmh'], ...step] as never },
-  });
+  for (const mode of Object.keys(MODE_STYLE) as Mode[]) {
+    const style = MODE_STYLE[mode];
+    const step: (string | number)[] = [CLASS_COLORS[0]];
+    MODE_CLASSES[mode].forEach((limit, i) => step.push(limit, CLASS_COLORS[i + 1]));
+    map.addLayer({
+      id: `nopeudet-${mode}`,
+      type: 'line',
+      source: 'nopeudet',
+      filter: ['==', ['get', 'mode'], mode],
+      layout: { 'line-cap': style.dash ? 'butt' : 'round', 'line-join': 'round' },
+      paint: {
+        'line-width': 4,
+        'line-offset': style.offset,
+        'line-color': ['step', ['get', 'speedKmh'], ...step] as never,
+        ...(style.dash ? { 'line-dasharray': style.dash } : {}),
+      },
+    });
+  }
 
   return {
     hasBase,
@@ -77,7 +97,7 @@ export async function createMap(container: HTMLElement, center: [number, number]
         .map((l) => ({
           type: 'Feature' as const,
           geometry: { type: 'LineString' as const, coordinates: ways.get(l.wayId)!.nodes.map((n) => graph.nodes[n]) },
-          properties: { speedKmh: l.speedKmh },
+          properties: { speedKmh: l.speedKmh, mode: l.mode },
         }));
       (map.getSource('nopeudet') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
       const coords = features.flatMap((f) => f.geometry.coordinates);
