@@ -16,7 +16,7 @@ import {
 } from '../src/index';
 import { distanceM } from '../src/geo';
 import { watchLocation, openLocationSettings } from './location';
-import { CLASS_COLORS, createMap, MODE_CLASSES, MODE_STYLE } from './map';
+import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
 import { openNetwork, type NetworkSource } from './network';
 import { shareFile } from './share';
 import { createSqliteStore } from './sqlite-store';
@@ -222,19 +222,20 @@ async function exportGeoJson() {
 }
 
 function renderLegend() {
-  $('selite').replaceChildren(
-    ...MODES.map(({ mode }) => {
-      const row = document.createElement('div');
-      const style = MODE_STYLE[mode];
-      const limits = MODE_CLASSES[mode];
-      const dash = style.dash ? 'dashed' : 'solid';
-      const [a, b, c] = limits.map((v) => v.toLocaleString('fi-FI'));
-      const labels = [`alle ${a}`, `${a}–${b}`, `${b}–${c}`, `yli ${c}`];
-      row.innerHTML = `<b>${style.label}</b> <span class="viiva" style="border-top-style:${dash === 'dashed' && mode === 'foot' ? 'dotted' : dash}"></span> ` +
-        labels.map((l, i) => `<span><i style="background:${CLASS_COLORS[i]}"></i>${l}</span>`).join(' ') + ' km/h';
-      return row;
-    }),
-  );
+  const gradient = SPEED_SCALE.map((s) => `${s.color} ${scalePosition(s.kmh).toFixed(1)}%`).join(', ');
+  const ticks = SPEED_SCALE.map(
+    (s, i) => `<span class="merkki${i % 2 ? ' ala' : ''}" style="left:${scalePosition(s.kmh).toFixed(1)}%">${s.kmh}</span>`,
+  ).join('');
+  const modes = MODES.map(({ mode }) => {
+    const style = MODE_STYLE[mode];
+    const line = mode === 'foot' ? 'dotted' : style.dash ? 'dashed' : 'solid';
+    return `<span><span class="viiva" style="border-top-style:${line}"></span>${style.label}</span>`;
+  }).join('');
+  $('selite').innerHTML =
+    `<div class="asteikko-otsikko">Nopeus, km/h</div>` +
+    `<div class="asteikko" style="background:linear-gradient(to right, ${gradient})"></div>` +
+    `<div class="merkit">${ticks}</div>` +
+    `<div class="kulkutavat">${modes}</div>`;
   $('lyhyet').textContent = `Alle ${MIN_FLUENCY_LENGTH_M} metrin tieosuudet eivät kerry sujuvuuskarttaan.`;
 }
 

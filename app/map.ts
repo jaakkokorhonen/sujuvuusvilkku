@@ -15,19 +15,24 @@ export interface SpeedLine {
   count?: number;
 }
 
-/** Nopeusluokkien värit hitaimmasta nopeimpaan. Väriasteikko on vielä päättämättä. */
-export const CLASS_COLORS = ['#d7301f', '#fc8d59', '#91cf60', '#1a9850'];
-
 /**
- * Luokkarajat km/h kulkutavoittain. Oletuksia tutkimuslähteistä: kävely
- * 1,0–1,4 m/s, pyöräily 15–20 km/h. Autoilun rajat ovat oletuksia, kunnes
- * nopeusrajoitus on tieverkossa.
+ * Yhteinen nopeusasteikko kaikille kulkutaville: turbo-paletti logaritmisena
+ * 3–140 km/h. Askeleet ovat käyttäjän päättämät selitteen merkit, ja väri
+ * liukuu niiden välillä. Värit on laskettu d3-scale-chromaticin turbosta
+ * väliltä 0,05–0,95, jotta ääripäät eivät ole liian tummia.
  */
-export const MODE_CLASSES: Record<Mode, number[]> = {
-  foot: [3.6, 4.3, 5.0],
-  bicycle: [10, 15, 20],
-  car: [20, 30, 50],
-};
+export const SPEED_SCALE: { kmh: number; color: string }[] = [
+  { kmh: 3, color: '#463699' }, { kmh: 6, color: '#2ca5f1' }, { kmh: 8, color: '#25cdd0' },
+  { kmh: 12, color: '#3ff293' }, { kmh: 15, color: '#5efc74' }, { kmh: 18, color: '#7dfd5e' },
+  { kmh: 25, color: '#b9f140' }, { kmh: 30, color: '#d7e135' }, { kmh: 40, color: '#fabf29' },
+  { kmh: 50, color: '#ff9e22' }, { kmh: 60, color: '#ff811d' }, { kmh: 70, color: '#fb6719' },
+  { kmh: 80, color: '#ed5215' }, { kmh: 100, color: '#cd310d' }, { kmh: 120, color: '#b11b06' },
+  { kmh: 140, color: '#9d1000' },
+];
+const LOG_MIN = Math.log(SPEED_SCALE[0].kmh);
+const LOG_MAX = Math.log(SPEED_SCALE[SPEED_SCALE.length - 1].kmh);
+/** Askeleen kohta selitepalkilla prosentteina. */
+export const scalePosition = (kmh: number) => ((Math.log(kmh) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 100;
 
 /** Kulkutavan viivatyyli ja sivuttaissiirto, jotta saman tien kulkutavat näkyvät vierekkäin. */
 export const MODE_STYLE: Record<Mode, { label: string; dash?: number[]; offset: number }> = {
@@ -67,8 +72,6 @@ export async function createMap(container: HTMLElement, center: [number, number]
   map.addSource('nopeudet', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   for (const mode of Object.keys(MODE_STYLE) as Mode[]) {
     const style = MODE_STYLE[mode];
-    const step: (string | number)[] = [CLASS_COLORS[0]];
-    MODE_CLASSES[mode].forEach((limit, i) => step.push(limit, CLASS_COLORS[i + 1]));
     map.addLayer({
       id: `nopeudet-${mode}`,
       type: 'line',
@@ -78,7 +81,11 @@ export async function createMap(container: HTMLElement, center: [number, number]
       paint: {
         'line-width': 4,
         'line-offset': style.offset,
-        'line-color': ['step', ['get', 'speedKmh'], ...step] as never,
+        // Väri liukuu logaritmisesti askelten välillä. Alle 3 ja yli 140 km/h saavat ääripään värin.
+        'line-color': [
+          'interpolate', ['linear'], ['ln', ['max', 0.1, ['get', 'speedKmh']]],
+          ...SPEED_SCALE.flatMap((s) => [Math.log(s.kmh), s.color]),
+        ] as never,
         ...(style.dash ? { 'line-dasharray': style.dash } : {}),
       },
     });

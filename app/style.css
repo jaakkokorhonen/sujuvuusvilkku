@@ -12,10 +12,6 @@ button:focus-visible{outline:2px solid var(--em);outline-offset:2px}
 #kartta{height:52vh;min-height:280px}
 .kartta-otsake{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 16px;flex-wrap:wrap}
 #nakyma{font-weight:600}
-#selite{display:grid;gap:4px;padding:0 16px;font-size:13px}
-#selite div{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#selite .viiva{display:inline-block;width:28px;border-top:3px solid var(--ink)}
-#selite i{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:4px;vertical-align:middle}
 #lyhyet{padding:4px 16px 0;font-size:13px;color:var(--mute);margin:0}
 section{padding:16px;border-top:1px solid var(--line)}
 h2{font-size:18px;margin:0 0 8px}
@@ -30,3 +26,11 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 #kulkutapa{margin-top:12px}
 #kulkutapa button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #kulkutapa button:disabled{opacity:.6}
+#selite{padding:4px 16px 0;font-size:13px}
+.asteikko-otsikko{color:var(--mute);margin-bottom:4px}
+.asteikko{height:12px;border-radius:3px}
+.merkit{position:relative;height:30px}
+.merkki{position:absolute;top:2px;transform:translateX(-50%);font-size:11px;color:var(--mute)}
+.merkki.ala{top:15px}
+.kulkutavat{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
+.kulkutavat .viiva{display:inline-block;width:28px;border-top:3px solid var(--ink);vertical-align:middle;margin-right:6px}
