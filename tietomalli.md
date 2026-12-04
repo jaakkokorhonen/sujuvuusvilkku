@@ -14,7 +14,7 @@ classDiagram
   class tieverkon_segmentti["segmentti tieverkossa"] {
     start_node
     end_node
-    solmut
+    nodes
   }
   class segment["kuljettu segmentti, taulu segment"] {
     start_node
@@ -23,7 +23,7 @@ classDiagram
     average_speed
     mode
   }
-  tieverkon_segmentti --> node : start_node, end_node, solmut
+  tieverkon_segmentti --> node : start_node, end_node, nodes
   segment --> tieverkon_segmentti : start_node, end_node
 ```
 
@@ -98,9 +98,11 @@ Tämä on tieverkon rakennuksen tulos.
 |---|---|
 | `start_node` | risteyssolmu, josta segmentti alkaa |
 | `end_node` | risteyssolmu tai tien pää, johon segmentti päättyy |
-| solmut | segmentin solmut järjestyksessä alusta loppuun |
+| `nodes` | segmentin solmut järjestyksessä alusta loppuun yhtenä listana, esimerkiksi `[25542890, 25542891, 25542895]` |
 
 Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy useammassa tiessä, eli risteyksessä, sekä tien päässä.
+
+Kulku.js saa reitiksi vain alku- ja loppusolmun. Kenttää `nodes` tarvitaan kartan piirtämiseen, koska OSM:n tie kulkee muotopisteidensä kautta ja 42 prosentissa segmenteistä on välisolmuja. Järjestys on listassa, joten erillistä järjestyssaraketta ei tarvita.
 
 ### Kuljettu segmentti
 
