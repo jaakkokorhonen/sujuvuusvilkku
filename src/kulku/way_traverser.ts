@@ -8,9 +8,8 @@
 // Aloitus: edellistä risteystä ei ole. Jokaiselle risteykselle, joka on
 // itinerary watcherin oletussäteen (50 m) sisällä, luodaan kulku.js:n smoother ja
 // node passing -estimaattori kuten linestring traverserin solmulle. Ensimmäinen
-// risteys, jota on lähestytty ja joka on sitten ohitettu, aloittaa seurannan.
-// Jos ohitusaika on sama kuin risteyksen ensimmäisen pisteen aika, risteystä ei
-// lähestytty vaan siitä vain lähdettiin, eikä se kelpaa.
+// risteys, jonka ohitus tunnistetaan, aloittaa seurannan. Aloitushaku tehdään
+// vain tallennuksen alussa.
 //
 // Ehdokkaat: risteyksestä jatkuvat tieosuudet paitsi tulosuunta. Kukin annetaan
 // kulku.js:lle reittinä ehdokkaan suunnassa: createSegmentAnalyst tunnistaa
@@ -20,16 +19,16 @@
 // linestring traverser tekee siirtyessään seuraavaan solmuun.
 //
 // Päätös: ehdokas valmistuu, kun sen viimeisen solmun ohitus tunnistetaan. Jos
-// valmistuu useampi, valitaan se, jonka geometriasta pisteiden keskimääräinen
-// etäisyys alku- ja loppusolmun ohitusten välillä on pienin. Valmistumaton
-// lopputieosuus ja aloitusta edeltävä matka eivät tuota tulosta.
+// valmistuu useampi samalla pisteellä, käytetään ensimmäistä; sääntö on avoin
+// käyttäjän päätökselle. Kun kaikki ehdokkaat on hylätty, seuranta päättyy.
+// Valmistumaton lopputieosuus ja aloitusta edeltävä matka eivät tuota tulosta.
 import type { KulkuFix } from './fix';
 import { DEFAULT_OFF_ITINERARY_DISTANCE_IN_METERS, createItineraryWatcher } from './itinerary_watcher';
 import { FIX_MEMORY_IN_SECONDS, SMOOTHING_WINDOW_IN_SECONDS, type PassedNode } from './linestring_traverser';
 import { createNodePassingEstimator } from './node_passing';
 import { createSegmentAnalyst, type SegmentAnalysis } from './segment_analyst';
 import { createSmoother } from './smoother';
-import { linestring, point, pointOnLine, type LineStringFeature, type PointFeature } from './turf';
+import { linestring, point, type LineStringFeature, type PointFeature } from './turf';
 import { calculateDistanceInMeters } from './util';
 
 /** Tieverkko numerotaulukoina (sama muoto kuin sovelluksen tiivis verkko). */
@@ -143,7 +142,6 @@ interface Candidate {
   analyseSegments: (fix: KulkuFix) => SegmentAnalysis[];
   isOnItinerary: (fix: PointFeature<unknown>) => boolean;
   segments: SegmentAnalysis[];
-  offsets: { timestamp: Date; distance: number }[];
 }
 
 interface StartWatch {
@@ -171,14 +169,10 @@ export const createWayTraverser = (network: WayNetwork) => {
   let candidates: Candidate[] = [];
   /** Risteyksen ohitusaika, jolloin ehdokkaat luotiin; null aloitustilassa. */
   let junctionTimestamp: Date | null = null;
+  /** Kaikki ehdokkaat hylätty: seuranta on päättynyt. */
+  let ended = false;
 
   const memoryStart = (timestamp: Date) => new Date(timestamp.getTime() - 1e3 * FIX_MEMORY_IN_SECONDS);
-
-  const startSearch = () => {
-    junctionTimestamp = null;
-    watches = new Map();
-    candidates = [];
-  };
 
   const createCandidate = (o: number): Candidate => {
     const nodes = orientedNodes(o);
@@ -190,15 +184,7 @@ export const createWayTraverser = (network: WayNetwork) => {
       analyseSegments: createSegmentAnalyst(line),
       isOnItinerary: createItineraryWatcher(line),
       segments: [],
-      offsets: [],
     };
-  };
-
-  const meanOffset = (c: Candidate) => {
-    const start = c.segments[0].start.timestamp;
-    const end = c.segments[c.segments.length - 1].end.timestamp;
-    const within = c.offsets.filter((o) => o.timestamp >= start && o.timestamp <= end);
-    return within.reduce((s, o) => s + o.distance, 0) / within.length;
   };
 
   const toWaySegment = (c: Candidate): WaySegment => {
@@ -225,13 +211,11 @@ export const createWayTraverser = (network: WayNetwork) => {
     const completed: Candidate[] = [];
     candidates = candidates.filter((c) => {
       if (!c.isOnItinerary(fix)) return false;
-      c.offsets.push({ timestamp: fix.properties.timestamp, distance: calculateDistanceInMeters(fix, pointOnLine(c.line, fix)) });
       c.segments.push(...c.analyseSegments(fix));
       if (c.segments.length === c.nodeCount - 1) completed.push(c);
       return true;
     });
-    if (completed.length === 0) return null;
-    return completed.reduce((best, c) => (meanOffset(c) < meanOffset(best) ? c : best));
+    return completed[0] ?? null;
   };
 
   /** Risteys ohitettiin: luo ehdokkaat ja syöttää niille muistin pisteet. */
@@ -254,7 +238,7 @@ export const createWayTraverser = (network: WayNetwork) => {
         return;
       }
     }
-    if (candidates.length === 0) startSearch();
+    if (candidates.length === 0) ended = true;
   };
 
   const complete = (winner: Candidate, out: WaySegment[]) => {
@@ -288,11 +272,6 @@ export const createWayTraverser = (network: WayNetwork) => {
     for (const [n, w] of watches) {
       const passingTime = w.estimatePassingTime(w.smooth(calculateDistanceInMeters(w.node, fix), timestamp));
       if (!passingTime) continue;
-      // Risteyksestä vain lähdettiin, sitä ei lähestytty.
-      if (passingTime.getTime() <= w.firstTimestamp.getTime()) {
-        watches.delete(n);
-        continue;
-      }
       if (!first || passingTime < first.timestamp) first = { node: n, timestamp: passingTime };
     }
     if (first) {
@@ -310,13 +289,17 @@ export const createWayTraverser = (network: WayNetwork) => {
   /** Ottaa yhden pisteen ja palauttaa sillä valmistuneet tieosuudet. */
   const traverseWays = (fix: KulkuFix): WaySegment[] => {
     const out: WaySegment[] = [];
+    if (ended) return out;
     fixes.push(fix);
     if (junctionTimestamp === null) {
       search(fix, out);
     } else {
       const winner = feedCandidates(fix);
       if (winner) complete(winner, out);
-      else if (candidates.length === 0) startSearch();
+      else if (candidates.length === 0) {
+        ended = true;
+        fixes = [];
+      }
       else {
         const from = memoryStart(junctionTimestamp);
         fixes = fixes.filter((f) => f.properties.timestamp >= from);
