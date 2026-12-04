@@ -130,7 +130,7 @@ Avoin: jos samojen kahden risteyksen välillä kulkee kaksi eri tietä, alku- ja
 
 ## Jakso
 
-Lähde: speksin päätös. Jakso on joukko peräkkäisiä rivejä, jotka kerätään yhteen siihen asti, kunnes rivin nopeus on eri nopeusluokassa kuin jakso. Jakso tallennetaan, jos se kuljettiin vähintään kuudessa sekunnissa. Jaksoa ei tallenneta omana tietonaan, vaan sen rivit tallennetaan yksitellen.
+Lähde: speksin päätös. Jakso on joukko peräkkäisiä segmenttejä, jotka kerätään yhteen siihen asti, kunnes segmentin nopeus on eri nopeusluokassa kuin jakso. Jakso tallennetaan, jos se kuljettiin vähintään kuudessa sekunnissa. Jaksoa ei tallenneta omana tietonaan, vaan sen segmentit tallennetaan yksitellen.
 
 | Tieto | Arvo | Lähde |
 |---|---|---|
