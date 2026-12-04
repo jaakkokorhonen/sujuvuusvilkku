@@ -29,7 +29,7 @@ Alustakohtaiset asetukset:
 - **iOS:** `NSLocationWhenInUseUsageDescription` ja `NSLocationAlwaysAndWhenInUseUsageDescription` täytetään selkeällä perustelulla. Wrapperin katselmoinnissa juuri tämä teksti oli tyhjä. `UIBackgroundModes` sisältää arvon `location`.
 - **Android:** `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION` sekä etualapalvelu, jonka ilmoitus näkyy tallennuksen ajan. Ilmoitus kertoo käyttäjälle, että tallennus on käynnissä.
 
-Pistetiheys: ytimen testit olettavat pisteen sekunnin välein. Liitännäisen etäisyyssuodatin ehdotetaan 5 metriin, mikä on oletus. Tiheyden vaikutus akkuun ja ohitusaikojen tarkkuuteen pitää mitata.
+Sijainnin asetukset ovat sujuvuusnavigaattorin mukaiset: tarkka sijainti eikä etäisyyssuodatinta. Sujuvuusnavigaattori käytti asetuksia `watch: true` ja `enableHighAccuracy: true` ilman etäisyyssuodatinta. Käyttäjä: "palauta 1–3 kulku.js:n mukaisiksi".
 
 ### 3. Tallennus
 
