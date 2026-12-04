@@ -1,0 +1,31 @@
+diff --git a/node_modules/@capacitor-community/background-geolocation/android/build.gradle b/node_modules/@capacitor-community/background-geolocation/android/build.gradle
+index 2d88a67..0bdb492 100644
+--- a/node_modules/@capacitor-community/background-geolocation/android/build.gradle
++++ b/node_modules/@capacitor-community/background-geolocation/android/build.gradle
+@@ -10,7 +10,7 @@ buildscript {
+         mavenCentral()
+     }
+     dependencies {
+-        classpath 'com.android.tools.build:gradle:8.0.0'
++        classpath 'com.android.tools.build:gradle:9.4.1'
+     }
+ }
+ 
+@@ -18,7 +18,7 @@ apply plugin: 'com.android.library'
+ 
+ android {
+     namespace "com.equimaps.capacitor_background_geolocation"
+-    compileSdkVersion project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 33
++    compileSdk = project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 33
+     defaultConfig {
+         minSdkVersion project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 22
+         targetSdkVersion project.hasProperty('targetSdkVersion') ? rootProject.ext.targetSdkVersion : 33
+@@ -28,7 +28,7 @@ android {
+     buildTypes {
+         release {
+             minifyEnabled false
+-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
++            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+         }
+     }
+     lintOptions {

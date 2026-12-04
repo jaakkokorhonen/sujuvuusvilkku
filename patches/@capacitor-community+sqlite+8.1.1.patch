@@ -1,0 +1,26 @@
+diff --git a/node_modules/@capacitor-community/sqlite/android/build.gradle b/node_modules/@capacitor-community/sqlite/android/build.gradle
+index 3a2fe27..c69b2b8 100644
+--- a/node_modules/@capacitor-community/sqlite/android/build.gradle
++++ b/node_modules/@capacitor-community/sqlite/android/build.gradle
+@@ -11,7 +11,7 @@ buildscript {
+         mavenCentral()
+     }
+     dependencies {
+-        classpath 'com.android.tools.build:gradle:8.13.0'
++        classpath 'com.android.tools.build:gradle:9.4.1'
+     }
+ }
+ 
+@@ -20,8 +20,10 @@ apply plugin: 'com.android.library'
+ android {
+     namespace = "com.getcapacitor.community.database.sqlite"
+     compileSdk = project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36
+-    packagingOptions {
+-        exclude 'build-data.properties'
++    packaging {
++        resources {
++            excludes += 'build-data.properties'
++        }
+     }
+     defaultConfig {
+         minSdkVersion project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 24
