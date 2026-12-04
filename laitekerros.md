@@ -6,11 +6,10 @@ Laitekerros yhdistää puhelimen ominaisuudet ytimeen, joka on jo toteutettu ja 
 
 | Käyttötapaus | Laitekerroksen tehtävä |
 | --- | --- |
-| Matkan tallennus | Sijainti myös lukitulla näytöllä, pisteiden tallennus heti tietokantaan |
-| Matkan päättyminen | Ei omaa tehtävää. Ydin tunnistaa päättymisen pisteistä. |
-| Omat matkat | Matkalista ja kartta, jolla tieosuudet on väritetty nopeuden mukaan |
+| Tallennus | Sijainti myös lukitulla näytöllä, tallennuksen tila säilyy sovelluksen uudelleenkäynnistyksen yli, tieosuudet tallennetaan heti |
+| Nopeusraja | Ei omaa tehtävää. Ydin tallentaa vain tieosuudet, joiden nopeus on vähintään 3 km/h. |
 | Oma sujuvuuskartta | Kartta sujuvuudesta |
-| Datan hallinta | Matkan tai kaiken datan poisto |
+| Datan poisto | Kaiken datan poisto |
 | Tieosuusmalli | OSM-tieverkko puhelimessa |
 
 ## Osat
@@ -36,7 +35,7 @@ Pistetiheys: ytimen testit olettavat pisteen sekunnin välein. Liitännäisen et
 
 Päätös: `@capacitor-community/sqlite` 8.1.1, MIT, vaatii `@capacitor/core` 8.0.0 tai uudemman. Yhteensopivuutta Capacitor 9:n kanssa en ole kokeillut.
 
-Taulut: `journey` (tunniste, kulkutapa, alkuaika) ja `traversal` (matka, tieosuus, ajat, pituus, nopeus, kulkutapa). GPS-pisteitä ei tallenneta: ne käsitellään vain muistissa, ja tieosuus tallennetaan heti, kun se valmistuu. Jos sovellus sulkeutuu kesken matkan, valmistuneet tieosuudet ovat tallessa ja keskeneräinen jää pois.
+Taulu: `traversal` (tieosuus, ajat, pituus, nopeus, kulkutapa). Matkoja tai GPS-pisteitä ei tallenneta: pisteet käsitellään vain muistissa, ja tieosuus tallennetaan heti, kun se valmistuu. Jos sovellus sulkeutuu, valmistuneet tieosuudet ovat tallessa ja keskeneräinen jää pois.
 
 ### 4. OSM-tieverkko puhelimessa
 
@@ -51,7 +50,7 @@ Koko tieverkko ladataan kerran sovelluksen käynnistyessä. Tieosuusmalli hakee 
 
 ### 5. Kartta
 
-Päätös: `maplibre-gl` 6.21.0, BSD-3-Clause. Matkat ja sujuvuus piirretään GeoJSON-tasoina.
+Päätös: `maplibre-gl` 6.21.0, BSD-3-Clause. Sujuvuus piirretään GeoJSON-tasona.
 
 Karttatiilet: päätös on sovelluksen mukana tuleva `pmtiles`-paketti. Aiempi ehdotus oli verkosta haettavat OSM-tiilet. OpenStreetMap Foundationin oman tiilipalvelimen käyttöehdot rajoittavat sovelluskäyttöä, joten tiilet tarvitsevat joko kaupallisen tarjoajan tai sovelluksen mukana tulevan `pmtiles`-paketin (`pmtiles` 4.5.0, BSD-3-Clause). Mukana tuleva paketti on johdonmukainen tieverkkoehdotuksen kanssa, koska kartan katselu ei silloin paljasta aluetta tiilitarjoajalle.
 
@@ -62,7 +61,6 @@ Testimäärittelyn neljä laitetestiä ajetaan näin:
 | Testi | Miten |
 | --- | --- |
 | Tallennus lukitulla näytöllä | iOS-simulaattorin ja Android-emulaattorin reittisimulaatio sekä kerran oikealla puhelimella pyöräillen |
-| Matka kartalla | Simulaattorissa valmiiksi tallennettu matka avataan |
 
 Lukitun näytön testi pitää ajaa oikealla puhelimella, koska simulaattori ei toista käyttöjärjestelmän virransäästöä luotettavasti.
 

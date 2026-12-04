@@ -1,14 +1,17 @@
 // Sujuvuusvilkku: käyttöliittymä, joka yhdistää ytimen ja laitekerroksen.
+//
+// Tallennetaan vain tunnistetut tieosuudet, ei matkoja. Käyttäjä kytkee
+// tallennuksen kerran päälle, ja se pysyy päällä, myös sovelluksen
+// uudelleenkäynnistyksen yli, kunnes käyttäjä kytkee sen pois.
 import { Capacitor } from '@capacitor/core';
 import {
   computeFluency,
   createStore,
   MIN_FLUENCY_LENGTH_M,
-  startSession,
-  type Fix,
+  startRecorder,
   type Graph,
   type Mode,
-  type Session,
+  type Recorder,
   type Store,
 } from '../src/index';
 import { watchLocation, openLocationSettings } from './location';
@@ -23,18 +26,17 @@ const MODES: { mode: Mode; label: string }[] = [
   { mode: 'car', label: 'Autoilu' },
 ];
 const DEFAULT_CENTER: [number, number] = [24.94, 60.17];
+/** Tallennuksen tila säilyy sovelluksen uudelleenkäynnistyksen yli. */
+const RECORDING_KEY = 'tallennus';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const kmh = (mps: number) => Math.round(mps * 36) / 10;
-const fmtTime = (t: number) => new Date(t).toLocaleString('fi-FI', { dateStyle: 'short', timeStyle: 'short' });
-const modeLabel = (m: Mode) => MODES.find((x) => x.mode === m)?.label ?? m;
 
 let store: Store;
 let graph: Graph;
 let selectedMode: Mode = 'bicycle';
-let session: Session | null = null;
+let recorder: Recorder | null = null;
 let stopWatching: (() => Promise<void>) | null = null;
-let fixCount = 0;
 let map: Awaited<ReturnType<typeof createMap>>;
 
 function status(text: string, isError = false) {
@@ -43,47 +45,55 @@ function status(text: string, isError = false) {
   el.classList.toggle('virhe', isError);
 }
 
-async function onFix(fix: Fix) {
-  fixCount += 1;
-  $('pisteet').textContent = `${fixCount} sijaintia`;
-  if (!session) session = await startSession(store, graph, selectedMode, fix.t);
-  const over = await session.push(fix);
-  if (over) {
-    await stopRecording(false);
-    status('Matka päättyi, koska olit pysähtynyt yli viisi minuuttia.');
+function saveRecordingState(on: boolean) {
+  try {
+    if (on) localStorage.setItem(RECORDING_KEY, selectedMode);
+    else localStorage.removeItem(RECORDING_KEY);
+  } catch {
+    // Tila jää muistamatta, mutta tallennus toimii.
+  }
+}
+
+function savedRecordingMode(): Mode | null {
+  try {
+    const m = localStorage.getItem(RECORDING_KEY);
+    return MODES.some((x) => x.mode === m) ? (m as Mode) : null;
+  } catch {
+    return null;
   }
 }
 
 async function startRecording() {
-  fixCount = 0;
+  const rec = startRecorder(store, graph, selectedMode);
+  recorder = rec;
+  saveRecordingState(true);
   $('tallennus').textContent = 'Lopeta tallennus';
   setModeButtonsDisabled(true);
-  status(`${modeLabel(selectedMode)}: tallennus käynnissä. Matkan alku ja loppu eivät tallennu.`);
+  status(`${MODES.find((m) => m.mode === selectedMode)!.label}: tallennus päällä.`);
   let queue = Promise.resolve();
   try {
     stopWatching = await watchLocation(
       (fix) => {
         // Pisteet käsitellään järjestyksessä, koska tallennus on asynkronista.
-        queue = queue.then(() => onFix(fix)).catch((e) => status((e as Error).message, true));
+        queue = queue.then(() => rec.push(fix)).catch((e) => status((e as Error).message, true));
       },
       (message) => status(message, true),
     );
   } catch (e) {
     status(`Sijaintia ei saatu: ${(e as Error).message}`, true);
-    await stopRecording(true);
+    await stopRecording();
   }
 }
 
-async function stopRecording(finish = true) {
+async function stopRecording() {
   if (stopWatching) await stopWatching();
   stopWatching = null;
-  if (session && finish) await session.finish();
-  session = null;
+  recorder?.stop();
+  recorder = null;
+  saveRecordingState(false);
   $('tallennus').textContent = 'Aloita tallennus';
-  $('pisteet').textContent = '';
   setModeButtonsDisabled(false);
-  if (finish) status('Tallennus lopetettu.');
-  await renderJourneys();
+  status('Tallennus pois päältä.');
   await showFluency();
 }
 
@@ -98,57 +108,13 @@ function renderModes() {
       b.type = 'button';
       b.textContent = label;
       b.setAttribute('aria-pressed', String(mode === selectedMode));
-      b.addEventListener('click', async () => {
+      b.addEventListener('click', () => {
         selectedMode = mode;
         renderModes();
       });
       return b;
     }),
   );
-}
-
-async function renderJourneys() {
-  const list = $('matkat');
-  const ids = await store.journeys();
-  if (ids.length === 0) {
-    list.innerHTML = '<li class="tyhja">Ei vielä matkoja.</li>';
-    return;
-  }
-  const items = await Promise.all(
-    ids.map(async (id) => {
-      const info = await store.journeyInfo(id);
-      const trs = await store.traversals(id);
-      const length = trs.reduce((s, t) => s + t.lengthM, 0);
-      const secs = trs.reduce((s, t) => s + (t.endT - t.startT) / 1000, 0);
-      return { id, mode: info?.mode ?? 'bicycle', startedAt: info?.startedAt ?? 0, km: length / 1000, speed: secs ? kmh(length / secs) : null };
-    }),
-  );
-  list.replaceChildren(
-    ...items.map((j) => {
-      const li = document.createElement('li');
-      const show = document.createElement('button');
-      show.className = 'matka';
-      show.textContent = `${modeLabel(j.mode)} · ${fmtTime(j.startedAt)} · ${j.km.toFixed(1)} km${j.speed ? ` · ${j.speed} km/h` : ''}`;
-      show.addEventListener('click', () => showJourney(j.id));
-      const del = document.createElement('button');
-      del.className = 'poista';
-      del.textContent = 'Poista';
-      del.setAttribute('aria-label', `Poista matka ${fmtTime(j.startedAt)}`);
-      del.addEventListener('click', () => confirmAction(`Poistetaanko matka ${fmtTime(j.startedAt)}? Poistoa ei voi perua.`, async () => {
-        await store.deleteJourney(j.id);
-        await renderJourneys();
-        await showFluency();
-      }));
-      li.append(show, del);
-      return li;
-    }),
-  );
-}
-
-async function showJourney(id: string) {
-  const trs = await store.traversals(id);
-  map.show(trs.map((t) => ({ wayId: t.wayId, mode: t.mode, speedKmh: kmh(t.speedMps) })), graph);
-  $('nakyma').textContent = 'Valittu matka';
 }
 
 async function showFluency() {
@@ -197,6 +163,8 @@ function renderLegend() {
 
 async function main() {
   renderLegend();
+  const saved = savedRecordingMode();
+  if (saved) selectedMode = saved;
   renderModes();
   status('Ladataan tieverkkoa…');
   const net = await loadNetwork();
@@ -209,21 +177,21 @@ async function main() {
   store = Capacitor.isNativePlatform() ? await createSqliteStore() : createStore();
   map = await createMap($('kartta'), DEFAULT_CENTER);
   if (!map.hasBase) $('nakyma').textContent = 'Pohjakarttaa ei ole asennettu';
-  status('Valmis.');
 
-  $('tallennus').addEventListener('click', () => (stopWatching ? stopRecording() : startRecording()));
+  $('tallennus').addEventListener('click', () => (recorder ? stopRecording() : startRecording()));
   $('sujuvuus').addEventListener('click', showFluency);
   $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status('Asetuksia ei voitu avata.', true)));
   $('poista-kaikki').addEventListener('click', () =>
-    confirmAction('Poistetaanko kaikki matkat ja sujuvuuskartat? Poistoa ei voi perua.', async () => {
+    confirmAction('Poistetaanko kaikki tallennetut tieosuudet? Poistoa ei voi perua.', async () => {
       await store.deleteAll();
-      await renderJourneys();
       await showFluency();
       status('Kaikki data poistettu.');
     }),
   );
-  await renderJourneys();
   await showFluency();
+  // Tallennus jatkuu, jos se oli päällä, kun sovellus viimeksi suljettiin.
+  if (saved) await startRecording();
+  else status('Valmis.');
 }
 
 main().catch((e) => status(`Käynnistys epäonnistui: ${(e as Error).message}`, true));

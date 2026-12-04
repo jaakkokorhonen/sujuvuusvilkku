@@ -6,7 +6,7 @@ Työnkulut on kirjoitettu: [.github/workflows/ci.yml](.github/workflows/ci.yml) 
 
 ## Periaate
 
-Julkaisu käynnistyy versiotagista, ja kaikki sen osat rakennetaan GitHub Actionsissa. Kehityskoneella ei tarvita Xcodea, Android Studiota eikä allekirjoitusavaimia. Sama tagi tuottaa aina saman sovelluksen, tieverkon ja pohjakartan, joten julkaisu on toistettavissa.
+Julkaisu käynnistyy versiotagista. Tieverkko ja pohjakartta ovat valmiita tiedostoja repossa, ja julkaisutyönkulku kääntää vain sovelluksen GitHub Actionsissa. Kehityskoneella ei tarvita Xcodea, Android Studiota eikä allekirjoitusavaimia.
 
 ## Vaiheet
 
@@ -23,22 +23,21 @@ Tämä on kevyt ja nopea, eikä se tarvitse salaisuuksia.
 
 ### 2. Julkaisu tagista
 
-Kun `main`-haaraan lisätään tagi muotoa `v0.1.0`, työnkulku `.github/workflows/release.yml` ajaa kolme työtä:
+Kun `main`-haaraan lisätään tagi muotoa `v0.1.0`, työnkulku `.github/workflows/release.yml` ajaa kaksi työtä:
 
 | Työ | Ajoympäristö | Tuotos |
 | --- | --- | --- |
-| Pohjakartta | ubuntu | `kartta.pmtiles`. `pmtiles extract` rajaa sen Protomapsin koosteesta alueeseen `scripts/pohjakartta-alue.geojson`. |
 | Android | ubuntu | Allekirjoitettu APK ja AAB. `npx cap sync android` ja Gradlen `assembleRelease` ja `bundleRelease`. |
 | iOS | macos | Allekirjoitettu IPA. `npx cap sync ios`, `xcodebuild archive` ja `exportArchive`. |
 
-Tieverkko on valmis tiedosto repossa, eikä työnkulku rakenna sitä. Käyttäjä päätti 4.12.2026: "tieverkko on nyt se mikä on, ei sille tule mitään työnkulkua". Pohjakartta tehdään ensin, ja Android- ja iOS-työt lataavat sen työnkulun artefaktina hakemistoon `public` ennen käännöstä.
+Tieverkko `public/assets/databases/tieverkkoSQLite.db` ja pohjakartta `public/kartta.pmtiles` ovat valmiita tiedostoja repossa, eikä työnkulku rakenna kumpaakaan. Käyttäjä päätti 4.12.2026: "tieverkko on nyt se mikä on, ei sille tule mitään työnkulkua". Pohjakartta on Protomapsin koosteen 20261203 ote, joka rajattiin tiedostolla `scripts/pohjakartta-alue.geojson` ja vietiin repoon valmiina. Käyttäjä hyväksyi 4.12.2026 pohjakartan viennin repoon ja pohjakarttatyön poistamisen julkaisutyönkulusta. Android- ja iOS-työt saavat pohjakartan checkoutista.
 
 Lopuksi työnkulku luo GitHub Releasen, johon liitetään:
 
 - APK suoraan asennettavaksi Android-puhelimeen
 - AAB Google Playta varten
 - IPA TestFlightia tai App Storea varten
-- tieverkko ja pohjakartta erikseen, jotta ne voi tarkistaa
+- tieverkko ja pohjakartta erillisinä liitteinä repon tiedostoista, jotta ne voi tarkistaa. Julkaisun kuvauksessa pohjakartan päiväys 20261203 on kiinteä teksti.
 - muutosloki edellisestä tagista
 
 ### 3. Allekirjoitus
@@ -77,5 +76,4 @@ Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun k
 2. **Tilit.** Kauppajakelu vaatii Apple Developer -jäsenyyden ja Google Play Console -tilin. Sovelluksen tunniste on `fi.sujuvuusvilkku.app`. Käyttäjä päätti 4.12.2026: "fi.sujuvuusvilkku.app on ihan hyvä."
 3. **Lisenssi ja App Store.** Repon lisenssi on AGPL-3.0. GPL-perheen lisenssien yhteensopivuus App Storen käyttöehtojen kanssa on kiistanalainen. Tämä on juridinen kysymys, joka pitää selvittää ennen App Store -jakelua.
 4. **OSM-datan lisenssi.** Tieverkko ja pohjakartta ovat ODbL-lisensoitua OSM-dataa. Sovelluksessa ja julkaisussa pitää näkyä lähdemaininta, ja jos tieverkkotiedostoa jaetaan erikseen, ODbL:n jakoehdot koskevat sitä.
-5. **Pohjakartan lähde.** `pmtiles extract` -komennon muoto ja Protomapsin koosteen osoite pitää tarkistaa ennen julkaisutyönkulun kirjoittamista.
-6. **Tiedostojen koko.** Tieverkko on 32,3 Mt. Pohjakartan koko pitää mitata ensimmäisestä rakennuksesta.
+5. **Tiedostojen koko.** Pohjakartta on 81,3 Mt ja tieverkko 32,3 Mt.

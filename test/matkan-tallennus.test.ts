@@ -1,11 +1,11 @@
-// Polku: matkan tallennus. Testit on johdettu tiedostosta kayttajapolut.md.
+// Polku: tallennus. Testit on johdettu tiedostosta kayttajapolut.md.
 import { describe, expect, it } from 'vitest';
-import { createJourneyWatcher, createStore, createWayTracker, recordJourney, startSession, type Fix } from '../src/index';
+import { createStore, createWayTracker, recordFixes, startRecorder } from '../src/index';
 import { graph, kmh, runAll, track } from './helpers';
 
 const ids = (rs: { wayId: string }[]) => rs.map((r) => r.wayId);
 
-describe('Matkan tallennus: oikea tieosuus', () => {
+describe('Tallennus: oikea tieosuus', () => {
   const cross = graph(
     {
       home: [0, -80], j0: [0, 0], s0: [0, 200], j1: [500, 0],
@@ -83,12 +83,38 @@ describe('Matkan tallennus: oikea tieosuus', () => {
   it('aloitus- ja lopputieosuudesta ei tallennu mitään', async () => {
     const fixes = track([0, -80]).to([0, 0], 12).to([500, 0], 18).to([1000, 0], 18).to([1000, 200], 10).fixes();
     const store = createStore();
-    const id = await recordJourney(store, cross, fixes, 'bicycle');
-    expect(ids(await store.traversals(id))).toEqual(['tulo', 'suoraan']);
+    await recordFixes(store, cross, fixes, 'bicycle');
+    expect(ids(await store.traversals())).toEqual(['tulo', 'suoraan']);
+  });
+
+  it('kotona käynti ei tallenna kotipihaa, vaikka koti on umpikujassa ja sieltä lähdetään samaa tietä', async () => {
+    const g = graph(
+      { a: [-1000, 0], j: [0, 0], b: [1000, 0], sa: [-1000, 200], sb: [1000, 200], home: [0, -80] },
+      [
+        { id: 'katu1', nodes: ['a', 'j'] },
+        { id: 'katu2', nodes: ['j', 'b'] },
+        { id: 'sa', nodes: ['a', 'sa'] },
+        { id: 'sb', nodes: ['b', 'sb'] },
+        { id: 'kotipiha', nodes: ['j', 'home'], tags: { highway: 'service' } },
+      ],
+    );
+    // Kadulta risteykseen j, pihatietä kotiin, kaksi tuntia kotona ja samaa pihatietä takaisin.
+    const fixes = track([-1000, 200]).to([-1000, 0], 15).to([0, 0], 18).to([0, -80], 8).stay(7200)
+      .to([0, 0], 8).to([1000, 0], 18).to([1000, 200], 15).fixes(3);
+    const store = createStore();
+    await recordFixes(store, g, fixes, 'bicycle');
+    expect(ids(await store.traversals())).toEqual(['katu1', 'katu2']);
+  });
+
+  it('neljän minuutin liikennevalopysähdys ei katkaise tieosuutta', async () => {
+    const fixes = track([0, -80]).to([0, 0], 12).to([250, 0], 18).stay(240).to([500, 0], 18).to([1000, 0], 18).to([1000, 200], 10).fixes();
+    const store = createStore();
+    await recordFixes(store, cross, fixes, 'bicycle');
+    expect(ids(await store.traversals())).toEqual(['tulo', 'suoraan']);
   });
 });
 
-describe('Matkan tallennus: nopeudet ja tallentuminen', () => {
+describe('Tallennus: nopeudet ja tallentuminen', () => {
   // Kotoa pihatietä risteykseen j0, kolme kilometrin tieosuutta ja pihatietä perille.
   const street = graph(
     {
@@ -120,21 +146,20 @@ describe('Matkan tallennus: nopeudet ja tallentuminen', () => {
     }
   });
 
-  it('kuuden minuutin pysähdys päättää matkan, neljän minuutin pysähdys ei', () => {
-    const endsAt = (fixes: Fix[]) => {
-      const isOver = createJourneyWatcher();
-      return fixes.findIndex((f) => isOver(f));
-    };
-    expect(endsAt(track([0, 0]).to([500, 0], 18).stay(360).fixes())).toBeGreaterThan(-1);
-    expect(endsAt(track([0, 0]).to([500, 0], 18).stay(240).to([1000, 0], 18).fixes())).toBe(-1);
-  });
-
-  it('tieosuus tallentuu heti valmistuessaan, joten se säilyy, vaikka sovellus sulkeutuu kesken matkan', async () => {
+  it('tieosuus tallentuu heti valmistuessaan, joten se säilyy, vaikka sovellus sulkeutuu kesken tallennuksen', async () => {
     const fixes = track([0, -80]).to([0, 0], 18).to([3000, 0], 18).to([3000, 80], 10).fixes();
     const store = createStore();
-    const session = await startSession(store, street, 'bicycle', fixes[0].t);
+    const recorder = startRecorder(store, street, 'bicycle');
     // Sovellus sulkeutuu, kun on ajettu risteyksen j1 ohi mutta ei vielä risteykseen j2.
-    for (const f of fixes.filter((f) => f.t <= 300_000)) await session.push(f);
-    expect(ids(await store.traversals(session.journeyId))).toEqual(['a']);
+    for (const f of fixes.filter((f) => f.t <= 300_000)) await recorder.push(f);
+    expect(ids(await store.traversals())).toEqual(['a']);
+  });
+
+  it('alle 3 km/h kuljettu tieosuus ei tallennu, ja yli 3 km/h kuljettu tallentuu', async () => {
+    // Kotipiha 18 km/h, sitten tieosuus a 2 km/h, b 4 km/h ja c 15 km/h.
+    const fixes = track([0, -80]).to([0, 0], 18).to([1000, 0], 2).to([2000, 0], 4).to([3000, 0], 15).to([3000, 80], 10).fixes();
+    const store = createStore();
+    await recordFixes(store, street, fixes, 'bicycle');
+    expect(ids(await store.traversals())).toEqual(['b', 'c']);
   });
 });

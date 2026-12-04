@@ -1,6 +1,6 @@
 # Käyttäjän polut ja niiden testit
 
-Polut on johdettu vahvistetuista käyttötapauksista ja päätöksistä tiedostossa [kayttotapaukset.md](kayttotapaukset.md). Jokaisesta polusta kerrotaan rooli, tavoite, laukaisija, vaiheet, mahdolliset ongelmat, onnistumisen ehto ja todiste, joka osoittaa onnistumisen. Polun jälkeen on lueteltu testit, joita se tarvitsee. Tämä on testien ainoa määrittely: jokainen testi tiedostoissa `test/matkan-tallennus.test.ts`, `test/oma-sujuvuus.test.ts` ja `test/datan-poisto.test.ts` vastaa yhtä alla olevaa riviä.
+Polut on johdettu vahvistetuista käyttötapauksista ja päätöksistä tiedostossa [kayttotapaukset.md](kayttotapaukset.md). Jokaisesta polusta kerrotaan rooli, tavoite, laukaisija, vaiheet, mahdolliset ongelmat, onnistumisen ehto ja todiste, joka osoittaa onnistumisen. Polun jälkeen on lueteltu testit, joita se tarvitsee. Tämä on testien ainoa määrittely. Polut vastaavat käyttötapauksia Tallennus, Nopeusraja, Oma sujuvuuskartta ja Datan poisto. Jokainen testi tiedostoissa `test/matkan-tallennus.test.ts`, `test/oma-sujuvuus.test.ts` ja `test/datan-poisto.test.ts` vastaa yhtä alla olevaa riviä.
 
 Testejä on kahdenlaisia:
 
@@ -10,7 +10,7 @@ Testejä on kahdenlaisia:
 ## Käyttöönotto
 
 - **Rooli:** liikkuja, jolla on Android-puhelin.
-- **Tavoite:** saada sovellus tallentamaan omia matkoja.
+- **Tavoite:** saada sovellus tallentamaan omia tieosuuksia.
 - **Laukaisija:** käyttäjä lataa APK:n GitHub Releasesta.
 - **Vaiheet:** APK:n asennus, sovelluksen avaus, tieverkon lataus käynnistyksessä, sijainti- ja ilmoitusluvan anto ensimmäisellä tallennuksella.
 - **Ongelmat:** asennus estyy tuntemattomasta lähteestä, sijaintilupa evätään, tieverkon kopiointi epäonnistuu tai on hidas.
@@ -26,32 +26,34 @@ Testit:
 
 Yksikkötestiä tämä polku ei tarvitse, koska kaikki sen vaiheet ovat laitteen toimintaa.
 
-## Matkan tallennus
+## Tallennus
 
 - **Rooli:** liikkuja kävellen, pyörällä tai autolla.
-- **Tavoite:** kuljettujen tieosuuksien nopeudet tallentuvat ilman, että puhelinta tarvitsee käsitellä matkan aikana.
-- **Laukaisija:** käyttäjä valitsee kulkutavan ja painaa Aloita tallennus.
-- **Vaiheet:** puhelin lukitaan ja laitetaan taskuun. Sovellus tunnistaa tieosuudet ja tallentaa ne sitä mukaa kuin ne valmistuvat. Matka päättyy, kun käyttäjä on pysähtynyt viideksi minuutiksi, tai kun hän lopettaa tallennuksen.
-- **Ongelmat:** taustasijainti pysähtyy, väärä tieosuus valitaan risteyksessä tai rinnakkaisella väylällä, kotiovi tai määränpää tallentuu, liikennevalopysähdys päättää matkan, sovellus sulkeutuu kesken matkan.
-- **Onnistuminen:** matkalistalla on matka, jonka tieosuudet vastaavat kuljettua reittiä ilman alku- ja loppupäätä, ja nopeudet ovat uskottavia.
-- **Todiste:** oikealla matkalla kerätyt tieosuudet verrattuna kuljettuun reittiin.
+- **Tavoite:** kuljettujen tieosuuksien nopeudet tallentuvat ilman, että puhelinta tarvitsee käsitellä liikkuessa.
+- **Laukaisija:** käyttäjä valitsee kulkutavan ja kytkee tallennuksen kerran päälle.
+- **Vaiheet:** puhelin lukitaan ja laitetaan taskuun. Sovellus tunnistaa tieosuudet ja tallentaa ne sitä mukaa kuin ne valmistuvat. Tallennus pysyy päällä sovelluksen uudelleenkäynnistyksen yli, kunnes käyttäjä kytkee sen pois. Tieosuuksista ei muodosteta matkoja, eikä käyttäjä näe luetteloa matkoista.
+- **Ongelmat:** taustasijainti pysähtyy, väärä tieosuus valitaan risteyksessä tai rinnakkaisella väylällä, kotiovi tai määränpää tallentuu, kotipiha tallentuu kotona vietetyn ajan pituisena tieosuutena, liikennevalopysähdys estää tieosuuden tallentumisen, sovellus sulkeutuu kesken tieosuuden.
+- **Onnistuminen:** tallennetut tieosuudet vastaavat kuljettua reittiä ilman alku- ja loppupäätä. Alle 3 km/h kuljettuja tieosuuksia ei ole, ja nopeudet ovat uskottavia.
+- **Todiste:** oikealla reitillä kerätyt tieosuudet verrattuna kuljettuun reittiin.
 
 Testit:
 
 | Taso | Testi | Vartioi |
 | --- | --- | --- |
 | Yksikkö | Risteyksessä valitaan tieosuus, jota pitkin jatkettiin. | Oikea tieosuus |
-| Yksikkö | Pyörätie 15 m ajoradan vieressä ±8 m kohinalla valitaan pyörätieksi. | Rinnakkaiset väylät |
-| Yksikkö | Auto kohdistuu ajoradalle eikä viereiselle jalkakäytävälle. | Rinnakkaiset väylät |
+| Yksikkö | Pyörätie 15 m ajoradan vieressä valitaan, kun jälki seuraa sitä ±8 m kohinalla. | Rinnakkaiset väylät |
+| Yksikkö | Auto kirjautuu ajoradalle eikä viereiselle jalkakäytävälle. | Rinnakkaiset väylät |
 | Yksikkö | Aloitus- ja lopputieosuudesta ei tallennu mitään. | Kotiovi ja määränpää |
-| Yksikkö | Tunnetun nopeuden jäljestä lasketut nopeudet ja ohitusajat ovat toleranssien sisällä. | Uskottavat nopeudet |
-| Yksikkö | Kuuden minuutin pysähdys päättää matkan, neljän minuutin pysähdys ei. | Matkan päättyminen |
-| Yksikkö | Tieosuus tallentuu heti valmistuessaan, joten se säilyy, vaikka sovellus sulkeutuu kesken matkan. | Sulkeutuminen |
+| Yksikkö | Kotona käynti ei tallenna kotipihaa, vaikka koti on umpikujassa ja sieltä lähdetään samaa tietä. | Kotipiha ja nopeusraja |
+| Yksikkö | Neljän minuutin liikennevalopysähdys ei katkaise tieosuutta. | Liikennevalopysähdys |
+| Yksikkö | Tunnetun nopeuden jäljestä lasketut nopeudet ovat ±1 km/h ja ohitusajat ±5 s. | Uskottavat nopeudet |
+| Yksikkö | Tieosuus tallentuu heti valmistuessaan, joten se säilyy, vaikka sovellus sulkeutuu kesken tallennuksen. | Sulkeutuminen |
+| Yksikkö | Alle 3 km/h kuljettu tieosuus ei tallennu, ja yli 3 km/h kuljettu tallentuu. | Nopeusraja |
 | Laite | Tallennus jatkuu lukitulla näytöllä 10 minuuttia ilman aukkoja. | Taustasijainti |
 
 ## Oman sujuvuuden katselu
 
-- **Rooli:** liikkuja, jolla on tallennettuja matkoja.
+- **Rooli:** liikkuja, jolla on tallennettuja tieosuuksia.
 - **Tavoite:** nähdä, missä oma liikkuminen on sujuvaa ja missä hidasta, kaikilla kulkutavoilla.
 - **Laukaisija:** käyttäjä avaa sovelluksen tai painaa Näytä oma sujuvuus.
 - **Vaiheet:** kartta näyttää kaikkien kulkutapojen keskinopeudet tieosuuksittain yhteisellä väriasteikolla, ja viivatyyli kertoo kulkutavan.
@@ -63,50 +65,31 @@ Testit:
 
 | Taso | Testi | Vartioi |
 | --- | --- | --- |
-| Yksikkö | Saman tien keskinopeus ja kertojen määrä lasketaan oikein usealta matkalta. | Keskinopeus |
+| Yksikkö | Saman tien keskinopeus ja kertojen määrä lasketaan usealta matkalta. | Keskinopeus |
 | Yksikkö | Kävely, pyöräily ja autoilu samalla tiellä kertyvät eri karttoihin. | Kulkutavat eivät sekoitu |
 | Yksikkö | Alle 50 metrin tieosuus jää sujuvuuskartasta pois. | Lyhyet tieosuudet |
-| Yksikkö | Jalkakäytävälle ja viereiselle ajoradalle kertyvät eri nopeudet. | Jalkakäytävä omana tieosuutenaan |
+| Yksikkö | Jalkakäytävälle ja ajoradalle kertyvät eri nopeudet. | Jalkakäytävä omana tieosuutenaan |
 | Laite | Kartta näyttää kaikki kulkutavat oikeilla väreillä ja viivatyyleillä. | Väriasteikko ja viivatyylit |
-
-## Yksittäisen matkan katselu
-
-- **Rooli:** liikkuja, joka haluaa nähdä yhden matkansa.
-- **Tavoite:** nähdä, millä osuuksilla nopeus oli hidas ja millä sujuva.
-- **Laukaisija:** käyttäjä napauttaa matkaa matkalistalla.
-- **Vaiheet:** kartta näyttää matkan tieosuudet väritettyinä nopeuden mukaan.
-- **Ongelmat:** kartta korostaa enemmän kuin kuljettiin, koska tieosuus piirretään koko OSM-tien geometrialla.
-- **Onnistuminen:** kartalla näkyvät matkan tieosuudet oikein värein.
-- **Todiste:** näyttökuva matkasta.
-
-Testit:
-
-| Taso | Testi |
-| --- | --- |
-| Laite | Matkalistan matka avautuu kartalle oikein värein. |
-
-Yksikkötestiä ei tarvita, koska näkymä käyttää samoja tieosuuksia kuin muut polut.
 
 ## Datan poisto
 
-- **Rooli:** liikkuja, joka haluaa poistaa matkan tai kaiken datan.
-- **Tavoite:** poistettu matka ei vaikuta enää mihinkään.
-- **Laukaisija:** käyttäjä painaa Poista matkan kohdalla tai Poista kaikki.
+- **Rooli:** liikkuja, joka haluaa poistaa kaiken tallennetun datan.
+- **Tavoite:** poistettu data ei vaikuta enää mihinkään.
+- **Laukaisija:** käyttäjä painaa Poista kaikki.
 - **Vaiheet:** vahvistusikkuna, poisto, kartan päivitys.
-- **Ongelmat:** poistetun matkan nopeudet jäävät sujuvuuskarttaan.
-- **Onnistuminen:** sujuvuuskartta on sama kuin jos matkaa ei olisi koskaan tallennettu.
+- **Ongelmat:** poistettujen tieosuuksien nopeudet jäävät sujuvuuskarttaan.
+- **Onnistuminen:** sujuvuuskartta on tyhjä, kuin mitään ei olisi koskaan tallennettu.
 - **Todiste:** yksikkötesti ja näyttökuva.
 
 Testit:
 
 | Taso | Testi |
 | --- | --- |
-| Yksikkö | Yhden matkan poiston jälkeen sujuvuuskartta on sama kuin ilman matkaa. |
-| Yksikkö | Kaiken datan poisto tyhjentää matkat ja tieosuudet. |
+| Yksikkö | Kaiken datan poisto tyhjentää tieosuudet ja sujuvuuskartan. |
 
 ## Poistetut testit
 
-Käyttäjä päätti 4.12.2026 poistaa nämä yhdeksän testiä sanoilla "Poista ne". Testejä on nyt 13.
+Käyttäjä päätti 4.12.2026 poistaa nämä yhdeksän testiä sanoilla "Poista ne". Taulukon kaksi viimeistä testiä poistui samana päivänä, kun pysähdyksen tunnistus ja matkojen tallennus poistuivat. Yksikkötestejä on nyt 14.
 
 | Poistettu testi | Miksi ei tarvittu |
 | --- | --- |
@@ -119,3 +102,5 @@ Käyttäjä päätti 4.12.2026 poistaa nämä yhdeksän testiä sanoilla "Poista
 | Puiston polku valitaan kuten katu | Polku on tieosuus siinä missä katukin. Ei erillistä polun ongelmaa. |
 | Matka kerrallaan päivitetty kartta on sama kuin alusta laskettu | Toteutuksen yksityiskohta, ei käyttäjälle näkyvä asia. |
 | Kävelymatka ei vaikuta pyöräilyn sujuvuuteen | Sama asia kuin testissä, jossa kolme kulkutapaa kertyy eri karttoihin. |
+| Kuuden minuutin pysähdys päättää matkan, neljän minuutin pysähdys ei | Pysähdyksen tunnistus poistui. Nopeusraja 3 km/h korvasi sen, ja neljän minuutin liikennevalopysähdyksen testi jäi. |
+| Yhden matkan poiston jälkeen sujuvuuskartta on sama kuin ilman matkaa | Matkoja ei tallenneta, joten yksittäistä matkaa ei voi poistaa. |

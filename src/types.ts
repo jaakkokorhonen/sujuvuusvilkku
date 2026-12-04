@@ -38,16 +38,12 @@ export interface FluencyEntry {
 }
 
 /**
- * Laitteen tietokanta. Tallennetaan vain tunnistetut tieosuudet matkoittain,
- * ei GPS-pisteitä. Kaikki metodit ovat asynkronisia, koska SQLite-liitännäinen on.
- * Testeissä käytetään muistissa toimivaa toteutusta.
+ * Laitteen tietokanta. Tallennetaan vain tunnistetut tieosuudet, ei matkoja eikä
+ * GPS-pisteitä. Kaikki metodit ovat asynkronisia, koska SQLite-liitännäinen on.
+ * Testeissä ja selainversiossa käytetään muistissa toimivaa toteutusta.
  */
 export interface Store {
-  startJourney(mode: Mode, startedAt: number): Promise<string>;
-  addTraversals(journeyId: string, traversals: Traversal[]): Promise<void>;
-  journeyInfo(journeyId: string): Promise<{ mode: Mode; startedAt: number } | undefined>;
-  traversals(journeyId?: string): Promise<Traversal[]>;
-  journeys(): Promise<string[]>;
-  deleteJourney(journeyId: string): Promise<void>;
+  addTraversals(traversals: Traversal[]): Promise<void>;
+  traversals(): Promise<Traversal[]>;
   deleteAll(): Promise<void>;
 }
