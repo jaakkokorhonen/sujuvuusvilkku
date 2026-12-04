@@ -3,14 +3,14 @@
 Pyöräilyn, kävelyn ja autoilun sujuvuus omista matkoista suoraan puhelimessa paikallisesti. Nopeudet OSM-tieosuuksittain. Ei palvelinta, eikä matkan alkua tai loppua tallenneta.
 
 - Käyttötapaukset ja tieosuusmalli: [kayttotapaukset.md](kayttotapaukset.md)
-- Testimäärittely: [testit.md](testit.md)
+- Käyttäjän polut ja testit: [kayttajapolut.md](kayttajapolut.md)
 - Laitekerros: [laitekerros.md](laitekerros.md)
 - Julkaisu: [julkaisu.md](julkaisu.md)
 
 ## Rakenne
 
 - `src`: ydin ilman laiteriippuvuuksia. Tieosuusmalli, matkan päättyminen, sujuvuuskartta, matkasessio ja muistissa toimiva tietokanta.
-- `test`: yksikkötestit käyttötapauksittain.
+- `test`: yksikkötestit käyttäjän poluittain.
 - `app`: laitekerros. SQLite, taustasijainti, kartta ja käyttöliittymä.
 - `scripts/build-network.mjs`: skripti, jolla tieverkkotiedosto rakennettiin.
 - `public/assets/databases/tieverkkoSQLite.db`: sovelluksen mukana tuleva tieverkko.

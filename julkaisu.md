@@ -56,6 +56,10 @@ Allekirjoitusavaimet ovat repon salaisuuksia, eivät versionhallinnassa. Työnku
 
 Keystore luodaan kerran ja säilytetään myös repon ulkopuolella. Jos se katoaa, Android-sovellusta ei voi enää päivittää samalla tunnisteella.
 
+### Testiversioiden allekirjoitus
+
+Ilman julkaisuavainta APK ja AAB allekirjoitetaan repossa olevalla kiinteällä debug-avaimella `android/app/debug.keystore`, jotta testiversiot asentuvat toistensa päälle. Käyttäjä päätti 4.12.2026: "debug" ja "Kiinteä debug-avain repossa on ok".
+
 ### 4. Jakelu
 
 - **Android:** APK GitHub Releasesta asennetaan suoraan. Google Playhin AAB voidaan viedä myöhemmin käsin tai työnkulun avulla.
@@ -70,7 +74,7 @@ Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun k
 ## Avoimet kohdat
 
 1. **Jakelukanavat.** Pelkkä GitHub Release, vai myös Google Play ja TestFlight tai App Store.
-2. **Tilit.** Kauppajakelu vaatii Apple Developer -jäsenyyden ja Google Play Console -tilin, ja sovelluksen tunniste `fi.sujuvuusvilkku.app` on paikkamerkki, joka pitää vaihtaa tilin haltijan mukaiseksi.
+2. **Tilit.** Kauppajakelu vaatii Apple Developer -jäsenyyden ja Google Play Console -tilin. Sovelluksen tunniste on `fi.sujuvuusvilkku.app`. Käyttäjä päätti 4.12.2026: "fi.sujuvuusvilkku.app on ihan hyvä."
 3. **Lisenssi ja App Store.** Repon lisenssi on AGPL-3.0. GPL-perheen lisenssien yhteensopivuus App Storen käyttöehtojen kanssa on kiistanalainen. Tämä on juridinen kysymys, joka pitää selvittää ennen App Store -jakelua.
 4. **OSM-datan lisenssi.** Tieverkko ja pohjakartta ovat ODbL-lisensoitua OSM-dataa. Sovelluksessa ja julkaisussa pitää näkyä lähdemaininta, ja jos tieverkkotiedostoa jaetaan erikseen, ODbL:n jakoehdot koskevat sitä.
 5. **Pohjakartan lähde.** `pmtiles extract` -komennon muoto ja Protomapsin koosteen osoite pitää tarkistaa ennen julkaisutyönkulun kirjoittamista.

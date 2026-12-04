@@ -1,4 +1,4 @@
-// Käyttötapaus 5. Datan hallinta. Jakovalikon avautuminen on laitetesti.
+// Polku: datan poisto. Testit on johdettu tiedostosta kayttajapolut.md.
 import { describe, expect, it } from 'vitest';
 import { computeFluency, createStore, recordJourney } from '../src/index';
 import { graph, track } from './helpers';
@@ -18,7 +18,7 @@ const g = graph(
 const trip = (speed: number, startT: number) =>
   track([0, -80], startT).to([0, 0], 12).to([1600, 0], speed).to([1600, -80], 10).fixes();
 
-describe('5. Datan hallinta', async () => {
+describe('Datan poisto', async () => {
   it('yhden matkan poisto palauttaa sujuvuuskartan tilaan, jossa matkaa ei olisi koskaan ollut', async () => {
     const withAll = createStore();
     await recordJourney(withAll, g, trip(15, 0), 'bicycle');
