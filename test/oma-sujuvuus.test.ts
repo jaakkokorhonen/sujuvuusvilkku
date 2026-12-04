@@ -1,6 +1,6 @@
 // Polku: oman sujuvuuden katselu. Testit on johdettu tiedostosta kayttajapolut.md.
 import { describe, expect, it } from 'vitest';
-import { computeFluency, createFluencyMap, createStore, createWayTracker, recordFixes } from '../src/index';
+import { computeFluency, createFluencyMap, createStore, createWayTraverser, recordFixes } from '../src/index';
 import { graph, kmh, runAll, track, traversal } from './helpers';
 
 const ids = (rs: { wayId: string }[]) => rs.map((r) => r.wayId);
@@ -45,8 +45,8 @@ describe('Oman sujuvuuden katselu', () => {
     );
     const walk = track([0, -80]).to([0, 0], 5).to([0, 8], 5).to([600, 8], 6).to([600, 0], 5).to([600, -80], 5).fixes(2, 3);
     const ride = track([0, -80]).to([0, 0], 12).to([600, 0], 20).to([600, -80], 10).fixes(2, 4);
-    const onFoot = runAll(createWayTracker(g, { mode: 'foot' }), walk);
-    const onRoad = runAll(createWayTracker(g, { mode: 'bicycle' }), ride);
+    const onFoot = runAll(createWayTraverser(g), 'foot', walk);
+    const onRoad = runAll(createWayTraverser(g), 'bicycle', ride);
     const sidewalk = onFoot.find((r) => r.wayId === 'jalkakaytava');
     const road = onRoad.find((r) => r.wayId === 'ajorata');
     expect(Math.abs(kmh(sidewalk!.speedMps) - 6)).toBeLessThanOrEqual(1);

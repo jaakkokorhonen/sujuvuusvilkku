@@ -1,5 +1,5 @@
 // Keinotekoiset tieverkot ja GPS-jäljet metreinä Helsingin keskustan ympärillä.
-import { fromGraph, type CompactNetwork, type Fix, type Traversal } from '../src/index';
+import { fromGraph, toKulkuFix, toTraversal, type CompactNetwork, type Fix, type KulkuFix, type Traversal, type WaySegment } from '../src/index';
 
 const LAT0 = 60.17;
 const LON0 = 24.94;
@@ -72,14 +72,14 @@ export function track(start: XY, startT = 0) {
 
 export const kmh = (mps: number) => mps * 3.6;
 
-/** Ajaa kaikki pisteet tieosuusmallin läpi ja palauttaa kaikki tieosuudet. */
+/** Ajaa kaikki pisteet kulku.js:n tieosuustunnistuksen läpi ja palauttaa kaikki tieosuudet sovelluksen muodossa. */
 export function runAll(
-  tracker: { push(f: Fix): Traversal[]; finish(): Traversal[] },
+  traverseWays: (f: KulkuFix) => WaySegment[],
+  mode: Traversal['mode'],
   fixes: Fix[],
 ): Traversal[] {
   const out: Traversal[] = [];
-  for (const f of fixes) out.push(...tracker.push(f));
-  out.push(...tracker.finish());
+  for (const f of fixes) out.push(...traverseWays(toKulkuFix(f)).map((s) => toTraversal(s, mode)));
   return out;
 }
 

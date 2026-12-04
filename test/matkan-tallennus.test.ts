@@ -1,6 +1,6 @@
 // Polku: tallennus. Testit on johdettu tiedostosta kayttajapolut.md.
 import { describe, expect, it } from 'vitest';
-import { createStore, createWayTracker, recordFixes, startRecorder } from '../src/index';
+import { createStore, createWayTraverser, recordFixes, startRecorder } from '../src/index';
 import { graph, kmh, runAll, track } from './helpers';
 
 const ids = (rs: { wayId: string }[]) => rs.map((r) => r.wayId);
@@ -28,7 +28,7 @@ describe('Tallennus: oikea tieosuus', () => {
 
   it('risteyksessä valitaan tieosuus, jota pitkin jatkettiin', () => {
     const fixes = track([0, -80]).to([0, 0], 12).to([500, 0], 18).to([500, -500], 18).to([700, -500], 15).fixes(3);
-    const result = runAll(createWayTracker(cross, { mode: 'bicycle' }), fixes);
+    const result = runAll(createWayTraverser(cross), 'bicycle', fixes);
     expect(ids(result)).toContain('oikea');
     expect(ids(result)).not.toContain('suoraan');
     expect(ids(result)).not.toContain('vasen');
@@ -50,7 +50,7 @@ describe('Tallennus: oikea tieosuus', () => {
       ],
     );
     const fixes = track([0, -80]).to([0, 0], 12).to([0, 15], 8).to([800, 15], 20).to([800, 0], 8).to([800, -80], 10).fixes(8, 7);
-    const result = runAll(createWayTracker(g, { mode: 'bicycle' }), fixes);
+    const result = runAll(createWayTraverser(g), 'bicycle', fixes);
     expect(ids(result)).toContain('pyoratie');
     expect(ids(result)).not.toContain('ajorata');
   });
@@ -73,7 +73,7 @@ describe('Tallennus: oikea tieosuus', () => {
 
   it('auto kirjautuu ajoradalle eikä viereiselle jalkakäytävälle', () => {
     const drive = track([0, -80]).to([0, 0], 15).to([600, 0], 40).to([600, -80], 15).fixes(2, 5);
-    const result = runAll(createWayTracker(g, { mode: 'car' }), drive);
+    const result = runAll(createWayTraverser(g), 'car', drive);
     expect(ids(result)).toContain('ajorata');
     expect(ids(result)).not.toContain('jalkakaytava');
     expect(result.every((r) => r.mode === 'car')).toBe(true);
@@ -137,7 +137,7 @@ describe('Tallennus: nopeudet ja tallentuminen', () => {
   it('tunnetun nopeuden jäljestä lasketut nopeudet ovat ±1 km/h ja ohitusajat ±5 s', () => {
     // Kotipiha 80 m 18 km/h eli 16 s, sitten 20, 8 ja 15 km/h kilometri kerrallaan.
     const fixes = track([0, -80]).to([0, 0], 18).to([1000, 0], 20).to([2000, 0], 8).to([3000, 0], 15).to([3000, 80], 10).fixes();
-    const byId = Object.fromEntries(runAll(createWayTracker(street, { mode: 'bicycle' }), fixes).map((r) => [r.wayId, r]));
+    const byId = Object.fromEntries(runAll(createWayTraverser(street), 'bicycle', fixes).map((r) => [r.wayId, r]));
     const expected = { a: [20, 16, 196], b: [8, 196, 646], c: [15, 646, 886] } as const;
     for (const [id, [speed, start, end]] of Object.entries(expected)) {
       expect(Math.abs(kmh(byId[id].speedMps) - speed)).toBeLessThanOrEqual(1);
