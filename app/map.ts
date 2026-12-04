@@ -6,7 +6,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { layers, namedFlavor } from '@protomaps/basemaps';
 import { Protocol } from 'pmtiles';
-import type { Graph, Mode } from '../src/index';
+import { wayCoordinates, type CompactNetwork, type Mode } from '../src/index';
 
 export interface SpeedLine {
   wayId: string;
@@ -99,15 +99,13 @@ export async function createMap(container: HTMLElement, center: [number, number]
       const c = map.getCenter();
       return [c.lng, c.lat];
     },
-    show(lines: SpeedLine[], graph: Graph) {
-      const ways = new Map(graph.ways.map((w) => [w.id, w]));
-      const features = lines
-        .filter((l) => ways.has(l.wayId))
-        .map((l) => ({
-          type: 'Feature' as const,
-          geometry: { type: 'LineString' as const, coordinates: ways.get(l.wayId)!.nodes.map((n) => graph.nodes[n]) },
-          properties: { speedKmh: l.speedKmh, mode: l.mode },
-        }));
+    show(lines: SpeedLine[], network: CompactNetwork) {
+      const features = lines.flatMap((l) => {
+        const coordinates = wayCoordinates(network, l.wayId);
+        return coordinates
+          ? [{ type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates }, properties: { speedKmh: l.speedKmh, mode: l.mode } }]
+          : [];
+      });
       (map.getSource('nopeudet') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
       const coords = features.flatMap((f) => f.geometry.coordinates);
       if (coords.length) {

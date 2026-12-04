@@ -2,7 +2,8 @@
 // kuukausia. GPS-pisteet käsitellään vain muistissa, ja vain tunnistetut
 // tieosuudet tallennetaan heti valmistuessaan.
 import { createWayTracker } from './tracker';
-import type { Fix, Graph, Mode, Store } from './types';
+import type { CompactNetwork } from './network';
+import type { Fix, Mode, Store } from './types';
 
 /**
  * Hitain tallennettava nopeus, km/h. Tätä hitaammin kuljettua tieosuutta ei
@@ -16,8 +17,8 @@ export interface Recorder {
   stop(): void;
 }
 
-export function startRecorder(store: Store, graph: Graph, mode: Mode): Recorder {
-  const tracker = createWayTracker(graph, { mode });
+export function startRecorder(store: Store, network: CompactNetwork, mode: Mode): Recorder {
+  const tracker = createWayTracker(network, { mode });
   let stopped = false;
   return {
     async push(fix) {

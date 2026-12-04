@@ -9,7 +9,7 @@ import {
   createStore,
   MIN_FLUENCY_LENGTH_M,
   startRecorder,
-  type Graph,
+  type CompactNetwork,
   type Mode,
   type Recorder,
   type Store,
@@ -33,7 +33,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const kmh = (mps: number) => Math.round(mps * 36) / 10;
 
 let store: Store;
-let graph: Graph;
+let network: CompactNetwork;
 let selectedMode: Mode = 'bicycle';
 let recorder: Recorder | null = null;
 let stopWatching: (() => Promise<void>) | null = null;
@@ -64,7 +64,7 @@ function savedRecordingMode(): Mode | null {
 }
 
 async function startRecording() {
-  const rec = startRecorder(store, graph, selectedMode);
+  const rec = startRecorder(store, network, selectedMode);
   recorder = rec;
   saveRecordingState(true);
   $('tallennus').textContent = 'Lopeta tallennus';
@@ -124,7 +124,7 @@ async function showFluency() {
   const lines = MODES.flatMap(({ mode }) =>
     [...computeFluency(traversals, mode)].map(([wayId, e]) => ({ wayId, mode, speedKmh: kmh(e.meanSpeedMps), count: e.count })),
   );
-  map.show(lines, graph);
+  map.show(lines, network);
   const counts = MODES.map(({ mode, label }) => `${label} ${lines.filter((l) => l.mode === mode).length}`).join(', ');
   $('nakyma').textContent = `Oma sujuvuus: ${counts} tieosuutta`;
 }
@@ -166,19 +166,23 @@ async function main() {
   const saved = savedRecordingMode();
   if (saved) selectedMode = saved;
   renderModes();
+  // Tallennuspainike on pois käytöstä, kunnes tieverkko on ladattu.
+  const button = $<HTMLButtonElement>('tallennus');
+  button.disabled = true;
   status('Ladataan tieverkkoa…');
-  const net = await loadNetwork();
+  const net = await loadNetwork((text) => status(text));
   if (!net) {
     status('Tieverkkoa ei löytynyt.', true);
     $<HTMLButtonElement>('tallennus').disabled = true;
     return;
   }
-  graph = net;
+  network = net;
   store = Capacitor.isNativePlatform() ? await createSqliteStore() : createStore();
   map = await createMap($('kartta'), DEFAULT_CENTER);
   if (!map.hasBase) $('nakyma').textContent = 'Pohjakarttaa ei ole asennettu';
 
-  $('tallennus').addEventListener('click', () => (recorder ? stopRecording() : startRecording()));
+  button.disabled = false;
+  button.addEventListener('click', () => (recorder ? stopRecording() : startRecording()));
   $('sujuvuus').addEventListener('click', showFluency);
   $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status('Asetuksia ei voitu avata.', true)));
   $('poista-kaikki').addEventListener('click', () =>

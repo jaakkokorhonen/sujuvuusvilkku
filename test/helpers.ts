@@ -1,5 +1,5 @@
 // Keinotekoiset tieverkot ja GPS-jäljet metreinä Helsingin keskustan ympärillä.
-import type { Fix, Graph, Traversal } from '../src/index';
+import { fromGraph, type CompactNetwork, type Fix, type Traversal } from '../src/index';
 
 const LAT0 = 60.17;
 const LON0 = 24.94;
@@ -17,13 +17,13 @@ export const toLonLat = ([x, y]: XY): [number, number] => [
 export function graph(
   nodes: Record<string, XY>,
   ways: { id: string; nodes: string[]; tags?: Record<string, string> }[],
-): Graph {
-  return {
+): CompactNetwork {
+  return fromGraph({
     nodes: Object.fromEntries(
       Object.entries(nodes).map(([id, xy]) => [id, toLonLat(xy)]),
     ),
     ways: ways.map((w) => ({ id: w.id, nodes: w.nodes, tags: w.tags ?? { highway: 'residential' } })),
-  };
+  });
 }
 
 /** Toistettava satunnaislukugeneraattori kohinaa varten. */

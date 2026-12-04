@@ -9,7 +9,8 @@
 // ehdokkaan päätepisteen ohitus tunnistetaan, valitaan valmistuneista se, jonka
 // geometria sopii pisteisiin parhaiten. Lopputieosuus ei koskaan valmistu, joten
 // siitä ei tallennu mitään.
-import { dist, locate, polyline, projection, type Polyline, type XY } from './geo';
+import { projection } from './geo';
+import { fromGraph, wayIdOf, type CompactNetwork } from './network';
 import type { Fix, Graph, Mode, Traversal } from './types';
 
 /** Ohitettavan pisteen täytyy käydä tätä lähempänä. */
@@ -22,20 +23,6 @@ const PASS_CONSECUTIVE = 3;
 const SEARCH_RADIUS_M = 300;
 /** Puskuria ei pidetä pidempään etsintätilassa. */
 const SEARCH_BUFFER_MS = 10 * 60 * 1000;
-
-interface Edge {
-  id: number;
-  wayId: string;
-  from: string;
-  to: string;
-  line: Polyline;
-}
-
-interface Oriented {
-  edge: Edge;
-  far: string;
-  line: Polyline;
-}
 
 /** Seuraa yhden pisteen ohitusta. */
 interface PassWatch {
@@ -61,6 +48,9 @@ function updateWatch(w: PassWatch, d: number, t: number) {
 
 const watchFired = (w: PassWatch) => w.dMin < PASS_RADIUS_M && w.consecutive >= PASS_CONSECUTIVE;
 
+/** Suunnattu tieosuus: tieosuus * 2 + suunta (0 = alusta loppuun, 1 = lopusta alkuun). */
+type Oriented = number;
+
 interface Candidate {
   o: Oriented;
   watch: PassWatch;
@@ -69,63 +59,168 @@ interface Candidate {
   offsets: { t: number; d: number }[];
 }
 
-interface Network {
-  xy: Map<string, XY>;
-  edges: Edge[];
-  /** Solmusta lähtevät tieosuudet suunnattuina solmusta poispäin. */
-  out: Map<string, Oriented[]>;
+/**
+ * Tieosuudet numerotaulukoina. Tieosuus e on tien edgeWay[e] solmut
+ * net.wayNodes[edgeStart[e] .. edgeEnd[e]] (molemmat mukaan lukien).
+ */
+interface Segments {
+  edgeWay: Int32Array;
+  edgeStart: Int32Array;
+  edgeEnd: Int32Array;
+  /** Pituus kumpaankin suuntaan erikseen laskettuna, kuten murtoviivan kumulatiivinen summa. */
+  lenFwd: Float64Array;
+  lenRev: Float64Array;
+  /** Solmusta lähtevät suunnatut tieosuudet: outList[outOffsets[n] .. outOffsets[n + 1]). */
+  outOffsets: Int32Array;
+  outList: Int32Array;
+  /** Ruutuindeksi: risteyssolmut solukoodin mukaan, ensiesiintymisjärjestyksessä. */
+  grid: Map<number, number[]>;
 }
 
-function buildNetwork(graph: Graph, toXY: (lon: number, lat: number) => XY): Network {
-  const xy = new Map(Object.entries(graph.nodes).map(([id, [lon, lat]]) => [id, toXY(lon, lat)]));
-  const uses = new Map<string, number>();
-  for (const w of graph.ways) for (const n of w.nodes) uses.set(n, (uses.get(n) ?? 0) + 1);
+const CELL_M = SEARCH_RADIUS_M;
+const CELL_BIAS = 2 ** 20;
+const cellCode = (cx: number, cy: number) => (cx + CELL_BIAS) * 2 ** 21 + (cy + CELL_BIAS);
+
+// Tieosuusmalli ei riipu kulkutavasta, joten saman verkon kaikki mallit jakavat sen.
+const segmentCache = new WeakMap<CompactNetwork, Segments>();
+
+function buildSegments(net: CompactNetwork): Segments {
+  const cached = segmentCache.get(net);
+  if (cached) return cached;
+  const { wayOffsets, wayNodes, x, y } = net;
+  const uses = new Int32Array(net.nodeCount);
+  for (let k = 0; k < wayNodes.length; k++) uses[wayNodes[k]]++;
   // OSM-tie jaetaan tieosuuksiin jokaisessa solmussa, jota toinen tie käyttää.
-  const isJunction = (w: { nodes: string[] }, i: number) =>
-    i === 0 || i === w.nodes.length - 1 || (uses.get(w.nodes[i]) ?? 0) > 1;
-  const edges: Edge[] = [];
-  for (const w of graph.ways) {
-    let start = 0;
-    for (let i = 1; i < w.nodes.length; i++) {
-      if (!isJunction(w, i)) continue;
-      const ids = w.nodes.slice(start, i + 1);
-      edges.push({ id: edges.length, wayId: w.id, from: ids[0], to: ids[ids.length - 1], line: polyline(ids.map((n) => xy.get(n)!)) });
-      start = i;
+  let count = 0;
+  for (let w = 0; w < net.wayCount; w++) {
+    const a = wayOffsets[w];
+    const b = wayOffsets[w + 1];
+    for (let k = a + 1; k < b; k++) if (k === b - 1 || uses[wayNodes[k]] > 1) count++;
+  }
+  const edgeWay = new Int32Array(count);
+  const edgeStart = new Int32Array(count);
+  const edgeEnd = new Int32Array(count);
+  let e = 0;
+  for (let w = 0; w < net.wayCount; w++) {
+    const a = wayOffsets[w];
+    const b = wayOffsets[w + 1];
+    let start = a;
+    for (let k = a + 1; k < b; k++) {
+      if (!(k === b - 1 || uses[wayNodes[k]] > 1)) continue;
+      edgeWay[e] = w;
+      edgeStart[e] = start;
+      edgeEnd[e] = k;
+      e++;
+      start = k;
     }
   }
-  const out = new Map<string, Oriented[]>();
-  const add = (node: string, o: Oriented) => out.set(node, [...(out.get(node) ?? []), o]);
-  for (const e of edges) {
-    add(e.from, { edge: e, far: e.to, line: e.line });
-    add(e.to, { edge: e, far: e.from, line: polyline([...e.line.pts].reverse()) });
+  const lenFwd = new Float64Array(count);
+  const lenRev = new Float64Array(count);
+  for (let i = 0; i < count; i++) {
+    let s = 0;
+    for (let k = edgeStart[i] + 1; k <= edgeEnd[i]; k++) {
+      const p = wayNodes[k - 1];
+      const q = wayNodes[k];
+      s += Math.hypot(x[p] - x[q], y[p] - y[q]);
+    }
+    lenFwd[i] = s;
+    s = 0;
+    for (let k = edgeEnd[i] - 1; k >= edgeStart[i]; k--) {
+      const p = wayNodes[k + 1];
+      const q = wayNodes[k];
+      s += Math.hypot(x[p] - x[q], y[p] - y[q]);
+    }
+    lenRev[i] = s;
   }
-  return { xy, edges, out };
+  // Lähtevät tieosuudet tieosuuksien järjestyksessä, ensin alkusolmu sitten loppusolmu.
+  const outOffsets = new Int32Array(net.nodeCount + 1);
+  for (let i = 0; i < count; i++) {
+    outOffsets[wayNodes[edgeStart[i]] + 1]++;
+    outOffsets[wayNodes[edgeEnd[i]] + 1]++;
+  }
+  for (let n = 0; n < net.nodeCount; n++) outOffsets[n + 1] += outOffsets[n];
+  const fill = outOffsets.slice(0, net.nodeCount);
+  const outList = new Int32Array(2 * count);
+  const grid = new Map<number, number[]>();
+  const seen = new Uint8Array(net.nodeCount);
+  const addToGrid = (n: number) => {
+    if (seen[n]) return;
+    seen[n] = 1;
+    const code = cellCode(Math.floor(x[n] / CELL_M), Math.floor(y[n] / CELL_M));
+    const list = grid.get(code);
+    if (list) list.push(n);
+    else grid.set(code, [n]);
+  };
+  for (let i = 0; i < count; i++) {
+    const from = wayNodes[edgeStart[i]];
+    const to = wayNodes[edgeEnd[i]];
+    outList[fill[from]++] = i * 2;
+    addToGrid(from);
+    outList[fill[to]++] = i * 2 + 1;
+    addToGrid(to);
+  }
+  const segs = { edgeWay, edgeStart, edgeEnd, lenFwd, lenRev, outOffsets, outList, grid };
+  segmentCache.set(net, segs);
+  return segs;
 }
 
-export function createWayTracker(graph: Graph, opts: { mode: Mode }) {
-  const nodeIds = Object.keys(graph.nodes);
-  const [lon0, lat0] = nodeIds.length ? graph.nodes[nodeIds[0]] : [0, 0];
-  const proj = projection(lon0, lat0);
-  const net = buildNetwork(graph, proj.toXY);
+type XY = [number, number];
+const dist = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** Tieosuusmalli. Ottaa tiiviin verkon; Graph muunnetaan sellaiseksi (testit). */
+/** Sama projektio, jolla verkon x ja y on laskettu. */
+const projectionOf = (net: CompactNetwork) => projection(net.nodeCount ? net.lon[0] : 0, net.nodeCount ? net.lat[0] : 0);
+
+export function createWayTracker(network: CompactNetwork | Graph, opts: { mode: Mode }) {
+  const net = 'wayNodes' in network ? network : fromGraph(network);
+  const proj = projectionOf(net);
+  const S = buildSegments(net);
+  const { x, y, wayNodes } = net;
+  const nodeXY = (n: number): XY => [x[n], y[n]];
+  const edgeOf = (o: Oriented) => o >> 1;
+  const farOf = (o: Oriented) => wayNodes[o & 1 ? S.edgeStart[o >> 1] : S.edgeEnd[o >> 1]];
+  const lengthOf = (o: Oriented) => (o & 1 ? S.lenRev[o >> 1] : S.lenFwd[o >> 1]);
+
+  /** Pisteen etäisyys suunnatusta tieosuudesta ja lähimmän kohdan etäisyys alusta. */
+  const locate = (o: Oriented, p: XY) => {
+    const e = o >> 1;
+    const first = o & 1 ? S.edgeEnd[e] : S.edgeStart[e];
+    const last = o & 1 ? S.edgeStart[e] : S.edgeEnd[e];
+    const step = o & 1 ? -1 : 1;
+    let distance = Infinity;
+    let along = 0;
+    let cum = 0;
+    for (let k = first + step; k !== last + step; k += step) {
+      const a = wayNodes[k - step];
+      const b = wayNodes[k];
+      const ax = x[a];
+      const ay = y[a];
+      const dx = x[b] - ax;
+      const dy = y[b] - ay;
+      const len2 = dx * dx + dy * dy;
+      const u = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - ay) * dy) / len2));
+      const d = Math.hypot(p[0] - (ax + u * dx), p[1] - (ay + u * dy));
+      if (d < distance) {
+        distance = d;
+        along = cum + u * Math.sqrt(len2);
+      }
+      cum += Math.hypot(ax - x[b], ay - y[b]);
+    }
+    return { distance, along };
+  };
+
   // Ruutuindeksi: etsintätilassa käydään läpi vain lähellä olevat risteykset.
-  const CELL_M = SEARCH_RADIUS_M;
-  const cellKey = (p: XY) => `${Math.floor(p[0] / CELL_M)}:${Math.floor(p[1] / CELL_M)}`;
-  const grid = new Map<string, string[]>();
-  for (const n of net.out.keys()) {
-    const k = cellKey(net.xy.get(n)!);
-    grid.set(k, [...(grid.get(k) ?? []), n]);
-  }
   const nearbyNodes = (p: XY) => {
     const cx = Math.floor(p[0] / CELL_M);
     const cy = Math.floor(p[1] / CELL_M);
-    const out: string[] = [];
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) out.push(...(grid.get(`${cx + dx}:${cy + dy}`) ?? []));
+    const out: number[] = [];
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) out.push(...(S.grid.get(cellCode(cx + dx, cy + dy)) ?? []));
     return out;
   };
 
   let buffer: { t: number; p: XY }[] = [];
   let mode: 'search' | 'junction' = 'search';
-  let searchWatches = new Map<string, PassWatch>();
+  let searchWatches = new Map<number, PassWatch>();
   let junctionT = 0;
   let candidates: Candidate[] = [];
 
@@ -135,12 +230,15 @@ export function createWayTracker(graph: Graph, opts: { mode: Mode }) {
     candidates = [];
   };
 
-  const enterJunction = (node: string, t: number, incoming: Edge | null, out: Traversal[]) => {
+  const enterJunction = (node: number, t: number, incoming: number, out: Traversal[]) => {
     mode = 'junction';
     junctionT = t;
-    candidates = (net.out.get(node) ?? [])
-      .filter((o) => o.edge !== incoming)
-      .map((o) => ({ o, watch: newWatch(dist(net.xy.get(node)!, net.xy.get(o.far)!), t), maxAlong: 0, offsets: [] }));
+    candidates = [];
+    for (let k = S.outOffsets[node]; k < S.outOffsets[node + 1]; k++) {
+      const o = S.outList[k];
+      if (edgeOf(o) === incoming) continue;
+      candidates.push({ o, watch: newWatch(dist(nodeXY(node), nodeXY(farOf(o))), t), maxAlong: 0, offsets: [] });
+    }
     if (candidates.length === 0) {
       startSearch();
       return;
@@ -155,32 +253,32 @@ export function createWayTracker(graph: Graph, opts: { mode: Mode }) {
   const stepSearch = (b: { t: number; p: XY }, out: Traversal[]) => {
     buffer = buffer.filter((x) => x.t >= b.t - SEARCH_BUFFER_MS);
     for (const [n, w] of searchWatches) {
-      const d = dist(b.p, net.xy.get(n)!);
+      const d = dist(b.p, nodeXY(n));
       if (d > 2 * SEARCH_RADIUS_M) searchWatches.delete(n);
       else updateWatch(w, d, b.t);
     }
     for (const n of nearbyNodes(b.p)) {
       if (searchWatches.has(n)) continue;
-      const d = dist(b.p, net.xy.get(n)!);
+      const d = dist(b.p, nodeXY(n));
       if (d < SEARCH_RADIUS_M) searchWatches.set(n, newWatch(d, b.t));
     }
-    let best: [string, PassWatch] | null = null;
+    let best: [number, PassWatch] | null = null;
     for (const entry of searchWatches) {
       const w = entry[1];
       // Solmua on lähestytty eikä vain lähdetty siitä, kuten kotiovelta.
       if (watchFired(w) && w.dFirst - w.dMin >= PASS_MARGIN_M && (!best || w.tMin < best[1].tMin)) best = entry;
     }
-    if (best) enterJunction(best[0], best[1].tMin, null, out);
+    if (best) enterJunction(best[0], best[1].tMin, -1, out);
   };
 
   const stepJunction = (b: { t: number; p: XY }, out: Traversal[]) => {
     const done: Candidate[] = [];
     for (const c of candidates) {
-      const { distance, along } = locate(c.o.line, b.p);
+      const { distance, along } = locate(c.o, b.p);
       c.offsets.push({ t: b.t, d: distance });
       c.maxAlong = Math.max(c.maxAlong, along);
-      updateWatch(c.watch, dist(b.p, net.xy.get(c.o.far)!), b.t);
-      const L = c.o.line.length;
+      updateWatch(c.watch, dist(b.p, nodeXY(farOf(c.o))), b.t);
+      const L = lengthOf(c.o);
       const progressed = c.maxAlong >= L - Math.min(10, 0.3 * L);
       if (progressed && watchFired(c.watch) && c.watch.tMin > junctionT) done.push(c);
     }
@@ -191,9 +289,10 @@ export function createWayTracker(graph: Graph, opts: { mode: Mode }) {
     };
     const winner = done.reduce((a, c) => (fit(c) < fit(a) ? c : a));
     const seconds = (winner.watch.tMin - junctionT) / 1000;
-    const L = winner.o.line.length;
-    out.push({ wayId: winner.o.edge.wayId, startT: junctionT, endT: winner.watch.tMin, lengthM: L, speedMps: L / seconds, mode: opts.mode });
-    enterJunction(winner.o.far, winner.watch.tMin, winner.o.edge, out);
+    const L = lengthOf(winner.o);
+    const wayId = wayIdOf(net, S.edgeWay[edgeOf(winner.o)]);
+    out.push({ wayId, startT: junctionT, endT: winner.watch.tMin, lengthM: L, speedMps: L / seconds, mode: opts.mode });
+    enterJunction(farOf(winner.o), winner.watch.tMin, edgeOf(winner.o), out);
   };
 
   return {
