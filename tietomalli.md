@@ -92,9 +92,25 @@ Avoin: sovelluksen tyypin nimi `Fix` ja kenttä `t` eivät tule kulku.js:stä.
 
 ## Segment
 
-Lähde: kulku.js `segment`. Segmentti on tieverkon osa risteyssolmusta seuraavaan risteyssolmuun. Se ei perustu OSM-tiehen, koska tie voi jatkua risteyksen yli, vaan se määräytyy alku- ja loppusolmustaan. Esimerkiksi Mechelininkadun 116 tietä muodostavat 202 segmenttiä. Speksissä segmentistä käytetään myös sanaa tienpätkä.
+Lähde: kulku.js `segment`. Segmentti on tieverkon osa risteyssolmusta seuraavaan risteyssolmuun tai tien päähän. Se ei perustu OSM-tiehen, koska tie voi jatkua risteyksen yli, vaan se määräytyy alku- ja loppusolmustaan. Esimerkiksi Mechelininkadun 116 tietä muodostavat 202 segmenttiä. Speksissä segmentistä käytetään myös sanaa tienpätkä.
 
-Kulku.js:n segment analyst antaa segmentistä muistissa seuraavat tiedot, kun sille annetaan reitiksi segmentin solmut:
+Segmentti esiintyy kahdessa osassa samalla nimellä ja samalla avaimella `start_node` ja `end_node`.
+
+### Segmentti tieverkossa
+
+Tämä on tieverkon rakennuksen tulos.
+
+| Kenttä | Sisältö |
+|---|---|
+| `start_node` | risteyssolmu, josta segmentti alkaa |
+| `end_node` | risteyssolmu tai tien pää, johon segmentti päättyy |
+| solmut | segmentin solmut järjestyksessä alusta loppuun |
+
+Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy useammassa tiessä, eli risteyksessä, sekä tien päässä.
+
+### Kuljettu segmentti
+
+Kulku.js:n segment analyst antaa kuljetusta segmentistä muistissa seuraavat tiedot, kun sille annetaan reitiksi segmentin solmut:
 
 | Kenttä | Tyyppi | Yksikkö |
 |---|---|---|
@@ -104,7 +120,7 @@ Kulku.js:n segment analyst antaa segmentistä muistissa seuraavat tiedot, kun si
 | `end.timestamp` | `Date` | |
 | `averageSpeed` | luku | m/s |
 
-Puhelimen tietokantaan tallennetaan taulu `segment`, jossa yksi rivi on yksi kuljettu segmentti:
+Puhelimen tietokantaan tallennetaan taulu `segment`, jossa yksi rivi on yksi kuljettu segmentti. Rivi viittaa tieverkon segmenttiin sarakkeiden `start_node` ja `end_node` kautta, ja kulkusuunta näkyy siitä, kumpi päätesolmu on alussa.
 
 | Sarake | Tyyppi | Yksikkö | Lähde |
 |---|---|---|---|
