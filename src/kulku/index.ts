@@ -19,4 +19,4 @@ export {
   findFirstIndexAfterWindow,
   findFirstIndexWithinWindow,
 } from './util';
-export { createWayTraverser, type WayNetwork, type WaySegment } from './way_traverser';
+export { createWayTraverser, type KulkuSegment } from './way_traverser';

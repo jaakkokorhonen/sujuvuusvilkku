@@ -1,57 +1,64 @@
-/** Yksi GPS-piste. t on aikaleima millisekunteina. */
+/** Yksi GPS-piste. timestamp on aikaleima millisekunteina. Tietomalli: tietomalli.md, "GPS-piste". */
 export interface Fix {
   lon: number;
   lat: number;
-  t: number;
+  timestamp: number;
 }
 
 /** Kulkutapa OpenTripPlannerin nimillä pienillä kirjaimilla. */
 export type Mode = 'walk' | 'bicycle' | 'car';
 
-/** OSM-tieosuus. nodes viittaa Graph.nodes-avaimiin järjestyksessä. */
+/** OSM-tie testien tieverkoissa. nodes viittaa Graph.nodes-avaimiin järjestyksessä. */
 export interface Way {
   id: string;
   nodes: string[];
   tags: Record<string, string>;
 }
 
-/** Ajoalueen tieverkko. Solmun koordinaatit ovat [lon, lat]. */
+/** Testien tieverkko. Solmun koordinaatit ovat [lon, lat]. Tiet pilkotaan segmenteiksi funktiossa fromGraph. */
 export interface Graph {
   nodes: Record<string, [number, number]>;
   ways: Way[];
 }
 
 /**
- * Jakson rivi: yksi kulku.js:n solmuväli tienpätkällä. Käyttäjä: "eikö ole
- * helpoin tallentaa meidän sqlitessä olevalle waylle averageSpeed ja end: node,
- * timestamp" ja "kulkutapa voi olla tuossa myös".
+ * Kuljettu segmentti eli puhelimen tietokannan taulun segment rivi.
+ * Tietomalli: tietomalli.md, "Kuljettu segmentti".
  */
-export interface Interval {
-  /** Tieverkkotiedoston tie. */
-  way: string;
-  /** Segment analystin keskinopeus solmuvälille, m/s. */
-  averageSpeed: number;
+export interface Segment {
+  start: {
+    /** Tieverkkotiedoston solmu. */
+    node: string;
+  };
   end: {
     /** Tieverkkotiedoston solmu. */
     node: string;
     /** Solmun ohitusaika, ms. */
     timestamp: number;
   };
+  /** Segment analystin keskinopeus, m/s. */
+  averageSpeed: number;
   mode: Mode;
 }
 
+/**
+ * Sujuvuus yhdelle segmentille ja kulkutavalle. Nimet maas-serverin
+ * kyselystä AVG(speed) ja COUNT(*). Tietomalli: tietomalli.md, "Sujuvuus".
+ */
 export interface FluencyEntry {
-  meanSpeedMps: number;
+  /** average_speed-arvojen keskiarvo, m/s. */
+  speed: number;
   count: number;
 }
 
 /**
- * Laitteen tietokanta. Tallennetaan vain jaksojen solmuvälit, ei matkoja eikä
- * GPS-pisteitä. Kaikki metodit ovat asynkronisia, koska SQLite-liitännäinen on.
- * Testeissä ja selainversiossa käytetään muistissa toimivaa toteutusta.
+ * Laitteen tietokanta. Tallennetaan vain jaksojen kuljetut segmentit, ei
+ * matkoja eikä GPS-pisteitä. Kaikki metodit ovat asynkronisia, koska
+ * SQLite-liitännäinen on. Testeissä ja selainversiossa käytetään muistissa
+ * toimivaa toteutusta.
  */
 export interface Store {
-  addIntervals(intervals: Interval[]): Promise<void>;
-  intervals(): Promise<Interval[]>;
+  addSegments(segments: Segment[]): Promise<void>;
+  segments(): Promise<Segment[]>;
   deleteAll(): Promise<void>;
 }

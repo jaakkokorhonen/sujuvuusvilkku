@@ -1,24 +1,25 @@
 // Tienpätkien seuranta kulku.js:n osista. Lisäys TypeScript-siirtoon, ei osa
 // alkuperäistä kulku.js:ää. Malli on kayttotapaukset.md:n kohdassa "Osuuksien
-// muodostus tieosuuksista", kohdat 1–7.
+// muodostus tieosuuksista", kohdat 1–7, ja tietomalli tiedostossa
+// tietomalli.md, "Segment".
 //
-// Risteys on solmu, jota käyttää useampi tie. Tienpätkä on tien osa
-// risteyksestä seuraavaan risteykseen.
+// Tienpätkä on tieverkon segmentti risteyssolmusta seuraavaan risteyssolmuun
+// tai tien päähän. Risteys on solmu, jota käyttää useampi tie.
 //
 // 1. Ensimmäisen pisteen kohdalla otetaan sitä lähin risteys.
 // 2. Kustakin risteyksen jälkeisestä pisteestä katsotaan, mikä risteyksestä
-//    lähtevä tienpätkä on sitä lähinnä. Seurattavana on tienpätkä, jota
+//    lähtevä segmentti on sitä lähinnä. Seurattavana on segmentti, jota
 //    lähimpänä on eniten pisteitä.
-// 3. Vain seurattavan tienpätkän päätesolmulle on kulku.js:n tasoitin ja
-//    ohitusarvio. Kun seurattava vaihtuu, uuden päätesolmun tasoittimelle
+// 3. Vain seurattavan segmentin loppusolmulle on kulku.js:n tasoitin ja
+//    ohitusarvio. Kun seurattava vaihtuu, uuden loppusolmun tasoittimelle
 //    syötetään muistissa olevat pisteet. Muisti on pisteet
 //    FIX_MEMORY_IN_SECONDS ajalta ennen risteyksen ohitusaikaa ja kaikki sen
 //    jälkeiset.
 // 4.–5. Kun pää on ylitetty, odotetaan vielä kolme pistettä, annetaan
-//    tienpätkä kulku.js:n segment analystille reitiksi ja syötetään sille
-//    muistin pisteet. Sen solmuvälit nopeuksineen palautetaan. Tienpätkän
-//    päätepiste on seuraava risteys.
-// 6. Viimeistä risteystä seuraava tienpätkä ei valmistu.
+//    kulku.js:n segment analystille reitiksi segmentin alku- ja loppusolmu ja
+//    syötetään sille muistin pisteet. Kuljettu segmentti nopeuksineen
+//    palautetaan. Sen loppusolmu on seuraava risteys.
+// 6. Viimeistä risteystä seuraava segmentti ei valmistu.
 import type { KulkuFix } from './fix';
 import { FIX_MEMORY_IN_SECONDS, SMOOTHING_WINDOW_IN_SECONDS } from './linestring_traverser';
 import { createNodePassingEstimator } from './node_passing';
@@ -26,37 +27,19 @@ import { createSegmentAnalyst } from './segment_analyst';
 import { createSmoother, type Smoothed } from './smoother';
 import { linestring, point, pointOnLine, type LineStringFeature } from './turf';
 import { calculateDistanceInMeters } from './util';
+import { nodeIdOf, type CompactNetwork } from '../network';
 
 /** Pisteitä, jotka odotetaan pään ylityksen jälkeen ennen tallennusta. Kohta 5. */
 const FIXES_AFTER_END = 3;
 
-/** Tieverkko numerotaulukoina (sama muoto kuin sovelluksen tiivis verkko). */
-export interface WayNetwork {
-  nodeCount: number;
-  wayCount: number;
-  lon: Float64Array;
-  lat: Float64Array;
-  /** Tien i solmut ovat wayNodes[wayOffsets[i] .. wayOffsets[i + 1]). */
-  wayOffsets: Int32Array;
-  wayNodes: Int32Array;
-  /** Merkkijonot sellaisinaan tai OSM-numerot, joiden tunniste on `w${numero}`. */
-  wayIds: string[] | Float64Array;
-  /** Tieverkkotiedoston solmutunnisteet indeksin mukaan. */
-  nodeIds: string[] | Float64Array;
-}
-
-export interface PassedWayNode {
-  /** Tieverkkotiedoston solmu. */
-  node: string;
-  timestamp: Date;
-}
-
-/** Yksi segment analystin solmuväli tienpätkällä. */
-export interface WaySegment {
-  /** Tieverkkotiedoston tie. */
-  way: string;
-  start: PassedWayNode;
-  end: PassedWayNode;
+/**
+ * Kuljettu segmentti kulku.js:n segment analystin muodossa. node on
+ * tieverkkotiedoston solmu. AVOIN: tyypin nimi ei tule lähteestä. Se on
+ * nimetty kuten KulkuFix, koska sovelluksen rivityyppi on Segment.
+ */
+export interface KulkuSegment {
+  start: { node: string; timestamp: Date };
+  end: { node: string; timestamp: Date };
   /** Segment analystin keskinopeus, m/s. */
   averageSpeed: number;
 }
@@ -67,49 +50,41 @@ interface Followed {
   estimatePassingTime: (smoothed: Smoothed[]) => Date | null;
 }
 
-export const createWayTraverser = (net: WayNetwork) => {
-  const { wayOffsets, wayNodes } = net;
-  const uses = new Int32Array(net.nodeCount);
-  for (let k = 0; k < wayNodes.length; k++) uses[wayNodes[k]]++;
-  const isJunction = (n: number) => uses[n] > 1;
+export const createWayTraverser = (net: CompactNetwork) => {
+  const { segmentOffsets, segmentNodes, segmentStart, segmentEnd } = net;
+  // Risteys on segmenttien päätesolmu, johon päättyy useampi kuin yksi
+  // segmentin pää. Tien pää, jota mikään muu tie ei käytä, on yhden segmentin pää.
+  // AVOIN: suljetun tien, jota mikään muu tie ei käytä, alku- ja loppusolmu on
+  // saman segmentin molemmat päät, joten se lasketaan tässä risteykseksi.
+  const ends = new Int32Array(net.nodeCount);
+  for (let s = 0; s < net.segmentCount; s++) {
+    ends[segmentStart[s]]++;
+    ends[segmentEnd[s]]++;
+  }
+  const isJunction = (n: number) => ends[n] > 1;
 
-  // Tienpätkät. Tienpätkä o = 2e kulkee tien suuntaan ja 2e + 1 vastaan.
-  // AVOIN: speksi määrittelee tienpätkän risteyksestä risteykseen. Tien päätä,
-  // joka ei ole risteys, ei nimetä. Tässä tienpätkä päättyy myös tien päähän,
-  // ja sen päätesolmusta lähtee seuraavaksi vain sama tienpätkä takaisin.
-  const edgeWay: number[] = [];
-  const edgeStart: number[] = [];
-  const edgeEnd: number[] = [];
+  // Segmentin kulkusuunnat. o = 2s kulkee alkusolmusta loppusolmuun ja 2s + 1 vastaan.
   const outgoing = new Map<number, number[]>();
   const addOutgoing = (n: number, o: number) => {
     const list = outgoing.get(n) ?? [];
     list.push(o);
     outgoing.set(n, list);
   };
-  for (let w = 0; w < net.wayCount; w++) {
-    let start = wayOffsets[w];
-    for (let k = start + 1; k < wayOffsets[w + 1]; k++) {
-      if (!(k === wayOffsets[w + 1] - 1 || isJunction(wayNodes[k]))) continue;
-      const e = edgeWay.length;
-      edgeWay.push(w);
-      edgeStart.push(start);
-      edgeEnd.push(k);
-      addOutgoing(wayNodes[start], 2 * e);
-      addOutgoing(wayNodes[k], 2 * e + 1);
-      start = k;
-    }
+  for (let s = 0; s < net.segmentCount; s++) {
+    addOutgoing(segmentStart[s], 2 * s);
+    addOutgoing(segmentEnd[s], 2 * s + 1);
   }
 
-  const wayIdOf = (w: number) => (Array.isArray(net.wayIds) ? net.wayIds[w] : `w${net.wayIds[w]}`);
-  const nodeIdOf = (n: number) => String(net.nodeIds[n]);
-  /** Tienpätkän solmut kulkusuuntaan. */
+  /** Segmentin solmut kulkusuuntaan. */
   const orientedNodes = (o: number): number[] => {
-    const e = o >> 1;
-    const nodes: number[] = [];
-    for (let k = edgeStart[e]; k <= edgeEnd[e]; k++) nodes.push(wayNodes[k]);
+    const s = o >> 1;
+    const nodes = Array.from(segmentNodes.subarray(segmentOffsets[s], segmentOffsets[s + 1]));
     return o & 1 ? nodes.reverse() : nodes;
   };
+  const startNodeOf = (o: number) => (o & 1 ? segmentEnd[o >> 1] : segmentStart[o >> 1]);
+  const endNodeOf = (o: number) => (o & 1 ? segmentStart[o >> 1] : segmentEnd[o >> 1]);
   const lines = new Map<number, LineStringFeature>();
+  /** Segmentin muoto kaikkien solmujen kautta lähimmän segmentin valintaan. */
   const lineOf = (o: number) => {
     let line = lines.get(o);
     if (!line) {
@@ -119,10 +94,6 @@ export const createWayTraverser = (net: WayNetwork) => {
     return line;
   };
   const nodePoint = (n: number) => point([net.lon[n], net.lat[n]]);
-  const endNodeOf = (o: number) => {
-    const nodes = orientedNodes(o);
-    return nodes[nodes.length - 1];
-  };
 
   /** Kohta 1: ensimmäistä pistettä lähin risteys. */
   const nearestJunction = (fix: KulkuFix): number => {
@@ -178,7 +149,7 @@ export const createWayTraverser = (net: WayNetwork) => {
     return f.estimatePassingTime(f.smooth(distance, fix.properties.timestamp));
   };
 
-  /** Kohta 2–3: seurattava on tienpätkä, jota lähimpänä on eniten pisteitä. */
+  /** Kohta 2–3: seurattava on segmentti, jota lähimpänä on eniten pisteitä. */
   const chooseFollowed = () => {
     let best: number | null = followed?.o ?? null;
     let bestCount = best === null ? 0 : (counts.get(best) ?? 0);
@@ -201,26 +172,24 @@ export const createWayTraverser = (net: WayNetwork) => {
     }
   };
 
-  /** Kohta 4–5: segment analyst tienpätkälle muistin pisteillä. */
-  const analyse = (o: number): WaySegment[] => {
-    const nodes = orientedNodes(o);
-    const analyseSegments = createSegmentAnalyst(lineOf(o));
-    const out: WaySegment[] = [];
-    // Solmuvälit tulevat järjestyksessä reitin alusta, joten i:s väli päättyy solmuun i + 1.
-    // AVOIN: jos segment analyst ei tunnista kaikkia solmuja muistin pisteillä,
-    // palautetaan ne välit, jotka se antoi.
+  /** Kohta 4–5: segment analyst segmentin alku- ja loppusolmulle muistin pisteillä. */
+  const analyse = (o: number): KulkuSegment[] => {
+    const start = startNodeOf(o);
+    const end = endNodeOf(o);
+    const analyseSegments = createSegmentAnalyst(linestring([[net.lon[start], net.lat[start]], [net.lon[end], net.lat[end]]]));
+    // AVOIN: jos segment analyst ei tunnista molempia solmuja muistin
+    // pisteillä, segmentistä ei palauteta mitään.
     for (const fix of memory) {
-      for (const s of analyseSegments(fix)) {
-        const i = out.length;
-        out.push({
-          way: wayIdOf(edgeWay[o >> 1]),
-          start: { node: nodeIdOf(nodes[i]), timestamp: s.start.timestamp },
-          end: { node: nodeIdOf(nodes[i + 1]), timestamp: s.end.timestamp },
+      const [s] = analyseSegments(fix);
+      if (s) {
+        return [{
+          start: { node: nodeIdOf(net, start), timestamp: s.start.timestamp },
+          end: { node: nodeIdOf(net, end), timestamp: s.end.timestamp },
           averageSpeed: s.averageSpeed as number,
-        });
+        }];
       }
     }
-    return out;
+    return [];
   };
 
   const startAtJunction = (n: number, time: Date | null) => {
@@ -238,8 +207,8 @@ export const createWayTraverser = (net: WayNetwork) => {
     chooseFollowed();
   };
 
-  /** Ottaa yhden pisteen ja palauttaa sillä valmistuneen tienpätkän solmuvälit. */
-  const traverseWays = (fix: KulkuFix): WaySegment[] => {
+  /** Ottaa yhden pisteen ja palauttaa sillä valmistuneen kuljetun segmentin. */
+  const traverseWays = (fix: KulkuFix): KulkuSegment[] => {
     memory.push(fix);
     if (junction < 0) {
       const n = nearestJunction(fix);

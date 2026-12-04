@@ -1,15 +1,17 @@
 // Kartta. Pohjakartta tulee sovelluksen mukana olevasta PMTiles-paketista
-// public/kartta.pmtiles. Jos pakettia ei ole, näytetään pelkkä tausta.
+// public/kartta.pmtiles ja kirjasimet kansiosta public/fonts, joten kartta ei
+// hae mitään verkosta. Jos pakettia ei ole, näytetään pelkkä tausta.
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { layers, namedFlavor } from '@protomaps/basemaps';
 import { Protocol } from 'pmtiles';
-import { wayCoordinates, type CompactNetwork, type Mode } from '../src/index';
+import { segmentCoordinates, SPEED_STEPS_KMH, type CompactNetwork, type Mode } from '../src/index';
 
 export interface SpeedLine {
-  way: string;
+  startNode: string;
+  endNode: string;
   mode: Mode;
   speedKmh: number;
   count?: number;
@@ -17,18 +19,17 @@ export interface SpeedLine {
 
 /**
  * Yhteinen nopeusasteikko kaikille kulkutaville: turbo-paletti logaritmisena
- * 3–140 km/h. Askeleet ovat käyttäjän päättämät selitteen merkit, ja väri
+ * 3–140 km/h. Askeleet ovat käyttäjän päättämät selitteen merkit, jotka ovat
+ * myös jakson nopeusluokat (SPEED_STEPS_KMH tiedostossa src/jakso.ts), ja väri
  * liukuu niiden välillä. Värit on laskettu d3-scale-chromaticin turbosta
- * väliltä 0,05–0,95, jotta ääripäät eivät ole liian tummia.
+ * väliltä 0,05–0,95, jotta ääripäät eivät ole liian tummia. Värit ovat
+ * askelten järjestyksessä.
  */
-export const SPEED_SCALE: { kmh: number; color: string }[] = [
-  { kmh: 3, color: '#463699' }, { kmh: 6, color: '#2ca5f1' }, { kmh: 8, color: '#25cdd0' },
-  { kmh: 12, color: '#3ff293' }, { kmh: 15, color: '#5efc74' }, { kmh: 18, color: '#7dfd5e' },
-  { kmh: 25, color: '#b9f140' }, { kmh: 30, color: '#d7e135' }, { kmh: 40, color: '#fabf29' },
-  { kmh: 50, color: '#ff9e22' }, { kmh: 60, color: '#ff811d' }, { kmh: 70, color: '#fb6719' },
-  { kmh: 80, color: '#ed5215' }, { kmh: 100, color: '#cd310d' }, { kmh: 120, color: '#b11b06' },
-  { kmh: 140, color: '#9d1000' },
+const SPEED_COLORS = [
+  '#463699', '#2ca5f1', '#25cdd0', '#3ff293', '#5efc74', '#7dfd5e', '#b9f140', '#d7e135',
+  '#fabf29', '#ff9e22', '#ff811d', '#fb6719', '#ed5215', '#cd310d', '#b11b06', '#9d1000',
 ];
+export const SPEED_SCALE: { kmh: number; color: string }[] = SPEED_STEPS_KMH.map((kmh, i) => ({ kmh, color: SPEED_COLORS[i] }));
 const LOG_MIN = Math.log(SPEED_SCALE[0].kmh);
 const LOG_MAX = Math.log(SPEED_SCALE[SPEED_SCALE.length - 1].kmh);
 /** Askeleen kohta selitepalkilla prosentteina. */
@@ -63,7 +64,7 @@ export async function createMap(container: HTMLElement, center: [number, number]
   const style: StyleSpecification = hasBase
     ? {
         version: 8,
-        glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf',
+        glyphs: 'fonts/{fontstack}/{range}.pbf',
         sources: { protomaps: { type: 'vector', url: `pmtiles://${location.origin}/kartta.pmtiles`, attribution: '© OpenStreetMap' } },
         layers: layers('protomaps', namedFlavor('light'), { lang: 'fi' }).filter((l) => l.type !== 'symbol'),
       }
@@ -101,7 +102,7 @@ export async function createMap(container: HTMLElement, center: [number, number]
     },
     show(lines: SpeedLine[], network: CompactNetwork) {
       const features = lines.flatMap((l) => {
-        const coordinates = wayCoordinates(network, l.way);
+        const coordinates = segmentCoordinates(network, l.startNode, l.endNode);
         return coordinates
           ? [{ type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates }, properties: { speedKmh: l.speedKmh, mode: l.mode } }]
           : [];

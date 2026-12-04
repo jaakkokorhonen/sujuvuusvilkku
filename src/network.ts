@@ -1,60 +1,65 @@
 // Tiivis tieverkko. Koko tieverkko pidetään muistissa kerralla, joten solmut ja
-// tiet ovat numerotaulukoissa eivätkä olioina. Solmuilla ja teillä on sisäinen
-// indeksi 0..n-1. Tagit eivät vaikuta tieosuusmalliin, joten niitä ei säilytetä.
-import { projection } from './geo';
+// segmentit ovat numerotaulukoissa eivätkä olioina. Solmuilla ja segmenteillä on
+// sisäinen indeksi 0..n-1. Tietomalli: tietomalli.md, "Solmu" ja "Segmentti
+// tieverkossa".
 import type { Graph } from './types';
 
 export interface CompactNetwork {
   nodeCount: number;
-  wayCount: number;
-  lon: Float64Array;
-  lat: Float64Array;
-  /** Solmun paikka metreinä ensimmäisen solmun ympärillä, sama projektio kuin tieosuusmallissa. */
-  x: Float64Array;
-  y: Float64Array;
-  /** Tien i solmut ovat wayNodes[wayOffsets[i] .. wayOffsets[i + 1]). */
-  wayOffsets: Int32Array;
-  wayNodes: Int32Array;
-  /** Tien tunniste: merkkijonot (testit) tai OSM-numerot, joiden tunniste on `w${numero}`. */
-  wayIds: string[] | Float64Array;
+  segmentCount: number;
   /** Solmun tunniste tieverkkotiedostossa: merkkijonot (testit) tai OSM-numerot. */
   nodeIds: string[] | Float64Array;
+  lon: Float64Array;
+  lat: Float64Array;
+  /** Segmentin alku- ja loppusolmun indeksit. */
+  segmentStart: Int32Array;
+  segmentEnd: Int32Array;
+  /** Segmentin i solmut järjestyksessä ovat segmentNodes[segmentOffsets[i] .. segmentOffsets[i + 1]). */
+  segmentOffsets: Int32Array;
+  segmentNodes: Int32Array;
 }
 
-export function wayIdOf(net: CompactNetwork, i: number): string {
-  return Array.isArray(net.wayIds) ? net.wayIds[i] : `w${net.wayIds[i]}`;
+function build(nodeIds: string[] | Float64Array, lon: Float64Array, lat: Float64Array, segments: number[][]): CompactNetwork {
+  const segmentOffsets = new Int32Array(segments.length + 1);
+  const segmentNodes = new Int32Array(segments.reduce((s, n) => s + n.length, 0));
+  const segmentStart = new Int32Array(segments.length);
+  const segmentEnd = new Int32Array(segments.length);
+  let k = 0;
+  segments.forEach((nodes, i) => {
+    segmentOffsets[i] = k;
+    segmentStart[i] = nodes[0];
+    segmentEnd[i] = nodes[nodes.length - 1];
+    for (const n of nodes) segmentNodes[k++] = n;
+  });
+  segmentOffsets[segments.length] = k;
+  return { nodeCount: lon.length, segmentCount: segments.length, nodeIds, lon, lat, segmentStart, segmentEnd, segmentOffsets, segmentNodes };
 }
 
-function project(lon: Float64Array, lat: Float64Array) {
-  const n = lon.length;
-  const proj = projection(n ? lon[0] : 0, n ? lat[0] : 0);
-  const x = new Float64Array(n);
-  const y = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
-    const [px, py] = proj.toXY(lon[i], lat[i]);
-    x[i] = px;
-    y[i] = py;
-  }
-  return { x, y };
-}
-
-/** Rakentaa tiiviin verkon Graph-oliosta. Solmujen järjestys on Object.keys(graph.nodes). */
+/**
+ * Rakentaa tiiviin verkon testien Graph-oliosta. Tiet pilkotaan segmenteiksi
+ * samalla pilkkomissäännöllä kuin scripts/build-network.mjs: tie katkaistaan
+ * jokaisessa solmussa, joka esiintyy useammassa tiessä, sekä tien päässä.
+ */
 export function fromGraph(graph: Graph): CompactNetwork {
   const ids = Object.keys(graph.nodes);
   const index = new Map(ids.map((id, i) => [id, i]));
   const lon = new Float64Array(ids.length);
   const lat = new Float64Array(ids.length);
   ids.forEach((id, i) => ([lon[i], lat[i]] = graph.nodes[id]));
-  const wayOffsets = new Int32Array(graph.ways.length + 1);
-  const total = graph.ways.reduce((s, w) => s + w.nodes.length, 0);
-  const wayNodes = new Int32Array(total);
-  let k = 0;
-  graph.ways.forEach((w, i) => {
-    wayOffsets[i] = k;
-    for (const n of w.nodes) wayNodes[k++] = index.get(n)!;
-  });
-  wayOffsets[graph.ways.length] = k;
-  return { nodeCount: ids.length, wayCount: graph.ways.length, lon, lat, ...project(lon, lat), wayOffsets, wayNodes, wayIds: graph.ways.map((w) => w.id), nodeIds: ids };
+  const uses = new Map<string, number>();
+  for (const w of graph.ways) for (const n of new Set(w.nodes)) uses.set(n, (uses.get(n) ?? 0) + 1);
+  const segments: number[][] = [];
+  for (const w of graph.ways) {
+    let current = [index.get(w.nodes[0])!];
+    for (let k = 1; k < w.nodes.length; k++) {
+      current.push(index.get(w.nodes[k])!);
+      if (k === w.nodes.length - 1 || uses.get(w.nodes[k])! > 1) {
+        segments.push(current);
+        current = [index.get(w.nodes[k])!];
+      }
+    }
+  }
+  return build(ids, lon, lat, segments);
 }
 
 /** sql.js-tietokannan se osa, jota rakentaja käyttää. */
@@ -70,7 +75,7 @@ function scalar(db: SqlDatabase, sql: string): number {
   return v;
 }
 
-/** Rakentaa tiiviin verkon suoraan tieverkon SQLite-tiedostosta (taulut node ja way_node). */
+/** Rakentaa tiiviin verkon tieverkon SQLite-tiedostosta (taulut node ja segment). */
 export function fromSqlite(db: SqlDatabase): CompactNetwork {
   const nodeCount = scalar(db, 'SELECT COUNT(*) FROM node');
   const nodeIds = new Float64Array(nodeCount);
@@ -97,55 +102,30 @@ export function fromSqlite(db: SqlDatabase): CompactNetwork {
     }
     throw new Error(`Tieverkosta puuttuu solmu ${id}`);
   };
-  const wayCount = scalar(db, 'SELECT COUNT(DISTINCT way_id) FROM way_node');
-  const total = scalar(db, 'SELECT COUNT(*) FROM way_node');
-  const wayIds = new Float64Array(wayCount);
-  const wayOffsets = new Int32Array(wayCount + 1);
-  const wayNodes = new Int32Array(total);
-  const rows = db.prepare('SELECT way_id, node_id FROM way_node ORDER BY way_id, seq');
-  let w = -1;
-  let k = 0;
-  while (rows.step()) {
-    const r = rows.get() as number[];
-    if (w < 0 || r[0] !== wayIds[w]) {
-      w++;
-      wayIds[w] = r[0];
-      wayOffsets[w] = k;
-    }
-    wayNodes[k++] = indexOf(r[1]);
-  }
+  const segments: number[][] = [];
+  const rows = db.prepare('SELECT nodes FROM segment');
+  while (rows.step()) segments.push((JSON.parse(String(rows.get()[0])) as number[]).map(indexOf));
   rows.free();
-  wayOffsets[wayCount] = k;
-  return { nodeCount, wayCount, lon, lat, ...project(lon, lat), wayOffsets, wayNodes, wayIds, nodeIds };
+  return build(nodeIds, lon, lat, segments);
 }
 
-const stringIndex = new WeakMap<CompactNetwork, Map<string, number>>();
+/** Solmun tunniste tieverkkotiedostossa merkkijonona. */
+export const nodeIdOf = (net: CompactNetwork, n: number): string => String(net.nodeIds[n]);
 
-function findWay(net: CompactNetwork, wayId: string): number {
-  if (Array.isArray(net.wayIds)) {
-    let m = stringIndex.get(net);
-    if (!m) stringIndex.set(net, (m = new Map(net.wayIds.map((id, i) => [id, i]))));
-    return m.get(wayId) ?? -1;
-  }
-  if (!/^w\d+$/.test(wayId)) return -1;
-  const id = Number(wayId.slice(1));
-  const ids = net.wayIds;
-  let lo = 0;
-  let hi = ids.length - 1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (ids[mid] === id) return mid;
-    if (ids[mid] < id) lo = mid + 1;
-    else hi = mid - 1;
-  }
-  return -1;
-}
+const segmentIndex = new WeakMap<CompactNetwork, Map<string, number>>();
 
-/** Tien koordinaatit [lon, lat] järjestyksessä, tai null jos tietä ei ole. */
-export function wayCoordinates(net: CompactNetwork, wayId: string): [number, number][] | null {
-  const w = findWay(net, wayId);
-  if (w < 0) return null;
+/** Segmentin koordinaatit [lon, lat] alku- ja loppusolmun järjestyksessä, tai null jos segmenttiä ei ole. */
+export function segmentCoordinates(net: CompactNetwork, startNode: string, endNode: string): [number, number][] | null {
+  let m = segmentIndex.get(net);
+  if (!m) {
+    m = new Map();
+    for (let s = 0; s < net.segmentCount; s++) m.set(`${nodeIdOf(net, net.segmentStart[s])} ${nodeIdOf(net, net.segmentEnd[s])}`, s);
+    segmentIndex.set(net, m);
+  }
+  const forward = m.get(`${startNode} ${endNode}`);
+  const s = forward ?? m.get(`${endNode} ${startNode}`);
+  if (s === undefined) return null;
   const out: [number, number][] = [];
-  for (let k = net.wayOffsets[w]; k < net.wayOffsets[w + 1]; k++) out.push([net.lon[net.wayNodes[k]], net.lat[net.wayNodes[k]]]);
-  return out;
+  for (let k = net.segmentOffsets[s]; k < net.segmentOffsets[s + 1]; k++) out.push([net.lon[net.segmentNodes[k]], net.lat[net.segmentNodes[k]]]);
+  return forward === undefined ? out.reverse() : out;
 }

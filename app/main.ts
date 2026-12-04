@@ -119,13 +119,13 @@ function renderModes() {
 async function showFluency() {
   // Kaikki kulkutavat samalla kartalla. Käyttäjän päätös 4.12.2026:
   // "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista".
-  const intervals = await store.intervals();
+  const segments = await store.segments();
   const lines = MODES.flatMap(({ mode }) =>
-    [...computeFluency(intervals, mode)].map(([way, e]) => ({ way, mode, speedKmh: kmh(e.meanSpeedMps), count: e.count })),
+    computeFluency(segments, mode).map(({ startNode, endNode, entry }) => ({ startNode, endNode, mode, speedKmh: kmh(entry.speed), count: entry.count })),
   );
   map.show(lines, network);
   const counts = MODES.map(({ mode, label }) => `${label} ${lines.filter((l) => l.mode === mode).length}`).join(', ');
-  $('nakyma').textContent = `Oma sujuvuus: ${counts} tietä`;
+  $('nakyma').textContent = `Oma sujuvuus: ${counts} segmenttiä`;
 }
 
 function confirmAction(question: string, action: () => Promise<void>) {

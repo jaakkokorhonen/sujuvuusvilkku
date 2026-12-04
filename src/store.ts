@@ -1,16 +1,16 @@
 // Muistissa toimiva tietokanta testejä ja selainversiota varten.
 // Puhelimessa sama rajapinta on toteutettu SQLitellä tiedostossa app/sqlite-store.ts.
-import type { Interval, Store } from './types';
+import type { Segment, Store } from './types';
 
-const copy = (r: Interval): Interval => ({ ...r, end: { ...r.end } });
+const copy = (r: Segment): Segment => ({ ...r, start: { ...r.start }, end: { ...r.end } });
 
 export function createStore(): Store {
-  let rows: Interval[] = [];
+  let rows: Segment[] = [];
   return {
-    async addIntervals(list) {
+    async addSegments(list) {
       rows.push(...list.map(copy));
     },
-    async intervals() {
+    async segments() {
       return rows.map(copy);
     },
     async deleteAll() {

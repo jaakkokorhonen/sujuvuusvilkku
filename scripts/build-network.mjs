@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Rakentaa sovelluksen mukana tulevan OSM-tieverkon SQLite-tiedostoksi
-// public/assets/databases/tieverkkoSQLite.db. Sovellus kopioi tiedoston
-// ensimmäisellä käynnistyksellä ja hakee siitä tiet sijainnin ympäriltä.
+// public/assets/databases/tieverkkoSQLite.db. Sovellus lukee koko tieverkon
+// muistiin käynnistyessään. Tiet pilkotaan segmenteiksi, ja tiedostoon
+// tallennetaan vain taulut meta, node ja segment. Tietomalli: tietomalli.md,
+// "Solmu" ja "Segmentti tieverkossa".
 //
 // Ajetaan kehityskoneella tai julkaisun rakennuksessa, ei puhelimessa. Alue
 // kulkee Overpass-rajapintaan, mutta käyttäjien sijainnit eivät.
@@ -40,11 +42,14 @@ const DEFAULT_RELATIONS = {
 const UUSIMAA_AREA = '3600037355';
 /** Tiet, joilla ei liikuta millään kulkutavalla. */
 const EXCLUDE = 'construction|proposed|abandoned|razed|bus_guideway|raceway|elevator|platform|corridor|escape|emergency_bay|rest_area|services';
-/** Ruudun koko asteina, noin 1 km kumpaankin suuntaan Uudellamaalla. */
+/**
+ * Ruudun koko asteina, noin 1 km kumpaankin suuntaan Uudellamaalla.
+ * AVOIN: ruutuhakemisto way_cell on poistettu, mutta meta-taulun cell_lon ja
+ * cell_lat pidetään ennallaan, kunnes käyttäjä päättää niistä.
+ */
 export const CELL_LON = 0.018;
 export const CELL_LAT = 0.009;
 const OUT = 'public/assets/databases/tieverkkoSQLite.db';
-const KEEP_TAGS = ['highway', 'footway', 'cycleway', 'sidewalk', 'name', 'surface', 'oneway', 'bicycle', 'foot', 'motor_vehicle', 'service', 'access'];
 
 const args = process.argv.slice(2);
 const opt = (name) => {
@@ -143,6 +148,26 @@ const nodes = new Map();
 for (const el of data.elements) if (el.type === 'node') nodes.set(el.id, [el.lon, el.lat]);
 const ways = data.elements.filter((el) => el.type === 'way' && el.nodes.filter((n) => nodes.has(n)).length >= 2);
 
+/**
+ * Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy
+ * useammassa tiessä, eli risteyksessä, sekä tien päässä. Sama sääntö on
+ * testien tieverkoille funktiossa fromGraph tiedostossa src/network.ts.
+ */
+const wayNodes = ways.map((w) => w.nodes.filter((n) => nodes.has(n)));
+const uses = new Map();
+for (const ids of wayNodes) for (const n of new Set(ids)) uses.set(n, (uses.get(n) ?? 0) + 1);
+const segments = [];
+for (const ids of wayNodes) {
+  let current = [ids[0]];
+  for (let k = 1; k < ids.length; k++) {
+    current.push(ids[k]);
+    if (k === ids.length - 1 || uses.get(ids[k]) > 1) {
+      segments.push(current);
+      current = [ids[k]];
+    }
+  }
+}
+
 await mkdir('public/assets/databases', { recursive: true });
 await rm(OUT, { force: true });
 const db = new DatabaseSync(OUT);
@@ -151,28 +176,14 @@ db.exec(`
   PRAGMA synchronous = OFF;
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE node (id INTEGER PRIMARY KEY, lon REAL NOT NULL, lat REAL NOT NULL);
-  CREATE TABLE way (id INTEGER PRIMARY KEY, tags TEXT NOT NULL);
-  CREATE TABLE way_node (way_id INTEGER NOT NULL, seq INTEGER NOT NULL, node_id INTEGER NOT NULL, PRIMARY KEY (way_id, seq)) WITHOUT ROWID;
-  CREATE TABLE way_cell (cx INTEGER NOT NULL, cy INTEGER NOT NULL, way_id INTEGER NOT NULL, PRIMARY KEY (cx, cy, way_id)) WITHOUT ROWID;
+  CREATE TABLE segment (start_node INTEGER NOT NULL, end_node INTEGER NOT NULL, nodes TEXT NOT NULL);
 `);
 const insNode = db.prepare('INSERT INTO node (id, lon, lat) VALUES (?, ?, ?)');
-const insWay = db.prepare('INSERT INTO way (id, tags) VALUES (?, ?)');
-const insWayNode = db.prepare('INSERT INTO way_node (way_id, seq, node_id) VALUES (?, ?, ?)');
-const insCell = db.prepare('INSERT OR IGNORE INTO way_cell (cx, cy, way_id) VALUES (?, ?, ?)');
+const insSegment = db.prepare('INSERT INTO segment (start_node, end_node, nodes) VALUES (?, ?, ?)');
 
 db.exec('BEGIN');
-const used = new Set();
-for (const w of ways) {
-  const ids = w.nodes.filter((n) => nodes.has(n));
-  const tags = Object.fromEntries(KEEP_TAGS.filter((k) => w.tags?.[k]).map((k) => [k, w.tags[k]]));
-  insWay.run(w.id, JSON.stringify(tags));
-  ids.forEach((n, seq) => {
-    insWayNode.run(w.id, seq, n);
-    used.add(n);
-    const [lon, lat] = nodes.get(n);
-    insCell.run(Math.floor(lon / CELL_LON), Math.floor(lat / CELL_LAT), w.id);
-  });
-}
+for (const seg of segments) insSegment.run(seg[0], seg[seg.length - 1], JSON.stringify(seg));
+const used = new Set(wayNodes.flat());
 for (const id of used) {
   const [lon, lat] = nodes.get(id);
   insNode.run(id, Math.round(lon * 1e7) / 1e7, Math.round(lat * 1e7) / 1e7);
@@ -188,4 +199,4 @@ db.exec('VACUUM');
 db.close();
 
 const { size } = await import('node:fs').then((fs) => fs.promises.stat(OUT));
-console.error(`Valmis: ${ways.length} tietä, ${used.size} solmua, ${(size / 1e6).toFixed(1)} Mt tiedostossa ${OUT}`);
+console.error(`Valmis: ${ways.length} tietä, ${segments.length} segmenttiä, ${used.size} solmua, ${(size / 1e6).toFixed(1)} Mt tiedostossa ${OUT}`);

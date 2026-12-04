@@ -1,7 +1,7 @@
 // Polku: tallennus. Testit on johdettu tiedostosta kayttajapolut.md.
 import { describe, expect, it } from 'vitest';
 import { createStore, createWayTraverser, recordFixes, startRecorder } from '../src/index';
-import { graph, kmh, runAll, track, ways } from './helpers';
+import { graph, kmh, runAll, track, segments } from './helpers';
 
 describe('Tallennus: oikea tieosuus', () => {
   const cross = graph(
@@ -27,9 +27,9 @@ describe('Tallennus: oikea tieosuus', () => {
   it('risteyksessä valitaan tieosuus, jota pitkin jatkettiin', () => {
     const fixes = track([0, -80]).to([0, 0], 12).to([500, 0], 18).to([500, -500], 18).to([700, -500], 15).fixes();
     const result = runAll(createWayTraverser(cross), fixes);
-    expect(ways(result)).toContain('oikea');
-    expect(ways(result)).not.toContain('suoraan');
-    expect(ways(result)).not.toContain('vasen');
+    expect(segments(result)).toContain('j1-right');
+    expect(segments(result)).not.toContain('j1-straight');
+    expect(segments(result)).not.toContain('j1-left');
   });
 
   it('ajoradan vieressä kulkeva pyörätie valitaan, kun jälki seuraa pyörätietä', () => {
@@ -49,8 +49,8 @@ describe('Tallennus: oikea tieosuus', () => {
     );
     const fixes = track([0, -80]).to([0, 0], 12).to([0, 15], 8).to([800, 15], 20).to([800, 0], 8).to([800, -80], 10).fixes();
     const result = runAll(createWayTraverser(g), fixes);
-    expect(ways(result)).toContain('pyoratie');
-    expect(ways(result)).not.toContain('ajorata');
+    expect(segments(result)).toContain('cy0-cy1');
+    expect(segments(result)).not.toContain('j0-j1');
   });
 
   const g = graph(
@@ -72,14 +72,14 @@ describe('Tallennus: oikea tieosuus', () => {
   it('auto kirjautuu ajoradalle eikä viereiselle jalkakäytävälle', () => {
     const drive = track([0, -80]).to([0, 0], 15).to([600, 0], 40).to([600, -80], 15).fixes();
     const result = runAll(createWayTraverser(g), drive);
-    expect(ways(result)).toContain('ajorata');
-    expect(ways(result)).not.toContain('jalkakaytava');
+    expect(segments(result)).toContain('j0-j1');
+    expect(segments(result)).not.toContain('w0-w1');
   });
 
 
   it('aloitus- ja lopputienpätkästä ei tallennu mitään', () => {
     const fixes = track([0, -80]).to([0, 0], 12).to([500, 0], 18).to([1000, 0], 18).to([1000, 200], 10).fixes();
-    expect(ways(runAll(createWayTraverser(cross), fixes))).toEqual(['tulo', 'suoraan']);
+    expect(segments(runAll(createWayTraverser(cross), fixes))).toEqual(['j0-j1', 'j1-straight']);
   });
 
   it('kotona käynti ei tallenna kotipihaa, vaikka koti on umpikujassa ja sieltä lähdetään samaa tietä', async () => {
@@ -99,12 +99,12 @@ describe('Tallennus: oikea tieosuus', () => {
       .to([0, 0], 8).to([1000, 0], 18).to([1000, 200], 15).fixes();
     const store = createStore();
     await recordFixes(store, g, fixes, 'bicycle');
-    expect(ways(await store.intervals())).not.toContain('kotipiha');
+    expect(segments(await store.segments()).filter((s) => s.includes('home'))).toEqual([]);
   });
 
   it('neljän minuutin liikennevalopysähdys ei katkaise tienpätkää', () => {
     const fixes = track([0, -80]).to([0, 0], 12).to([250, 0], 18).stay(240).to([500, 0], 18).to([1000, 0], 18).to([1000, 200], 10).fixes();
-    expect(ways(runAll(createWayTraverser(cross), fixes))).toEqual(['tulo', 'suoraan']);
+    expect(segments(runAll(createWayTraverser(cross), fixes))).toEqual(['j0-j1', 'j1-straight']);
   });
 });
 
@@ -131,8 +131,8 @@ describe('Tallennus: nopeudet ja tallentuminen', () => {
   it('tunnetun nopeuden jäljestä lasketut nopeudet ovat ±1 km/h ja ohitusajat ±5 s', () => {
     // Kotipiha 80 m 18 km/h eli 16 s, sitten 20, 8 ja 15 km/h kilometri kerrallaan.
     const fixes = track([0, -80]).to([0, 0], 18).to([1000, 0], 20).to([2000, 0], 8).to([3000, 0], 15).to([3000, 80], 10).fixes();
-    const byId = Object.fromEntries(runAll(createWayTraverser(street), fixes).map((r) => [r.way, r]));
-    const expected = { a: [20, 16, 196], b: [8, 196, 646], c: [15, 646, 886] } as const;
+    const byId = Object.fromEntries(runAll(createWayTraverser(street), fixes).map((r) => [`${r.start.node}-${r.end.node}`, r]));
+    const expected = { 'j0-j1': [20, 16, 196], 'j1-j2': [8, 196, 646], 'j2-j3': [15, 646, 886] } as const;
     for (const [id, [speed, start, end]] of Object.entries(expected)) {
       expect(Math.abs(kmh(byId[id].averageSpeed) - speed)).toBeLessThanOrEqual(1);
       expect(Math.abs(byId[id].start.timestamp.getTime() / 1000 - start)).toBeLessThanOrEqual(5);
@@ -146,8 +146,8 @@ describe('Tallennus: nopeudet ja tallentuminen', () => {
     const store = createStore();
     const recorder = startRecorder(store, street, 'bicycle');
     // Sovellus sulkeutuu, kun on ajettu risteyksen j2 ohi mutta ei vielä risteykseen j3.
-    for (const f of fixes.filter((f) => f.t <= 750_000)) await recorder.push(f);
-    expect(ways(await store.intervals())).toEqual(['a']);
+    for (const f of fixes.filter((f) => f.timestamp <= 750_000)) await recorder.push(f);
+    expect(segments(await store.segments())).toEqual(['j0-j1']);
   });
 
   it('alle 3 km/h kuljettu tienpätkä ei tallennu, ja yli 3 km/h kuljettu tallentuu', async () => {
@@ -156,6 +156,6 @@ describe('Tallennus: nopeudet ja tallentuminen', () => {
     const store = createStore();
     await recordFixes(store, street, fixes, 'bicycle');
     // c:n jakso on kesken tallennuksen loppuessa, joten se ei tallennu.
-    expect(ways(await store.intervals())).toEqual(['b']);
+    expect(segments(await store.segments())).toEqual(['j1-j2']);
   });
 });

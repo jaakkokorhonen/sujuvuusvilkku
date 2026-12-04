@@ -1,8 +1,10 @@
-// Jakso: peräkkäin kuljetut solmuvälit yhtenä tallennettavana sarjana.
-// kayttotapaukset.md, "Osuuksien muodostus tieosuuksista", kohdat 8–9.
+// Jakso: peräkkäin kuljetut segmentit yhtenä tallennettavana sarjana.
+// kayttotapaukset.md, "Osuuksien muodostus tieosuuksista", kohdat 8–9, ja
+// tietomalli.md, "Jakso".
 
 /**
  * Nopeusluokkien rajat, km/h. Luokat ovat askelten välit ja yli 140 km/h.
+ * Samat askeleet ovat kartan väriasteikon merkit tiedostossa app/map.ts.
  * Käyttäjä: "käytetään noita jakson nopeusluokkina".
  */
 export const SPEED_STEPS_KMH = [3, 6, 8, 12, 15, 18, 25, 30, 40, 50, 60, 70, 80, 100, 120, 140] as const;
@@ -34,18 +36,18 @@ export function speedClass(speedMps: number): number {
 }
 
 /**
- * Kerää solmuvälejä jaksoon. add palauttaa tallennettavat rivit, kun jakso
- * valmistuu eli solmuvälin nopeusluokka eroaa jakson luokasta.
+ * Kerää kuljettuja segmenttejä jaksoon. add palauttaa tallennettavat rivit,
+ * kun jakso valmistuu eli segmentin nopeusluokka eroaa jakson luokasta.
  */
 export function createJakso<T>(speedOf: (row: T) => number, startOf: (row: T) => number, endOf: (row: T) => number) {
   let rows: T[] = [];
-  // Speksi ei kerro jakson luokkaa sen alkaessa: jakso saa ensimmäisen solmuvälinsä luokan.
+  // Speksi ei kerro jakson luokkaa sen alkaessa: jakso saa ensimmäisen segmenttinsä luokan.
   let cls = 0;
   const finish = (): T[] => {
     const done = rows;
     rows = [];
     if (!done.length) return [];
-    // AVOIN: speksi ei kerro, miten alle 3 km/h solmuväli ja jakso kohdellaan.
+    // AVOIN: speksi ei kerro, miten alle 3 km/h segmentti ja jakso kohdellaan.
     // Tässä alle 3 km/h on oma luokkansa, joka päättää jakson, eikä sen jaksoa
     // tallenneta (MIN_SPEED_KMH).
     if (cls < 0) return [];

@@ -24,7 +24,7 @@ export async function watchLocation(onFix: (fix: Fix) => void, onError: (message
         onError(error.code === 'NOT_AUTHORIZED' ? 'Sijaintilupa puuttuu. Salli sijainti asetuksista.' : error.message);
         return;
       }
-      if (location) onFix({ lon: location.longitude, lat: location.latitude, t: location.time ?? Date.now() });
+      if (location) onFix({ lon: location.longitude, lat: location.latitude, timestamp: location.time ?? Date.now() });
     },
   );
   return () => BackgroundGeolocation.removeWatcher({ id });

@@ -1,31 +1,37 @@
-// Sujuvuus teittäin yhdelle kulkutavalle. Käyttäjä: "way kertoo mikä viiva
-// piirretään." Tien nopeus on sen solmuvälien keskinopeuksien keskiarvo.
-import type { FluencyEntry, Interval, Mode } from './types';
+// Sujuvuus segmenteittäin yhdelle kulkutavalle. Tietomalli: tietomalli.md,
+// "Sujuvuus". Avain on segmentin start_node, end_node ja kulkutapa, ja arvo on
+// average_speed-arvojen keskiarvo ja kulkukertojen määrä.
+import type { FluencyEntry, Mode, Segment } from './types';
+
+/** Sujuvuuden avain segmentin alku- ja loppusolmusta. */
+export const segmentKey = (startNode: string, endNode: string) => `${startNode} ${endNode}`;
 
 export function createFluencyMap(mode: Mode) {
-  const sums = new Map<string, { sum: number; count: number }>();
+  const sums = new Map<string, { startNode: string; endNode: string; sum: number; count: number }>();
+  const entry = (s: { sum: number; count: number }): FluencyEntry => ({ speed: s.sum / s.count, count: s.count });
   return {
-    add(intervals: Interval[]) {
-      for (const r of intervals) {
+    add(segments: Segment[]) {
+      for (const r of segments) {
         if (r.mode !== mode || !Number.isFinite(r.averageSpeed)) continue;
-        const s = sums.get(r.way) ?? { sum: 0, count: 0 };
+        const key = segmentKey(r.start.node, r.end.node);
+        const s = sums.get(key) ?? { startNode: r.start.node, endNode: r.end.node, sum: 0, count: 0 };
         s.sum += r.averageSpeed;
         s.count += 1;
-        sums.set(r.way, s);
+        sums.set(key, s);
       }
     },
-    get(way: string): FluencyEntry | undefined {
-      const s = sums.get(way);
-      return s && { meanSpeedMps: s.sum / s.count, count: s.count };
+    get(startNode: string, endNode: string): FluencyEntry | undefined {
+      const s = sums.get(segmentKey(startNode, endNode));
+      return s && entry(s);
     },
-    entries(): Map<string, FluencyEntry> {
-      return new Map([...sums].map(([id, s]) => [id, { meanSpeedMps: s.sum / s.count, count: s.count }]));
+    entries(): { startNode: string; endNode: string; entry: FluencyEntry }[] {
+      return [...sums.values()].map((s) => ({ startNode: s.startNode, endNode: s.endNode, entry: entry(s) }));
     },
   };
 }
 
-export function computeFluency(intervals: Interval[], mode: Mode): Map<string, FluencyEntry> {
+export function computeFluency(segments: Segment[], mode: Mode) {
   const map = createFluencyMap(mode);
-  map.add(intervals);
+  map.add(segments);
   return map.entries();
 }

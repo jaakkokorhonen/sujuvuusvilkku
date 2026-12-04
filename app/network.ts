@@ -22,7 +22,7 @@ export async function loadNetwork(onProgress?: (text: string) => void): Promise<
   onProgress?.('Luetaan tieverkkoa…');
   const db = new SQL.Database(bytes);
   try {
-    // Tieverkko luetaan suoraan numerotaulukoihin, ilman välissä olevia olioita.
+    // Taulut node ja segment luetaan suoraan numerotaulukoihin, ilman välissä olevia olioita.
     return fromSqlite(db);
   } finally {
     db.close();

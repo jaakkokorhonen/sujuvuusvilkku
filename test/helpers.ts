@@ -1,5 +1,5 @@
 // Keinotekoiset tieverkot ja GPS-jäljet metreinä Helsingin keskustan ympärillä.
-import { fromGraph, toKulkuFix, type CompactNetwork, type Fix, type Interval, type KulkuFix, type Mode, type WaySegment } from '../src/index';
+import { fromGraph, toKulkuFix, type CompactNetwork, type Fix, type KulkuFix, type KulkuSegment, type Mode, type Segment } from '../src/index';
 
 const LAT0 = 60.17;
 const LON0 = 24.94;
@@ -13,7 +13,7 @@ export const toLonLat = ([x, y]: XY): [number, number] => [
   LAT0 + y / M_PER_DEG_LAT,
 ];
 
-/** Rakentaa tieverkon metrikoordinaateista. */
+/** Rakentaa tieverkon metrikoordinaateista. Tiet pilkotaan segmenteiksi risteyksissä. */
 export function graph(
   nodes: Record<string, XY>,
   ways: { id: string; nodes: string[]; tags?: Record<string, string> }[],
@@ -52,7 +52,7 @@ export function track(start: XY, startT = 0) {
     fixes(): Fix[] {
       return pts.map(({ xy: [x, y], t }) => {
         const [lon, lat] = toLonLat([x, y]);
-        return { lon, lat, t };
+        return { lon, lat, timestamp: t };
       });
     },
   };
@@ -61,19 +61,19 @@ export function track(start: XY, startT = 0) {
 
 export const kmh = (mps: number) => mps * 3.6;
 
-/** Ajaa kaikki pisteet tienpätkien seurannan läpi ja palauttaa kaikki solmuvälit. */
-export function runAll(traverseWays: (f: KulkuFix) => WaySegment[], fixes: Fix[]): WaySegment[] {
-  const out: WaySegment[] = [];
+/** Ajaa kaikki pisteet segmenttien seurannan läpi ja palauttaa kaikki kuljetut segmentit. */
+export function runAll(traverseWays: (f: KulkuFix) => KulkuSegment[], fixes: Fix[]): KulkuSegment[] {
+  const out: KulkuSegment[] = [];
   for (const f of fixes) out.push(...traverseWays(toKulkuFix(f)));
   return out;
 }
 
-/** Tiet kulkujärjestyksessä, peräkkäiset saman tien solmuvälit kerran. */
-export const ways = (rs: { way: string }[]) => rs.map((r) => r.way).filter((w, i, a) => i === 0 || a[i - 1] !== w);
+/** Kuljetut segmentit kulkujärjestyksessä muodossa alkusolmu-loppusolmu. */
+export const segments = (rs: { start: { node: string }; end: { node: string } }[]) => rs.map((r) => `${r.start.node}-${r.end.node}`);
 
-export const interval = (way: string, speedKmh: number, mode: Mode = 'bicycle', endT = 60_000): Interval => ({
-  way,
+export const segment = (startNode: string, endNode: string, speedKmh: number, mode: Mode = 'bicycle', endT = 60_000): Segment => ({
+  start: { node: startNode },
+  end: { node: endNode, timestamp: endT },
   averageSpeed: speedKmh / 3.6,
-  end: { node: `${way}-loppu`, timestamp: endT },
   mode,
 });
