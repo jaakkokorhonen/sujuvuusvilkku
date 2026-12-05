@@ -6,17 +6,16 @@
     "tallennusPois": "Recording off.",
     "paikallaan": "Stationary",
     "ladataanTieverkkoa": "Loading road network…",
-    "tieverkkoaEiLoytynyt": "Road network not found.",
-    "rajataanTieverkkoa": "Limiting road network…",
-    "tieverkkoRajattu": "Road network limited to: {{numerot}}",
-    "kokoTieverkko": "Whole road network in use.",
+    "latausEpaonnistui": "Download of areas {{numerot}} failed. It is retried when the selection is saved.",
+    "ladataanAluetta": "Downloading area {{numero}}…",
+    "alueetLadattu": "Areas in use: {{numerot}}",
+    "valitseAlueet": "Choose postal code areas from the menu.",
     "segmentitPoistettu": "Segments deleted.",
     "raakadataPoistettu": "Raw data deleted.",
     "asetuksiaEiAvattu": "Could not open settings.",
     "keruuEiKaynnistynyt": "Raw data collection did not start: {{virhe}}",
     "sijaintiaEiSaatu": "Could not get location: {{virhe}}",
     "kaynnistysEpaonnistui": "Startup failed: {{virhe}}",
-    "pohjakarttaPuuttuu": "Base map is not installed",
     "raakadataaEiKerata": "Raw data not collected: {{lahteet}}.",
     "lupaEvatty": "Permission denied: {{luvat}}.",
     "mikrofoninLupaEvatty": "Microphone permission denied"
@@ -120,7 +119,7 @@
   "postinumero": {
     "otsikko": "Postcode areas",
     "kentta": "Postcodes",
-    "huom": "The road network is limited to the selected areas. An empty field uses the whole road network.",
+    "huom": "The base map and road network of the chosen areas are downloaded from GitHub to the phone. The download tells the server the postal code.",
     "tuntematon": "Unknown postcode: {{numerot}}"
   },
   "yleinen": {

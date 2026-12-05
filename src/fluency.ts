@@ -4,7 +4,7 @@
 import type { FluencyEntry, Mode, Segment } from './types';
 
 /** Sujuvuuden avain segmentin alku- ja loppusolmusta. */
-export const segmentKey = (startNode: string, endNode: string) => `${startNode} ${endNode}`;
+const segmentKey = (startNode: string, endNode: string) => `${startNode} ${endNode}`;
 
 export function createFluencyMap(mode: Mode) {
   const sums = new Map<string, { startNode: string; endNode: string; sum: number; count: number }>();

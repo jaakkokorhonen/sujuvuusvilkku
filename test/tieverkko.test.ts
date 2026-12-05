@@ -3,7 +3,7 @@
 // väliset suorat." Suunnatussa tieverkossa yksilöivä on (alkusolmu, loppusolmu,
 // liikkumismuoto), tietomalli.md Segmentti tieverkossa. Segmentit ovat suunnattuja, joten yksilöivä pari on
 // järjestetty (alkusolmu, loppusolmu): kaksisuuntaisen tien vastasuunnan rivi
-// on eri pari eikä kaksoiskappale. Testi lukee sovelluksen mukana tulevan tieverkkotiedoston.
+// on eri pari eikä kaksoiskappale. Testi lukee kehitysalueen tieverkkotiedoston test/tieverkkoSQLite.db.
 import { readFileSync } from 'node:fs';
 import initSqlJs from 'sql.js';
 import { describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import { modeBits } from '../src/index';
 describe('Tieverkko', () => {
   it('jokainen segmentti yksilöityy alku- ja loppusolmullaan, paitsi samojen solmujen väliset suorat', async () => {
     const SQL = await initSqlJs();
-    const db = new SQL.Database(readFileSync('public/assets/databases/tieverkkoSQLite.db'));
+    const db = new SQL.Database(readFileSync('test/tieverkkoSQLite.db'));
     // Renkaat ja silmukat on pilkottu, joten yksikään segmentti ei ala ja pääty samaan solmuun.
     expect(db.exec('SELECT COUNT(*) FROM segment WHERE start_node = end_node')[0].values[0][0]).toBe(0);
     // Kuljettu segmentti on (alkusolmu, loppusolmu, liikkumismuoto). Saman

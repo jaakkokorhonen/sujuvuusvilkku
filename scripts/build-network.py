@@ -23,7 +23,7 @@ POLYGON = None
 if '--polygon' in _args:  # rajaus, esimerkiksi scripts/kehitys-alue.geojson, issue 29
     i = _args.index('--polygon'); POLYGON = Path(_args[i + 1]); del _args[i:i + 2]
 SRC = Path(_args[0])
-OUT_DB = Path(_args[1]) if len(_args) > 1 else REPO / 'public/assets/databases/tieverkkoSQLite.db'
+OUT_DB = Path(_args[1]) if len(_args) > 1 else REPO / 'test/tieverkkoSQLite.db'
 OSMDIR = str(SRC / 'osm') + '/'
 DRS = sorted(glob.glob(str(SRC / 'digiroad' / '*' / '*') + '/'))
 TAAJAMA = SRC / 'taajama.json'  # Digiroad WFS digiroad:dr_taajama_alueet, tietomalli.md Nopeusrajoitus

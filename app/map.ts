@@ -1,6 +1,7 @@
-// Kartta. Pohjakartta tulee sovelluksen mukana olevasta PMTiles-paketista
-// public/kartta.pmtiles, joten kartta ei hae mitään verkosta. Tekstitasot
-// suodatetaan pois, joten kirjasimia ei tarvita. Jos pakettia ei ole, näytetään pelkkä tausta.
+// Kartta. Pohjakartta tulee ladattujen postinumeroalueiden PMTiles-paketeista,
+// issue 29, jotka luetaan muistiin, joten kartta ei hae mitään verkosta.
+// Jokainen alue on oma lähteensä. Tekstitasot suodatetaan pois, joten kirjasimia
+// ei tarvita. Alueen ulkopuolella näkyy pelkkä tausta.
 import { t } from './kieli';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
@@ -8,10 +9,10 @@ import type * as GeoJSON from 'geojson';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { layers, namedFlavor } from '@protomaps/basemaps';
-import { Protocol } from 'pmtiles';
+import { PMTiles, Protocol } from 'pmtiles';
 import { segmentCoordinates, SPEED_STEPS_KMH, type CompactNetwork, type Mode } from '../src/index';
 
-export interface SpeedLine {
+interface SpeedLine {
   startNode: string;
   endNode: string;
   mode: Mode;
@@ -50,16 +51,13 @@ export const MODE_STYLE: Record<Mode, { dash?: number[]; round?: boolean }> = {
   car: {},
 };
 
-/** Tarkistaa PMTiles-tiedoston tunnisteen, koska kehityspalvelin palauttaa puuttuvan tiedoston tilalle sivun. */
-async function isPmtiles(url: string) {
-  try {
-    const res = await fetch(url, { headers: { Range: 'bytes=0-6' } });
-    if (!res.ok) return false;
-    return new TextDecoder().decode(new Uint8Array(await res.arrayBuffer()).slice(0, 7)) === 'PMTiles';
-  } catch {
-    return false;
-  }
-}
+/** PMTiles-paketti muistista: alueen tiedosto on luettu kokonaan, joten tavualueet otetaan taulukosta. */
+const memorySource = (key: string, bytes: Uint8Array) => ({
+  getKey: () => key,
+  getBytes: async (offset: number, length: number) => ({ data: bytes.slice(offset, offset + length).buffer }),
+});
+
+const BASE_LAYERS = layers('pohja', namedFlavor('black'), { lang: 'fi' }).filter((l) => l.type !== 'symbol' && l.type !== 'background');
 
 // Kartan alkunäkymä MapLibren tyylin juuritason kentissä center ja zoom.
 const CENTER: [number, number] = [24.94, 60.17];
@@ -69,16 +67,13 @@ export async function createMap(container: HTMLElement) {
   const protocol = new Protocol();
   maplibregl.addProtocol('pmtiles', protocol.tile);
   maplibregl.setWorkerUrl(workerUrl);
-  const hasBase = await isPmtiles('kartta.pmtiles');
-  const style: StyleSpecification = hasBase
-    ? {
-        version: 8,
-        center: CENTER,
-        zoom: ZOOM,
-        sources: { protomaps: { type: 'vector', url: `pmtiles://${location.origin}/kartta.pmtiles`, attribution: '© OpenStreetMap' } },
-        layers: layers('protomaps', namedFlavor('black'), { lang: 'fi' }).filter((l) => l.type !== 'symbol'),
-      }
-    : { version: 8, center: CENTER, zoom: ZOOM, sources: {}, layers: [{ id: 'tausta', type: 'background', paint: { 'background-color': '#0a0a0a' } }] };
+  const style: StyleSpecification = {
+    version: 8,
+    center: CENTER,
+    zoom: ZOOM,
+    sources: {},
+    layers: [{ id: 'tausta', type: 'background', paint: { 'background-color': '#0a0a0a' } }],
+  };
 
   const map = new maplibregl.Map({ container, style, attributionControl: false });
   // Attribuutio vasempaan yläkulmaan, jotta alaosan ohjaimet eivät peitä sitä.
@@ -145,8 +140,23 @@ export async function createMap(container: HTMLElement) {
     'nopeudet-walk',
   );
 
+  let pohjat: string[] = [];
   return {
-    hasBase,
+    /** Piirtää ladattujen alueiden pohjakartat, jokainen omana lähteenään nopeusviivojen alle. */
+    showPohjakartat(alueet: { postinumero: string; bytes: Uint8Array }[]) {
+      for (const n of pohjat) {
+        for (const l of BASE_LAYERS) if (map.getLayer(`${n}-${l.id}`)) map.removeLayer(`${n}-${l.id}`);
+        map.removeSource(`pohja-${n}`);
+      }
+      pohjat = [];
+      for (const { postinumero: n, bytes } of alueet) {
+        const key = `alue-${n}`;
+        protocol.add(new PMTiles(memorySource(key, bytes)));
+        map.addSource(`pohja-${n}`, { type: 'vector', url: `pmtiles://${key}`, attribution: '© OpenStreetMap' });
+        for (const l of BASE_LAYERS) map.addLayer({ ...l, id: `${n}-${l.id}`, source: `pohja-${n}` } as maplibregl.LayerSpecification, 'postinumeroalueet');
+        pohjat.push(n);
+      }
+    },
     /** Piirtää valittujen alueiden reunat ja kohdistaa kartan niihin. */
     showAlueet(features: GeoJSON.Feature[], bbox: [number, number, number, number] | null) {
       (map.getSource('postinumeroalueet') as GeoJSONSource).setData({ type: 'FeatureCollection', features });

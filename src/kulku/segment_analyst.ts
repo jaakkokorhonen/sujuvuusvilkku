@@ -8,7 +8,7 @@ import { isLineString } from './linestring';
 import { createLineStringTraverser, type PassedNode } from './linestring_traverser';
 import type { LineStringFeature } from './turf';
 
-export type SegmentAnalysis = { start: PassedNode; end: PassedNode; [analysisName: string]: unknown };
+type SegmentAnalysis = { start: PassedNode; end: PassedNode; [analysisName: string]: unknown };
 
 export const createSegmentAnalyst = (
   lineString: LineStringFeature<unknown>,

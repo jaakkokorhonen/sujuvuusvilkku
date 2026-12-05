@@ -13,8 +13,6 @@ export interface RaakadataPlugin {
   clear(): Promise<void>;
   /** Issue 27: paikallaan natiivi keruu ei kirjoita taulua location. */
   paikalla(options: { paikalla: boolean }): Promise<void>;
-  /** Poistaa säilytysaikaa vanhemmat rivit. Säilytysaika luetaan SharedPreferencesistä. */
-  deleteOlderThan(): Promise<void>;
   /** Lisää rivin tauluun. Taulun sarakkeet, joita rivissä ei ole, jäävät NULLiksi. */
   add(options: { table: string; row: Record<string, unknown> }): Promise<void>;
   /** Läheisyys-näkymän data ajalta [from, to), issue 15. */

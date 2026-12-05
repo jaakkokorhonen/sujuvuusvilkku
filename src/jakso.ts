@@ -21,13 +21,13 @@ export const MIN_SPEED_KMH = 3;
  * datalla. Kuuden sekunnin raja, päätös 4.12.2026. Sääntö koskee koko tallennettavaa sarjaa way-elementtejä,
  * päätös 5.12.2026, kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Kuuden sekunnin sääntö.
  */
-export const MIN_FLUENCY_DURATION_S = 6;
+const MIN_FLUENCY_DURATION_S = 6;
 
 /**
  * Nopeusluokka: askelvälin indeksi, 0 on 3–6 km/h ja viimeinen yli 140 km/h.
  * Alle MIN_SPEED_KMH on luokka -1.
  */
-export function speedClass(speedMps: number): number {
+function speedClass(speedMps: number): number {
   const kmh = speedMps * 3.6;
   let c = -1;
   for (let i = 0; i < SPEED_STEPS_KMH.length; i++) if (kmh >= SPEED_STEPS_KMH[i]) c = i;

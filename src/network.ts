@@ -8,7 +8,7 @@
 // loppusolmuun, ja kaksisuuntaisella tiellä on oma segmentti kumpaankin
 // suuntaan. Päätös 5.12.2026, kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Seurattava segmentti.
 // Tietomalli: tietomalli.md, "Solmu" ja "Segmentti tieverkossa".
-import type { Graph, Mode } from './types';
+import type { Mode } from './types';
 
 /**
  * Liikkumismuodon bitti kentässä segmentModes. Tieverkkotiedoston `tags` on
@@ -23,8 +23,6 @@ const MODE_WORDS: Record<Mode, string[]> = {
 };
 const MODE_BIT: Record<Mode, number> = { car: 1, bicycle: 2, walk: 4, running: 8 };
 const WORD_BIT = new Map(Object.entries(MODE_WORDS).flatMap(([m, ws]) => ws.map((w) => [w, MODE_BIT[m as Mode]] as const)));
-/** Kaikki liikkumismuodot, testien tieverkon segmenteille. */
-const ALL_MODES = 15;
 
 /** Tags-listan liikkumismuodot bitteinä. */
 export function modeBits(tags: string): number {
@@ -40,8 +38,8 @@ export interface CompactNetwork {
   /** Päätesolmujen määrä. Välisolmuja ei ole solmuina. */
   nodeCount: number;
   segmentCount: number;
-  /** Päätesolmun tunniste tieverkkotiedostossa: merkkijonot (testit) tai OSM-numerot. */
-  nodeIds: string[] | Float64Array;
+  /** Päätesolmun OSM-tunniste tieverkkotiedostossa. */
+  nodeIds: Float64Array;
   /** Päätesolmun koordinaatit segmentin ensimmäisestä tai viimeisestä koordinaatista. */
   lon: Float64Array;
   lat: Float64Array;
@@ -64,12 +62,12 @@ interface RawSegment<Id> {
   modes: number;
 }
 
-function build<Id extends string | number>(segments: RawSegment<Id>[], makeIds: (ids: Id[]) => string[] | Float64Array): CompactNetwork {
-  const index = new Map<Id, number>();
-  const ids: Id[] = [];
+function build(segments: RawSegment<number>[]): CompactNetwork {
+  const index = new Map<number, number>();
+  const ids: number[] = [];
   const lonList: number[] = [];
   const latList: number[] = [];
-  const nodeOf = (id: Id, lon: number, lat: number) => {
+  const nodeOf = (id: number, lon: number, lat: number) => {
     let i = index.get(id);
     if (i === undefined) {
       i = ids.length;
@@ -98,7 +96,7 @@ function build<Id extends string | number>(segments: RawSegment<Id>[], makeIds: 
   return {
     nodeCount: ids.length,
     segmentCount: segments.length,
-    nodeIds: makeIds(ids),
+    nodeIds: Float64Array.from(ids),
     lon: Float64Array.from(lonList),
     lat: Float64Array.from(latList),
     segmentStart,
@@ -107,41 +105,6 @@ function build<Id extends string | number>(segments: RawSegment<Id>[], makeIds: 
     coords,
     segmentModes,
   };
-}
-
-/** Sama kulkusuuntasääntö kuin scripts/build-network.py: 1 eteen, -1 vastaan, 0 molempiin. */
-function oneway(tags: Record<string, string>): number {
-  if (/^(footway|pedestrian|path|steps)$/.test(tags.highway ?? '') || tags.footway === 'sidewalk') return 0;
-  if (/^(yes|1|true)$/.test(tags.oneway ?? '')) return 1;
-  if (tags.oneway === '-1') return -1;
-  if (tags.junction === 'roundabout' && tags.oneway !== 'no') return 1;
-  return 0;
-}
-
-/**
- * Rakentaa tiiviin verkon testien Graph-oliosta. Tiet pilkotaan segmenteiksi
- * samalla pilkkomissäännöllä kuin scripts/build-network.py: tie katkaistaan
- * jokaisessa solmussa, joka esiintyy useammassa tiessä, sekä tien päässä.
- * Välisolmujen tunnisteet jäävät pois kuten tieverkkotiedostossa. Kulkusuunnat
- * samalla säännöllä kuin scripts/build-network.py, funktio oneway.
- */
-export function fromGraph(graph: Graph): CompactNetwork {
-  const uses = new Map<string, number>();
-  for (const w of graph.ways) for (const n of new Set(w.nodes)) uses.set(n, (uses.get(n) ?? 0) + 1);
-  const segments: RawSegment<string>[] = [];
-  for (const w of graph.ways) {
-    let current = [w.nodes[0]];
-    for (let k = 1; k < w.nodes.length; k++) {
-      current.push(w.nodes[k]);
-      if (k === w.nodes.length - 1 || uses.get(w.nodes[k])! > 1) {
-        const dir = oneway(w.tags);
-        const directed = dir === 0 ? [current, [...current].reverse()] : dir === 1 ? [current] : [[...current].reverse()];
-        for (const d of directed) segments.push({ start: d[0], end: d[d.length - 1], coords: d.flatMap((n) => graph.nodes[n]), modes: ALL_MODES });
-        current = [w.nodes[k]];
-      }
-    }
-  }
-  return build(segments, (ids) => ids);
 }
 
 /** sql.js-tietokannan se osa, jota rakentaja käyttää. */
@@ -169,7 +132,7 @@ export function fromSqlite(db: SqlDatabase): CompactNetwork {
     segments.push({ start: Number(r[0]), end: Number(r[1]), coords: decodeGeometry(r[2] as Uint8Array), modes: modeBits(String(r[3])) });
   }
   rows.free();
-  return build(segments, (ids) => Float64Array.from(ids));
+  return build(segments);
 }
 
 /** Päätesolmun tunniste tieverkkotiedostossa merkkijonona. */

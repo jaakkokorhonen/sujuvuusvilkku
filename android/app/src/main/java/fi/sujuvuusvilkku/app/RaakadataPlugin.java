@@ -449,12 +449,6 @@ public class RaakadataPlugin extends Plugin {
         call.resolve();
     }
 
-    @PluginMethod
-    public void deleteOlderThan(PluginCall call) {
-        deleteExpired(getContext());
-        call.resolve();
-    }
-
     /**
      * Lisää taulun riville. Vain taulun omat sarakkeet tallennetaan, puuttuvat jäävät NULLiksi.
      * Issue 13 vaihe 3: taustasijaintiliitännäisen pisteet tauluun fused.

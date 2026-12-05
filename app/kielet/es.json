@@ -6,17 +6,16 @@
     "tallennusPois": "Grabación desactivada.",
     "paikallaan": "Parado",
     "ladataanTieverkkoa": "Cargando la red viaria…",
-    "tieverkkoaEiLoytynyt": "No se encontró la red viaria.",
-    "rajataanTieverkkoa": "Limitando la red viaria…",
-    "tieverkkoRajattu": "Red viaria limitada a: {{numerot}}",
-    "kokoTieverkko": "Se usa toda la red viaria.",
+    "latausEpaonnistui": "La descarga de las áreas {{numerot}} falló. Se reintenta al guardar la selección.",
+    "ladataanAluetta": "Descargando el área {{numero}}…",
+    "alueetLadattu": "Áreas en uso: {{numerot}}",
+    "valitseAlueet": "Elige áreas de código postal en el menú.",
     "segmentitPoistettu": "Segmentos eliminados.",
     "raakadataPoistettu": "Datos sin procesar eliminados.",
     "asetuksiaEiAvattu": "No se pudieron abrir los ajustes.",
     "keruuEiKaynnistynyt": "La recogida de datos sin procesar no se inició: {{virhe}}",
     "sijaintiaEiSaatu": "No se pudo obtener la ubicación: {{virhe}}",
     "kaynnistysEpaonnistui": "Error al iniciar: {{virhe}}",
-    "pohjakarttaPuuttuu": "El mapa base no está instalado",
     "raakadataaEiKerata": "No se recogen datos sin procesar: {{lahteet}}.",
     "lupaEvatty": "Permiso denegado: {{luvat}}.",
     "mikrofoninLupaEvatty": "Permiso de micrófono denegado"
@@ -120,7 +119,7 @@
   "postinumero": {
     "otsikko": "Zonas de código postal",
     "kentta": "Códigos postales",
-    "huom": "La red viaria se limita a las zonas seleccionadas. Con el campo vacío se usa toda la red.",
+    "huom": "El mapa base y la red viaria de las áreas elegidas se descargan de GitHub al teléfono. La descarga indica el código postal al servidor.",
     "tuntematon": "Código postal desconocido: {{numerot}}"
   },
   "yleinen": {

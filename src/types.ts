@@ -8,19 +8,6 @@ export interface Fix {
 /** Kulkutapa OpenTripPlannerin nimillä pienillä kirjaimilla. */
 export type Mode = 'walk' | 'running' | 'bicycle' | 'car';
 
-/** OSM-tie testien tieverkoissa. nodes viittaa Graph.nodes-avaimiin järjestyksessä. */
-export interface Way {
-  id: string;
-  nodes: string[];
-  tags: Record<string, string>;
-}
-
-/** Testien tieverkko. Solmun koordinaatit ovat [lon, lat]. Tiet pilkotaan segmenteiksi funktiossa fromGraph. */
-export interface Graph {
-  nodes: Record<string, [number, number]>;
-  ways: Way[];
-}
-
 /**
  * Kuljettu segmentti eli puhelimen tietokannan taulun segment rivi.
  * Tietomalli: tietomalli.md, "Kuljettu segmentti".

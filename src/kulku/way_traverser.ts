@@ -176,12 +176,6 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   let followed: Followed | null = null;
   let endPassed: Date | null = null;
   let fixesAfterEnd = 0;
-  /**
-   * Kulku.js:n itinerary watcher sanoi, ettei seurattava segmentti kelpaa.
-   * Segmentti ei kelpaa, jos kulku.js ei kerro sen kelvanneen. Päätös 5.12.2026,
-   * kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Kelpaaminen kulku.js:n kertomana.
-   */
-  let offItinerary = false;
   /** Edellisen palautetun segmentin loppuohitus, ms. Nollataan hylkäyksessä. */
   let lastEnd: number | null = null;
 
@@ -246,7 +240,6 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     };
     followed = f;
     endPassed = null;
-    offItinerary = false;
     // Vain risteyksen ohituksen jälkeiset pisteet. Ohitusta edeltävillä
     // pisteillä ohitusarvio löysi saman ohituksen uudelleen, ja syntyi
     // edestakainen silmukka 0 sekunnin segmenttejä (havaittu puhelimen datalla).
@@ -301,12 +294,6 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     chooseFollowed();
   };
 
-  /**
-   * Seurattava segmentti ei kelvannut, joten siitä ei palauteta mitään ja
-   * aloitetaan alusta kohdasta 1 tällä pisteellä.
-   */
-
-
   /** Hylkäyksen jälkeen aloitetaan alusta kohdan 1 mukaan: pistettä lähin risteys. */
   const restart = (fix: KulkuFix) => {
     lastEnd = null;
@@ -318,10 +305,6 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   /** Ottaa yhden pisteen ja palauttaa sillä valmistuneen kuljetun segmentin. */
   const traverseWays = (fix: KulkuFix): KulkuSegment[] => {
     memory.push(fix);
-    if (offItinerary) {
-      restart(fix);
-      return [];
-    }
     if (junction < 0) {
       const n = nearestJunction(fix);
       if (n < 0) return [];
