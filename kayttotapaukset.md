@@ -56,6 +56,8 @@ Avoin: OSM:ssä jalkakäytävä on joko oma viivansa, `footway=sidewalk`, tai pe
 
 ## Päätetyt valinnat
 
+- **GPS-pisteet tallennetaan raakadatana:** puhelimen tietokantaan tallennetaan jokainen sijaintipiste läpinäkyvyyden vuoksi, ja sovelluksessa on lokinäkymä, joka korvaa kartan ⋮-valikosta valittaessa. Käyttäjä 5.12.2026: "eiköhän sen login datan voi laittaa sinne sqliteen niin on pidemmän päälle paremmassa suojassa" ja "no nyt muutettiin mielemme, että läpinäkyvyysmielessä tallennetaankin pisteet tietokantaan raakadatana". Tämä korvaa käyttötapauksen Tallennus lauseen "GPS-pisteitä, reittiä tai matkoja ei tallenneta" GPS-pisteiden osalta. Avoinna: säilytysaika ja taulun kentät.
+
 - **Tietokannan nimi ja oletuskulkutapa:** puhelimen tietokannan nimi on `sujuvuusvilkku`, ja sovellus avautuu kulkutavalla `walk`. Käyttäjä 5.12.2026: "sujuvuusvilkku on hyvä nimi kannalle." ja "Oletuskulkutapa pitäisi olla kävely".
 
 - **Taustatallennus Androidilla:** natiivi taustapalvelu kerää GPS-pisteet puskuriin myös silloin, kun sovellus ei ole käynnissä, ja käynnistyy itse puhelimen uudelleenkäynnistyksen ja järjestelmän sammutuksen jälkeen. Sovellus käsittelee puskurin pisteet segmenteiksi, kun se on käynnissä, ja poistaa käsitellyt pisteet. Pisteitä on puhelimessa vain siihen asti, kunnes ne on käsitelty. Käyttäjä valitsi 4.12.2026 tämän vaihtoehdon sanoin: "2. on hyvä ja ihan linjassa sen kanssa miten softa toimii. on myös hyvä että ei tarvitse lisätä toiminnallisuuksia." Toteutusta ei ole vielä tehty.
