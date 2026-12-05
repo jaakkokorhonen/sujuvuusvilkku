@@ -306,6 +306,12 @@ function setupMenu() {
 async function main() {
   renderLegend();
   void showVersion();
+  // Automaattipäivityksen asennus sovelluksen avautuessa näkyy tilarivillä, esim. "Päivitetään versioon 0.0.1-testi.14…".
+  if (Capacitor.isNativePlatform()) {
+    void Raakadata.addListener('paivitys', ({ status: text }) => {
+      if (text.startsWith('Päivitetään')) status(text);
+    });
+  }
   const saved = savedRecordingMode();
   if (saved) selectedMode = saved;
   renderModes();

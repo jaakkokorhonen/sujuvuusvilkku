@@ -7,7 +7,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans
 button{font:inherit;min-height:44px;min-width:44px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;padding:8px 14px}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button:disabled{opacity:.5}
-.ylapalkki{display:flex;align-items:center;gap:8px;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(var(--st) + 4px) calc(var(--sr) + 4px) 4px calc(var(--sl) + 12px);position:relative;z-index:3}
+.ylapalkki{display:flex;align-items:center;gap:8px;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(var(--st) + 4px) calc(var(--sr) + 4px) 4px calc(var(--sl) + 12px);position:relative;z-index:4}
 .otsake{flex:1}
 h1{font-size:17px;margin:0}
 .tilarivi{margin:0;font-size:13px;color:var(--mute)}

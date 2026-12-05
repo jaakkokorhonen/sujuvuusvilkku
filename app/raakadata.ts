@@ -32,6 +32,8 @@ export interface RaakadataPlugin {
     event: 'activity_transition',
     listener: (e: { time: number; elapsedRealTimeNanos: number; activityType: number; transitionType: number }) => void,
   ): Promise<PluginListenerHandle>;
+  /** Automaattipäivityksen tilan muutos, esim. "Päivitetään versioon N…". */
+  addListener(event: 'paivitys', listener: (e: { status: string }) => void): Promise<PluginListenerHandle>;
   /** Lähteet, joiden keruu ei käynnistynyt. */
   addListener(event: 'sourceProblems', listener: (e: { sources: string[] }) => void): Promise<PluginListenerHandle>;
 }

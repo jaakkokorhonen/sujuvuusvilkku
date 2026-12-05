@@ -19,6 +19,10 @@ Sovellus näyttää kävelyn, juoksun, pyöräilyn ja autoilun sujuvuuden tiever
 
 Testiversiot ovat APK-tiedostoina [GitHub Releasesissa](https://github.com/jaakkokorhonen/sujuvuusvilkku/releases). APK on allekirjoitettu repon debug-avaimella, joten uusi versio asentuu edellisen päälle.
 
+## Testiversion automaattipäivitys
+
+Testiversio päivittää itsensä GitHub Releasesista. Tallennuksen aikana uusi versio tarkistetaan kerran tunnissa, ja se asennetaan, kun puhelin on paikallaan ja näyttö on sammuksissa. Kun tallennus ei ole päällä, uusi versio tarkistetaan ja asennetaan, kun sovellus avataan, ja tilarivillä lukee silloin "Päivitetään versioon N…". Päivityksen jälkeen ilmoitus kertoo, että sovellus on päivitetty, ja sen napautus jatkaa tallennusta. Tuotantoversio ei päivitä itseään eikä kerää raakadataa.
+
 ## Rakenne
 
 - `src`: ydin ilman laiteriippuvuuksia. Segmenttien seuranta, jaksot, nopeusraja, sujuvuuskartta, jatkuva tallennus ja muistissa toimiva tietokanta.

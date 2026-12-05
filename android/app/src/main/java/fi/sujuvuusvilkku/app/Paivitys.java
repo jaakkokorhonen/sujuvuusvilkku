@@ -39,9 +39,10 @@ import org.json.JSONObject;
 
 /**
  * Testiversion automaattipäivitys, kayttotapaukset.md Päätetyt valinnat "Automaattipäivitys".
- * Tarkistaa GitHub Releasesista kerran tunnissa ja käynnistyessä uusimman julkaisun, jolla on liite versio.json,
+ * Tallennuksen aikana tarkistaa GitHub Releasesista kerran tunnissa uusimman julkaisun, jolla on liite versio.json,
  * lataa APK:n verkosta riippumatta, tarkistaa SHA-256:n ja asentaa sen PackageInstallerin istunnolla, kun liikkumisen
- * tunnistus on viimeksi ilmoittanut STILL ja näyttö on sammuksissa (päätös C).
+ * tunnistus on viimeksi ilmoittanut STILL ja näyttö on sammuksissa (päätös C). Kun tallennus ei ole päällä, ei
+ * tarkisteta ajastetusti, vaan sovelluksen avautuessa tarkistetaan, ladataan ja asennetaan heti ilman STILL- ja näyttöehtoa.
  * Tuotantoversiossa (BuildConfig.TEST_BUILD false) mitään tästä ei ajeta.
  */
 final class Paivitys {
@@ -57,6 +58,9 @@ final class Paivitys {
     private static boolean initialized;
     private static final Object LOCK = new Object();
     private static volatile boolean installing;
+    /** Sovelluksen avauksen tarkistusten väli. GitHubin tunnistamaton raja on 60 pyyntöä tunnissa, ja jokainen näytön avaus on onResume. */
+    static final long OPEN_CHECK_INTERVAL_MS = 10 * 60 * 1000L;
+    static final String KEY_OPEN = "avaus";
 
     private Paivitys() {}
 
@@ -67,6 +71,8 @@ final class Paivitys {
     static void setStatus(Context c, String status) {
         Log.i(TAG, "tila: " + status);
         prefs(c).edit().putString("status", status).apply();
+        RaakadataPlugin plugin = RaakadataPlugin.instance;
+        if (plugin != null) plugin.paivitysStatus(status);
     }
 
     static String status(Context c) {
@@ -82,25 +88,59 @@ final class Paivitys {
         }
     }
 
+    static boolean recording(Context c) {
+        return prefs(c).getBoolean("tallennus", false);
+    }
+
     /**
-     * Käynnistää tunnin välein ajettavan tarkistuksen ja yhden tarkistuksen heti. Kutsutaan sovelluksen käynnistyessä.
-     * WorkManager valittiin, koska Androidin ohje "Task scheduling" (developer.android.com/develop/background-work/background-tasks/persistent)
-     * suosittaa sitä pysyvään, ajastettuun taustatyöhön, joka säilyy prosessin kuolemasta ja uudelleenkäynnistyksestä.
-     * Handler toimisi vain prosessin eläessä, ja prosessi elää vain tallennuksen aikana. PeriodicWorkRequestin alaraja
-     * on 15 minuuttia, joten tunti kelpaa. Verkkoehto on vain CONNECTED, koska päätös on "ei. aina." eli mikä tahansa verkko.
+     * Tallennus alkoi: tunnin välein ajettava tarkistus. WorkManager valittiin, koska Androidin ohje "Task scheduling"
+     * (developer.android.com/develop/background-work/background-tasks/persistent) suosittaa sitä pysyvään, ajastettuun
+     * taustatyöhön, joka säilyy prosessin kuolemasta ja uudelleenkäynnistyksestä. PeriodicWorkRequestin alaraja on
+     * 15 minuuttia, joten tunti kelpaa. Verkkoehto on vain CONNECTED, koska päätös on "ei. aina." eli mikä tahansa verkko.
      */
-    static void init(Context context) {
+    static void recordingStarted(Context context) {
         if (!BuildConfig.TEST_BUILD) return;
         Context app = context.getApplicationContext();
         registerReceivers(app);
-        Constraints constraints = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
+        prefs(app).edit().putBoolean("tallennus", true).apply();
+        enqueuePeriodic(app);
+    }
+
+    static void enqueuePeriodic(Context app) {
         PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(PaivitysWorker.class, 1, TimeUnit.HOURS)
-            .setConstraints(constraints).build();
-        WorkManager wm = WorkManager.getInstance(app);
-        wm.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, req);
-        // Käynnistyksen tarkistus yksilöllisenä, jotta peräkkäiset käynnistykset eivät kasaa töitä.
-        wm.enqueueUniqueWork(WORK_NAME + "-heti", androidx.work.ExistingWorkPolicy.KEEP,
-            new androidx.work.OneTimeWorkRequest.Builder(PaivitysWorker.class).setConstraints(constraints).build());
+            .setConstraints(constraints()).build();
+        WorkManager.getInstance(app).enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, req);
+    }
+
+    /** Tallennus loppui: ajastettu tarkistus pois ja STILL-tieto nollataan, jotta vanha true ei asenna liikkeessä. */
+    static void recordingStopped(Context context) {
+        if (!BuildConfig.TEST_BUILD) return;
+        Context app = context.getApplicationContext();
+        prefs(app).edit().putBoolean("tallennus", false).remove("still").apply();
+        WorkManager.getInstance(app).cancelUniqueWork(WORK_NAME);
+    }
+
+    /** MainActivityn onResume. Kun tallennus ei ole päällä, tarkistetaan ja asennetaan heti, enintään kerran 10 minuutissa. */
+    static void onAppOpen(Context context) {
+        if (!BuildConfig.TEST_BUILD) return;
+        Context app = context.getApplicationContext();
+        registerReceivers(app);
+        if (recording(app)) return;
+        SharedPreferences p = prefs(app);
+        long now = System.currentTimeMillis();
+        if (now - p.getLong("avausTarkistus", 0) < OPEN_CHECK_INTERVAL_MS) {
+            // Ladattu APK asennetaan silti, jos edellinen avaus ehti ladata sen.
+            tryInstall(app, true);
+            return;
+        }
+        p.edit().putLong("avausTarkistus", now).apply();
+        WorkManager.getInstance(app).enqueueUniqueWork(WORK_NAME + "-avaus", androidx.work.ExistingWorkPolicy.KEEP,
+            new androidx.work.OneTimeWorkRequest.Builder(PaivitysWorker.class).setConstraints(constraints())
+                .setInputData(new androidx.work.Data.Builder().putBoolean(KEY_OPEN, true).build()).build());
+    }
+
+    static Constraints constraints() {
+        return new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
     }
 
     /** Näytön sammumisen vastaanotin prosessiin, kerran. */
@@ -110,7 +150,7 @@ final class Paivitys {
                 initialized = true;
                 // ACTION_SCREEN_OFF ei toimi manifestissa, joten vastaanotin rekisteröidään prosessiin.
                 app.registerReceiver(new BroadcastReceiver() {
-                    @Override public void onReceive(Context c, Intent i) { tryInstall(c); }
+                    @Override public void onReceive(Context c, Intent i) { tryInstall(c, false); }
                 }, new IntentFilter(Intent.ACTION_SCREEN_OFF));
                 createChannel(app);
             }
@@ -118,15 +158,15 @@ final class Paivitys {
     }
 
     /** Tarkistus ja lataus. Ajetaan WorkManagerin säikeessä. Virheessä odotetaan seuraavaa tunnin ajoa. */
-    static boolean check(Context c) {
+    static boolean check(Context c, boolean appOpen) {
         if (!BuildConfig.TEST_BUILD) return true;
-        // Jaksollinen ja käynnistyksen työ voivat osua päällekkäin. Sama latauksen välitiedosto, joten vuorotellen.
-        synchronized (CHECK_LOCK) { return checkLocked(c); }
+        // Jaksollinen ja avauksen työ voivat osua päällekkäin. Sama latauksen välitiedosto, joten vuorotellen.
+        synchronized (CHECK_LOCK) { return checkLocked(c, appOpen); }
     }
 
     private static final Object CHECK_LOCK = new Object();
 
-    private static boolean checkLocked(Context c) {
+    private static boolean checkLocked(Context c, boolean appOpen) {
         try {
             setStatus(c, "tarkistetaan");
             JSONArray releases = new JSONArray(get(RELEASES_URL));
@@ -150,14 +190,14 @@ final class Paivitys {
             String remoteName = versio.getString("versionName");
             long installed = installedVersionCode(c);
             Log.i(TAG, "asennettu " + installed + ", julkaisu " + remote + " " + remoteName);
-            if (remote <= installed) { setStatus(c, "ajan tasalla"); return true; }
+            if (remote <= installed) { clearDownload(c); setStatus(c, "ajan tasalla"); return true; }
 
             String sha = versio.getString("sha256").toLowerCase(java.util.Locale.ROOT);
             File apk = new File(c.getFilesDir(), APK_FILE);
             SharedPreferences p = prefs(c);
             if (apk.exists() && sha.equals(p.getString("sha256", null)) && sha.equals(sha256(apk))) {
                 setStatus(c, "päivitys ladattu " + remoteName);
-                tryInstall(c);
+                tryInstall(c, appOpen);
                 return true;
             }
             String apkUrl = null;
@@ -178,7 +218,7 @@ final class Paivitys {
             if (!tmp.renameTo(apk)) throw new java.io.IOException("rename");
             p.edit().putString("sha256", sha).putString("versionName", remoteName).putLong("versionCode", remote).apply();
             setStatus(c, "päivitys ladattu " + remoteName);
-            tryInstall(c);
+            tryInstall(c, appOpen);
             return true;
         } catch (Exception e) {
             Log.w(TAG, "tarkistus epäonnistui", e);
@@ -237,22 +277,32 @@ final class Paivitys {
             if (e.getActivityType() == DetectedActivity.STILL) still = enter;
             else if (enter) still = false;
         }
-        if (still == null) return;
+        // STILL-tietoa käytetään vain tallennuksen aikana.
+        if (still == null || !recording(c)) return;
         prefs(c).edit().putBoolean("still", still).apply();
-        if (still) tryInstall(c);
+        if (still) tryInstall(c, false);
     }
 
     /**
      * Asentaa ladatun ja tarkistetun APK:n, jos viimeisin liikkumisen tila on STILL ja näyttö on sammuksissa
      * (PowerManager.isInteractive false). Muuten APK odottaa seuraavaa ACTION_SCREEN_OFFia tai STILL-vaihdosta.
+     * Sovelluksen avauksesta (appOpen) ja tallennuksen ollessa pois asennetaan heti ilman näitä ehtoja. Ilman tallennusta
+     * näytön sammuminen tai STILL ei asenna, koska silloin päivitys kuuluu vain sovelluksen avaukseen.
      */
-    static void tryInstall(Context context) {
+    static void tryInstall(Context context, boolean appOpen) {
         if (!BuildConfig.TEST_BUILD) return;
         Context c = context.getApplicationContext();
         SharedPreferences p = prefs(c);
         File apk = new File(c.getFilesDir(), APK_FILE);
         if (!apk.exists() || installing) return;
-        if (p.getLong("versionCode", 0) <= installedVersionCode(c)) { apk.delete(); return; }
+        if (p.getLong("versionCode", 0) <= installedVersionCode(c)) { clearDownload(c); return; }
+        if (!recording(c)) {
+            if (!appOpen) return;
+            installing = true;
+            setStatus(c, "Päivitetään versioon " + p.getString("versionName", "") + "…");
+            new Thread(() -> install(c, apk), "paivitys-asennus").start();
+            return;
+        }
         boolean still = p.getBoolean("still", false);
         boolean interactive = c.getSystemService(PowerManager.class).isInteractive();
         if (!still || interactive) {
@@ -268,6 +318,20 @@ final class Paivitys {
             String sha = prefs(c).getString("sha256", "");
             if (!sha.equals(sha256(apk))) { apk.delete(); setStatus(c, "tiiviste ei täsmää"); return; }
             PackageInstaller pi = c.getPackageManager().getPackageInstaller();
+            // Vahvistusta odottava istunto pidetään, muut omat istunnot hylätään, jotta jokainen näytön sammuminen
+            // ei luo uutta istuntoa.
+            int pendingId = prefs(c).getInt("odottavaIstunto", -1);
+            boolean pendingAlive = false;
+            for (PackageInstaller.SessionInfo info : pi.getMySessions()) {
+                if (info.getSessionId() == pendingId) pendingAlive = true;
+                else pi.abandonSession(info.getSessionId());
+            }
+            if (pendingAlive) {
+                Log.i(TAG, "asennus odottaa vahvistusta istunnossa " + pendingId);
+                installing = false;
+                return;
+            }
+            prefs(c).edit().remove("odottavaIstunto").apply();
             PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             params.setAppPackageName(c.getPackageName());
             params.setSize(apk.length());
@@ -281,7 +345,8 @@ final class Paivitys {
                 Intent result = new Intent(c, PaivitysAsennusReceiver.class);
                 // FLAG_MUTABLE, koska PackageInstaller lisää tulokseen tilan ja vahvistusintentin.
                 PendingIntent pending = PendingIntent.getBroadcast(c, id, result, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
-                setStatus(c, "asennetaan " + prefs(c).getString("versionName", ""));
+                if (!recording(c)) setStatus(c, "Päivitetään versioon " + prefs(c).getString("versionName", "") + "…");
+                else setStatus(c, "asennetaan " + prefs(c).getString("versionName", ""));
                 s.commit(pending.getIntentSender());
             }
         } catch (Exception e) {
@@ -295,7 +360,12 @@ final class Paivitys {
     static void onInstallResult(Context c, Intent intent) {
         int st = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         Log.i(TAG, "asennuksen tila " + st + " " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+        int sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1);
         if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            SharedPreferences p = prefs(c);
+            // Sama istunto ilmoitetaan vain kerran.
+            if (sessionId != -1 && sessionId == p.getInt("odottavaIstunto", -1)) { installing = false; return; }
+            p.edit().putInt("odottavaIstunto", sessionId).apply();
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -303,11 +373,18 @@ final class Paivitys {
                 notify(c, NOTIF_CONFIRM, "Sujuvuusvilkun päivitys valmis", "Napauta asentaaksesi päivityksen", pi);
             }
             setStatus(c, "odottaa vahvistusta");
-        } else if (st != PackageInstaller.STATUS_SUCCESS) {
-            setStatus(c, "asennus epäonnistui");
+        } else {
+            if (sessionId == prefs(c).getInt("odottavaIstunto", -1)) prefs(c).edit().remove("odottavaIstunto").apply();
+            if (st != PackageInstaller.STATUS_SUCCESS) setStatus(c, "asennus epäonnistui");
         }
         // Onnistuessa prosessi päättyy ja PaivitettyReceiver hoitaa loput.
         installing = false;
+    }
+
+    /** Poistaa ladatun APK:n ja sen tiedot, kun julkaisu ei ole asennettua uudempi. */
+    static void clearDownload(Context c) {
+        new File(c.getFilesDir(), APK_FILE).delete();
+        prefs(c).edit().remove("sha256").remove("versionName").remove("versionCode").remove("odottavaIstunto").apply();
     }
 
     static void createChannel(Context c) {

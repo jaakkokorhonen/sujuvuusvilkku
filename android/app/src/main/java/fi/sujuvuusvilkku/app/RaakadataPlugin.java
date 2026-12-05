@@ -108,6 +108,8 @@ public class RaakadataPlugin extends Plugin {
     static final Object DB_LOCK = new Object();
     /** Käynnissä oleva keruu, ActivityReceiverin käyttöön. Vain JS:n start ja stop käynnistävät ja pysäyttävät sen. */
     static volatile RaakadataCollector collector;
+    /** Viimeksi ladattu liitännäinen, jotta automaattipäivityksen tila näkyy tilarivillä tapahtumana paivitys. */
+    static volatile RaakadataPlugin instance;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable daily = new Runnable() {
         @Override
@@ -137,6 +139,7 @@ public class RaakadataPlugin extends Plugin {
             }
         }.getWritableDatabase();
         }
+        instance = this;
         RaakadataCollector c = collector;
         if (c != null) c.attach(this);
         // Säilytyspoisto sovelluksen käynnistyessä ja sen jälkeen kerran vuorokaudessa.
@@ -147,6 +150,7 @@ public class RaakadataPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         handler.removeCallbacks(daily);
+        if (instance == this) instance = null;
         // Keruu jatkuu prosessissa. Rivit kirjoitetaan edelleen, tapahtumat pudotetaan, kunnes uusi liitännäinen liittyy.
         RaakadataCollector c = collector;
         if (c != null) c.detach(this);
@@ -170,6 +174,7 @@ public class RaakadataPlugin extends Plugin {
             else collector.attach(this);
             collector.start();
         }
+        Paivitys.recordingStarted(getContext());
         JSObject ret = new JSObject();
         ret.put("activity", getPermissionState("activity") == PermissionState.GRANTED);
         ret.put("bluetooth", getPermissionState("bluetooth") == PermissionState.GRANTED);
@@ -186,12 +191,20 @@ public class RaakadataPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    /** Automaattipäivityksen tilan muutos tapahtumana paivitys. */
+    void paivitysStatus(String status) {
+        JSObject event = new JSObject();
+        event.put("status", status);
+        notifyListeners("paivitys", event);
+    }
+
     @PluginMethod
     public void stop(PluginCall call) {
         synchronized (RaakadataPlugin.class) {
             if (collector != null) collector.stop();
             collector = null;
         }
+        Paivitys.recordingStopped(getContext());
         call.resolve();
     }
 

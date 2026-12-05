@@ -30,10 +30,10 @@ index 2d88a67..0bdb492 100644
      }
      lintOptions {
 diff --git a/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocation.java b/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocation.java
-index a92fcf9..967cb99 100644
+index a92fcf9..5386b41 100644
 --- a/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocation.java
 +++ b/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocation.java
-@@ -50,7 +50,13 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+@@ -50,7 +50,17 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager;
  )
  public class BackgroundGeolocation extends Plugin {
      private BackgroundGeolocationService.LocalBinder service = null;
@@ -44,10 +44,14 @@ index a92fcf9..967cb99 100644
 +    // palvelu jatkaa aktiviteetin tuhoutuessa ja uusi instanssi poistaa vanhat vahdit.
 +    private final java.util.Set<String> ownWatcherIds = new java.util.HashSet<String>();
 +    private ServiceConnection serviceConnection = null;
++    // Sujuvuusvilkku-lisäys: prosessin ainoa palvelusidos ja lähetysvastaanotin. Tuhoutunut
++    // instanssi voi jättää ne voimaan vahtien ollessa käynnissä, joten uusi instanssi purkaa ne.
++    private static ServiceConnection boundConnection = null;
++    private static BroadcastReceiver registeredReceiver = null;
  
      private void fetchLastLocation(PluginCall call) {
          try {
-@@ -154,6 +160,7 @@ public class BackgroundGeolocation extends Plugin {
+@@ -154,6 +164,7 @@ public class BackgroundGeolocation extends Plugin {
                  builder.setChannelId(BackgroundGeolocationService.class.getPackage().getName());
              }
  
@@ -55,7 +59,7 @@ index a92fcf9..967cb99 100644
              backgroundNotification = builder.build();
          }
          service.addWatcher(
-@@ -161,6 +168,8 @@ public class BackgroundGeolocation extends Plugin {
+@@ -161,6 +172,8 @@ public class BackgroundGeolocation extends Plugin {
                  backgroundNotification,
                  call.getFloat("distanceFilter", 0f)
          );
@@ -64,7 +68,7 @@ index a92fcf9..967cb99 100644
      }
  
      @PermissionCallback
-@@ -189,6 +198,7 @@ public class BackgroundGeolocation extends Plugin {
+@@ -189,6 +202,7 @@ public class BackgroundGeolocation extends Plugin {
              return;
          }
          service.removeWatcher(callbackId);
@@ -72,7 +76,7 @@ index a92fcf9..967cb99 100644
          PluginCall savedCall = getBridge().getSavedCall(callbackId);
          if (savedCall != null) {
              savedCall.release(getBridge());
-@@ -196,6 +206,22 @@ public class BackgroundGeolocation extends Plugin {
+@@ -196,6 +210,22 @@ public class BackgroundGeolocation extends Plugin {
          call.resolve();
      }
  
@@ -95,7 +99,7 @@ index a92fcf9..967cb99 100644
      @PluginMethod()
      public void openSettings(PluginCall call) {
          Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-@@ -300,9 +326,8 @@ public class BackgroundGeolocation extends Plugin {
+@@ -300,9 +330,8 @@ public class BackgroundGeolocation extends Plugin {
              manager.createNotificationChannel(channel);
          }
  
@@ -107,19 +111,46 @@ index a92fcf9..967cb99 100644
                      @Override
                      public void onServiceConnected(ComponentName name, IBinder binder) {
                          BackgroundGeolocation.this.service = (BackgroundGeolocationService.LocalBinder) binder;
-@@ -311,7 +336,10 @@ public class BackgroundGeolocation extends Plugin {
+@@ -311,14 +340,32 @@ public class BackgroundGeolocation extends Plugin {
                      @Override
                      public void onServiceDisconnected(ComponentName name) {
                      }
 -                },
 +                };
-+        this.getContext().getApplicationContext().bindService(
++        Context app = this.getContext().getApplicationContext();
++        app.bindService(
 +                new Intent(this.getContext(), BackgroundGeolocationService.class),
 +                serviceConnection,
                  Context.BIND_AUTO_CREATE
          );
+-
+-        LocalBroadcastManager.getInstance(this.getContext()).registerReceiver(
+-                new ServiceReceiver(),
+-                new IntentFilter(BackgroundGeolocationService.ACTION_BROADCAST)
+-        );
++        // Edellinen sidos puretaan vasta uuden jälkeen, jotta palvelulla on koko ajan
++        // sidos eikä onUnbind poista käynnissä olevia vahteja.
++        synchronized (BackgroundGeolocation.class) {
++            if (boundConnection != null) {
++                try {
++                    app.unbindService(boundConnection);
++                } catch (IllegalArgumentException ignore) {}
++            }
++            boundConnection = serviceConnection;
++            LocalBroadcastManager lbm = LocalBroadcastManager.getInstance(this.getContext());
++            if (registeredReceiver != null) {
++                lbm.unregisterReceiver(registeredReceiver);
++            }
++            registeredReceiver = new ServiceReceiver();
++            lbm.registerReceiver(
++                    registeredReceiver,
++                    new IntentFilter(BackgroundGeolocationService.ACTION_BROADCAST)
++            );
++        }
+     }
  
-@@ -339,8 +367,18 @@ public class BackgroundGeolocation extends Plugin {
+     @Override
+@@ -339,8 +386,25 @@ public class BackgroundGeolocation extends Plugin {
  
      @Override
      protected void handleOnDestroy() {
@@ -128,10 +159,17 @@ index a92fcf9..967cb99 100644
 +        // Sujuvuusvilkku-muutos: tallennuksen aikana palvelu jatkaa etualalla ja sidos
 +        // jää voimaan. Ilman vahteja sidos puretaan, jolloin palvelu pysähtyy kuten ennen.
 +        if (service == null || !service.hasWatchers()) {
-+            if (serviceConnection != null) {
-+                try {
-+                    getContext().getApplicationContext().unbindService(serviceConnection);
-+                } catch (IllegalArgumentException ignore) {}
++            synchronized (BackgroundGeolocation.class) {
++                if (serviceConnection != null && serviceConnection == boundConnection) {
++                    try {
++                        getContext().getApplicationContext().unbindService(serviceConnection);
++                    } catch (IllegalArgumentException ignore) {}
++                    boundConnection = null;
++                    if (registeredReceiver != null) {
++                        LocalBroadcastManager.getInstance(getContext()).unregisterReceiver(registeredReceiver);
++                        registeredReceiver = null;
++                    }
++                }
 +                serviceConnection = null;
 +            }
 +            if (service != null) {

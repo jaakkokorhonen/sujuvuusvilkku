@@ -25,6 +25,7 @@ public class PaivitettyReceiver extends BroadcastReceiver {
         Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(context, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Paivitys.notify(context, Paivitys.NOTIF_UPDATED, "Sujuvuusvilkku päivitetty", "Sujuvuusvilkku päivitetty, napauta jatkaaksesi tallennusta", pi);
-        Paivitys.init(context);
+        // Tunnin tarkistus jatkuu vain, jos tallennus oli päällä.
+        if (Paivitys.recording(context)) Paivitys.enqueuePeriodic(context.getApplicationContext());
     }
 }

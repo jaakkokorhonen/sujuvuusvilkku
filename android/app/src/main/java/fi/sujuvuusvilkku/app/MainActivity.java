@@ -13,9 +13,14 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RaakadataPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
-        // Testiversion automaattipäivitys, kayttotapaukset.md "Automaattipäivitys".
-        Paivitys.init(this);
         // Näyttö pysyy päällä, kun sovellus on auki. Käyttäjän päätös 5.12.2026, kayttotapaukset.md Päätetyt valinnat.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // Testiversion automaattipäivitys sovelluksen avautuessa, kun tallennus ei ole päällä, kayttotapaukset.md "Automaattipäivitys".
+        Paivitys.onAppOpen(this);
     }
 }
