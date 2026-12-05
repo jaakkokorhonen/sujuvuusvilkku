@@ -56,6 +56,7 @@ Avoin: OSM:ssä jalkakäytävä on joko oma viivansa, `footway=sidewalk`, tai pe
 
 ## Päätetyt valinnat
 
+- **Näyttö päällä:** näyttö pysyy päällä aina, kun sovellus on auki, ikkunan lipulla `FLAG_KEEP_SCREEN_ON`. Taustalla tai virtanapilla sammutettuna lippu ei vaikuta. Käyttäjä 5.12.2026: "aina kun sovellus on auki, kirjaa ja toteuta" ja "tausta on musta joten se helpottaa virrankulutusta".
 - **Liikkumistavan ja askelten tunnistus:** käytetään Google Play -palveluiden Activity Recognition -rajapintaa sekä Androidin askelmittaria ja askeltunnistinta. Käyttäjä 5.12.2026: "käytetään Activity Recognition -rajapintaa ja step_counter ja step_detector". Tietomalli ja tallennuksen tapa on päätetty, katso [tietomalli.md](tietomalli.md) osio Raakadata.
 
 - **GPS-pisteet tallennetaan raakadatana:** puhelimen tietokantaan tallennetaan jokainen sijaintipiste läpinäkyvyyden vuoksi, ja sovelluksessa on lokinäkymä, joka korvaa kartan ⋮-valikosta valittaessa. Käyttäjä 5.12.2026: "eiköhän sen login datan voi laittaa sinne sqliteen niin on pidemmän päälle paremmassa suojassa" ja "no nyt muutettiin mielemme, että läpinäkyvyysmielessä tallennetaankin pisteet tietokantaan raakadatana". Tämä korvaa käyttötapauksen Tallennus lauseen "GPS-pisteitä, reittiä tai matkoja ei tallenneta" GPS-pisteiden osalta. Säilytysaika ja taulujen kentät on päätetty, katso [tietomalli.md](tietomalli.md) osio Raakadata. Raakadatan tallennus ja lokinäkymä on suunniteltu issuessa 13, eikä niitä ole vielä toteutettu.
