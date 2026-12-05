@@ -189,6 +189,13 @@ public class RaakadataPlugin extends Plugin {
         return row;
     }
 
+    /** Taulun uusimman rivin sarakkeen arvo tai null. Toistuvan tapahtuman tunnistamiseen. */
+    synchronized Long lastValue(String table, String column) {
+        try (Cursor c = db.rawQuery("SELECT " + column + " FROM " + table + " ORDER BY rowid DESC LIMIT 1", null)) {
+            return c.moveToFirst() && !c.isNull(0) ? c.getLong(0) : null;
+        }
+    }
+
     /** Lisättyjen rivien kumulatiivinen määrä lähteittäin näkymää Viimeisimmät varten. */
     private final java.util.Map<String, Long> rowCounts = new java.util.HashMap<>();
 

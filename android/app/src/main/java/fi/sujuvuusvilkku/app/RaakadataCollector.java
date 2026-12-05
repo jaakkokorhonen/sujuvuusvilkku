@@ -99,12 +99,25 @@ class RaakadataCollector {
     private PendingIntent transitionIntent;
     private PendingIntent recognitionIntent;
     private boolean bleStarted;
+    /** Viimeksi tallennetun askelmittari- ja vaihdostapahtuman oma aika, toistojen ohittamiseen. */
+    private Long lastStepTimestamp;
+    private Long lastTransitionNanos;
 
     private final SharedPreferences prefs;
     /** Suodattimen muutos käynnistää lähteet uudelleen. Vahva viite, koska SharedPreferences pitää kuuntelijan heikkona. */
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (p, key) -> {
-        if (key != null && !key.equals(RaakadataPlugin.RETENTION_KEY) && handler != null) handler.post(this::restartSources);
+        // Vain suodattimen avaimet käynnistävät lähteet uudelleen. Muut asetukset, kuten säilytysaika ja näkymä, eivät
+        // saa katkaista keruuta (tietomalli.md Raakadata: asetusten avaimet ovat taulujen nimet ja anturiruuduissa
+        // taulun nimi ja anturityyppi).
+        if (isSourceKey(key) && handler != null) handler.post(this::restartSources);
     };
+
+    private static boolean isSourceKey(String key) {
+        if (key == null) return false;
+        if (key.startsWith("sensor_event ")) return true;
+        for (String[] t : RaakadataPlugin.TABLES) if (t[0].equals(key) && !key.equals("sensor_event")) return true;
+        return false;
+    }
 
     private final Runnable flusher = new Runnable() {
         @Override
@@ -386,6 +399,11 @@ class RaakadataCollector {
             // Arvo on aina 1.0, joten sitä ei tallenneta.
             enqueue("step_detector", key, v);
         } else if (type == Sensor.TYPE_STEP_COUNTER) {
+            // Rekisteröinti toistaa viimeisimmän tapahtuman, joten jokainen lähteiden uudelleenkäynnistys lisäisi
+            // saman, tunteja vanhan rivin uudelleen. Sama timestamp on sama tapahtuma.
+            if (lastStepTimestamp == null) lastStepTimestamp = plugin.lastValue("step_counter", "timestamp");
+            if (lastStepTimestamp != null && lastStepTimestamp == e.timestamp) return;
+            lastStepTimestamp = e.timestamp;
             v.put("steps", e.values[0]);
             enqueue("step_counter", key, v);
         } else {
@@ -436,7 +454,13 @@ class RaakadataCollector {
         if (!running) return;
         if (ActivityTransitionResult.hasResult(intent) && enabled("activity_transition")) {
             ActivityTransitionResult result = ActivityTransitionResult.extractResult(intent);
+            // Pyynnön uusiminen toistaa viimeisimmän vaihdoksen. Aiemmin tallennettua aikaa vanhempi tai yhtä vanha
+            // vaihdos on toisto. Saman tuloksen vaihdoksilla voi olla sama aika, joten raja otetaan ennen silmukkaa.
+            if (lastTransitionNanos == null) lastTransitionNanos = plugin.lastValue("activity_transition", "elapsedRealTimeNanos");
+            Long seen = lastTransitionNanos;
             if (result != null) for (ActivityTransitionEvent e : result.getTransitionEvents()) {
+                if (seen != null && e.getElapsedRealTimeNanos() <= seen) continue;
+                if (lastTransitionNanos == null || e.getElapsedRealTimeNanos() > lastTransitionNanos) lastTransitionNanos = e.getElapsedRealTimeNanos();
                 ContentValues v = new ContentValues();
                 v.put("time", RaakadataPlugin.timeFromElapsedNanos(e.getElapsedRealTimeNanos()));
                 v.put("elapsedRealTimeNanos", e.getElapsedRealTimeNanos());
