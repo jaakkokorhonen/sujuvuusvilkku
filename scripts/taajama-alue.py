@@ -19,7 +19,7 @@ import glob, json, sys
 import shapefile
 from shapely.geometry import LineString, MultiPolygon, Polygon, mapping
 from shapely.ops import unary_union
-from shapely import transform as stransform
+from shapely import transform as stransform, orient_polygons
 from pyproj import Transformer
 
 KUNNAT = {91: "Helsinki", 49: "Espoo", 92: "Vantaa", 322: "Kemiönsaari"}
@@ -40,6 +40,7 @@ for k, name in KUNNAT.items():
     polys = [g] if isinstance(g, Polygon) else list(g.geoms)
     g = MultiPolygon([Polygon(p.exterior) for p in polys]).buffer(0).simplify(YKSINKERTAISTUS_M)
     w = stransform(g, lambda c: [[round(x, 6), round(y, 6)] for x, y in zip(*tr.transform(c[:, 0], c[:, 1]))])
+    w = orient_polygons(w, exterior_cw=False)  # RFC 7946: ulkokehä vastapäivään
     feats.append({"type": "Feature", "geometry": mapping(w), "properties": {
         "kunta": name, "KUNTAKOODI": k, "nopeusrajoitus": 50}})
 json.dump({"type": "FeatureCollection", "properties": {
