@@ -216,7 +216,14 @@ Lähde: käyttäjän päätös 5.12.2026, issue 26. Käyttäjä: "tarvitset tiet
 
 Digiroad: julkaisu 2/2026, R-irrotus, maakuntapaketit `UUSIMAA.zip` ja `VARSINAIS-SUOMI.zip`, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/. Lisenssi CC BY 4.0, lähdemerkintä "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY". OSM: © OpenStreetMapin tekijät, ODbL.
 
-Liitos: Digiroadin tielinkit ovat Maastotietokannan geometriaa ja segmentit OSM:n, joten Digiroadin tieto liitetään segmenttiin geometrian perusteella. Liitostapa on ensimmäisessä vedoksessa, ja se katselmoidaan datan perusteella.
+Liitos: Digiroadin tielinkit ovat Maastotietokannan geometriaa ja segmentit OSM:n, joten Digiroadin tieto liitetään segmenttiin geometrian perusteella. Käyttäjä 5.12.2026: "no niin, eli näillä" ja "kirjaa oletukset ja mainitse että niitä kalibroidaan myöhemmin." Perusteena Mechelininkadun vedoksen jakaumat, joissa ajoneuvoteistä 96–100 % on 8 metrin sisällä samantyyppisestä linkistä.
+
+| Sääntö | Arvo | Peruste |
+|---|---|---|
+| liitos vain samantyyppiseen linkkiin | ajoneuvotiet Digiroadin linkkityyppeihin 1–7 ja 10–12, kevyen liikenteen väylät tyyppeihin 8 ja 9 | ilman tätä jalkakäytävät liittyivät autoteihin ja perivät niiden leveyden; Digiroadissa ei ole kadunvarsien jalkakäytäviä, Tietolajien kuvaus 2/2026, Tielinkin tyyppi |
+| etäisyys palan keskipisteestä linkkiin | enintään 8 m | oletus, jakaumasta |
+| suuntaero palan ja linkin välillä | enintään 30°, suunta laskettuna koko palasta | oletus, jakaumasta |
+| `highway=service` | liitetään vain, kun OSM:n `name` on sama kuin Digiroadin tien nimi | oletus; ilman tätä 131 nimetöntä palvelutietä peri naapurikadun nopeusrajoituksen |
 
 ## Segmenttien rakennussäännöt
 
@@ -243,7 +250,38 @@ Tieverkon rakennus päättelee jokaisen OSM-tien tageista ja rakennuksen lähdet
 | `cycleway:right=lane` tai `cycleway:left=lane` tiellä | pyöräkaista `cycle_lane` sille puolelle, yksisuuntainen, ajoradan kulkusuuntaan | käyttäjä 5.12.2026: "pyörätielläkin pidetään oikea, jos on kaksisuuntainen pyörätie. mechelininkadulta pitäisi löytyä yksisuuntaiset pyörätiet", tieliikennelaki 2 § 10 kohta, OSM Key:cycleway |
 | ajoradan segmentti, jonka kulkusuunnan puolella on pyöräkaista `cycle_lane` | ajoradan segmentti ilman pyöräilyä, pyöräily kulkee pyöräkaistalla | käyttäjä 5.12.2026: "poista bicycle autosegmentiltä kun vieressä on pyöräkaista" |
 
-Rinnakkaisen jalkakäytävän tunnistus on ensimmäisessä vedoksessa: jalkakäytävä enintään 8 m päässä, suuntaero enintään 20° ja vähintään 60 % pituudesta. Raja-arvot ovat oletuksia ilman lähdettä.
+Rinnakkaisen jalkakäytävän tunnistus: jalkakäytävä enintään 8 m ajoradan reunasta teillä `residential` ja `unclassified` ja enintään 12 m muilla ajoneuvoteillä, suuntaero enintään 20° ja vähintään 60 % pituudesta. Ajoradan reuna on Digiroadin leveyden puolikas keskiviivasta. Käyttäjä 5.12.2026: "no niin, eli näillä". 8 m ja 12 m on luettu Mechelininkadun vedoksen jakaumasta, 20° ja 60 % ovat oletuksia ilman lähdettä.
+
+Kävelyn ja pyöräilyn segmentin siirto oikealle on OSM:n `width` jaettuna neljällä, ja ilman `width`-tagia 1 m. 1 m on oletus ilman lähdettä.
+
+### Liikkumismuodot tageista
+
+| Ehto OSM-tiellä | Liikkumismuodot | Lähde |
+|---|---|---|
+| `highway=cycleway` ilman `foot`-tagia | vain pyöräily | käyttäjä 5.12.2026: "saako jalankulkija kulkea pyörätiellä, jolla ei ole foot-tagia? ei." |
+| `highway=cycleway` ja `foot=yes` | pyöräily ja kävely | sama |
+| `highway=path`, ei `bicycle=no` | kävely, juoksu ja pyöräily | käyttäjä 5.12.2026: "B. Pyöräily mukaan. kyllä yleensä poluilla saa pyöräillä jos ei ole erikseen kielletty." |
+| `highway=path` ja `bicycle=no` | kävely ja juoksu | sama |
+| `surface=woodchips`, pururata | juoksu, talvella hiihto | käyttäjä 5.12.2026: "pururata, se on juoksemiseen, talvisin hiihtämiseen, ei kävelemiseen niinkään eikä pyöräilyyn." ja "A. pururata vain surface=woodchips". Hiihto issue 30, talvikausi issue 31 |
+| `highway=pedestrian`, ei `bicycle=no` | kävely, juoksu ja pyöräily | tieliikennelaki 729/2018 2 § 17 kohta: kävelykatu on "jalankulku- ja polkupyöräliikenteelle tarkoitettua", sama periaate kuin poluilla |
+
+### Oletukset, joita kalibroidaan myöhemmin
+
+Käyttäjä 5.12.2026: "kirjaa oletukset ja mainitse että niitä kalibroidaan myöhemmin." Näille arvoille ei ole lähdettä. Osa on luettu yhden alueen jakaumasta.
+
+| Oletus | Arvo |
+|---|---|
+| Digiroad-liitoksen etäisyys | 8 m |
+| Digiroad-liitoksen suuntaero | 30° |
+| palvelutien liitos nimen perusteella | OSM `name` sama kuin Digiroadin nimi |
+| rinnakkaisen jalkakäytävän etäisyys | 8 m ja 12 m |
+| rinnakkaisen jalkakäytävän suuntaero | 20° |
+| rinnakkaisen jalkakäytävän osuus pituudesta | 60 % |
+| kävelyn ja pyöräilyn siirto oikealle ilman `width`-tagia | 1 m |
+| taajama-alueen puskuri | 50 m |
+| taajama-alueen yksinkertaistus | 5 m |
+
+Taajaman ulkopuolella oletusrajoitus on aina 80. Käyttäjä 5.12.2026: "kyllä taajaman ulkopuolella oletus pitäisi olla aina 80. etsi lakireferenssi". Lähde tieliikennelaki 729/2018 9 § 1 momentti ja 2 § 19 kohta, jonka mukaan taajama on "liikennemerkein osoitettua taajaan rakennettua aluetta". Mechelininkadun vedoksessa 140 nimettömän palvelutien segmenttiä kantakaupungissa jää taajama-alueen ulkopuolelle, koska alue muodostetaan 50 metrin puskurilla.
 
 ## Jakso
 
