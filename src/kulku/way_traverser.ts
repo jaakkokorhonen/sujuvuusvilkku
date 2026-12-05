@@ -71,6 +71,13 @@ interface Followed {
   reachedEnd: boolean;
   /** Piste on ollut loppusolmun säteen ulkopuolella, eli loppusolmua on lähestytty. */
   outsideEnd: boolean;
+  /**
+   * Risteyksen ohituksen jälkeinen piste on ollut loppusolmun säteellä. Ilman
+   * sitä ohitusarvion minimi on vain ensimmäinen syötetty piste, eikä kulku.js
+   * ole nähnyt ohitusta. Säde on node_passing.ts:n CLOSE_ENOUGH_IN_METERS, sama
+   * 50 m kuin itinerary watcherissa.
+   */
+  nearEnd: boolean;
 }
 
 export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
@@ -205,8 +212,14 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   const feed = (f: Followed, fix: KulkuFix): Date | null => {
     const distance = calculateDistanceInMeters(nodePoint(endNodeOf(f.o)), fix);
     if (distance > DEFAULT_OFF_ITINERARY_DISTANCE_IN_METERS) f.outsideEnd = true;
-    else if (f.outsideEnd) f.reachedEnd = true;
-    return f.estimatePassingTime(f.smooth(distance, fix.properties.timestamp));
+    else {
+      f.nearEnd = true;
+      if (f.outsideEnd) f.reachedEnd = true;
+    }
+    const passed = f.estimatePassingTime(f.smooth(distance, fix.properties.timestamp));
+    // Käyttäjän päätös 5.12.2026: "joo jos kulku js ei kerro että se kelpasi,
+    // sitten se ei kelvannut".
+    return f.nearEnd ? passed : null;
   };
 
   /** Kohta 2–3: seurattava on segmentti, jota lähimpänä on eniten pisteitä. */
@@ -231,6 +244,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       isOnItinerary: watchItinerary(best),
       reachedEnd: false,
       outsideEnd: false,
+      nearEnd: false,
     };
     followed = f;
     endPassed = null;
