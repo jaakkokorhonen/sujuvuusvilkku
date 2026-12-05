@@ -121,4 +121,37 @@ describe('Tienpätkien seuranta', () => {
     }
     expect(found.every((g) => g.speed < 100)).toBe(true);
   });
+
+  it('jatkaa segmenttejä, kun auto on oikaissut verkon ulkopuolelta toiselle tielle', () => {
+    // Kun itinerary watcher hylkää seurattavan segmentin, seuranta alkaa alusta
+    // kohdan 1 mukaan pistettä lähimmästä risteyksestä. Auto ajaa itään tiellä
+    // 1, oikaisee pihan poikki tielle 2 ja jatkaa sitä itään. Käyttötapaustesti:
+    // menee läpi myös korjausta edeltävällä haulla.
+    const nodes: Record<string, [number, number]> = {
+      A0: p(-800, 0), A: p(0, 0), As: p(0, -300), B: p(600, 0), Bs: p(600, -300), C: p(1600, 0),
+      Q0: p(400, 400), Q: p(1000, 400), Qn: p(1000, 700), R: p(1600, 400), Rn: p(1600, 700), S: p(2600, 400),
+    };
+    const net = fromGraph({ nodes, ways: [
+      { id: 'r1', tags: { highway: 'residential' }, nodes: ['A0', 'A', 'B', 'C'] },
+      { id: 'r1a', tags: { highway: 'residential' }, nodes: ['A', 'As'] },
+      { id: 'r1b', tags: { highway: 'residential' }, nodes: ['B', 'Bs'] },
+      { id: 'r2', tags: { highway: 'residential' }, nodes: ['Q0', 'Q', 'R', 'S'] },
+      { id: 'r2q', tags: { highway: 'residential' }, nodes: ['Q', 'Qn'] },
+      { id: 'r2r', tags: { highway: 'residential' }, nodes: ['R', 'Rn'] },
+    ] });
+    const traverse = createWayTraverser(net, 'car');
+    const found: string[] = [];
+    let t = 0;
+    const route: [number, number][] = [[-800, 0], [700, 0], [800, 400], [2600, 400]];
+    for (let i = 0; i < route.length - 1; i++) {
+      const [x0, y0] = route[i];
+      const [x1, y1] = route[i + 1];
+      const length = Math.hypot(x1 - x0, y1 - y0);
+      for (let d = 0; d < length; d += 10, t++) {
+        const [lon, lat] = p(x0 + ((x1 - x0) * d) / length + 1, y0 + ((y1 - y0) * d) / length + 2);
+        for (const g of traverse(toKulkuFix({ lon, lat, timestamp: t * 1000 }))) found.push(`${g.start.node}>${g.end.node}`);
+      }
+    }
+    expect(found).toContain('Q>R');
+  });
 });
