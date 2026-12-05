@@ -215,6 +215,17 @@ Asetusten avaimet ovat taulujen nimet, anturiruuduissa taulun nimi ja Androidin 
 
 Lokinäkymä: suodattimen mukaiset rivit virtaavat näkymään sitä mukaa kuin niitä kerätään, ja uusin rivi tulee yläreunaan. Näkymässä pidetään niin monta riviä kuin puhelimen näytölle mahtuu, ja määrä mitataan puhelimessa. BLOB-arvot siirtyvät sillan yli base64-muodossa ja näytetään heksoina. Poistojen jälkeen tilarivillä lukee "Segmentit poistettu." tai "Raakadata poistettu.". Käyttäjä 5.12.2026: "lokinäkymässä virtaa filtteröidyt logit niin että uusi data tulee yläreunaan. testaa montako riviä tälle puhelimelle mahtuu" ja "kirjaa nämä ja toteuta".
 
+Lokinäkymän värit tummalla taustalla, Okabe–Ito-paletin ryhmävärit, käyttäjä 5.12.2026: "kirjaa värit ja toteuta":
+
+| Osa | Väri |
+|---|---|
+| Taulun nimi lihavoituna ryhmän värillä | Sijainti `#56B4E9`, GNSS `#E69F00`, Bluetooth `#CC79A7`, Anturit `#009E73`, Liikkumisen tunnistus `#F0E442` |
+| Kentän nimi | `#8A8A8A` |
+| Arvo | `#E8E8E8` |
+| Aika `time` kellonaikana rivin alussa, tasalevyinen | `#B0B0B0` |
+| Puuttuva arvo `null` | `#5A5A5A` |
+| BLOB heksoina kahden tavun ryhmissä | arvon väri |
+
 Asetukset tallennetaan Capacitor-tiimin liitännäisellä `@capacitor/preferences`, joka käyttää Androidissa SharedPreferencesiä. Perustelu: natiivi keruuliitännäinen lukee suodattimen ja säilytysajan taustapalvelussa silloinkin, kun WebView ei ole käynnissä, eikä `localStorage` näy natiiville koodille. Asetukset eivät ole SQLitessä, joten Poista segmentit ei koske niitä. Käyttäjä 5.12.2026: "kirjaa preferences tietomalliin".
 
 Tiedosto ja keruu: raakadata on omassa SQLite-tiedostossaan, jonka omistaa oma natiivi Capacitor-liitännäinen. Liitännäinen kirjoittaa, lukee ja poistaa raakadatan, ja lokinäkymä hakee rivit sen kyselymetodilla. Taulu `segment` pysyy SQLite-liitännäisen tiedostossa `sujuvuusvilkkuSQLite.db`. Perustelu: jokaista tiedostoa käyttää yksi kirjasto ja yksi yhteys, kun SQLite-liitännäinen avaa oman tiedostonsa SQLCipher-kirjastolla. Keruu ajetaan sovelluksen prosessissa taustasijaintiliitännäisen etualapalvelun varassa, ja se on päällä, kun tallennus on päällä. Käyttäjä 5.12.2026: "C. Erillinen raakadatatiedosto, jonka omistaa oma liitännäinen" ja "kokeillaan B. Keruu sovelluksen prosessissa taustasijainnin palvelun varassa". Raakadatatiedosto on `raakadataSQLite.db` sovelluksen tietokantakansiossa, `getDatabasePath`, samassa muodossa kuin `tieverkkoSQLite.db` ja `sujuvuusvilkkuSQLite.db`. Käyttäjä 5.12.2026: "hyvä, kirjaa nimet ja tyhjennystoiminnot".

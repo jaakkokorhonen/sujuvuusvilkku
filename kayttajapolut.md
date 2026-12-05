@@ -59,7 +59,7 @@ Testit:
 - **Rooli:** liikkuja, jolla on tallennettuja segmenttejä.
 - **Tavoite:** nähdä, missä oma liikkuminen on sujuvaa ja missä hidasta, kaikilla kulkutavoilla.
 - **Laukaisija:** käyttäjä avaa sovelluksen tai painaa Näytä oma sujuvuus.
-- **Vaiheet:** kartta näyttää kaikkien kulkutapojen keskinopeudet segmenteittäin yhteisellä väriasteikolla, ja viivatyyli kertoo kulkutavan. Juoksu piirretään viiva-pisteenä, kun se on toteutettu issuen 13 vaiheessa 8. Segmentin kaksi kulkusuuntaa saavat omat nopeutensa, ja viimeksi kuljettu suunta piirtyy päällimmäiseksi.
+- **Vaiheet:** kartta näyttää kaikkien kulkutapojen keskinopeudet segmenteittäin yhteisellä väriasteikolla, ja viivatyyli kertoo kulkutavan. Juoksu piirretään katkoviivana ja pyöräily viiva-pisteenä. Segmentin kaksi kulkusuuntaa saavat omat nopeutensa, ja viimeksi kuljettu suunta piirtyy päällimmäiseksi.
 - **Ongelmat:** kulkutapojen nopeudet sekoittuvat, suuntien nopeudet sekoittuvat, renkaan tai silmukan puoliskot sekoittuvat, kulkutavat eivät erotu.
 - **Onnistuminen:** saman tien kävely-, juoksu-, pyöräily- ja autoilunopeus näkyvät erikseen oikeilla väreillä.
 - **Todiste:** näyttökuva kartasta, jolla on tunnettuja matkoja.
