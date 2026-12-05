@@ -37,6 +37,13 @@ h1{font-size:17px;margin:0}
 .poista{color:var(--err)}
 .rivi{display:flex;gap:8px;flex-wrap:wrap}
 dialog{border:1px solid var(--line);border-radius:8px;background:#161616;color:var(--ink);max-width:min(420px,90vw)}
+dialog.koko{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:calc(var(--st) + 12px) calc(var(--sr) + 16px) calc(var(--sb) + 12px) calc(var(--sl) + 16px)}
+dialog.koko h2{font-size:17px;margin:0 0 12px}
+dialog.koko fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:4px 10px 8px;display:flex;flex-direction:column}
+dialog.koko fieldset label,.sailytys{min-height:44px;display:flex;align-items:center;gap:6px}
+dialog.koko code{color:var(--mute);font-size:12px}
+.sailytys input{width:6em;font:inherit;min-height:44px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+.sarake{display:flex;flex-direction:column;gap:8px}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 .asteikko-otsikko{color:var(--mute);margin-bottom:2px}
 .asteikko{height:8px;border-radius:3px}

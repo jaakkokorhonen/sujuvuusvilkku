@@ -17,7 +17,8 @@
     <div id="valikko" class="valikko-lista" hidden>
       <button id="tallennus" type="button"><span class="tallennus-piste" aria-hidden="true"></span>Aloita tallennus</button>
       <button id="asetukset" type="button">Sijaintiasetukset</button>
-      <button id="poista-kaikki" type="button" class="poista">Poista kaikki</button>
+      <button id="raakadata" type="button">Raakadata</button>
+      <button id="poista-segmentit" type="button" class="poista">Poista segmentit</button>
       <p class="huom">Kaikki data on vain tässä puhelimessa.</p>
     </div>
   </div>
@@ -36,6 +37,16 @@
   <form method="dialog" class="rivi">
     <button value="peru">Peru</button>
     <button id="vahvistus-kylla" type="button" class="poista">Poista</button>
+  </form>
+</dialog>
+<dialog id="raakadata-ikkuna" class="koko">
+  <h2>Raakadata</h2>
+  <label class="sailytys">Säilytysaika <input id="sailytysaika" type="number" min="1" max="730" value="30" inputmode="numeric"> päivää</label>
+  <div id="raakadata-ryhmat"></div>
+  <p class="huom">Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta.</p>
+  <form method="dialog" class="sarake">
+    <button id="poista-raakadata" type="button" class="poista">Poista raakadata</button>
+    <button value="valmis">Valmis</button>
   </form>
 </dialog>
 <script type="module" src="/app/main.ts"></script>

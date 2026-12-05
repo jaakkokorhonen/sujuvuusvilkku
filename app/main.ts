@@ -17,6 +17,7 @@ import { watchLocation, openLocationSettings, updateNotification } from './locat
 import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
 import { loadNetwork } from './network';
 import { createSqliteStore } from './sqlite-store';
+import { Raakadata, setupRaakadataDialog } from './raakadata';
 import './style.css';
 
 const MODES: { mode: Mode; label: string }[] = [
@@ -253,11 +254,18 @@ async function main() {
   button.addEventListener('click', () => (recorder ? stopRecording() : startRecording()));
   setupMenu();
   $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status('Asetuksia ei voitu avata.', true)));
-  $('poista-kaikki').addEventListener('click', () =>
-    confirmAction('Poistetaanko kaikki tallennetut segmentit? Poistoa ei voi perua.', async () => {
+  // Poista segmentit tyhjentää vain taulun segment. Raakadata ja asetukset säilyvät.
+  $('poista-segmentit').addEventListener('click', () =>
+    confirmAction('Poistetaanko kaikki tallennetut segmentit? Raakadata säilyy. Poistoa ei voi perua.', async () => {
       await store.clear();
       await showFluency();
-      status('Kaikki data poistettu.');
+      status('Segmentit poistettu.');
+    }),
+  );
+  await setupRaakadataDialog(() =>
+    confirmAction('Poistetaanko kaikki raakadata? Segmentit ja asetukset säilyvät. Poistoa ei voi perua.', async () => {
+      if (Capacitor.isNativePlatform()) await Raakadata.clear();
+      status('Raakadata poistettu.');
     }),
   );
   await showFluency();
