@@ -42,7 +42,7 @@ Lopuksi työnkulku luo GitHub Releasen, johon liitetään:
 
 ### 3. Allekirjoitus
 
-Allekirjoitusavaimet ovat repon salaisuuksia, eivät versionhallinnassa. Työnkulku toimii myös ilman niitä: Android-paketit jäävät silloin allekirjoittamatta, ja iOS-käännös ohitetaan.
+Allekirjoitusavaimet ovat repon salaisuuksia, eivät versionhallinnassa. Työnkulku toimii myös ilman niitä, ja Android-paketit jäävät silloin allekirjoittamatta. Allekirjoitettu IPA vaatii Applen jakeluvarmenteen, provisioning profilen ja tiimitunnuksen, ja TestFlight-lataus App Store Connectin API-avaimen.
 
 | Salaisuus tai muuttuja | Käyttö |
 | --- | --- |
@@ -51,7 +51,7 @@ Allekirjoitusavaimet ovat repon salaisuuksia, eivät versionhallinnassa. Työnku
 | `IOS_CERTIFICATE_P12_BASE64`, `IOS_CERTIFICATE_PASSWORD` | Applen jakeluvarmenne |
 | `IOS_PROVISIONING_PROFILE_BASE64`, `IOS_PROFILE_NAME`, `IOS_TEAM_ID` | Provisioning profile, sen nimi ja Applen tiimitunnus |
 | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` | App Store Connectin API-avain TestFlight-latausta varten |
-| Muuttuja `IOS_RELEASE` | Arvo `true` ottaa iOS-käännöksen käyttöön |
+| Muuttuja `IOS_RELEASE` | Katso avoin kohta iOS-julkaisu |
 
 Keystore luodaan kerran ja säilytetään myös repon ulkopuolella. Jos se katoaa, Android-sovellusta ei voi enää päivittää samalla tunnisteella.
 
@@ -77,3 +77,4 @@ Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun k
 3. **Lisenssi ja App Store.** Repon lisenssi on AGPL-3.0. Free Software Foundation katsoi vuonna 2010, että App Storen käyttöehtojen rajoitukset eivät sovi yhteen GPL:n kanssa, ja VLC poistettiin App Storesta GPL-valituksen jälkeen vuonna 2011 ([VideoLAN-kehittäjien lista, FSF:n kanta](https://mailman.videolan.org/pipermail/vlc-devel/2010-November/077044.html), [Computerworld](https://www.computerworld.com/article/1347653/gplv2-blocks-vlc-from-apple-s-app-store.html)). AGPL:stä ja App Storen nykyisistä ehdoista ei löytynyt lähdettä. Tämä on juridinen kysymys, joka pitää selvittää ennen App Store -jakelua.
 4. **OSM-datan lisenssi.** Tieverkko ja pohjakartta ovat ODbL-lisensoitua OSM-dataa. Sovelluksessa ja julkaisussa pitää näkyä lähdemaininta, ja jos tieverkkotiedostoa jaetaan erikseen, ODbL:n jakoehdot koskevat sitä.
 5. **Tiedostojen koko.** Pohjakartta on 12,3 Mt ja tieverkko 26,0 Mt.
+6. **Avoin: iOS-julkaisu.** Työnkulku ajaa iOS-käännöksen vain, jos muuttuja `IOS_RELEASE` on `true`. Tätä ei ole sovittu käyttäjän kanssa.

@@ -2,7 +2,7 @@
 
 Tämä dokumentti kuvaa Sujuvuusvilkun kaikki tietomallit käsite kerrallaan. Jokainen käsite määritellään vain tässä, ja muut dokumentit linkittävät tänne. Nimet otetaan sellaisinaan OSM:stä, kulku.js:stä tai vanhasta toteutuksesta. Nimi, jota mikään lähde ei anna, on merkitty avoimeksi.
 
-Mallin päätökset ja käyttäjän sanat ovat tiedostossa [kayttotapaukset.md](kayttotapaukset.md), osiossa "Osuuksien muodostus tieosuuksista".
+Mallin päätökset ja käyttäjän sanat ovat tiedostossa [kayttotapaukset.md](kayttotapaukset.md), osiossa "Osuuksien muodostus segmenteistä".
 
 ```mermaid
 classDiagram
@@ -150,3 +150,21 @@ Lähde: speksin päätös. Sujuvuus on saman segmentin ja kulkutavan `average_sp
 Missä: tyyppi `FluencyEntry` tiedostossa [src/types.ts](src/types.ts) ja laskenta tiedostossa [src/fluency.ts](src/fluency.ts).
 
 Kenttien nimet `speed` ja `count` tulevat maas-serveristä, joka laski saman `AVG(speed)` ja `COUNT(*)` taulusta `route`. Avoin: tyypin nimi `FluencyEntry` ei tule mistään lähteestä.
+
+## Avoimet nimet ja arvot
+
+Näille nimille ja arvoille ei ole lähdettä eikä käyttäjän päätöstä. Ne ovat avustajan valintoja, joita ei ole katselmoitu.
+
+| Nimi tai arvo | Missä |
+|---|---|
+| tyypin nimi `KulkuSegment` | [src/kulku/way_traverser.ts](src/kulku/way_traverser.ts) rivi 40 |
+| tyypin nimi `Fix` | [src/types.ts](src/types.ts) rivi 2 |
+| tyypin `Fix` kentän nimi `timestamp` millisekunteina | [src/types.ts](src/types.ts) rivi 5 |
+| tyypin nimi `Store` | [src/types.ts](src/types.ts) rivi 60 |
+| tyypin nimi `Recorder` | [src/session.ts](src/session.ts) rivi 17 |
+| tyypin nimi `FluencyEntry` | [src/types.ts](src/types.ts) rivi 48 |
+| kartan `maxZoom: 16` funktiossa `fitBounds` | [app/map.ts](app/map.ts) rivi 84 |
+| kartan alareunan tyhjä tila `bottom: 260` pikseliä funktiossa `fitBounds` | [app/map.ts](app/map.ts) rivi 84 |
+| `GeolocateControl`-painikkeen asetukset `enableHighAccuracy: true` ja `trackUserLocation: true` | [app/map.ts](app/map.ts) rivi 107 |
+| tieverkosta pois jätetyt `highway`-arvot `construction\|proposed\|abandoned\|razed\|bus_guideway\|raceway\|elevator\|platform\|corridor\|escape\|emergency_bay\|rest_area\|services` | [scripts/build-network.mjs](scripts/build-network.mjs) rivi 44 |
+| pääsysuodatin `["access"!~"^(private\|no)$"]` | [scripts/build-network.mjs](scripts/build-network.mjs) rivit 85 ja 133 |

@@ -5,4 +5,6 @@ Testit on johdettu käyttäjän poluista. Määrittely on tiedostossa [kayttajap
 - **Yksikkötestit** ajetaan komennolla `npm test`.
 - **Laitetestit** ajetaan puhelimessa käsin.
 
-Testien toleranssit, ohitusaika ±5 s ja nopeus ±1 km/h, sekä tieosuusmallin raja-arvot ovat oletuksia, jotka validoidaan oikealla datalla issuessa https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/6.
+Testien toleranssit, ohitusaika ±5 s ja nopeus ±1 km/h, sekä segmenttien seurannan raja-arvot ovat oletuksia, jotka validoidaan oikealla datalla issuessa https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/6.
+
+Keinotekoisia GPS-jälkiä ajavat testit on poistettu, katso [kayttajapolut.md](kayttajapolut.md) osio "Poistetut testit".

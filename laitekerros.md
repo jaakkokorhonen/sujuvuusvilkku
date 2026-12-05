@@ -6,11 +6,11 @@ Laitekerros yhdistää puhelimen ominaisuudet ytimeen, joka on jo toteutettu ja 
 
 | Käyttötapaus | Laitekerroksen tehtävä |
 | --- | --- |
-| Tallennus | Sijainti myös lukitulla näytöllä, tallennuksen tila säilyy sovelluksen uudelleenkäynnistyksen yli, tieosuudet tallennetaan heti |
-| Nopeusraja | Ei omaa tehtävää. Ydin tallentaa vain tieosuudet, joiden nopeus on vähintään 3 km/h. |
+| Tallennus | Sijainti myös lukitulla näytöllä, tallennuksen tila säilyy sovelluksen uudelleenkäynnistyksen yli, segmentit tallennetaan heti |
+| Nopeusraja | Ei omaa tehtävää. Ydin tallentaa vain segmentit, joiden nopeus on vähintään 3 km/h. |
 | Oma sujuvuuskartta | Kartta sujuvuudesta |
 | Datan poisto | Kaiken datan poisto |
-| Tieosuusmalli | OSM-tieverkko puhelimessa |
+| Osuuksien muodostus segmenteistä | OSM-tieverkko puhelimessa |
 
 ## Osat
 
@@ -35,18 +35,18 @@ Sijainnin asetukset ovat sujuvuusnavigaattorin mukaiset: tarkka sijainti eikä e
 
 Päätös: `@capacitor-community/sqlite` 8.1.1, MIT, vaatii `@capacitor/core` 8.0.0 tai uudemman. Yhteensopivuutta Capacitor 9:n kanssa en ole kokeillut.
 
-Taulu: `traversal` (tieosuus, ajat, pituus, nopeus, kulkutapa). Matkoja tai GPS-pisteitä ei tallenneta: pisteet käsitellään vain muistissa, ja tieosuus tallennetaan heti, kun se valmistuu. Jos sovellus sulkeutuu, valmistuneet tieosuudet ovat tallessa ja keskeneräinen jää pois.
+Taulu on `segment(start_node, end_node, end_timestamp, average_speed, mode)`, katso [tietomalli.md](tietomalli.md). Matkoja tai GPS-pisteitä ei tallenneta. Pisteet käsitellään vain muistissa, ja segmentti tallennetaan, kun se valmistuu. Jos sovellus sulkeutuu, valmistuneet segmentit ovat tallessa ja keskeneräinen jää pois.
 
 ### 4. OSM-tieverkko puhelimessa
 
-Tieosuusmalli tarvitsee tieverkon. Vaihtoehdot ovat:
+Segmenttien seuranta tarvitsee tieverkon. Vaihtoehdot ovat:
 
-- **Sovelluksen mukana tuleva alue.** Esimerkiksi pääkaupunkiseudun tiet ja polut esikäsitellään Geofabrikin Suomen OSM-otteesta rakennusvaiheessa ja pakataan sovellukseen. Mitään ei haeta käytön aikana, joten sijainti ei vuoda minnekään. Koko on mittaamatta.
+- **Sovelluksen mukana tuleva alue.** Esimerkiksi pääkaupunkiseudun tiet ja polut esikäsitellään Geofabrikin Suomen OSM-otteesta rakennusvaiheessa ja pakataan sovellukseen. Mitään ei haeta käytön aikana, joten sijainti ei vuoda minnekään. Neljän kunnan tieverkko on 26,0 Mt.
 - **Haku Overpass-rajapinnasta käyttäjän ympäriltä.** Sovellus pysyy pienenä ja toimii missä tahansa. Hinta on, että haettava alue paljastaa ulkopuoliselle palvelulle karkeasti, missä käyttäjä liikkuu.
 
 Päätös: sovelluksen mukana tuleva alue, koska se on ainoa vaihtoehto, joka pitää lupauksen siitä, että mikään ei lähde laitteesta.
 
-Koko tieverkko ladataan kerran sovelluksen käynnistyessä. Tieosuusmalli hakee risteykset ruutuindeksillä, joten se käy läpi vain lähellä olevat.
+Tieverkkotiedostossa ovat taulut `meta`, `node` ja `segment`. Koko tieverkko ladataan kerran sovelluksen käynnistyessä. Ruutuindeksiä ei ole. Seuranta etsii lähimmän risteyksen ja risteyksestä lähtevät segmentit, katso [kayttotapaukset.md](kayttotapaukset.md).
 
 ### 5. Kartta
 
@@ -67,5 +67,5 @@ Lukitun näytön testi pitää ajaa oikealla puhelimella, koska simulaattori ei 
 ## Avoimet kohdat
 
 - Mukana tulevan tieverkon ja karttatiilten alue.
-- Sujuvuuskartan 6 sekunnin raja, tieverkon ja tiilipaketin koko sekä akunkulutus todetaan oikeassa käytössä.
+- Sujuvuuskartan 6 sekunnin raja ja akunkulutus todetaan oikeassa käytössä. Tieverkko on 26,0 Mt ja pohjakartta tasoilla 0–12 12,3 Mt.
 - SQLite-liitännäisen yhteensopivuus Capacitor 9:n kanssa.
