@@ -98,7 +98,8 @@ async function stopRecording() {
   stopWatching = null;
   await transitionListener?.remove();
   transitionListener = null;
-  recognized = '';
+  recognized = null;
+  if ($('tila').textContent === STILL_TEXT) status('');
   renderModes();
   await stopCollection();
   // Odotetaan jonossa olevat pisteet ennen tallennuksen lopettamista.
@@ -135,12 +136,15 @@ function renderModes() {
       b.type = 'button';
       b.textContent = label;
       b.setAttribute('aria-pressed', String(mode === selectedMode));
+      if (mode === recognized) {
+        b.classList.add('tunnistettu');
+        b.setAttribute('aria-description', 'tunnistettu');
+      }
       b.addEventListener('click', () => {
         if (mode !== selectedMode) switchMode(mode);
       });
       return b;
     }),
-    ...(recognized ? [Object.assign(document.createElement('span'), { textContent: `Tunnistettu: ${recognized}` })] : []),
   );
 }
 
@@ -170,8 +174,9 @@ const ACTIVITY_MODE: Record<number, Mode> = { 0: 'car', 1: 'bicycle', 7: 'walk',
 const STILL = 3;
 const ENTER = 0;
 const EXIT = 1;
-/** Puhelimen tunnistama liikkumistapa kulkutavan painikkeiden vieressä. */
-let recognized = '';
+/** Puhelimen tunnistama kulkutapa. Pieni piste painikkeen alareunassa, paikallaan ei pistettä. */
+let recognized: Mode | null = null;
+const STILL_TEXT = 'Paikallaan';
 let transitionListener: PluginListenerHandle | null = null;
 
 /** Puhelimen tunnistus vaihtaa kulkutavan kuten painike. EXIT tai STILL tallentaa keskeneräisen jakson. */
@@ -179,14 +184,21 @@ function onActivityTransition(e: { activityType: number; transitionType: number 
   if (!recorder) return;
   const mode = ACTIVITY_MODE[e.activityType];
   if (e.transitionType === ENTER) {
-    const label = e.activityType === STILL ? 'paikallaan' : MODES.find((m) => m.mode === mode)?.label.toLowerCase();
-    if (!label) return;
-    recognized = label;
+    if (e.activityType === STILL) {
+      recognized = null;
+      switchMode(selectedMode);
+      // switchMode tyhjentää tilarivin jonossa, joten teksti asetetaan sen jälkeen.
+      queue = queue.then(() => {
+        if (recognized === null) status(STILL_TEXT);
+      });
+      return;
+    }
+    if (!mode) return;
+    recognized = mode;
+    if ($('tila').textContent === STILL_TEXT) status('');
     // Saman kulkutavan ENTER ei tee mitään, kuten saman painikkeen painallus.
-    if (mode) {
-      if (mode !== selectedMode) switchMode(mode);
-      else renderModes();
-    } else switchMode(selectedMode);
+    if (mode !== selectedMode) switchMode(mode);
+    else renderModes();
   } else if (e.transitionType === EXIT && mode === selectedMode) {
     switchMode(selectedMode);
   }
