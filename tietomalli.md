@@ -254,6 +254,8 @@ Rinnakkaisen jalkakäytävän tunnistus: jalkakäytävä enintään 8 m ajoradan
 
 Kävelyn ja pyöräilyn segmentin siirto oikealle on OSM:n `width` jaettuna neljällä, ja ilman `width`-tagia 1 m. 1 m on oletus ilman lähdettä.
 
+Poistettu virheellinen data: OSM-tie 8034120 Minervankatu, `sidewalk=both`, on kahden lyhyen palan katu risteyksen keskellä, ja sen rakennetut jalkakäytävät kulkivat risteävän ajoradan yli ja saivat pareittain saman avaimen. Käyttäjä 5.12.2026: "niin tuo on nyt joku kirjoitusvirhe pudotetaan tämä data vaan aineistosta, neljä viivaa ei vaikuta meihin". Tieltä ei rakenneta jalkakäytäviä.
+
 ### Liikkumismuodot tageista
 
 | Ehto OSM-tiellä | Liikkumismuodot | Lähde |
