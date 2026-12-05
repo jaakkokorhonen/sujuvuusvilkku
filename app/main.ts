@@ -18,6 +18,7 @@ import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
 import { loadNetwork } from './network';
 import { createSqliteStore } from './sqlite-store';
 import { Preferences } from '@capacitor/preferences';
+import { renderLaheisyys } from './laheisyys';
 import { parseView, VIEW_KEY, VIEWS, type View } from './raakadata-asetukset';
 import { Raakadata, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection } from './raakadata';
 import './style.css';
@@ -357,9 +358,9 @@ async function main() {
       status('Raakadata poistettu.');
     }),
   );
-  // Näkymävalitsin Kartta | Virta | Viimeisimmät. Valinta säilyy uudelleenkäynnistyksen yli, ja kulkutapapainikkeet
+  // Näkymävalitsin Kartta | Virta | Viimeisimmät | Läheisyys. Valinta säilyy uudelleenkäynnistyksen yli, ja kulkutapapainikkeet
   // näkyvät kaikissa näkymissä. Tietomalli, osio "Raakadata", Näkymät.
-  const panes: Record<View, HTMLElement | null> = { Kartta: null, Virta: $('lokinakyma'), Viimeisimmät: $('viimeisimmat') };
+  const panes: Record<View, HTMLElement | null> = { Kartta: null, Virta: $('lokinakyma'), Viimeisimmät: $('viimeisimmat'), Läheisyys: $('laheisyys') };
   let view: View = parseView((await Preferences.get({ key: VIEW_KEY })).value);
   const viewButtons = VIEWS.map((v) => {
     const b = document.createElement('button');
@@ -382,7 +383,7 @@ async function main() {
     const pane = panes[v];
     if (!pane) return;
     try {
-      await (v === 'Virta' ? renderLog(pane) : renderLatest(pane));
+      await (v === 'Virta' ? renderLog(pane) : v === 'Läheisyys' ? renderLaheisyys(pane) : renderLatest(pane));
     } catch (e) {
       status((e as Error).message, true);
     }

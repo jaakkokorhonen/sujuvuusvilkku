@@ -14,6 +14,8 @@ export interface RaakadataPlugin {
   deleteOlderThan(): Promise<void>;
   /** Lisää rivin tauluun. Taulun sarakkeet, joita rivissä ei ole, jäävät NULLiksi. */
   add(options: { table: string; row: Record<string, unknown> }): Promise<void>;
+  /** Läheisyys-näkymän data ajalta [from, to), issue 15. */
+  laheisyys(options: { from: number; to: number }): Promise<unknown>;
   /** Taulun uusimmat rivit lokinäkymää varten. */
   query(options: { table: string; limit: number }): Promise<{ rows: Record<string, unknown>[] }>;
   /** Käynnistää keruun, kysyy luvat ACTIVITY_RECOGNITION ja BLUETOOTH_SCAN ja palauttaa, myönnettiinkö ne. */
