@@ -215,11 +215,12 @@ Asetusten avaimet ovat taulujen nimet, anturiruuduissa taulun nimi ja Androidin 
 
 Lokinäkymä: suodattimen mukaiset rivit virtaavat näkymään sitä mukaa kuin niitä kerätään, ja uusin rivi tulee yläreunaan. Näkymässä pidetään viimeiset 1 000 riviä, jotta lokia voi vierittää ja pysäyttää. Käyttäjä 5.12.2026: "pitäähän logia voida skrollata ja pitäähän se voida pysäyttää, eli pitää olla enemmän rivejä kuin näytölle mahtuu". Luettavuus, käyttäjä 5.12.2026: "kirjaa 1–5 ja toteuta":
 
-1. Loki virtaa vain, kun se on vieritetty ylälaitaan. Alaspäin vierittäminen pysäyttää virtauksen, ja yläreunan painike "↑ N uutta riviä" palauttaa siihen. Lokin ylärivillä on lisäksi Pysäytä- ja Jatka-painike.
+1. Loki virtaa vain, kun se on vieritetty ylälaitaan. Alaspäin vierittäminen pysäyttää virtauksen, ja yläreunan painike "↑ N uutta riviä" palauttaa siihen. Erillistä Pysäytä- tai Jatka-painiketta ei ole. Käyttäjä 5.12.2026: "jatka/pysäytä nappulat on turhat".
 2. Pysäytettynä uudet rivit lisätään listan alkuun näkymättömiin, ja vierityskohta korjataan niin, ettei luettava rivi liiku.
 3. Uudet rivit lisätään kerran sekunnissa yhtenä eränä.
 4. Jokainen rivi on yhden tekstirivin korkuinen, ja pitkä rivi katkeaa kolmeen pisteeseen. Napautus avaa rivin kokonaan. Desimaaliluvut näytetään kolmella desimaalilla, ja avatussa rivissä näkyy koko arvo.
-5. Puskurissa on 1 000 riviä. Luku on oma ehdotus ilman muuta lähdettä. BLOB-arvot siirtyvät sillan yli base64-muodossa ja näytetään heksoina. Poistojen jälkeen tilarivillä lukee "Segmentit poistettu." tai "Raakadata poistettu.". Käyttäjä 5.12.2026: "lokinäkymässä virtaa filtteröidyt logit niin että uusi data tulee yläreunaan. testaa montako riviä tälle puhelimelle mahtuu" ja "kirjaa nämä ja toteuta".
+5. Puskurissa on 1 000 riviä. Luku on oma ehdotus ilman muuta lähdettä.
+6. Lokinäkymässä ei näytetä kartan nopeusselitettä, kulkutapojen viivaselitettä eikä kartan ohjaimia. Käyttäjä 5.12.2026: "kartan visualisoinnin symboleita ei tarvitse loginäkymässä". BLOB-arvot siirtyvät sillan yli base64-muodossa ja näytetään heksoina. Poistojen jälkeen tilarivillä lukee "Segmentit poistettu." tai "Raakadata poistettu.". Käyttäjä 5.12.2026: "lokinäkymässä virtaa filtteröidyt logit niin että uusi data tulee yläreunaan. testaa montako riviä tälle puhelimelle mahtuu" ja "kirjaa nämä ja toteuta".
 
 Lokinäkymän värit tummalla taustalla, Okabe–Ito-paletin ryhmävärit, käyttäjä 5.12.2026: "kirjaa värit ja toteuta":
 
