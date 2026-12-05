@@ -7,7 +7,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans
 button{font:inherit;min-height:44px;min-width:44px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;padding:8px 14px}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button:disabled{opacity:.5}
-.ylapalkki{display:flex;align-items:center;gap:8px;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(var(--st) + 4px) calc(var(--sr) + 4px) 4px calc(var(--sl) + 12px);position:relative;z-index:3}
+.ylapalkki{display:flex;align-items:center;gap:8px;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(var(--st) + 4px) calc(var(--sr) + 4px) 4px calc(var(--sl) + 12px);position:relative;z-index:4}
 .otsake{flex:1}
 h1{font-size:17px;margin:0}
 .tilarivi{margin:0;font-size:13px;color:var(--mute)}
@@ -37,6 +37,13 @@ h1{font-size:17px;margin:0}
 .poista{color:var(--err)}
 .rivi{display:flex;gap:8px;flex-wrap:wrap}
 dialog{border:1px solid var(--line);border-radius:8px;background:#161616;color:var(--ink);max-width:min(420px,90vw)}
+dialog.koko{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:calc(var(--st) + 12px) calc(var(--sr) + 16px) calc(var(--sb) + 12px) calc(var(--sl) + 16px)}
+dialog.koko h2{font-size:17px;margin:0 0 12px}
+dialog.koko fieldset{border:1px solid var(--line);border-radius:8px;margin:0 0 10px;padding:4px 10px 8px;display:flex;flex-direction:column}
+dialog.koko fieldset label,.sailytys{min-height:44px;display:flex;align-items:center;gap:6px}
+dialog.koko code{color:var(--mute);font-size:12px}
+.sailytys input{width:6em;font:inherit;min-height:44px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+.sarake{display:flex;flex-direction:column;gap:8px}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 .asteikko-otsikko{color:var(--mute);margin-bottom:2px}
 .asteikko{height:8px;border-radius:3px}
@@ -44,6 +51,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .merkki{position:absolute;top:1px;transform:translateX(-50%);font-size:10px;color:var(--mute)}
 .merkki.ala{top:13px}
 .kulkutavat{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px}
+.kulkutavat .viiva-kuva{display:inline-block;vertical-align:middle;margin-right:6px;color:var(--ink)}
 .kulkutavat .viiva{display:inline-block;width:24px;border-top:3px solid var(--ink);vertical-align:middle;margin-right:6px}
 /* MapLibren ohjaimet: oikea yläkulma ja tumma, kompakti attribuutio. */
 .maplibregl-ctrl-top-right{top:0;right:var(--sr)}
@@ -55,3 +63,45 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .maplibregl-ctrl-attrib a{color:var(--mute)!important}
 .maplibregl-ctrl-attrib-button{filter:invert(1);opacity:.6}
 #tallennus .tallennus-piste{margin-right:8px}
+.loki{position:absolute;inset:0;z-index:1;overflow:auto;padding:8px 12px 220px;background:var(--pinta);font-size:12px}
+.loki[hidden]{display:none}
+.loki-otsake{position:sticky;top:-8px;z-index:1;background:var(--pinta);padding-top:8px;margin-top:-8px}
+.loki-otsake p{margin:0 0 4px}
+.loki-otsake button{padding:2px 8px}
+.loki-uudet{display:block;margin:0 auto 4px}
+.loki-uudet[hidden]{display:none}
+.loki-rivit{list-style:none;margin:0;padding:0}
+.loki-rivit li{padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.loki-rivit li.auki{white-space:normal;word-break:break-all}
+.loki-taulu{font-weight:700}
+.loki-aika{font-family:ui-monospace,Menlo,monospace;color:#B0B0B0}
+.loki-kentta{color:#8A8A8A}
+.loki-kentta::after{content:'='}
+.loki-arvo{color:#E8E8E8}
+.loki-tyhja{color:#5A5A5A}
+.segmentit button{position:relative}
+.segmentit button.tunnistettu::after{content:"";position:absolute;left:50%;bottom:3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:currentColor}
+.lokissa #selite,.lokissa .maplibregl-control-container{display:none}
+/* Näkymävalitsin otsikkorivin alla, kulkutapapainikkeiden tyyliin mutta matalampi. Tietomalli, Näkymät. */
+.nakymarivi{background:var(--bg);border-bottom:1px solid var(--line);padding:4px calc(var(--sr) + 12px) 4px calc(var(--sl) + 12px);position:relative;z-index:3}
+.segmentit.matala button{min-height:32px;padding:4px}
+/* Viimeisimmät: 13 kiinteää kahden tekstirivin riviä. */
+.viimeisimmat-rivit{list-style:none;margin:0;padding:0}
+.viimeisimmat-rivit li{padding:3px 0;border-bottom:1px solid #1e1e1e;cursor:pointer}
+.viimeisimmat-rivit .v-yla{display:flex;gap:8px}
+.viimeisimmat-rivit .v-nimi{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viimeisimmat-rivit .v-tila{color:#B0B0B0;white-space:nowrap}
+.viimeisimmat-rivit .v-tila.vanha{color:#E69F00}
+.viimeisimmat-rivit .v-kentat{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.4em}
+.viimeisimmat-rivit li.auki .v-kentat{white-space:normal;word-break:break-all}
+.viimeisimmat-rivit li.pois{opacity:.4}
+.laheisyys{position:absolute;inset:0;z-index:1;background:#000;overflow:hidden;touch-action:none}
+.laheisyys[hidden]{display:none}
+.laheisyys canvas{display:block}
+.laheisyys-info,.laheisyys-tieto{position:absolute;left:12px;right:12px;margin:0;font-size:12px;color:#ddd;pointer-events:none}
+.laheisyys-info{top:8px}
+.laheisyys-tieto{top:28px;background:#222;padding:6px;word-break:break-all}
+.laheisyys-tieto[hidden]{display:none}
+.alueet{list-style:none;margin:0 0 10px;padding:0;color:var(--mute);font-size:14px;line-height:1.6}
+#postinumero-virhe{color:#ff6b6b;margin:0 0 10px}
+#postinumerot{flex:1;min-width:0;font-size:16px}

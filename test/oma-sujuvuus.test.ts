@@ -42,6 +42,12 @@ describe('Oman sujuvuuden katselu', () => {
     expect(computeFluency(list, 'car').map((f) => kmh(f.entry.speed))).toEqual([expect.closeTo(40, 6)]);
   });
 
+  it('juoksu kertyy omaan karttaansa erillään kävelystä', () => {
+    const list = [segment('1', '2', 5, 'walk'), segment('1', '2', 11, 'running')];
+    expect(computeFluency(list, 'running').map((f) => kmh(f.entry.speed))).toEqual([expect.closeTo(11, 6)]);
+    expect(computeFluency(list, 'walk').map((f) => kmh(f.entry.speed))).toEqual([expect.closeTo(5, 6)]);
+  });
+
   it('alle 6 sekunnissa kuljettu jakso jää tallentamatta', () => {
     // Segmentti: nopeus km/h, alku ja loppu sekunteina.
     const jakso = createJakso<[number, number, number]>((r) => r[0] / 3.6, (r) => r[1] * 1000, (r) => r[2] * 1000);

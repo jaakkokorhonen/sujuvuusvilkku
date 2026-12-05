@@ -1,12 +1,15 @@
-// Kartta. Pohjakartta tulee sovelluksen mukana olevasta PMTiles-paketista
-// public/kartta.pmtiles, joten kartta ei hae mitään verkosta. Tekstitasot
-// suodatetaan pois, joten kirjasimia ei tarvita. Jos pakettia ei ole, näytetään pelkkä tausta.
+// Kartta. Pohjakartta tulee ladattujen postinumeroalueiden PMTiles-paketeista,
+// issue 29, jotka luetaan muistiin, joten kartta ei hae mitään verkosta.
+// Jokainen alue on oma lähteensä. Tekstitasot suodatetaan pois, joten kirjasimia
+// ei tarvita. Alueen ulkopuolella näkyy pelkkä tausta.
+import { t } from './kieli';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
+import type * as GeoJSON from 'geojson';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { layers, namedFlavor } from '@protomaps/basemaps';
-import { Protocol } from 'pmtiles';
+import { PMTiles, Protocol } from 'pmtiles';
 import { segmentCoordinates, SPEED_STEPS_KMH, type CompactNetwork, type Mode } from '../src/index';
 
 export interface SpeedLine {
@@ -35,26 +38,26 @@ const LOG_MAX = Math.log(SPEED_SCALE[SPEED_SCALE.length - 1].kmh);
 /** Askeleen kohta selitepalkilla prosentteina. */
 export const scalePosition = (kmh: number) => ((Math.log(kmh) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 100;
 
-/** Kulkutavan viivatyyli: kävely pisteinä, pyöräily katkoviivana, autoilu yhtenäisenä. */
-export const MODE_STYLE: Record<Mode, { label: string; dash?: number[]; round?: boolean }> = {
+/** Kulkutavan viivatyyli: kävely pisteinä, juoksu katkoviivana, pyöräily viiva-pisteenä, autoilu yhtenäisenä. */
+export const MODE_STYLE: Record<Mode, { dash?: number[]; round?: boolean }> = {
   // Kävely: pyöreät pisteet, joiden väli on yhtä pitkä kuin pisteen halkaisija.
   // Nollan pituinen viiva pyöreällä päällä piirtyy viivan levyiseksi pisteeksi,
   // joten jakso 2 viivan leveyttä jättää pisteiden väliin yhden leveyden.
-  walk: { label: 'Kävely', dash: [0, 2], round: true },
-  bicycle: { label: 'Pyöräily', dash: [2, 1.2] },
-  car: { label: 'Autoilu' },
+  walk: { dash: [0, 2], round: true },
+  // Juoksu: katkoviiva tasapäisellä päällä.
+  running: { dash: [2, 1.2] },
+  // Pyöräily: viiva-piste. Nollan pituinen viiva pyöreällä päällä piirtyy pisteeksi.
+  bicycle: { dash: [3, 1.5, 0, 1.5], round: true },
+  car: {},
 };
 
-/** Tarkistaa PMTiles-tiedoston tunnisteen, koska kehityspalvelin palauttaa puuttuvan tiedoston tilalle sivun. */
-async function isPmtiles(url: string) {
-  try {
-    const res = await fetch(url, { headers: { Range: 'bytes=0-6' } });
-    if (!res.ok) return false;
-    return new TextDecoder().decode(new Uint8Array(await res.arrayBuffer()).slice(0, 7)) === 'PMTiles';
-  } catch {
-    return false;
-  }
-}
+/** PMTiles-paketti muistista: alueen tiedosto on luettu kokonaan, joten tavualueet otetaan taulukosta. */
+const memorySource = (key: string, bytes: Uint8Array) => ({
+  getKey: () => key,
+  getBytes: async (offset: number, length: number) => ({ data: bytes.slice(offset, offset + length).buffer }),
+});
+
+const BASE_LAYERS = layers('pohja', namedFlavor('black'), { lang: 'fi' }).filter((l) => l.type !== 'symbol' && l.type !== 'background');
 
 // Kartan alkunäkymä MapLibren tyylin juuritason kentissä center ja zoom.
 const CENTER: [number, number] = [24.94, 60.17];
@@ -64,16 +67,13 @@ export async function createMap(container: HTMLElement) {
   const protocol = new Protocol();
   maplibregl.addProtocol('pmtiles', protocol.tile);
   maplibregl.setWorkerUrl(workerUrl);
-  const hasBase = await isPmtiles('kartta.pmtiles');
-  const style: StyleSpecification = hasBase
-    ? {
-        version: 8,
-        center: CENTER,
-        zoom: ZOOM,
-        sources: { protomaps: { type: 'vector', url: `pmtiles://${location.origin}/kartta.pmtiles`, attribution: '© OpenStreetMap' } },
-        layers: layers('protomaps', namedFlavor('black'), { lang: 'fi' }).filter((l) => l.type !== 'symbol'),
-      }
-    : { version: 8, center: CENTER, zoom: ZOOM, sources: {}, layers: [{ id: 'tausta', type: 'background', paint: { 'background-color': '#0a0a0a' } }] };
+  const style: StyleSpecification = {
+    version: 8,
+    center: CENTER,
+    zoom: ZOOM,
+    sources: {},
+    layers: [{ id: 'tausta', type: 'background', paint: { 'background-color': '#0a0a0a' } }],
+  };
 
   const map = new maplibregl.Map({ container, style, attributionControl: false });
   // Attribuutio vasempaan yläkulmaan, jotta alaosan ohjaimet eivät peitä sitä.
@@ -92,8 +92,9 @@ export async function createMap(container: HTMLElement) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'keskita';
-        b.setAttribute('aria-label', 'Näytä omat segmentit');
-        b.title = 'Näytä omat segmentit';
+        b.setAttribute('aria-label', t('kartta.omatSegmentit'));
+        b.title = t('kartta.omatSegmentit');
+        b.dataset.i18nAria = b.dataset.i18nTitle = 'kartta.omatSegmentit';
         b.textContent = '⌖';
         b.addEventListener('click', fit);
         div.append(b);
@@ -128,15 +129,46 @@ export async function createMap(container: HTMLElement) {
     });
   }
 
+  // Valittujen postinumeroalueiden reunat, issue 29. Valitsematonta aluetta ei merkitä. Käyttäjä 5.12.2026: "N3".
+  map.addSource('postinumeroalueet', {
+    type: 'geojson',
+    data: { type: 'FeatureCollection', features: [] },
+    attribution: 'Postinumeroalueet © Tilastokeskus, CC BY 4.0',
+  });
+  map.addLayer(
+    { id: 'postinumeroalueet', type: 'line', source: 'postinumeroalueet', paint: { 'line-color': '#ffffff', 'line-width': 1.5, 'line-opacity': 0.7 } },
+    'nopeudet-walk',
+  );
+
+  let pohjat: string[] = [];
   return {
-    hasBase,
+    /** Piirtää ladattujen alueiden pohjakartat, jokainen omana lähteenään nopeusviivojen alle. */
+    showPohjakartat(alueet: { postinumero: string; bytes: Uint8Array }[]) {
+      for (const n of pohjat) {
+        for (const l of BASE_LAYERS) if (map.getLayer(`${n}-${l.id}`)) map.removeLayer(`${n}-${l.id}`);
+        map.removeSource(`pohja-${n}`);
+      }
+      pohjat = [];
+      for (const { postinumero: n, bytes } of alueet) {
+        const key = `alue-${n}`;
+        protocol.add(new PMTiles(memorySource(key, bytes)));
+        map.addSource(`pohja-${n}`, { type: 'vector', url: `pmtiles://${key}`, attribution: '© OpenStreetMap' });
+        for (const l of BASE_LAYERS) map.addLayer({ ...l, id: `${n}-${l.id}`, source: `pohja-${n}` } as maplibregl.LayerSpecification, 'postinumeroalueet');
+        pohjat.push(n);
+      }
+    },
+    /** Piirtää valittujen alueiden reunat ja kohdistaa kartan niihin. */
+    showAlueet(features: GeoJSON.Feature[], bbox: [number, number, number, number] | null) {
+      (map.getSource('postinumeroalueet') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
+      if (bbox) map.fitBounds(bbox, { padding: { top: 40, left: 40, right: 40, bottom: 260 }, duration: 0 });
+    },
     center(): [number, number] {
       const c = map.getCenter();
       return [c.lng, c.lat];
     },
     show(lines: SpeedLine[], network: CompactNetwork) {
       const features = lines.flatMap((l) => {
-        const coordinates = segmentCoordinates(network, l.startNode, l.endNode);
+        const coordinates = segmentCoordinates(network, l.startNode, l.endNode, l.mode);
         return coordinates
           ? [{ type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates }, properties: { speedKmh: l.speedKmh, mode: l.mode } }]
           : [];

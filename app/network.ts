@@ -1,7 +1,6 @@
-// OSM-tieverkko. Sovelluksen mukana tulee SQLite-tiedosto
-// public/assets/databases/tieverkkoSQLite.db (Helsinki, Espoo, Vantaa ja
-// Kemiönsaari, käyttäjän päätös 4.12.2026). Tiedosto luetaan suoraan
-// web-näkymässä sql.js:llä, joka on SQLite WebAssemblyksi käännettynä.
+// OSM-tieverkko postinumeroalueittain, issue 29. Alueiden SQLite-tiedostot
+// ladataan puhelimeen (app/alueet.ts) ja luetaan web-näkymässä sql.js:llä,
+// joka on SQLite WebAssemblyksi käännettynä.
 //
 // Aiemmin tiedosto luettiin SQLite-liitännäisen kautta, mutta koko tieverkon
 // siirto liitännäisen läpi jäi puhelimessa jumiin. sql.js lukee tiedoston
@@ -9,22 +8,45 @@
 // tiiviiksi verkoksi (src/network.ts), jotta se mahtuu puhelimen muistiin.
 import initSqlJs from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
-import { fromSqlite, type CompactNetwork } from '../src/index';
+import { fromSqlite, type CompactNetwork, type SqlDatabase } from '../src/index';
 
-const NETWORK_URL = 'assets/databases/tieverkkoSQLite.db';
-
-export async function loadNetwork(onProgress?: (text: string) => void): Promise<CompactNetwork | null> {
+/**
+ * Lukee ladattujen postinumeroalueiden tieverkot yhdeksi verkoksi, issue 29.
+ * Rajan ylittävä segmentti on molempien alueiden tiedostossa, ja se otetaan kerran.
+ */
+export async function loadNetwork(files: Uint8Array[], onProgress?: (text: string) => void): Promise<CompactNetwork> {
   const SQL = await initSqlJs({ locateFile: () => wasmUrl });
-  const res = await fetch(NETWORK_URL);
-  if (!res.ok) return null;
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  if (new TextDecoder().decode(bytes.slice(0, 15)) !== 'SQLite format 3') return null;
   onProgress?.('Luetaan tieverkkoa…');
-  const db = new SQL.Database(bytes);
+  const dbs = files.filter((b) => new TextDecoder().decode(b.slice(0, 15)) === 'SQLite format 3').map((b) => new SQL.Database(b));
   try {
-    // Taulu segment luetaan numerotaulukoihin, geometry-sarake Int32-pareista.
-    return fromSqlite(db);
+    return fromSqlite(merged(dbs));
   } finally {
-    db.close();
+    for (const db of dbs) db.close();
   }
+}
+
+/** Yhdistää tiedostojen rivit yhdeksi kyselyksi ja jättää saman segmentin toiston pois. */
+function merged(dbs: SqlDatabase[]): SqlDatabase {
+  return {
+    prepare(sql) {
+      const seen = new Set<string>();
+      const sts = dbs.map((db) => db.prepare(sql));
+      let i = 0;
+      return {
+        step() {
+          for (; i < sts.length; i++)
+            while (sts[i].step()) {
+              const r = sts[i].get();
+              const key = `${r[0]},${r[1]},${r[3]},${(r[2] as Uint8Array).join(',')}`;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              return true;
+            }
+          return false;
+        },
+        get: () => sts[i].get(),
+        free: () => sts.forEach((st) => st.free()),
+      };
+    },
+  };
 }

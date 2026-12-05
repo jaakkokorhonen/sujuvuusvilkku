@@ -1,0 +1,103 @@
+// Läheisyys, issue 15 ja tietomalli.md osio "Bluetooth-läheisyys ja Jaccard-luku". X on aika minuutteina,
+// Y RSSI:n mediaani ja Z laite klustereittain. Mukana kulkeneet ovat valkoisia ja edessä, Jaccard-klusterit
+// värillisiä ja klusterittomat harmaita. Puhelimen liike on vihreä viiva. Piirto vain kosketuksesta ja haettaessa.
+import { intlKieli, t } from './kieli';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { Raakadata } from './raakadata';
+
+export interface LaheisyysData {
+  w0: number;
+  nW: number;
+  devices: { id: string; n: string; c: number; m: number; obs: [number, number, number][] }[];
+  move: [number, number][];
+}
+
+/** Näytettävä aika, issue 15: "oletuksena 60 minuuttia". */
+const SPAN_MS = 60 * 60_000;
+/** Okabe–Ito, sama paletti kuin lokinäkymän ryhmävärit. */
+const PALETTE = [0xe69f00, 0x56b4e9, 0x009e73, 0xf0e442, 0x0072b2, 0xd55e00, 0xcc79a7];
+
+let renderer: THREE.WebGLRenderer | undefined;
+
+export async function renderLaheisyys(container: HTMLElement) {
+  const to = Date.now();
+  const data = (await Raakadata.laheisyys({ from: to - SPAN_MS, to })) as LaheisyysData;
+  draw(container, data);
+}
+
+function draw(container: HTMLElement, D: LaheisyysData) {
+  renderer?.dispose();
+  container.replaceChildren();
+  const info = document.createElement('p');
+  info.className = 'laheisyys-info';
+  const clustered = D.devices.filter((d) => d.c > 0).length;
+  const carried = D.devices.filter((d) => d.c === 0).length;
+  info.textContent = t('laheisyys.info', { n: D.devices.length, mukana: carried, klustereissa: clustered });
+  const tip = document.createElement('p');
+  tip.className = 'laheisyys-tieto';
+  tip.hidden = true;
+  container.append(info, tip);
+  if (!D.devices.length) {
+    info.textContent = t('laheisyys.tyhja');
+    return;
+  }
+  const w = container.clientWidth, h = container.clientHeight;
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(devicePixelRatio);
+  renderer.setSize(w, h);
+  container.append(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, w / h, 1, 5000);
+  const X = (m: number) => m - D.nW / 2, Y = (rssi: number) => (rssi + 100) * 1.5, Z = (i: number) => -i * 2;
+  camera.position.set(0, 160, Math.max(220, D.devices.length * 2 + 120));
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 40, -D.devices.length);
+  const n = D.devices.reduce((s, d) => s + d.obs.length, 0);
+  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial(), n);
+  const ref: { d: LaheisyysData['devices'][number]; o: [number, number, number] }[] = [];
+  const o = new THREE.Object3D(), col = new THREE.Color();
+  D.devices.forEach((d, i) =>
+    d.obs.forEach((ob) => {
+      o.position.set(X(ob[0]), Y(ob[2]), Z(i));
+      o.scale.setScalar(0.3 + Math.min(ob[1], 60) / 60);
+      o.updateMatrix();
+      mesh.setMatrixAt(ref.length, o.matrix);
+      col.set(d.c < 0 ? 0x666666 : d.c === 0 ? 0xffffff : PALETTE[(d.c - 1) % PALETTE.length]);
+      mesh.setColorAt(ref.length, col);
+      ref.push({ d, o: ob });
+    }),
+  );
+  scene.add(mesh);
+  const pts = D.move.map(([m, dist]) => new THREE.Vector3(X(m), Math.min(dist, 300) / 5, 4));
+  if (pts.length > 1) scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x00ff66 })));
+  scene.add(new THREE.GridHelper(D.nW, 6, 0x333333, 0x222222));
+  const render = () => renderer!.render(scene, camera);
+  controls.addEventListener('change', render);
+  controls.update();
+  // Kaksoisnapautus palauttaa oletuskulman.
+  const home = camera.position.clone();
+  renderer.domElement.addEventListener('dblclick', () => {
+    camera.position.copy(home);
+    controls.target.set(0, 40, -D.devices.length);
+    controls.update();
+  });
+  // Napautus näyttää laitteen tiedot.
+  const ray = new THREE.Raycaster(), p = new THREE.Vector2();
+  renderer.domElement.addEventListener('click', (e) => {
+    const r = renderer!.domElement.getBoundingClientRect();
+    p.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(p, camera);
+    const hit = ray.intersectObject(mesh)[0];
+    if (hit?.instanceId === undefined) {
+      tip.hidden = true;
+      return;
+    }
+    const { d, o: ob } = ref[hit.instanceId];
+    const klusteri = d.c < 0 ? t('laheisyys.eiKlusteria') : d.c === 0 ? t('laheisyys.mukanaKulkeneet') : t('laheisyys.klusteri', { c: d.c });
+    const time = new Date(D.w0 + ob[0] * 60_000).toLocaleTimeString(intlKieli(), { hour: '2-digit', minute: '2-digit' });
+    tip.textContent = `${d.id}${d.n ? ' · ' + d.n : ''} · ${t('laheisyys.tieto', { klusteri, aika: time, havaintoja: ob[1], dbm: ob[2], min: d.obs.length, m: d.m })}`;
+    tip.hidden = false;
+  });
+  render();
+}
