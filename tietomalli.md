@@ -155,6 +155,49 @@ Missä: tyyppi `FluencyEntry` tiedostossa [src/types.ts](src/types.ts) ja lasken
 
 Kenttien nimet `speed` ja `count` tulevat maas-serveristä, joka laski saman `AVG(speed)` ja `COUNT(*)` taulusta `route`. Avoin: tyypin nimi `FluencyEntry` ei tule mistään lähteestä.
 
+## Raakadata
+
+Lähde: käyttäjän päätökset 5.12.2026, kirjattu tiedoston [kayttotapaukset.md](kayttotapaukset.md) osioon "Päätetyt valinnat": GPS-pisteet tallennetaan raakadatana läpinäkyvyyden vuoksi, ja liikkumistavan ja askelten tunnistukseen käytetään Activity Recognition -rajapintaa sekä askelmittaria ja askeltunnistinta. Kenttien nimet ovat lähderajapintojen omat. Taulut ovat puhelimen tietokannassa, eikä niitä ole vielä toteutettu.
+
+| Taulu | Lähde | Yksi rivi | Kentät |
+|---|---|---|---|
+| `fused` | taustasijaintiliitännäisen `Location`, Fused Location Provider | sijaintipiste | `time, latitude, longitude, accuracy, altitude, altitudeAccuracy, speed, bearing, simulated` |
+| `location` | Androidin `LocationManager`, luokka `Location` | sijaintipiste lähteittäin | `provider, time, elapsedRealtimeNanos, elapsedRealtimeUncertaintyNanos, latitude, longitude, accuracy, altitude, verticalAccuracyMeters, mslAltitudeMeters, mslAltitudeAccuracyMeters, speed, speedAccuracyMetersPerSecond, bearing, bearingAccuracyDegrees, isMock` |
+| `gnss_clock` | `GnssClock` | mittauskerta | `timeNanos, hardwareClockDiscontinuityCount, elapsedRealtimeNanos, elapsedRealtimeUncertaintyNanos, timeUncertaintyNanos, leapSecond, fullBiasNanos, biasNanos, biasUncertaintyNanos, driftNanosPerSecond, driftUncertaintyNanosPerSecond, referenceConstellationTypeForIsb, referenceCarrierFrequencyHzForIsb, referenceCodeTypeForIsb` |
+| `gnss_measurement` | `GnssMeasurement` | satelliitti mittauskerralla | `timeNanos, svid, constellationType, state, timeOffsetNanos, receivedSvTimeNanos, receivedSvTimeUncertaintyNanos, cn0DbHz, basebandCn0DbHz, snrInDb, pseudorangeRateMetersPerSecond, pseudorangeRateUncertaintyMetersPerSecond, accumulatedDeltaRangeState, accumulatedDeltaRangeMeters, accumulatedDeltaRangeUncertaintyMeters, multipathIndicator, carrierFrequencyHz, codeType, fullInterSignalBiasNanos, fullInterSignalBiasUncertaintyNanos, satelliteInterSignalBiasNanos, satelliteInterSignalBiasUncertaintyNanos` |
+| `gnss_agc` | `GnssAutomaticGainControl` | signaalikaista mittauskerralla | `timeNanos, constellationType, carrierFrequencyHz, levelDb` |
+| `ble_scan` | Bluetooth LE `ScanResult` | vastaanotettu mainos | `timestampNanos, address, rssi, txPower, isLegacy, isConnectable, dataStatus, primaryPhy, secondaryPhy, advertisingSid, periodicAdvertisingInterval` |
+| `ble_record` | Bluetooth LE `ScanRecord` | mainoksen sisältö | `timestampNanos, address, advertiseFlags, deviceName, txPowerLevel, serviceUuids, serviceSolicitationUuids, manufacturerSpecificData, serviceData, bytes` |
+| `sensor_event` | `SensorEvent` | kiihtyvyys- tai gyroskooppimittaus | `timestamp, sensorType, x, y, z, accuracy, firstEventAfterDiscontinuity` |
+| `step_detector` | askeltunnistin, `TYPE_STEP_DETECTOR` | askel | `timestamp` |
+| `step_counter` | askelmittari, `TYPE_STEP_COUNTER` | askelmäärän muutos | `timestamp, steps` |
+| `activity_transition` | Activity Recognition, `ActivityTransitionEvent` | liikkumistavan vaihdos | `elapsedRealTimeNanos, activityType, transitionType` |
+| `activity_recognition` | Activity Recognition, `ActivityRecognitionResult` ja `DetectedActivity` | todennäköinen liikkumistapa | `time, elapsedRealtimeMillis, type, confidence` |
+
+Liitokset ja arvot:
+
+- `timeNanos` yhdistää GNSS-mittaukset ja vahvistuksensäädön saman mittauskerran kellotietoihin. Kentät `timeNanos` taulussa `gnss_agc` ja `address` taulussa `ble_record` ovat liitoksia, eivät lähdeluokan kenttiä.
+- `gnss_measurement`-taulusta on jätetty pois vanhentuneet kentät `carrierCycles`, `carrierPhase`, `carrierPhaseUncertainty` ja `automaticGainControlLevelDb` sekä vain järjestelmäsovelluksille tarkoitetut `satellitePvt` ja `correlationVectors`.
+- `step_detector`-anturin arvo on aina 1.0, joten sitä ei tallenneta. `steps` on askelmäärä puhelimen käynnistyksestä, ja se nollautuu vain uudelleenkäynnistyksessä.
+- `transitionType` on 0 (`ENTER`) tai 1 (`EXIT`). Vaihdoksina tunnistetaan `IN_VEHICLE` (0), `ON_BICYCLE` (1), `STILL` (3), `WALKING` (7) ja `RUNNING` (8). Arvioissa ovat lisäksi `ON_FOOT` (2), `UNKNOWN` (4) ja `TILTING` (5). `confidence` on 0–100.
+- Satelliittijärjestelmien koodit `constellationType`: 1 GPS, 3 GLONASS, 4 QZSS, 5 BeiDou, 6 Galileo. Koodien vastaavuus on tarkistamatta lähteestä.
+
+Puhelimesta luettu, Samsung SM-S938B, Android 17:
+
+- GNSS-piiri on Qualcommin, ja se tukee raakamittauksia (`MEASUREMENTS`) kaksitaajuisina (L1 ja L5) järjestelmistä GPS, Galileo, BeiDou ja QZSS sekä L1:llä järjestelmästä GLONASS.
+- Liikeanturit: kiihtyvyysanturi ja gyroskooppi STMicro LSM6DSV, 1–480 Hz. Askeltunnistin, askelmittari ja merkittävän liikkeen tunnistin Samsungilta.
+- Askelanturit vaativat luvan `android.permission.ACTIVITY_RECOGNITION`. Bluetooth LE -skannaus vaatii luvan `BLUETOOTH_SCAN`, eikä merkintää `neverForLocation` voi käyttää, koska skannauksesta päätellään sijaintia.
+
+Lähteet: Androidin lähdekoodi [GnssMeasurement.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/location/java/android/location/GnssMeasurement.java), [GnssAutomaticGainControl.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/location/java/android/location/GnssAutomaticGainControl.java), [SensorEvent.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/hardware/SensorEvent.java), [ScanResult.java](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/framework/java/android/bluetooth/le/ScanResult.java) ja [ScanRecord.java](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/framework/java/android/bluetooth/le/ScanRecord.java) sekä dokumentaatio [Location](https://developer.android.com/reference/android/location/Location), [GnssClock](https://developer.android.com/reference/android/location/GnssClock), [Sensor](https://developer.android.com/reference/android/hardware/Sensor), [Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions), [ActivityTransitionEvent](https://developers.google.com/android/reference/com/google/android/gms/location/ActivityTransitionEvent), [DetectedActivity](https://developers.google.com/android/reference/com/google/android/gms/location/DetectedActivity), [ActivityRecognitionResult](https://developers.google.com/android/reference/com/google/android/gms/location/ActivityRecognitionResult) ja [Activity transitions](https://developer.android.com/develop/sensors-and-location/location/transitions).
+
+Avoimet:
+
+- Säilytys. SQLitessä ei ole kiintiötä, joka poistaisi vanhimmat rivit. Kiintiö, esimerkiksi 10 Gt, toteutetaan sovelluksessa: koko seurataan, `page_count` kertaa `page_size`, ja vanhimmat rivit poistetaan aikaleiman mukaan. Taulu `segment` jätetään poiston ulkopuolelle. Kiintiön koko on avoin.
+- Käytössäolo: ovatko raakadatalokit päällä aina tallennuksen aikana vai vain kytkettyinä.
+- Anturien mittaustiheys.
+- Tallennetaanko Bluetooth-mainosten sisältö ja muiden laitteiden nimet.
+- Liitännäisen tekotapa: oma natiivi liitännäinen vai laajennus taustasijaintiliitännäiseen patch-package-paikalla.
+
 ## Avoimet nimet ja arvot
 
 Näille nimille ja arvoille ei ole lähdettä eikä käyttäjän päätöstä. Ne ovat avustajan valintoja, joita ei ole katselmoitu.
