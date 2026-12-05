@@ -99,7 +99,7 @@ describe('Tallennus: oikea tieosuus', () => {
       .to([0, 0], 8).to([1000, 0], 18).to([1000, 200], 15).fixes();
     const store = createStore();
     await recordFixes(store, g, fixes, 'bicycle');
-    expect(segments(await store.segments()).filter((s) => s.includes('home'))).toEqual([]);
+    expect(segments(await store.getAll()).filter((s) => s.includes('home'))).toEqual([]);
   });
 
   it('neljän minuutin liikennevalopysähdys ei katkaise tienpätkää', () => {
@@ -147,7 +147,7 @@ describe('Tallennus: nopeudet ja tallentuminen', () => {
     const recorder = startRecorder(store, street, 'bicycle');
     // Sovellus sulkeutuu, kun on ajettu risteyksen j2 ohi mutta ei vielä risteykseen j3.
     for (const f of fixes.filter((f) => f.timestamp <= 750_000)) await recorder.push(f);
-    expect(segments(await store.segments())).toEqual(['j0-j1']);
+    expect(segments(await store.getAll())).toEqual(['j0-j1']);
   });
 
   it('alle 3 km/h kuljettu tienpätkä ei tallennu, ja yli 3 km/h kuljettu tallentuu', async () => {
@@ -156,6 +156,6 @@ describe('Tallennus: nopeudet ja tallentuminen', () => {
     const store = createStore();
     await recordFixes(store, street, fixes, 'bicycle');
     // c:n jakso on kesken tallennuksen loppuessa, joten se ei tallennu.
-    expect(segments(await store.segments())).toEqual(['j1-j2']);
+    expect(segments(await store.getAll())).toEqual(['j1-j2']);
   });
 });

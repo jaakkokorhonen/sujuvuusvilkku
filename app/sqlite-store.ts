@@ -17,7 +17,7 @@ export async function createSqliteStore(name = 'sujuvuusvilkku'): Promise<Store>
   await db.open();
   await db.execute(SCHEMA);
   return {
-    async addSegments(list) {
+    async add(list) {
       for (const r of list) {
         await db.run('INSERT INTO segment (start_node, end_node, end_timestamp, average_speed, mode) VALUES (?, ?, ?, ?, ?)', [
           r.start.node,
@@ -28,7 +28,7 @@ export async function createSqliteStore(name = 'sujuvuusvilkku'): Promise<Store>
         ]);
       }
     },
-    async segments() {
+    async getAll() {
       const rows = (await db.query('SELECT * FROM segment')).values ?? [];
       return rows.map(
         (r): Segment => ({
@@ -39,7 +39,7 @@ export async function createSqliteStore(name = 'sujuvuusvilkku'): Promise<Store>
         }),
       );
     },
-    async deleteAll() {
+    async clear() {
       await db.execute('DELETE FROM segment;');
     },
   };

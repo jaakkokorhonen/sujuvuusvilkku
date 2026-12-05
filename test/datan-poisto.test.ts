@@ -6,9 +6,9 @@ import { segment } from './helpers';
 describe('Datan poisto', () => {
   it('kaiken datan poisto tyhjentää tieosuudet ja sujuvuuskartan', async () => {
     const store = createStore();
-    await store.addSegments([segment('1', '2', 15), segment('2', '3', 20, 'car')]);
-    await store.deleteAll();
-    expect(await store.segments()).toHaveLength(0);
-    expect(computeFluency(await store.segments(), 'bicycle')).toHaveLength(0);
+    await store.add([segment('1', '2', 15), segment('2', '3', 20, 'car')]);
+    await store.clear();
+    expect(await store.getAll()).toHaveLength(0);
+    expect(computeFluency(await store.getAll(), 'bicycle')).toHaveLength(0);
   });
 });

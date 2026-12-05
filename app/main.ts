@@ -24,7 +24,6 @@ const MODES: { mode: Mode; label: string }[] = [
   { mode: 'bicycle', label: 'Pyöräily' },
   { mode: 'car', label: 'Autoilu' },
 ];
-const DEFAULT_CENTER: [number, number] = [24.94, 60.17];
 /** Tallennuksen tila säilyy sovelluksen uudelleenkäynnistyksen yli. */
 const RECORDING_KEY = 'tallennus';
 
@@ -119,7 +118,7 @@ function renderModes() {
 async function showFluency() {
   // Kaikki kulkutavat samalla kartalla. Käyttäjän päätös 4.12.2026:
   // "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista".
-  const segments = await store.segments();
+  const segments = await store.getAll();
   const lines = MODES.flatMap(({ mode }) =>
     computeFluency(segments, mode).map(({ startNode, endNode, entry }) => ({ startNode, endNode, mode, speedKmh: kmh(entry.speed), count: entry.count })),
   );
@@ -176,7 +175,7 @@ async function main() {
   }
   network = net;
   store = Capacitor.isNativePlatform() ? await createSqliteStore() : createStore();
-  map = await createMap($('kartta'), DEFAULT_CENTER);
+  map = await createMap($('kartta'));
   if (!map.hasBase) $('nakyma').textContent = 'Pohjakarttaa ei ole asennettu';
 
   button.disabled = false;
@@ -185,7 +184,7 @@ async function main() {
   $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status('Asetuksia ei voitu avata.', true)));
   $('poista-kaikki').addEventListener('click', () =>
     confirmAction('Poistetaanko kaikki tallennetut tieosuudet? Poistoa ei voi perua.', async () => {
-      await store.deleteAll();
+      await store.clear();
       await showFluency();
       status('Kaikki data poistettu.');
     }),

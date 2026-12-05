@@ -56,7 +56,11 @@ async function isPmtiles(url: string) {
   }
 }
 
-export async function createMap(container: HTMLElement, center: [number, number]) {
+// Kartan alkunäkymä MapLibren tyylin juuritason kentissä center ja zoom.
+const CENTER: [number, number] = [24.94, 60.17];
+const ZOOM = 13;
+
+export async function createMap(container: HTMLElement) {
   const protocol = new Protocol();
   maplibregl.addProtocol('pmtiles', protocol.tile);
   maplibregl.setWorkerUrl(workerUrl);
@@ -64,13 +68,15 @@ export async function createMap(container: HTMLElement, center: [number, number]
   const style: StyleSpecification = hasBase
     ? {
         version: 8,
+        center: CENTER,
+        zoom: ZOOM,
         glyphs: 'fonts/{fontstack}/{range}.pbf',
         sources: { protomaps: { type: 'vector', url: `pmtiles://${location.origin}/kartta.pmtiles`, attribution: '© OpenStreetMap' } },
         layers: layers('protomaps', namedFlavor('light'), { lang: 'fi' }).filter((l) => l.type !== 'symbol'),
       }
-    : { version: 8, sources: {}, layers: [{ id: 'tausta', type: 'background', paint: { 'background-color': '#eef0ec' } }] };
+    : { version: 8, center: CENTER, zoom: ZOOM, sources: {}, layers: [{ id: 'tausta', type: 'background', paint: { 'background-color': '#eef0ec' } }] };
 
-  const map = new maplibregl.Map({ container, style, center, zoom: 13, attributionControl: { compact: true } });
+  const map = new maplibregl.Map({ container, style, attributionControl: { compact: true } });
   await new Promise<void>((resolve) => map.on('load', () => resolve()));
 
   map.addSource('nopeudet', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });

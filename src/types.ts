@@ -58,7 +58,8 @@ export interface FluencyEntry {
  * toimivaa toteutusta.
  */
 export interface Store {
-  addSegments(segments: Segment[]): Promise<void>;
-  segments(): Promise<Segment[]>;
-  deleteAll(): Promise<void>;
+  /** Nimet IndexedDB:n IDBObjectStore-rajapinnan mukaan. */
+  add(segments: Segment[]): Promise<void>;
+  getAll(): Promise<Segment[]>;
+  clear(): Promise<void>;
 }

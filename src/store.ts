@@ -7,13 +7,13 @@ const copy = (r: Segment): Segment => ({ ...r, start: { ...r.start }, end: { ...
 export function createStore(): Store {
   let rows: Segment[] = [];
   return {
-    async addSegments(list) {
+    async add(list) {
       rows.push(...list.map(copy));
     },
-    async segments() {
+    async getAll() {
       return rows.map(copy);
     },
-    async deleteAll() {
+    async clear() {
       rows = [];
     },
   };

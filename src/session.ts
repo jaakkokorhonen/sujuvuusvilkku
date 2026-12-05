@@ -32,7 +32,7 @@ export function startRecorder(store: Store, network: CompactNetwork, mode: Mode)
       if (stopped) return;
       const done = traverseWays(toKulkuFix(fix)).flatMap((s) => jakso.add(s));
       if (done.length) {
-        await store.addSegments(
+        await store.add(
           done.map((s) => ({
             start: { node: s.start.node },
             end: { node: s.end.node, timestamp: s.end.timestamp.getTime() },
