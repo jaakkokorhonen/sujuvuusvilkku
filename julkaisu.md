@@ -30,7 +30,7 @@ Kun `main`-haaraan lisätään tagi muotoa `v0.1.0`, työnkulku `.github/workflo
 | Android | ubuntu | Allekirjoitettu APK ja AAB. `npx cap sync android` ja Gradlen `assembleRelease` ja `bundleRelease`. |
 | iOS | macos | Allekirjoitettu IPA. `npx cap sync ios`, `xcodebuild archive` ja `exportArchive`. |
 
-Tieverkko `public/assets/databases/tieverkkoSQLite.db` ja pohjakartta `public/kartta.pmtiles` ovat valmiita tiedostoja repossa, eikä työnkulku rakenna kumpaakaan. Käyttäjä päätti 4.12.2026: "tieverkko on nyt se mikä on, ei sille tule mitään työnkulkua". Pohjakartta on Protomapsin koosteen 20261203 ote, joka rajattiin tiedostolla `scripts/pohjakartta-alue.geojson` ja vietiin repoon valmiina. Käyttäjä hyväksyi 4.12.2026 pohjakartan viennin repoon ja pohjakarttatyön poistamisen julkaisutyönkulusta. Android- ja iOS-työt saavat pohjakartan checkoutista.
+Tieverkko `public/assets/databases/tieverkkoSQLite.db` ja pohjakartta `public/kartta.pmtiles` ovat valmiita tiedostoja repossa, eikä työnkulku rakenna kumpaakaan. Käyttäjä päätti 4.12.2026: "tieverkko on nyt se mikä on, ei sille tule mitään työnkulkua". Pohjakartta on Protomapsin koosteen 20261203 ote, joka rajattiin Helsingin, Espoon, Vantaan ja Kemiönsaaren kuntarajoihin tiedostolla `scripts/pohjakartta-alue.geojson` ja vietiin repoon valmiina. Käyttäjä hyväksyi 4.12.2026 pohjakartan viennin repoon ja pohjakarttatyön poistamisen julkaisutyönkulusta. Android- ja iOS-työt saavat pohjakartan checkoutista.
 
 Lopuksi työnkulku luo GitHub Releasen, johon liitetään:
 
@@ -76,4 +76,4 @@ Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun k
 2. **Tilit.** Kauppajakelu vaatii Apple Developer -jäsenyyden ja Google Play Console -tilin. Sovelluksen tunniste on `fi.sujuvuusvilkku.app`. Käyttäjä päätti 4.12.2026: "fi.sujuvuusvilkku.app on ihan hyvä."
 3. **Lisenssi ja App Store.** Repon lisenssi on AGPL-3.0. Free Software Foundation katsoi vuonna 2010, että App Storen käyttöehtojen rajoitukset eivät sovi yhteen GPL:n kanssa, ja VLC poistettiin App Storesta GPL-valituksen jälkeen vuonna 2011 ([VideoLAN-kehittäjien lista, FSF:n kanta](https://mailman.videolan.org/pipermail/vlc-devel/2010-November/077044.html), [Computerworld](https://www.computerworld.com/article/1347653/gplv2-blocks-vlc-from-apple-s-app-store.html)). AGPL:stä ja App Storen nykyisistä ehdoista ei löytynyt lähdettä. Tämä on juridinen kysymys, joka pitää selvittää ennen App Store -jakelua.
 4. **OSM-datan lisenssi.** Tieverkko ja pohjakartta ovat ODbL-lisensoitua OSM-dataa. Sovelluksessa ja julkaisussa pitää näkyä lähdemaininta, ja jos tieverkkotiedostoa jaetaan erikseen, ODbL:n jakoehdot koskevat sitä.
-5. **Tiedostojen koko.** Pohjakartta on 81,3 Mt ja tieverkko 32,3 Mt.
+5. **Tiedostojen koko.** Pohjakartta on 68,5 Mt ja tieverkko 26,0 Mt.
