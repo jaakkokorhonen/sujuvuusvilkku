@@ -73,15 +73,12 @@ let logList: HTMLOListElement | null = null;
 let logContainer: HTMLElement | null = null;
 let logEnabled = new Set<string>();
 let listening = false;
-/** Pysäytä-painikkeella pysäytetty. Vierittäminen alas pysäyttää myös, ks. isPaused. */
-let manualPause = false;
 /** Rivit, jotka odottavat seuraavaa sekunnin erää. Uusin viimeisenä. */
 let pending: { table: string; row: Record<string, unknown> }[] = [];
 /** Pysäytettynä lisätyt rivit, joita ei ole vielä nähty. */
 let unseen = 0;
 let batchTimer: ReturnType<typeof setInterval> | null = null;
 let newButton: HTMLButtonElement | null = null;
-let pauseButton: HTMLButtonElement | null = null;
 
 function span(className: string, text: string) {
   const el = document.createElement('span');
@@ -108,13 +105,12 @@ function logItem(table: string, row: Record<string, unknown>) {
   return li;
 }
 
-/** Virtaus on pysähdyksissä, kun käyttäjä painoi Pysäytä tai on vierittänyt alas. Tietomalli, Lokinäkymä kohta 1. */
+/** Virtaus on pysähdyksissä, kun käyttäjä on vierittänyt alas. Tietomalli, Lokinäkymä kohta 1. */
 function isPaused() {
-  return manualPause || (logContainer?.scrollTop ?? 0) > 1;
+  return (logContainer?.scrollTop ?? 0) > 1;
 }
 
 function updateControls() {
-  if (pauseButton) pauseButton.textContent = isPaused() ? 'Jatka' : 'Pysäytä';
   if (newButton) {
     newButton.hidden = unseen === 0;
     newButton.textContent = `↑ ${unseen} uutta riviä`;
@@ -122,7 +118,6 @@ function updateControls() {
 }
 
 function resume() {
-  manualPause = false;
   unseen = 0;
   if (logContainer) logContainer.scrollTop = 0;
   updateControls();
@@ -159,7 +154,7 @@ function startBatches() {
 /**
  * Lokinäkymä: valittujen lähteiden viimeiset 1 000 riviä, uusin yläreunassa. Uudet rivit tulevat
  * natiivin liitännäisen "row"-tapahtumasta kerran sekunnissa eränä. Ylärivillä "Näytetään: N/13 lähdettä · Muuta"
- * avaa Raakadata-ikkunan, ja Pysäytä/Jatka pysäyttää virtauksen. Tietomalli, osio "Raakadata", Käyttöliittymä ja Lokinäkymä.
+ * avaa Raakadata-ikkunan, ja alas vieritys pysäyttää virtauksen. Tietomalli, osio "Raakadata", Käyttöliittymä ja Lokinäkymä.
  */
 export async function renderLog(container: HTMLElement) {
   const enabled = [];
@@ -171,17 +166,8 @@ export async function renderLog(container: HTMLElement) {
   change.type = 'button';
   change.textContent = 'Muuta';
   change.addEventListener('click', () => (document.getElementById('raakadata-ikkuna') as HTMLDialogElement).showModal());
-  pauseButton = document.createElement('button');
-  pauseButton.type = 'button';
-  pauseButton.addEventListener('click', () => {
-    if (isPaused()) resume();
-    else {
-      manualPause = true;
-      updateControls();
-    }
-  });
   const info = document.createElement('p');
-  info.append(`Näytetään: ${enabled.length}/${SOURCES.length} lähdettä · `, change, ' ', pauseButton);
+  info.append(`Näytetään: ${enabled.length}/${SOURCES.length} lähdettä · `, change);
   newButton = document.createElement('button');
   newButton.type = 'button';
   newButton.className = 'loki-uudet';
@@ -191,11 +177,10 @@ export async function renderLog(container: HTMLElement) {
   list.className = 'loki-rivit';
   container.replaceChildren(head, list);
   if (logContainer !== container) container.addEventListener('scroll', () => {
-    if (container.scrollTop <= 1 && !manualPause) unseen = 0;
+    if (container.scrollTop <= 1) unseen = 0;
     updateControls();
   }, { passive: true });
   logContainer = container;
-  manualPause = false;
   unseen = 0;
   pending = [];
   const rows: { table: string; row: Record<string, unknown> }[] = [];

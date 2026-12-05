@@ -338,6 +338,8 @@ async function main() {
   logButton.addEventListener('click', () => {
     log.hidden = !log.hidden;
     logButton.setAttribute('aria-pressed', String(!log.hidden));
+    // Kartan selitteet ja ohjaimet piilotetaan lokinäkymässä CSS:llä.
+    log.parentElement?.classList.toggle('lokissa', !log.hidden);
     void refreshLog();
   });
   // Suodattimen muutos näkyy lokissa, kun Raakadata-ikkuna suljetaan.
