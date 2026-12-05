@@ -93,12 +93,17 @@ async function stopRecording() {
   await showFluency();
 }
 
-/** Tallennuspainike: punainen piste ja teksti "Tallennus päällä", kun tallennus on käynnissä. */
+/** Valikon tallennuskohta ja yläpalkin punainen piste "Tallennus päällä". */
 function setRecordingUi(on: boolean) {
-  const b = $('tallennus');
-  b.classList.toggle('paalla', on);
-  b.setAttribute('aria-label', on ? 'Tallennus päällä, lopeta tallennus' : 'Aloita tallennus');
-  $('tallennus-teksti').textContent = on ? 'Tallennus päällä' : 'Aloita tallennus';
+  $('tallennus').textContent = on ? 'Lopeta tallennus' : 'Aloita tallennus';
+  $('tallennus-tila').hidden = !on;
+}
+
+let setMenuOpen: (open: boolean, focusFirst?: boolean) => void = () => {};
+
+/** Kun tallennus ei ole päällä, valikko avautuu sovellusta avattaessa ja siihen palattaessa. */
+function openMenuIfIdle() {
+  if (!recorder) setMenuOpen(true, true);
 }
 
 function renderModes() {
@@ -188,10 +193,12 @@ function renderLegend() {
 function setupMenu() {
   const btn = $('valikko-nappi');
   const list = $('valikko');
-  const setOpen = (open: boolean) => {
+  const setOpen = (open: boolean, focusFirst = false) => {
     list.hidden = !open;
     btn.setAttribute('aria-expanded', String(open));
+    if (open && focusFirst) list.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
   };
+  setMenuOpen = setOpen;
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     setOpen(list.hidden === true);
@@ -213,7 +220,7 @@ async function main() {
   const saved = savedRecordingMode();
   if (saved) selectedMode = saved;
   renderModes();
-  // Tallennuspainike on pois käytöstä, kunnes tieverkko on ladattu.
+  // Valikon tallennuskohta on pois käytöstä, kunnes tieverkko on ladattu.
   const button = $<HTMLButtonElement>('tallennus');
   button.disabled = true;
   status('Ladataan tieverkkoa…');
@@ -243,6 +250,10 @@ async function main() {
   // Tallennus jatkuu, jos se oli päällä, kun sovellus viimeksi suljettiin.
   if (saved) await startRecording();
   else status('Valmis.');
+  openMenuIfIdle();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') openMenuIfIdle();
+  });
 }
 
 main().catch((e) => status(`Käynnistys epäonnistui: ${(e as Error).message}`, true));
