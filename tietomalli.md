@@ -546,7 +546,7 @@ Näille nimille ja arvoille ei ole lähdettä eikä käyttäjän päätöstä. N
 Käyttäjä 5.12.2026: "Hyväksyn kaikki kolme, tee yksi verkko." Päätökset:
 
 1. Tieverkkoon otetaan vain kulkutavan sallituissa `highway`-arvoissa olevat tiet. Lista korvaa aiemman poissulkuluettelon.
-2. Pyöräilyssä sallitaan myös `footway`, `pedestrian` ja `steps`.
+2. Pyöräilyssä sallitaan myös `footway`, `pedestrian` ja `steps`. Ristiriita osion Liikkumismuodot tageista kanssa ratkaistiin sen hyväksi: `footway` vain tageilla `bicycle=yes` tai `designated`, `pedestrian` ellei `bicycle=no`, eikä `steps` pyöräilylle. Käyttäjä 5.12.2026: "noudatetaan liikkumismuotojen sääntöä".
 3. Tehdään yksi verkko, jossa jokaiselle tielle merkitään sallitut kulkutavat.
 
 Sallitut `highway`-arvot ja pääsysuodatin tulevat OSRM-profiileista [foot.lua](https://github.com/Project-OSRM/osrm-backend/blob/master/profiles/foot.lua), [bicycle.lua](https://github.com/Project-OSRM/osrm-backend/blob/master/profiles/bicycle.lua) ja [car.lua](https://github.com/Project-OSRM/osrm-backend/blob/master/profiles/car.lua).
