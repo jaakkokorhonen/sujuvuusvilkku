@@ -20,6 +20,11 @@ android {
         // allekirjoitussääntö. Vain testiversio päivittyy itse ja tallentaa raakadataa, kayttotapaukset.md "Tuotantoversio".
         buildConfigField "boolean", "TEST_BUILD", String.valueOf((System.getenv("APP_VERSION_NAME") ?: "0.0.0-dev").contains("-"))
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        externalNativeBuild {
+            cmake {
+                arguments "-DX264_DIR=${project.layout.buildDirectory.get().asFile}/x264"
+            }
+        }
         ndk {
             // Vain 64-bittiset puhelimet. x86-kirjastot palvelevat vain emulaattoreita.
             abiFilters 'arm64-v8a'
@@ -31,6 +36,13 @@ android {
             // Karttapaketti pakkaamatta, jotta Range-pyyntö voi hypätä suoraan tavukohtaan.
             // Pakatussa assetissa hyppy kauas tiedostoon epäonnistuu ja kartta jää harmaaksi.
             noCompress 'pmtiles', 'tflite'
+        }
+    }
+    // Kojelautakameran häviötön x264-kooderi, issue 24. NDK kiinnitetty, jotta käännös toistuu samana.
+    ndkVersion = "30.0.16248370"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
         }
     }
     signingConfigs {
@@ -107,3 +119,14 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+// x264 käännetään lähteestä ennen CMakea, skripti x264.sh.
+tasks.register('x264', Exec) {
+    def out = project.layout.buildDirectory.dir("x264").get().asFile
+    def ndk = androidComponents.sdkComponents.ndkDirectory
+    inputs.file(file('x264.sh'))
+    commandLine 'sh', file('x264.sh').path
+    doFirst { args ndk.get().asFile.path, out.path }
+    outputs.dir(out)
+}
+tasks.matching { it.name.startsWith('configureCMake') || it.name.startsWith('buildCMake') }.configureEach { dependsOn 'x264' }
