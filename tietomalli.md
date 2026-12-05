@@ -105,6 +105,30 @@ Kulku.js saa reitiksi vain alku- ja loppusolmun. Kenttää `geometry` tarvitaan 
 
 Missä: tieverkkotiedoston taulu `segment` ja muistissa `CompactNetwork`-rakenteen taulukot `segmentStart`, `segmentEnd`, `segmentOffsets` ja `coords` tiedostossa [src/network.ts](src/network.ts).
 
+### Nopeusrajoitus segmentillä
+
+Lähde: käyttäjän päätökset 5.12.2026, issue 25. Käyttäjä: "miksi nopeusrajoitus ei olisi segmentin parametri?", "miksi segmentit ei vastaisi nopeusrajoituksia, nehän on kirjattu digiroadiin?" ja "öö onhan meidän ajoteillä suunta". Nopeusrajoitus on tieverkon segmentin kenttä, ja se liitetään segmenttiin tieverkon rakennuksessa. Puhelimeen ei tuoda Digiroadin linkkejä.
+
+Segmentti saa Digiroadin nopeusrajoituksen kentät sellaisinaan. Segmentin suunta `start_node` → `end_node` vastaa Digiroadin digitointisuuntaa, joten `VAIK_SUUNT` ilmaistaan suhteessa siihen. Näyttö hakee arvon, jonka `VAIK_SUUNT` vastaa suuntaa, jota seurattavaa segmenttiä kuljetaan.
+
+| Kenttä | Sisältö |
+|---|---|
+| `VAIK_SUUNT` | 1 molempiin suuntiin, 2 suuntaan `start_node` → `end_node`, 3 suuntaan `end_node` → `start_node` |
+| `ARVO` | nopeusrajoitus km/h |
+
+Digiroadin lähde: Digitraffic Road Network, julkaisu 2/2026, [Tietolajien kuvaus 2/2026](https://tie.digitraffic.fi/roadnetwork/digiroad/2026_02/Julkaisudokumentit/FI_Tietolajien_kuvaus_2_2026.pdf), luku 4.4.1 Nopeusrajoitus ja liite 1. Lisenssi CC BY 4.0, lähdemerkintä "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY". Digiroadin nopeusrajoituksen kentät:
+
+| Kenttä | Tyyppi | Sisältö |
+|---|---|---|
+| `LINK_ID` | text | tielinkin tunniste, muodostettu Maastotietokannan tunnisteesta ja versionumerosta |
+| `ALKU_M`, `LOPPU_M` | double | alku- ja loppuetäisyys linkin alusta metreinä |
+| `VAIK_SUUNT` | integer | 1 molempiin suuntiin, 2 digitointisuuntaan, 3 digitointisuuntaa vastaan |
+| `ARVO` | integer | 20, 30, 40, 50, 60, 70, 80, 90 Ahvenanmaalla, 100 tai 120 km/h |
+| `MUOKKAUSPV` | text | muokkausaika |
+| `KUNTAKOODI` | integer | kuntanumero |
+
+Viivamaiset tietolajit ovat R-toimitusmuodossa "pääsääntöisesti risteysvälin mittaisia kohteita" (s. 13), joten ne vastaavat segmenttiä, joka on myös risteysväli. Koordinaatisto on ETRS-TM35FIN eli EPSG:3067. Alue on sama kuin tieverkolla, ja näyttöä käytetään vain autoilussa.
+
 ### Kuljettu segmentti
 
 Kulku.js:n segment analyst antaa kuljetusta segmentistä muistissa seuraavat tiedot, kun sille annetaan reitiksi segmentin alku- ja loppusolmu:
