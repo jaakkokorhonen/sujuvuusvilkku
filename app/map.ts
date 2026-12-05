@@ -73,9 +73,36 @@ export async function createMap(container: HTMLElement) {
         sources: { protomaps: { type: 'vector', url: `pmtiles://${location.origin}/kartta.pmtiles`, attribution: '© OpenStreetMap' } },
         layers: layers('protomaps', namedFlavor('black'), { lang: 'fi' }).filter((l) => l.type !== 'symbol'),
       }
-    : { version: 8, center: CENTER, zoom: ZOOM, sources: {}, layers: [{ id: 'tausta', type: 'background', paint: { 'background-color': '#eef0ec' } }] };
+    : { version: 8, center: CENTER, zoom: ZOOM, sources: {}, layers: [{ id: 'tausta', type: 'background', paint: { 'background-color': '#0a0a0a' } }] };
 
-  const map = new maplibregl.Map({ container, style, attributionControl: { compact: true } });
+  const map = new maplibregl.Map({ container, style, attributionControl: false });
+  // Attribuutio vasempaan yläkulmaan, jotta alaosan ohjaimet eivät peitä sitä.
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-left');
+  let bounds: maplibregl.LngLatBounds | null = null;
+  // Alaosan selite ja ohjaimet peittävät kartan alareunaa.
+  const fit = () => {
+    if (bounds) map.fitBounds(bounds, { padding: { top: 40, left: 40, right: 40, bottom: 260 }, maxZoom: 16, duration: 0 });
+  };
+  // Keskityspainike sovittaa kartan omiin tieosuuksiin.
+  map.addControl(
+    {
+      onAdd() {
+        const div = document.createElement('div');
+        div.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'keskita';
+        b.setAttribute('aria-label', 'Näytä omat tieosuudet');
+        b.title = 'Näytä omat tieosuudet';
+        b.textContent = '⌖';
+        b.addEventListener('click', fit);
+        div.append(b);
+        return div;
+      },
+      onRemove() {},
+    },
+    'top-right',
+  );
   await new Promise<void>((resolve) => map.on('load', () => resolve()));
 
   map.addSource('nopeudet', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -114,10 +141,11 @@ export async function createMap(container: HTMLElement) {
       });
       (map.getSource('nopeudet') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
       const coords = features.flatMap((f) => f.geometry.coordinates);
+      bounds = null;
       if (coords.length) {
-        const b = new maplibregl.LngLatBounds(coords[0] as [number, number], coords[0] as [number, number]);
-        for (const c of coords) b.extend(c as [number, number]);
-        map.fitBounds(b, { padding: 40, maxZoom: 16, duration: 0 });
+        bounds = new maplibregl.LngLatBounds(coords[0] as [number, number], coords[0] as [number, number]);
+        for (const c of coords) bounds.extend(c as [number, number]);
+        fit();
       }
     },
   };
