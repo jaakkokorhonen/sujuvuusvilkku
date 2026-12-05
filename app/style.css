@@ -1,6 +1,6 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#111,#e8f3ee);--mute:light-dark(#555,#9fb8ad);--em:#00a86b;--line:light-dark(#d9d9d6,#1c3a2e);--err:light-dark(#a3192d,#ffb3c1)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:var(--safe-area-inset-top,env(safe-area-inset-top)) var(--safe-area-inset-right,env(safe-area-inset-right)) var(--safe-area-inset-bottom,env(safe-area-inset-bottom)) var(--safe-area-inset-left,env(safe-area-inset-left))}
 header{padding:16px}
 h1{font-size:22px;margin:0 0 4px}
 #tila{margin:0;color:var(--mute)}#tila.virhe{color:var(--err)}

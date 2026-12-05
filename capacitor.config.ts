@@ -7,6 +7,8 @@ const config: CapacitorConfig = {
   // Taustasijainnin liitännäinen: estää sijaintipäivitysten pysähtymisen viiden minuutin jälkeen Androidilla.
   android: { useLegacyBridge: true },
   plugins: {
+    // Androidin järjestelmäpalkkien reunukset CSS-muuttujina --safe-area-inset-*, https://capacitorjs.com/docs/apis/system-bars
+    SystemBars: { insetsHandling: 'css' },
     CapacitorSQLite: { iosDatabaseLocation: 'Library/CapacitorDatabase', androidIsEncryption: false },
   },
 };
