@@ -252,7 +252,7 @@ Säilytys: raakadataa säilytetään oletuksena 30 vuorokautta, ja säilytysaika
 
 ### Bluetooth-läheisyys ja Jaccard-luku
 
-Läheisyysnäkymän suunnitelma on issuessa [Bluetooth-läheisyysnäkymä](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/15). Laitteen havainnot kootaan 60 sekunnin ikkunoihin taulusta `ble_scan`. Laitteen joukko on niiden ikkunoiden joukko, joissa laite näkyi.
+Toiminnallisuuden ja näkymävalitsimen neljännen kohdan nimi on Läheisyys, eli valitsin on "Kartta | Virta | Viimeisimmät | Läheisyys". Käyttäjä 5.12.2026: "Läheisyys, kirjaa nimi tietomalliin ja issueen". Läheisyysnäkymän suunnitelma on issuessa [Bluetooth-läheisyysnäkymä](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/15). Laitteen havainnot kootaan 60 sekunnin ikkunoihin taulusta `ble_scan`. Laitteen joukko on niiden ikkunoiden joukko, joissa laite näkyi.
 
 Kahden laitteen Jaccard-luku on yhteisten ikkunoiden määrä jaettuna niiden ikkunoiden määrällä, joissa jompikumpi näkyi: `|A∩B| / |A∪B|`. Arvo on 0, kun laitteet eivät näkyneet koskaan samaan aikaan, ja 1, kun ne näkyivät aina yhdessä. Esimerkki: kuulokkeet näkyvät minuutteina 1–10 ja kello minuutteina 3–12, jolloin yhteisiä ikkunoita on 8, kaikkia 12 ja Jaccard-luku on 0,67.
 
