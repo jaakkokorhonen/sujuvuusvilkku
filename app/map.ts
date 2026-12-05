@@ -156,7 +156,7 @@ export async function createMap(container: HTMLElement) {
     },
     show(lines: SpeedLine[], network: CompactNetwork) {
       const features = lines.flatMap((l) => {
-        const coordinates = segmentCoordinates(network, l.startNode, l.endNode);
+        const coordinates = segmentCoordinates(network, l.startNode, l.endNode, l.mode);
         return coordinates
           ? [{ type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates }, properties: { speedKmh: l.speedKmh, mode: l.mode } }]
           : [];

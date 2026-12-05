@@ -30,7 +30,7 @@ Testiversio päivittää itsensä GitHub Releasesista. Tallennuksen aikana uusi 
 - `app`: laitekerros. SQLite, taustasijainti, kartta ja käyttöliittymä.
 - `android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataPlugin.java`: natiivi Capacitor-liitännäinen, joka kirjoittaa, lukee ja poistaa raakadatan.
 - `android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataCollector.java`: raakadatan keruu.
-- `scripts/build-network.mjs`: skripti, jolla tieverkkotiedosto rakennettiin.
+- `scripts/hae-lahteet.py` ja `scripts/build-network.py`: tieverkon lähteiden haku ja tieverkkotiedoston rakennus, säännöt tietomalli.md:ssä.
 - `public/assets/databases/tieverkkoSQLite.db`: sovelluksen mukana tuleva tieverkko.
 - `ios`, `android`: Capacitorin luomat natiiviprojektit.
 
@@ -51,7 +51,7 @@ cd android && ./gradlew assembleDebug
 
 Asennuksen `adb install -r` jälkeen sovellus on käynnistettävä uudelleen, koska asennus pysäyttää tallennuksen.
 
-Tieverkko on valmis tiedosto `public/assets/databases/tieverkkoSQLite.db` repossa: Helsinki, Espoo, Vantaa ja Kemiönsaari, OpenStreetMap-data 3.12.2026, 30,7 Mt, 650 939 segmenttiä. Se rakennettiin kerran skriptillä `scripts/build-network.mjs` Geofabrikin Suomi-otteesta osmium-työkalulla, eikä sitä rakenneta käännöksen tai julkaisun yhteydessä. Pohjakartta `public/kartta.pmtiles` on myös valmis tiedosto repossa: Protomapsin kooste 20261203 rajattuna kehitysversiota varten postinumeroalueisiin 00430, 00100 ja 25900 ja tasoille 0–12, 4,2 Mt. Tiedosto `scripts/kehitys-alue.geojson` dokumentoi rajauksen, issue 29. Käyttäjä 5.12.2026: "nyt tässä kehitysapp tapauksessa, me voidaan rajata karttatiilet ja tieverkosto näihin kolmeen postinumeroalueeseen". Aiempi neljän kunnan rajaus on tiedostossa `scripts/pohjakartta-alue.geojson`. Julkaisutyönkulku ei rakenna sitä, katso [julkaisu.md](julkaisu.md).
+Tieverkko on valmis tiedosto `public/assets/databases/tieverkkoSQLite.db` repossa. Se rakennetaan skripteillä `scripts/hae-lahteet.py` ja `scripts/build-network.py` OpenStreetMapin, Digiroadin ja Helsingin avoimen datan lähteistä, eikä sitä rakenneta käännöksen tai julkaisun yhteydessä. Suunnatut segmentit neljän kunnan alueelta ovat 1 307 365 riviä ja 116 Mt, joka ylittää GitHubin 100 Mt:n tiedostorajan, joten repossa on kehitysalueeseen `scripts/kehitys-alue.geojson` rajattu tiedosto, 44 446 riviä ja 3,8 Mt, issue 29. Rakennus: `npm run network`, kun lähteet ovat kansiossa `lahteet`. Pohjakartta `public/kartta.pmtiles` on myös valmis tiedosto repossa: Protomapsin kooste 20261203 rajattuna kehitysversiota varten postinumeroalueisiin 00430, 00100 ja 25900 ja tasoille 0–12, 4,2 Mt. Tiedosto `scripts/kehitys-alue.geojson` dokumentoi rajauksen, issue 29. Käyttäjä 5.12.2026: "nyt tässä kehitysapp tapauksessa, me voidaan rajata karttatiilet ja tieverkosto näihin kolmeen postinumeroalueeseen". Aiempi neljän kunnan rajaus on tiedostossa `scripts/pohjakartta-alue.geojson`. Julkaisutyönkulku ei rakenna sitä, katso [julkaisu.md](julkaisu.md).
 
 iOS vaatii Xcoden ja Android Android Studion. iOS-projektin voi avata komennoilla `npm run sync` ja `npx cap open ios`.
 

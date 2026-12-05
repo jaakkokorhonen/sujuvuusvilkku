@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit",
     "dev": "vite",
     "build": "vite build",
-    "network": "node scripts/build-network.mjs --pbf finland-latest.osm.pbf",
+    "network": "uv run --no-project --with pyshp --with shapely --with pyproj python -I scripts/build-network.py lahteet --polygon scripts/kehitys-alue.geojson",
     "sync": "vite build && cap sync",
     "postinstall": "patch-package",
     "build:debug": "vite build --mode development"

@@ -27,7 +27,8 @@ import { createSegmentAnalyst } from './segment_analyst';
 import { createSmoother, type Smoothed } from './smoother';
 import { linestring, point, pointOnLine, type LineStringFeature } from './turf';
 import { calculateDistanceInMeters } from './util';
-import { nodeIdOf, segmentPoints, type CompactNetwork } from '../network';
+import { allowsMode, nodeIdOf, segmentPoints, type CompactNetwork } from '../network';
+import type { Mode } from '../types';
 
 /** Pisteitä, jotka odotetaan pään ylityksen jälkeen ennen tallennusta. Kohta 5. */
 const FIXES_AFTER_END = 3;
@@ -50,7 +51,7 @@ interface Followed {
   estimatePassingTime: (smoothed: Smoothed[]) => Date | null;
 }
 
-export const createWayTraverser = (net: CompactNetwork) => {
+export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   const { segmentStart, segmentEnd } = net;
   // Risteys on segmenttien päätesolmu, johon päättyy useampi kuin yksi
   // segmentin pää. Tien pää, jota mikään muu tie ei käytä, on yhden segmentin pää.
@@ -64,25 +65,22 @@ export const createWayTraverser = (net: CompactNetwork) => {
   }
   const isJunction = (n: number) => ends[n] > 1;
 
-  // Segmentin kulkusuunnat. o = 2s kulkee alkusolmusta loppusolmuun ja 2s + 1 vastaan.
+  // Segmentit ovat suunnattuja, joten risteyksestä lähtevät vain ne
+  // segmentit, joiden alkusolmu se on, ja niitä kuljetaan vain eteenpäin.
+  // Ehdokkaina ovat vain segmentit, joiden tags sallii kuljetun
+  // liikkumismuodon. o on segmentin indeksi.
   const outgoing = new Map<number, number[]>();
-  const addOutgoing = (n: number, o: number) => {
-    const list = outgoing.get(n) ?? [];
-    list.push(o);
-    outgoing.set(n, list);
-  };
   for (let s = 0; s < net.segmentCount; s++) {
-    addOutgoing(segmentStart[s], 2 * s);
-    addOutgoing(segmentEnd[s], 2 * s + 1);
+    if (!allowsMode(net, s, mode)) continue;
+    const list = outgoing.get(segmentStart[s]) ?? [];
+    list.push(s);
+    outgoing.set(segmentStart[s], list);
   }
 
   /** Segmentin koordinaatit kulkusuuntaan. */
-  const orientedCoordinates = (o: number): [number, number][] => {
-    const points = segmentPoints(net, o >> 1);
-    return o & 1 ? points.reverse() : points;
-  };
-  const startNodeOf = (o: number) => (o & 1 ? segmentEnd[o >> 1] : segmentStart[o >> 1]);
-  const endNodeOf = (o: number) => (o & 1 ? segmentStart[o >> 1] : segmentEnd[o >> 1]);
+  const orientedCoordinates = (o: number): [number, number][] => segmentPoints(net, o);
+  const startNodeOf = (o: number) => segmentStart[o];
+  const endNodeOf = (o: number) => segmentEnd[o];
   const lines = new Map<number, LineStringFeature>();
   /** Segmentin muoto kaikkien koordinaattien kautta lähimmän segmentin valintaan. */
   const lineOf = (o: number) => {

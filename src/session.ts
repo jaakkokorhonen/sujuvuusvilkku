@@ -21,7 +21,7 @@ export interface Recorder {
 }
 
 export function startRecorder(store: Store, network: CompactNetwork, mode: Mode): Recorder {
-  const traverseWays = createWayTraverser(network);
+  const traverseWays = createWayTraverser(network, mode);
   const jakso = createJakso<KulkuSegment>(
     (s) => s.averageSpeed,
     (s) => s.start.timestamp.getTime(),

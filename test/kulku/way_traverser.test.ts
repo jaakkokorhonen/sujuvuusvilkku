@@ -15,14 +15,17 @@ const p = (x: number, y: number): [number, number] => [25 + x / (M * K), 60 + y 
 describe('Tienpätkien seuranta', () => {
   it('ei muodosta edestakaista silmukkaa, kun loppusolmu on risteykseen johtaneen reitin vieressä', () => {
     // Risteyksestä J lähtevä segmentti kiertää takaisin solmuun E, joka on
-    // 200 m ennen risteystä 8 m tulotien vieressä.
+    // 200 m ennen risteystä 8 m tulotien vieressä. Segmentit ovat suunnattuja,
+    // joten kaksisuuntaisen tien umpikuja As on kahden segmentin pää eli
+    // risteys, ja seuranta alkaa siitä. Siksi reitti jatkuu E:n jälkeen 600 m,
+    // jotta tasoittimen viive ehtii vahvistaa E:n ohituksen ennen reitin loppua.
     const nodes: Record<string, [number, number]> = {
       As: p(0, -200), A: p(0, 0), J: p(1000, 0),
-      q1: p(1300, 0), q2: p(1300, 150), q3: p(800, 150), E: p(800, 8), Es: p(800, 300),
+      q1: p(1300, 0), q2: p(1300, 150), q3: p(800, 150), E: p(800, 8), Es: p(800, 600),
     };
     const net = fromGraph({ nodes, ways: [{ id: 'w1', tags: {}, nodes: ['As', 'A', 'J'] }, { id: 'w2', tags: {}, nodes: ['J', 'q1', 'q2', 'q3', 'E'] }, { id: 'w3', tags: {}, nodes: ['E', 'Es'] }] });
-    const route: [number, number][] = [[0, 0], [1000, 0], [1300, 0], [1300, 150], [800, 150], [800, 8], [800, 300]];
-    const traverse = createWayTraverser(net);
+    const route: [number, number][] = [[0, 0], [1000, 0], [1300, 0], [1300, 150], [800, 150], [800, 8], [800, 600]];
+    const traverse = createWayTraverser(net, 'walk');
     const durations: number[] = [];
     let t = 0;
     for (let i = 0; i < route.length - 1; i++) {
