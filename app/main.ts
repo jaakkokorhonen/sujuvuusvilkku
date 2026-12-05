@@ -17,7 +17,7 @@ import { watchLocation, openLocationSettings, updateNotification } from './locat
 import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
 import { loadNetwork } from './network';
 import { createSqliteStore } from './sqlite-store';
-import { Raakadata, setupRaakadataDialog } from './raakadata';
+import { Raakadata, renderLog, setupRaakadataDialog } from './raakadata';
 import './style.css';
 
 const MODES: { mode: Mode; label: string }[] = [
@@ -268,6 +268,17 @@ async function main() {
       status('Raakadata poistettu.');
     }),
   );
+  // Loki vaihtaa karttanäkymän lokinäkymäksi ja takaisin. Muut ohjaimet pysyvät käytössä.
+  const log = $('lokinakyma');
+  const logButton = $('loki');
+  const refreshLog = () => (log.hidden ? Promise.resolve() : renderLog(log).catch((e) => status((e as Error).message, true)));
+  logButton.addEventListener('click', () => {
+    log.hidden = !log.hidden;
+    logButton.setAttribute('aria-pressed', String(!log.hidden));
+    void refreshLog();
+  });
+  // Suodattimen muutos näkyy lokissa, kun Raakadata-ikkuna suljetaan.
+  $('raakadata-ikkuna').addEventListener('close', () => void refreshLog());
   await showFluency();
   // Tallennus jatkuu, jos se oli päällä, kun sovellus viimeksi suljettiin.
   if (saved) await startRecording();

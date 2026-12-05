@@ -1,8 +1,10 @@
 // Raakadata: asetusten tallennus Preferencesillä ja natiivin Raakadata-liitännäisen TypeScript-kääre.
 // Lähde: tietomalli.md, osio "Raakadata", ja issue 13 vaiheet 1 ja 2.
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
-import { groupState, GROUPS, parseEnabled, parseRetention, RETENTION_KEY, RETENTION_MAX, RETENTION_MIN } from './raakadata-asetukset';
+import { Capacitor } from '@capacitor/core';
+import type { Location } from '@capacitor-community/background-geolocation';
+import { groupState, GROUPS, parseEnabled, parseRetention, RETENTION_KEY, RETENTION_MAX, RETENTION_MIN, formatRow, sourceKeyOf, SOURCES } from './raakadata-asetukset';
 
 /** Natiivi liitännäinen tiedostossa android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataPlugin.java. */
 export interface RaakadataPlugin {
@@ -10,14 +12,97 @@ export interface RaakadataPlugin {
   clear(): Promise<void>;
   /** Poistaa säilytysaikaa vanhemmat rivit. Säilytysaika luetaan SharedPreferencesistä. */
   deleteOlderThan(): Promise<void>;
+  /** Lisää rivin tauluun. Taulun sarakkeet, joita rivissä ei ole, jäävät NULLiksi. */
+  add(options: { table: string; row: Record<string, unknown> }): Promise<void>;
   /** Taulun uusimmat rivit lokinäkymää varten. */
   query(options: { table: string; limit: number }): Promise<{ rows: Record<string, unknown>[] }>;
+  /** Lisätty rivi tapahtumana lokinäkymän virtaa varten. BLOB-arvot ovat base64-muodossa. */
+  addListener(event: 'row', listener: (e: { table: string; row: Record<string, unknown> }) => void): Promise<PluginListenerHandle>;
 }
 
 export const Raakadata = registerPlugin<RaakadataPlugin>('Raakadata');
 
 async function get(key: string) {
   return (await Preferences.get({ key })).value;
+}
+
+/**
+ * Tallentaa taustasijaintiliitännäisen pisteen tauluun fused, kun lähde fused on valittu.
+ * Kaikki taulun sarakkeet tulevat liitännäisen Location-oliosta sellaisenaan. Issue 13 vaihe 3.
+ */
+export async function storeFused(location: Location) {
+  if (!Capacitor.isNativePlatform() || !parseEnabled(await get('fused'))) return;
+  const { time, latitude, longitude, accuracy, altitude, altitudeAccuracy, speed, bearing, simulated } = location;
+  await Raakadata.add({ table: 'fused', row: { time, latitude, longitude, accuracy, altitude, altitudeAccuracy, speed, bearing, simulated } });
+}
+
+/**
+ * Lokinäkymän rivimäärä: niin monta riviä kuin puhelimen näytölle mahtuu.
+ * AVOIN: mittaus puhelimessa SM-S938B puuttuu, koska puhelin ei ollut yhteydessä. Siihen asti rivimäärä
+ * lasketaan näkymää avattaessa: näkymän korkeus jaettuna yhden rivin korkeudella.
+ */
+let LOG_ROWS = 1;
+
+function measureRows(container: HTMLElement, list: HTMLOListElement) {
+  const probe = document.createElement('li');
+  probe.textContent = 'x';
+  list.append(probe);
+  const rowHeight = probe.getBoundingClientRect().height;
+  probe.remove();
+  return rowHeight > 0 ? Math.max(1, Math.floor(container.clientHeight / rowHeight)) : 1;
+}
+
+let logList: HTMLOListElement | null = null;
+let logEnabled = new Set<string>();
+let listening = false;
+
+function logItem(table: string, row: Record<string, unknown>) {
+  const li = document.createElement('li');
+  const code = document.createElement('code');
+  code.textContent = table;
+  li.append(code, ' ', formatRow(table, row));
+  return li;
+}
+
+/**
+ * Lokinäkymä: valittujen lähteiden uusimmat rivit, uusin yläreunassa. Uudet rivit virtaavat
+ * natiivin liitännäisen "row"-tapahtumasta listan alkuun. Yläreunan rivi "Näytetään: N/13 lähdettä · Muuta"
+ * avaa Raakadata-ikkunan. Tietomalli, osio "Raakadata", Käyttöliittymä ja Lokinäkymä.
+ */
+export async function renderLog(container: HTMLElement) {
+  const enabled = [];
+  for (const s of SOURCES) if (parseEnabled(await get(s.key))) enabled.push(s);
+  logEnabled = new Set(enabled.map((s) => s.key));
+  const head = document.createElement('p');
+  head.className = 'loki-otsake';
+  const change = document.createElement('button');
+  change.type = 'button';
+  change.textContent = 'Muuta';
+  change.addEventListener('click', () => (document.getElementById('raakadata-ikkuna') as HTMLDialogElement).showModal());
+  head.append(`Näytetään: ${enabled.length}/${SOURCES.length} lähdettä · `, change);
+  const list = document.createElement('ol');
+  list.className = 'loki-rivit';
+  container.replaceChildren(head, list);
+  LOG_ROWS = measureRows(container, list);
+  const rows: { table: string; row: Record<string, unknown> }[] = [];
+  if (Capacitor.isNativePlatform()) {
+    for (const table of new Set(enabled.map((s) => s.table))) {
+      const res = await Raakadata.query({ table, limit: LOG_ROWS });
+      for (const row of res.rows) if (logEnabled.has(sourceKeyOf(table, row))) rows.push({ table, row });
+    }
+    if (!listening) {
+      listening = true;
+      await Raakadata.addListener('row', ({ table, row }) => {
+        if (!logList?.isConnected || !logEnabled.has(sourceKeyOf(table, row))) return;
+        logList.prepend(logItem(table, row));
+        while (logList.children.length > LOG_ROWS) logList.lastElementChild!.remove();
+      });
+    }
+  }
+  // time on kaikissa tauluissa Unix-millisekunteja, joten taulujen rivit voi järjestää yhteen.
+  rows.sort((x, y) => Number(y.row.time) - Number(x.row.time));
+  list.append(...rows.slice(0, LOG_ROWS).map(({ table, row }) => logItem(table, row)));
+  logList = list;
 }
 
 /** Rakentaa Raakadata-ikkunan sisällön ja kytkee sen. Muutokset tallentuvat heti. */

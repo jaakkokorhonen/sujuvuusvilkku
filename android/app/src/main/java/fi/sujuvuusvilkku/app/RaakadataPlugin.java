@@ -3,6 +3,7 @@ package fi.sujuvuusvilkku.app;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -12,8 +13,6 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import java.io.File;
-import java.util.Arrays;
 
 /**
  * Raakadata: oma natiivi liitännäinen, joka omistaa raakadatatiedoston raakadataSQLite.db.
@@ -26,57 +25,50 @@ public class RaakadataPlugin extends Plugin {
     static final String DB_NAME = "raakadataSQLite.db";
 
     /**
-     * Taulut ja sarakkeet tietomallin taulukosta. Sarakkeille ei anneta tyyppiä, koska tietomalli
-     * ei määrää SQL-tyyppejä. AVOIN: SQL-tyypit.
+     * Taulut ja sarakkeet tietomallin taulukosta. SQL-tyypit tulevat rajapinnan getterin Java-tyypistä:
+     * long, int ja boolean INTEGER, double ja float REAL, String TEXT ja byte[] BLOB (tietomalli.md, Raakadata).
+     * Kentät timeNanos taulussa gnss_agc ja gnss_measurement ovat GnssClock.getTimeNanos (long).
+     * AVOIN: ble_record-sarakkeilla serviceUuids, serviceSolicitationUuids, manufacturerSpecificData ja serviceData
+     * getterin tyyppi on kokoelma (List, SparseArray, Map), jolle tietomalli ei anna SQL-tyyppiä, joten ne ovat tyypittä.
      */
     static final String[][] TABLES = {
-        { "fused", "time, latitude, longitude, accuracy, altitude, altitudeAccuracy, speed, bearing, simulated" },
-        {
-            "location",
-            "provider, time, elapsedRealtimeNanos, elapsedRealtimeUncertaintyNanos, latitude, longitude, accuracy, altitude, verticalAccuracyMeters, mslAltitudeMeters, mslAltitudeAccuracyMeters, speed, speedAccuracyMetersPerSecond, bearing, bearingAccuracyDegrees, isMock"
-        },
-        {
-            "gnss_clock",
-            "timeNanos, hardwareClockDiscontinuityCount, elapsedRealtimeNanos, elapsedRealtimeUncertaintyNanos, timeUncertaintyNanos, leapSecond, fullBiasNanos, biasNanos, biasUncertaintyNanos, driftNanosPerSecond, driftUncertaintyNanosPerSecond, referenceConstellationTypeForIsb, referenceCarrierFrequencyHzForIsb, referenceCodeTypeForIsb"
-        },
-        {
-            "gnss_measurement",
-            "timeNanos, svid, constellationType, state, timeOffsetNanos, receivedSvTimeNanos, receivedSvTimeUncertaintyNanos, cn0DbHz, basebandCn0DbHz, snrInDb, pseudorangeRateMetersPerSecond, pseudorangeRateUncertaintyMetersPerSecond, accumulatedDeltaRangeState, accumulatedDeltaRangeMeters, accumulatedDeltaRangeUncertaintyMeters, multipathIndicator, carrierFrequencyHz, codeType, fullInterSignalBiasNanos, fullInterSignalBiasUncertaintyNanos, satelliteInterSignalBiasNanos, satelliteInterSignalBiasUncertaintyNanos"
-        },
-        { "gnss_agc", "timeNanos, constellationType, carrierFrequencyHz, levelDb" },
-        {
-            "ble_scan",
-            "timestampNanos, address, rssi, txPower, isLegacy, isConnectable, dataStatus, primaryPhy, secondaryPhy, advertisingSid, periodicAdvertisingInterval"
-        },
-        {
-            "ble_record",
-            "timestampNanos, address, advertiseFlags, deviceName, txPowerLevel, serviceUuids, serviceSolicitationUuids, manufacturerSpecificData, serviceData, bytes"
-        },
-        { "sensor_event", "timestamp, sensorType, x, y, z, accuracy, firstEventAfterDiscontinuity" },
-        { "step_detector", "timestamp" },
-        { "step_counter", "timestamp, steps" },
-        { "activity_transition", "elapsedRealTimeNanos, activityType, transitionType" },
-        { "activity_recognition", "time, elapsedRealtimeMillis, type, confidence" },
+        { "fused", "time INTEGER, latitude REAL, longitude REAL, accuracy REAL, altitude REAL, altitudeAccuracy REAL, speed REAL, bearing REAL, simulated INTEGER" },
+        { "location", "provider TEXT, time INTEGER, elapsedRealtimeNanos INTEGER, elapsedRealtimeUncertaintyNanos REAL, latitude REAL, longitude REAL, accuracy REAL, altitude REAL, verticalAccuracyMeters REAL, mslAltitudeMeters REAL, mslAltitudeAccuracyMeters REAL, speed REAL, speedAccuracyMetersPerSecond REAL, bearing REAL, bearingAccuracyDegrees REAL, isMock INTEGER" },
+        { "gnss_clock", "time INTEGER, timeNanos INTEGER, hardwareClockDiscontinuityCount INTEGER, elapsedRealtimeNanos INTEGER, elapsedRealtimeUncertaintyNanos REAL, timeUncertaintyNanos REAL, leapSecond INTEGER, fullBiasNanos INTEGER, biasNanos REAL, biasUncertaintyNanos REAL, driftNanosPerSecond REAL, driftUncertaintyNanosPerSecond REAL, referenceConstellationTypeForIsb INTEGER, referenceCarrierFrequencyHzForIsb REAL, referenceCodeTypeForIsb TEXT" },
+        { "gnss_measurement", "time INTEGER, timeNanos INTEGER, svid INTEGER, constellationType INTEGER, state INTEGER, timeOffsetNanos REAL, receivedSvTimeNanos INTEGER, receivedSvTimeUncertaintyNanos INTEGER, cn0DbHz REAL, basebandCn0DbHz REAL, snrInDb REAL, pseudorangeRateMetersPerSecond REAL, pseudorangeRateUncertaintyMetersPerSecond REAL, accumulatedDeltaRangeState INTEGER, accumulatedDeltaRangeMeters REAL, accumulatedDeltaRangeUncertaintyMeters REAL, multipathIndicator INTEGER, carrierFrequencyHz REAL, codeType TEXT, fullInterSignalBiasNanos REAL, fullInterSignalBiasUncertaintyNanos REAL, satelliteInterSignalBiasNanos REAL, satelliteInterSignalBiasUncertaintyNanos REAL" },
+        { "gnss_agc", "time INTEGER, timeNanos INTEGER, constellationType INTEGER, carrierFrequencyHz INTEGER, levelDb REAL" },
+        { "ble_scan", "time INTEGER, timestampNanos INTEGER, address TEXT, rssi INTEGER, txPower INTEGER, isLegacy INTEGER, isConnectable INTEGER, dataStatus INTEGER, primaryPhy INTEGER, secondaryPhy INTEGER, advertisingSid INTEGER, periodicAdvertisingInterval INTEGER" },
+        { "ble_record", "time INTEGER, timestampNanos INTEGER, address TEXT, advertiseFlags INTEGER, deviceName TEXT, txPowerLevel INTEGER, serviceUuids, serviceSolicitationUuids, manufacturerSpecificData, serviceData, bytes BLOB" },
+        { "sensor_event", "time INTEGER, timestamp INTEGER, sensorType INTEGER, x REAL, y REAL, z REAL, accuracy INTEGER, firstEventAfterDiscontinuity INTEGER" },
+        { "step_detector", "time INTEGER, timestamp INTEGER" },
+        { "step_counter", "time INTEGER, timestamp INTEGER, steps REAL" },
+        { "activity_transition", "time INTEGER, elapsedRealTimeNanos INTEGER, activityType INTEGER, transitionType INTEGER" },
+        { "activity_recognition", "time INTEGER, elapsedRealtimeMillis INTEGER, type INTEGER, confidence INTEGER" },
     };
 
-    /** Aikaleimasarake taulun nimen mukaan: indeksin ja säilytyspoiston sarake. */
-    static String timestampColumn(String table) {
-        switch (table) {
-            case "fused":
-            case "location":
-            case "activity_recognition":
-                return "time";
-            case "gnss_clock":
-            case "gnss_measurement":
-            case "gnss_agc":
-                return "timeNanos";
-            case "ble_scan":
-            case "ble_record":
-                return "timestampNanos";
-            case "activity_transition":
-                return "elapsedRealTimeNanos";
-            default:
-                return "timestamp";
+    /**
+     * Tapahtuman oikea aika Unix-millisekunteina käynnistyksestä mitatusta ajasta. Tietomalli, osio "Raakadata":
+     * time = System.currentTimeMillis() − (SystemClock.elapsedRealtimeNanos() − tapahtuman nanosekunnit) / 1 000 000.
+     */
+    static long timeFromElapsedNanos(long eventNanos) {
+        return timeFromElapsedNanos(System.currentTimeMillis(), SystemClock.elapsedRealtimeNanos(), eventNanos);
+    }
+
+    static long timeFromElapsedNanos(long nowMs, long nowElapsedNanos, long eventNanos) {
+        return nowMs - (nowElapsedNanos - eventNanos) / 1_000_000L;
+    }
+
+    /**
+     * Skeeman versio SQLiteOpenHelperille. Versio 2 lisäsi sarakkeen time kaikkiin tauluihin ja versio 3 SQL-tyypit.
+     * onUpgrade pudottaa ja luo raakadatataulut uudelleen. Se on hyväksyttävää vain siksi, että
+     * aiemmat versiot olivat testivaiheen skeemoja, jonka taulut olivat tyhjiä fused-taulua lukuun ottamatta.
+     */
+    static final int DB_VERSION = 3;
+
+    static void createTables(SQLiteDatabase db) {
+        for (String[] t : TABLES) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS " + t[0] + " (" + t[1] + ")");
+            db.execSQL("CREATE INDEX IF NOT EXISTS " + t[0] + "_time ON " + t[0] + " (time)");
         }
     }
 
@@ -107,14 +99,19 @@ public class RaakadataPlugin extends Plugin {
 
     @Override
     public void load() {
-        File file = getContext().getDatabasePath(DB_NAME);
-        file.getParentFile().mkdirs();
-        db = SQLiteDatabase.openOrCreateDatabase(file, null);
-        for (String[] t : TABLES) {
-            db.execSQL("CREATE TABLE IF NOT EXISTS " + t[0] + " (" + t[1] + ")");
-            String col = timestampColumn(t[0]);
-            db.execSQL("CREATE INDEX IF NOT EXISTS " + t[0] + "_" + col + " ON " + t[0] + " (" + col + ")");
-        }
+        db = new SQLiteOpenHelper(getContext(), DB_NAME, null, DB_VERSION) {
+            @Override
+            public void onCreate(SQLiteDatabase d) {
+                createTables(d);
+            }
+
+            @Override
+            public void onUpgrade(SQLiteDatabase d, int oldVersion, int newVersion) {
+                // Vain testivaiheen taulut pudotetaan, ks. DB_VERSION.
+                for (String[] t : TABLES) d.execSQL("DROP TABLE IF EXISTS " + t[0]);
+                createTables(d);
+            }
+        }.getWritableDatabase();
         // Säilytyspoisto sovelluksen käynnistyessä ja sen jälkeen kerran vuorokaudessa.
         // AVOIN: tietomallin mukaan poisto ajetaan taustapalvelussa, joka tehdään vaiheessa 5.
         handler.post(daily);
@@ -146,33 +143,14 @@ public class RaakadataPlugin extends Plugin {
     }
 
     /**
-     * Poistaa säilytysaikaa vanhemmat rivit. Taulu segment on eri tiedostossa, joten se jää poiston ulkopuolelle.
-     * Aikaleimojen kellot ovat lähderajapintojen omat:
-     * - time (fused, location, activity_recognition): millisekunteja Unix-ajasta, raja System.currentTimeMillis.
-     * - elapsedRealtime-nanosekunnit (ble_scan, ble_record, sensor_event, step_detector, step_counter,
-     *   activity_transition) ja gnss_clock.elapsedRealtimeNanos: raja SystemClock.elapsedRealtimeNanos.
-     *   AVOIN: kello nollautuu puhelimen uudelleenkäynnistyksessä, eikä tietomalli kerro, miten edellisen
-     *   käynnistyksen rivit poistetaan.
-     * - gnss_measurement ja gnss_agc liittyvät gnss_clock-riviin sarakkeella timeNanos, joka on GNSS-piirin
-     *   kello. Ne poistetaan, kun saman timeNanos-arvon gnss_clock-rivi poistetaan.
-     *   AVOIN: tietomalli ei määrää GNSS-taulujen säilytyspoiston kelloa.
+     * Poistaa säilytysaikaa vanhemmat rivit sarakkeen time mukaan, joka on kaikissa tauluissa Unix-millisekunteja.
+     * Taulu segment on eri tiedostossa, joten se jää poiston ulkopuolelle.
      */
     synchronized void deleteExpired() {
-        int days = retentionDays();
-        long wall = cutoff(System.currentTimeMillis(), days, 1);
-        long elapsed = cutoff(SystemClock.elapsedRealtimeNanos(), days, 1_000_000L);
+        long wall = cutoff(System.currentTimeMillis(), retentionDays(), 1);
         db.beginTransaction();
         try {
-            for (String t : Arrays.asList("fused", "location", "activity_recognition")) {
-                db.execSQL("DELETE FROM " + t + " WHERE time < ?", new Object[] { wall });
-            }
-            for (String t : Arrays.asList("ble_scan", "ble_record", "sensor_event", "step_detector", "step_counter", "activity_transition")) {
-                db.execSQL("DELETE FROM " + t + " WHERE " + timestampColumn(t) + " < ?", new Object[] { elapsed });
-            }
-            String old = "SELECT timeNanos FROM gnss_clock WHERE elapsedRealtimeNanos < ?";
-            db.execSQL("DELETE FROM gnss_measurement WHERE timeNanos IN (" + old + ")", new Object[] { elapsed });
-            db.execSQL("DELETE FROM gnss_agc WHERE timeNanos IN (" + old + ")", new Object[] { elapsed });
-            db.execSQL("DELETE FROM gnss_clock WHERE elapsedRealtimeNanos < ?", new Object[] { elapsed });
+            for (String[] t : TABLES) db.execSQL("DELETE FROM " + t[0] + " WHERE time < ?", new Object[] { wall });
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
@@ -199,10 +177,54 @@ public class RaakadataPlugin extends Plugin {
         call.resolve();
     }
 
+    /**
+     * Lisää taulun riville. Vain taulun omat sarakkeet tallennetaan, puuttuvat jäävät NULLiksi.
+     * Issue 13 vaihe 3: taustasijaintiliitännäisen pisteet tauluun fused.
+     */
+    @PluginMethod
+    public void add(PluginCall call) {
+        String table = call.getString("table");
+        JSObject row = call.getObject("row");
+        String columns = null;
+        for (String[] t : TABLES) if (t[0].equals(table)) columns = t[1];
+        if (columns == null || row == null) {
+            call.reject("Tuntematon taulu tai rivi puuttuu: " + table);
+            return;
+        }
+        android.content.ContentValues values = new android.content.ContentValues();
+        JSObject added = new JSObject();
+        for (String def : columns.split(",\\s*")) {
+            String[] parts = def.split(" ");
+            String col = parts[0];
+            boolean blob = parts.length > 1 && parts[1].equals("BLOB");
+            Object v = row.opt(col);
+            if (v == null || v == org.json.JSONObject.NULL) values.putNull(col);
+            else if (blob) values.put(col, android.util.Base64.decode(v.toString(), android.util.Base64.NO_WRAP));
+            else if (v instanceof Boolean) values.put(col, ((Boolean) v) ? 1 : 0);
+            else if (v instanceof Integer || v instanceof Long) values.put(col, ((Number) v).longValue());
+            else if (v instanceof Number) values.put(col, ((Number) v).doubleValue());
+            else values.put(col, v.toString());
+            added.put(col, v == null ? JSObject.NULL : v instanceof Boolean ? (((Boolean) v) ? 1 : 0) : v);
+        }
+        synchronized (this) {
+            db.insert(table, null, values);
+        }
+        // Lokinäkymä virtaa: lisätty rivi tapahtumana "row". BLOB on jo base64-muodossa.
+        JSObject event = new JSObject();
+        event.put("table", table);
+        event.put("row", added);
+        notifyListeners("row", event);
+        call.resolve();
+    }
+
     @PluginMethod
     public void query(PluginCall call) {
         String table = call.getString("table");
-        int limit = call.getInt("limit", 100);
+        Integer limit = call.getInt("limit");
+        if (limit == null) {
+            call.reject("limit puuttuu");
+            return;
+        }
         boolean known = false;
         for (String[] t : TABLES) if (t[0].equals(table)) known = true;
         if (!known) {
@@ -210,7 +232,7 @@ public class RaakadataPlugin extends Plugin {
             return;
         }
         JSArray rows = new JSArray();
-        try (Cursor c = db.rawQuery("SELECT * FROM " + table + " ORDER BY " + timestampColumn(table) + " DESC LIMIT ?", new String[] { String.valueOf(limit) })) {
+        try (Cursor c = db.rawQuery("SELECT * FROM " + table + " ORDER BY time DESC LIMIT ?", new String[] { String.valueOf(limit) })) {
             while (c.moveToNext()) {
                 JSObject row = new JSObject();
                 for (int i = 0; i < c.getColumnCount(); i++) {

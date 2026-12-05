@@ -1,6 +1,6 @@
 // Raakadatan asetukset. Testit on johdettu tiedoston tietomalli.md osiosta "Raakadata".
 import { describe, expect, it } from 'vitest';
-import { GROUPS, groupState, parseEnabled, parseRetention, SOURCES } from '../app/raakadata-asetukset';
+import { formatRow, GROUPS, groupState, parseEnabled, parseRetention, sourceKeyOf, SOURCES } from '../app/raakadata-asetukset';
 
 describe('Raakadatan asetukset', () => {
   it('suodattimessa on 13 lähdettä viidessä ryhmässä', () => {
@@ -26,5 +26,15 @@ describe('Raakadatan asetukset', () => {
     expect(groupState([true, true])).toEqual({ checked: true, indeterminate: false });
     expect(groupState([true, false])).toEqual({ checked: false, indeterminate: true });
     expect(groupState([false, false])).toEqual({ checked: false, indeterminate: false });
+  });
+});
+
+describe('lokinäkymän rivit', () => {
+  it('näyttää BLOB-arvon heksoina', () => {
+    expect(formatRow('ble_record', { address: 'AA', bytes: btoa('\x01\xff') })).toBe('address=AA bytes=01ff');
+  });
+  it('erottaa sensor_event-rivit anturityypin mukaan', () => {
+    expect(sourceKeyOf('sensor_event', { sensorType: 4 })).toBe('sensor_event TYPE_GYROSCOPE');
+    expect(sourceKeyOf('fused', {})).toBe('fused');
   });
 });

@@ -19,10 +19,7 @@ export interface Source {
   key: string;
   /** Raakadatataulu. */
   table: string;
-  /**
-   * Suomenkielinen nimi. Tietomallissa suomenkielinen nimi on vain osalle lähteistä.
-   * AVOIN: muille lähteille käytetään lähderajapinnan nimeä tietomallin Lähde-sarakkeesta.
-   */
+  /** Suomenkielinen nimi tietomallin taulukosta "Ryhmä | Ruudut". */
   label: string;
 }
 
@@ -36,23 +33,23 @@ export const GROUPS: Group[] = [
   {
     label: 'Sijainti',
     sources: [
-      { key: 'fused', table: 'fused', label: 'Fused Location Provider' },
-      { key: 'location', table: 'location', label: 'LocationManager' },
+      { key: 'fused', table: 'fused', label: 'Yhdistetty sijainti' },
+      { key: 'location', table: 'location', label: 'Sijainnit lähteittäin' },
     ],
   },
   {
     label: 'GNSS',
     sources: [
-      { key: 'gnss_clock', table: 'gnss_clock', label: 'GnssClock' },
-      { key: 'gnss_measurement', table: 'gnss_measurement', label: 'GnssMeasurement' },
-      { key: 'gnss_agc', table: 'gnss_agc', label: 'GnssAutomaticGainControl' },
+      { key: 'gnss_clock', table: 'gnss_clock', label: 'Kellotiedot' },
+      { key: 'gnss_measurement', table: 'gnss_measurement', label: 'Satelliittimittaukset' },
+      { key: 'gnss_agc', table: 'gnss_agc', label: 'Vahvistuksensäätö' },
     ],
   },
   {
     label: 'Bluetooth',
     sources: [
-      { key: 'ble_scan', table: 'ble_scan', label: 'ScanResult' },
-      { key: 'ble_record', table: 'ble_record', label: 'ScanRecord' },
+      { key: 'ble_scan', table: 'ble_scan', label: 'Vastaanotetut mainokset' },
+      { key: 'ble_record', table: 'ble_record', label: 'Mainosten sisältö' },
     ],
   },
   {
@@ -67,8 +64,8 @@ export const GROUPS: Group[] = [
   {
     label: 'Liikkumisen tunnistus',
     sources: [
-      { key: 'activity_transition', table: 'activity_transition', label: 'ActivityTransitionEvent' },
-      { key: 'activity_recognition', table: 'activity_recognition', label: 'ActivityRecognitionResult' },
+      { key: 'activity_transition', table: 'activity_transition', label: 'Vaihdokset' },
+      { key: 'activity_recognition', table: 'activity_recognition', label: 'Arviot' },
     ],
   },
 ];
@@ -94,4 +91,28 @@ export function parseEnabled(value: string | null): boolean {
 export function groupState(enabled: boolean[]): { checked: boolean; indeterminate: boolean } {
   const on = enabled.filter(Boolean).length;
   return { checked: on === enabled.length, indeterminate: on > 0 && on < enabled.length };
+}
+
+/** Lähde, jonka valinta koskee riviä. sensor_event-rivit erotellaan Androidin anturityypin mukaan: TYPE_ACCELEROMETER 1, TYPE_GYROSCOPE 4. */
+export function sourceKeyOf(table: string, row: Record<string, unknown>): string {
+  if (table !== 'sensor_event') return table;
+  return row.sensorType === 1 ? 'sensor_event TYPE_ACCELEROMETER' : row.sensorType === 4 ? 'sensor_event TYPE_GYROSCOPE' : '';
+}
+
+/** BLOB-sarakkeet, jotka tulevat sillan yli base64-muodossa. Tietomallissa ainoa byte[]-getteri on ScanRecord.getBytes. */
+export const BLOB_COLUMNS = new Set(['ble_record.bytes']);
+
+/** base64 heksoiksi lokinäkymää varten. */
+export function base64ToHex(b64: string): string {
+  const bin = atob(b64);
+  let out = '';
+  for (let i = 0; i < bin.length; i++) out += bin.charCodeAt(i).toString(16).padStart(2, '0');
+  return out;
+}
+
+/** Lokirivin teksti: sarake=arvo välilyönnein, BLOB heksoina. */
+export function formatRow(table: string, row: Record<string, unknown>): string {
+  return Object.entries(row)
+    .map(([k, v]) => `${k}=${v == null ? '' : BLOB_COLUMNS.has(`${table}.${k}`) && typeof v === 'string' ? base64ToHex(v) : String(v)}`)
+    .join(' ');
 }

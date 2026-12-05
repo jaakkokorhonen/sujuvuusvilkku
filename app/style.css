@@ -62,3 +62,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .maplibregl-ctrl-attrib a{color:var(--mute)!important}
 .maplibregl-ctrl-attrib-button{filter:invert(1);opacity:.6}
 #tallennus .tallennus-piste{margin-right:8px}
+.loki{position:absolute;inset:0;z-index:1;overflow:auto;padding:8px 12px 220px;background:var(--pinta);font-size:12px}
+.loki[hidden]{display:none}
+.loki-otsake button{padding:2px 8px}
+.loki-rivit{list-style:none;margin:0;padding:0}
+.loki-rivit li{padding:2px 0;border-bottom:1px solid var(--line);word-break:break-all}

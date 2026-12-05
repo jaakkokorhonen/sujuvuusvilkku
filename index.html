@@ -18,6 +18,7 @@
       <button id="tallennus" type="button"><span class="tallennus-piste" aria-hidden="true"></span>Aloita tallennus</button>
       <button id="asetukset" type="button">Sijaintiasetukset</button>
       <button id="raakadata" type="button">Raakadata</button>
+      <button id="loki" type="button" aria-pressed="false">Loki</button>
       <button id="poista-segmentit" type="button" class="poista">Poista segmentit</button>
       <p class="huom">Kaikki data on vain tässä puhelimessa.</p>
     </div>
@@ -25,6 +26,7 @@
 </header>
 <main class="karttanakyma">
   <div id="kartta" role="img" aria-label="Kartta nopeuksista segmenteittäin"></div>
+  <section id="lokinakyma" class="loki" aria-label="Raakadataloki" hidden></section>
   <div class="alaosa">
     <div id="selite"></div>
     <div class="ohjaimet">
