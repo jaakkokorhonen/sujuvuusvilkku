@@ -1,13 +1,12 @@
 // Taustasijainti. Käyttäjä valitsi yhteisön MIT-lisensoidun liitännäisen 4.12.2026.
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import type { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation';
+import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation';
 import type { Fix } from '../src/index';
-import { storeFused } from './raakadata';
 
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
 
-export async function watchLocation(onFix: (fix: Fix) => void, onError: (message: string) => void): Promise<() => Promise<void>> {
+export async function watchLocation(onFix: (fix: Fix, location: Location) => void, onError: (message: string) => void): Promise<() => Promise<void>> {
   // Android 13 ja uudemmat vaativat ilmoitusluvan, jotta tallennuksen ilmoitus näkyy.
   if (Capacitor.getPlatform() === 'android') {
     const perm = await LocalNotifications.checkPermissions();
@@ -36,9 +35,7 @@ export async function watchLocation(onFix: (fix: Fix) => void, onError: (message
       if (import.meta.env.MODE === 'development') {
         console.log(`GPS,${new Date(location.time ?? Date.now()).toISOString()},${location.latitude},${location.longitude},${location.accuracy},${location.speed ?? ''}`);
       }
-      // Raakadata: piste tauluun fused, jos lähde on valittu. Segmenttien tallennus ei riipu tästä.
-      storeFused(location).catch((e) => console.error('fused', e));
-      onFix({ lon: location.longitude, lat: location.latitude, timestamp: location.time ?? Date.now() });
+      onFix({ lon: location.longitude, lat: location.latitude, timestamp: location.time ?? Date.now() }, location);
     },
   );
   return () => BackgroundGeolocation.removeWatcher({ id });
