@@ -387,6 +387,10 @@ for _pi, (w, ids) in enumerate(pieces):
             modes = ([] if bike_no else ['bicycle']) + ['walk', 'running']
         elif h == 'footway':
             modes = (['bicycle'] if t.get('bicycle') in ('yes', 'designated') else []) + ['walk', 'running']
+        elif h == 'track':
+            modes = ([] if bike_no else ['bicycle']) + ['walk', 'running']
+        elif h == 'bridleway':
+            modes = (['bicycle'] if t.get('bicycle') in ('yes', 'designated') else []) + ['walk', 'running']
         else:
             modes = ['walk', 'running']
         kr = KEEP_RIGHT_DEFAULT_M

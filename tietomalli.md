@@ -167,6 +167,8 @@ Lähde: käyttäjän päätökset 5.12.2026, issue 25. Käyttäjä: "miksi nopeu
 
 Oletusrajoitus: jos Digiroadissa ei ole segmentille rajoitusta, ajoneuvotien segmentti saa arvon 50 taajama-alueella ja 80 sen ulkopuolella. Lähde: tieliikennelaki 729/2018 9 §, "Taajamassa ajoneuvon ja raitiovaunun suurin sallittu nopeus on 50 kilometriä tunnissa, jos liikennemerkillä ei ole osoitettu noudatettavaksi muuta nopeusrajoitusta", ja taajaman ulkopuolella 80 km/h. Taajama-alue on Digiroadin taso Taajama-alueet, WFS `digiroad:dr_taajama_alueet` osoitteessa https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows. Rajapinnan kuvauksen mukaan rajaus perustuu pääsääntöisesti Digiroadin taajamaliikennemerkkeihin ja tiekuviin, ja puutteellisissa kohdissa apuna on SYKEn taajamarajaus ja asemakaavoitettu alue. Väyläviraston päivitykset päättyivät 18.9.2026, ja ylläpito on siirtynyt Fintrafficille. Käyttäjä 5.12.2026: "A", vastauksena kysymykseen korvataanko oma polygoni Digiroadin taajama-alueilla. Mechelininkadun vedoksessa oman polygonin 140 segmentistä, jotka saivat 80, Digiroadin taajama-alueen sisällä on 122; 18 on alueen aukoissa, esimerkiksi Hietaniemen hautausmaan tiet OSM 196090421 ja 636462758. Aiempi oma alue `scripts/taajama-alue.geojson` muodostettiin teistä, joiden `ARVO` on enintään 50, 50 m puskurilla.
 
+Nopeusrajoituksen arvo tulee vain Digiroadista tai lain oletuksesta, ei OSM:n `maxspeed`-tagista. OSM auttaa vain päättämään, mihin segmenttiin Digiroadin arvo liitetään. Käyttäjä 5.12.2026: "eei kyllä digiroad pitää olla nopeusrajoituksen luvun master. osm voi auttaa tulkitsemaan, mille kadulle sitä sovelletaan". Palvelutie, joka ei liity Digiroadiin, saa siksi oletuksen 50 tai 80.
+
 Digiroadin lähde: Digitraffic Road Network, julkaisu 2/2026, [Tietolajien kuvaus 2/2026](https://tie.digitraffic.fi/roadnetwork/digiroad/2026_02/Julkaisudokumentit/FI_Tietolajien_kuvaus_2_2026.pdf), luku 4.4.1 Nopeusrajoitus ja liite 1. Lisenssi CC BY 4.0, lähdemerkintä "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY". Digiroadin nopeusrajoituksen kentät:
 
 | Kenttä | Tyyppi | Sisältö |
@@ -278,6 +280,9 @@ Alueet, `area=yes`: aukio tai muu alue rakennetaan kuten OpenTripPlanner asetuks
 | `highway=footway` ja `bicycle=yes` tai `bicycle=designated` | kävely, juoksu ja pyöräily | käyttäjä 5.12.2026: "A. pyöräily vain bicycle=yes tai designated", tieliikennelaki 729/2018 18 §: jalkakäytävällä saa ajaa polkupyörää vain alle 12-vuotias |
 | `highway=footway` ilman `bicycle=yes` tai `designated` | kävely ja juoksu | sama |
 | `highway=pedestrian`, ei `bicycle=no` | kävely, juoksu ja pyöräily | tieliikennelaki 729/2018 2 § 17 kohta: kävelykatu on "jalankulku- ja polkupyöräliikenteelle tarkoitettua", sama periaate kuin poluilla |
+| `highway=track`, ei `bicycle=no` | kävely, juoksu ja pyöräily | OSM-wiki [Access restrictions, Finland](https://wiki.openstreetmap.org/wiki/OSM_tags_for_routing/Access_restrictions#Finland), käyttäjä 5.12.2026: "kyllä"; Suomen oletus bicycle yes |
+| `highway=bridleway` ja `bicycle=yes` tai `bicycle=designated` | kävely, juoksu ja pyöräily | OSM-wiki [Access restrictions, Finland](https://wiki.openstreetmap.org/wiki/OSM_tags_for_routing/Access_restrictions#Finland), käyttäjä 5.12.2026: "kyllä"; Suomen oletus bicycle no |
+| `highway=bridleway` ilman `bicycle=yes` tai `designated` | kävely ja juoksu | sama |
 
 ### Parantaminen käyttödatasta
 
@@ -285,7 +290,7 @@ Kun käyttödataa kertyy, tieverkkoa parannetaan käyttäjien toteutuneiden reit
 
 ### Oletukset, joita kalibroidaan myöhemmin
 
-Käyttäjä 5.12.2026: "kirjaa oletukset ja mainitse että niitä kalibroidaan myöhemmin." Näille arvoille ei ole lähdettä. Osa on luettu yhden alueen jakaumasta.
+Käyttäjä 5.12.2026: "kirjaa oletukset ja mainitse että niitä kalibroidaan myöhemmin." Näille arvoille ei ole lähdettä. Osa on luettu yhden alueen jakaumasta. Kalibrointi: issue [Tieverkon rakennuksen oletusarvojen kalibrointi oikealla datalla](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/34).
 
 | Oletus | Arvo |
 |---|---|
