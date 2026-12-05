@@ -98,7 +98,10 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     let best = -1;
     let bestDistance = Infinity;
     for (let n = 0; n < net.nodeCount; n++) {
-      if (!isJunction(n)) continue;
+      // Vain risteys, josta lähtee kuljetulle liikkumismuodolle sallittu
+      // segmentti. Muuten seurattavaa ei synny (havaittu 5.12.2026 datalla
+      // autolla pyöräteiden risteyksessä).
+      if (!isJunction(n) || !outgoing.has(n)) continue;
       const d = calculateDistanceInMeters(fix, nodePoint(n));
       if (d < bestDistance) {
         bestDistance = d;
