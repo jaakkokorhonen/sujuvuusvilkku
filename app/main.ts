@@ -96,7 +96,11 @@ async function stopRecording() {
 
 /** Valikon tallennuskohta ja yläpalkin punainen piste "Tallennus päällä". */
 function setRecordingUi(on: boolean) {
-  $('tallennus').textContent = on ? 'Lopeta tallennus' : 'Aloita tallennus';
+  // Sama punainen pallo kuin otsikkorivin tallennuksen tilassa.
+  const dot = document.createElement('span');
+  dot.className = 'tallennus-piste';
+  dot.setAttribute('aria-hidden', 'true');
+  $('tallennus').replaceChildren(dot, on ? 'Lopeta tallennus' : 'Aloita tallennus');
   $('tallennus-tila').hidden = !on;
 }
 
