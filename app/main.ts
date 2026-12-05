@@ -16,13 +16,14 @@ import {
 import { watchLocation, openLocationSettings, updateNotification } from './location';
 import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
 import { loadNetwork } from './network';
-import { alueRivi, loadAlueet, parsePostinumerot, savePostinumerot, savedPostinumerot, segmentInAlueet, type Alue } from './postinumerot';
+import { alueRivi, loadAlueet, parsePostinumerot, savePostinumerot, savedPostinumerot, type Alue } from './postinumerot';
+import { synkronoi, tiedosto } from './alueet';
 import { createSqliteStore } from './sqlite-store';
 import { Preferences } from '@capacitor/preferences';
 import { renderLaheisyys } from './laheisyys';
 import { parseView, VIEW_KEY, VIEWS, type View } from './raakadata-asetukset';
 import { Raakadata, setDashcam, storeFused, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection, storeModeSwitch } from './raakadata';
-import { naytaSegmentti, setNopeusnaytto } from './nopeusnaytto';
+import { naytaSegmentti, setNopeusnaytto, setNopeusrajoitukset } from './nopeusnaytto';
 import { alustaKieli, kieliMuuttui, KIELET, nykyinenKieli, t, valitseKieli } from './kieli';
 import './style.css';
 
@@ -311,9 +312,24 @@ async function showVersion() {
   $('versio').textContent = status ? `${versio} · ${status}` : versio;
 }
 
-/** Lukee tieverkon valituilta postinumeroalueilta, tai kokonaan, jos alueita ei ole valittu. Issue 29. */
-async function loadSelectedNetwork(alueet: Alue[]) {
-  return loadNetwork((text) => status(text), alueet.length ? (c) => segmentInAlueet(c, alueet) : undefined);
+/**
+ * Lataa valittujen alueiden puuttuvat tiedostot puhelimeen ja lukee niistä tieverkon
+ * ja pohjakartat, issue 29. Epäonnistunut lataus yritetään uudelleen seuraavassa tallennuksessa.
+ */
+async function loadSelectedAreas(alueet: Alue[]) {
+  const numerot = alueet.map((a) => a.postiAlue);
+  const virheet = await synkronoi(numerot, (n) => status(t('tila.ladataanAluetta', { numero: n })));
+  const dbs: Uint8Array[] = [];
+  const pohjakartat: { postinumero: string; bytes: Uint8Array }[] = [];
+  for (const n of numerot) {
+    const db = await tiedosto(n, '.db');
+    const pm = await tiedosto(n, '.pmtiles');
+    if (db) dbs.push(db);
+    if (pm) pohjakartat.push({ postinumero: n, bytes: pm });
+  }
+  const net = await loadNetwork(dbs, (text) => status(text));
+  setNopeusrajoitukset(dbs);
+  return { net, pohjakartat, virheet };
 }
 
 function showAlueet(alueet: Alue[]) {
@@ -354,10 +370,9 @@ async function setupPostinumeroDialog() {
     dlg.close();
     await savePostinumerot(numerot);
     const alueet = numerot.map((n) => all.get(n)!);
-    status(t('tila.rajataanTieverkkoa'));
-    const net = await loadSelectedNetwork(alueet);
-    if (!net) return status(t('tila.tieverkkoaEiLoytynyt'), true);
+    const { net, pohjakartat, virheet } = await loadSelectedAreas(alueet);
     network = net;
+    map.showPohjakartat(pohjakartat);
     // Käynnissä oleva tallennus jatkuu uudella tieverkolla kuten kulkutavan vaihdossa.
     if (recorder) {
       const old = recorder;
@@ -371,7 +386,8 @@ async function setupPostinumeroDialog() {
     }
     await showFluency();
     showAlueet(alueet);
-    status(alueet.length ? t('tila.tieverkkoRajattu', { numerot: numerot.join(', ') }) : t('tila.kokoTieverkko'));
+    if (virheet.length) status(t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
+    else status(alueet.length ? t('tila.alueetLadattu', { numerot: numerot.join(', ') }) : t('tila.valitseAlueet'));
   });
 }
 
@@ -465,16 +481,13 @@ async function main() {
   status(t('tila.ladataanTieverkkoa'));
   const kaikki = await loadAlueet();
   const valitut = (await savedPostinumerot()).flatMap((n) => kaikki.get(n) ?? []);
-  const net = await loadSelectedNetwork(valitut);
-  if (!net) {
-    status(t('tila.tieverkkoaEiLoytynyt'), true);
-    $<HTMLButtonElement>('tallennus').disabled = true;
-    return;
-  }
+  const { net, pohjakartat, virheet } = await loadSelectedAreas(valitut);
   network = net;
   store = Capacitor.isNativePlatform() ? await createSqliteStore(() => refreshNotification()) : createStore();
   map = await createMap($('kartta'));
-  if (!map.hasBase) $('nakyma').textContent = t('tila.pohjakarttaPuuttuu');
+  map.showPohjakartat(pohjakartat);
+  if (virheet.length) status(t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
+  else if (!valitut.length) status(t('tila.valitseAlueet'));
 
   button.disabled = false;
   button.addEventListener('click', () => (recording ? stopRecording() : startRecording()));

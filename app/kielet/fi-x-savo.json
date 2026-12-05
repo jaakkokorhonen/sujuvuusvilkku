@@ -6,15 +6,11 @@
     "tallennusPois": "Tallennus om pois päältä.",
     "paikallaan": "Ollaan paekallaan",
     "ladataanTieverkkoa": "Laajataan tieverkkoo…",
-    "tieverkkoaEiLoytynyt": "Tieverkkoo ei löötyny.",
-    "rajataanTieverkkoa": "Rajataan tieverkkoo…",
-    "kokoTieverkko": "Koko tieverkko om käötössä.",
     "segmentitPoistettu": "Segmentit männiit.",
     "raakadataPoistettu": "Raakadata männi.",
     "asetuksiaEiAvattu": "Assetuksii ei suatu auki.",
     "sijaintiaEiSaatu": "Sijaintii ei suatu: {{virhe}}",
-    "kaynnistysEpaonnistui": "Käönnistys männiin pieleen: {{virhe}}",
-    "pohjakarttaPuuttuu": "Pohjakarttoo ei oo asennettu"
+    "kaynnistysEpaonnistui": "Käönnistys männiin pieleen: {{virhe}}"
   },
   "valikko": {
     "aloita": "Aloteta tallennus",
