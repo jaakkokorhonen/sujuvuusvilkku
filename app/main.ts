@@ -1,6 +1,6 @@
 // Sujuvuusvilkku: käyttöliittymä, joka yhdistää ytimen ja laitekerroksen.
 //
-// Tallennetaan vain tunnistetut tieosuudet, ei matkoja. Käyttäjä kytkee
+// Tallennetaan vain tunnistetut segmentit, ei matkoja. Käyttäjä kytkee
 // tallennuksen kerran päälle, ja se pysyy päällä, myös sovelluksen
 // uudelleenkäynnistyksen yli, kunnes käyttäjä kytkee sen pois.
 import { Capacitor } from '@capacitor/core';
@@ -233,7 +233,7 @@ async function main() {
   setupMenu();
   $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status('Asetuksia ei voitu avata.', true)));
   $('poista-kaikki').addEventListener('click', () =>
-    confirmAction('Poistetaanko kaikki tallennetut tieosuudet? Poistoa ei voi perua.', async () => {
+    confirmAction('Poistetaanko kaikki tallennetut segmentit? Poistoa ei voi perua.', async () => {
       await store.clear();
       await showFluency();
       status('Kaikki data poistettu.');

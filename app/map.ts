@@ -83,7 +83,7 @@ export async function createMap(container: HTMLElement) {
   const fit = () => {
     if (bounds) map.fitBounds(bounds, { padding: { top: 40, left: 40, right: 40, bottom: 260 }, maxZoom: 16, duration: 0 });
   };
-  // Keskityspainike sovittaa kartan omiin tieosuuksiin.
+  // Keskityspainike sovittaa kartan omiin segmentteihin.
   map.addControl(
     {
       onAdd() {
@@ -92,8 +92,8 @@ export async function createMap(container: HTMLElement) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'keskita';
-        b.setAttribute('aria-label', 'Näytä omat tieosuudet');
-        b.title = 'Näytä omat tieosuudet';
+        b.setAttribute('aria-label', 'Näytä omat segmentit');
+        b.title = 'Näytä omat segmentit';
         b.textContent = '⌖';
         b.addEventListener('click', fit);
         div.append(b);
@@ -103,6 +103,8 @@ export async function createMap(container: HTMLElement) {
     },
     'top-right',
   );
+  // Oman sijainnin painike: MapLibren GeolocateControl.
+  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'top-right');
   await new Promise<void>((resolve) => map.on('load', () => resolve()));
 
   map.addSource('nopeudet', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
