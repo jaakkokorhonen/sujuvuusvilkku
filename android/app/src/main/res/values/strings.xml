@@ -2,8 +2,6 @@
 <resources>
     <string name="app_name">Sujuvuusvilkku</string>
     <string name="title_activity_main">Sujuvuusvilkku</string>
-    <string name="package_name">fi.sujuvuusvilkku.app</string>
-    <string name="custom_url_scheme">fi.sujuvuusvilkku.app</string>
     <string name="paivitys_paivitetty">päivitetty</string>
     <string name="paivitys_tarkistetaan">tarkistetaan</string>
     <string name="paivitys_ei_julkaisua">ei julkaisua</string>
