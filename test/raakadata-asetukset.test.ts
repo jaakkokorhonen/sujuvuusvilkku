@@ -1,6 +1,6 @@
 // Raakadatan asetukset. Testit on johdettu tiedoston tietomalli.md osiosta "Raakadata".
 import { describe, expect, it } from 'vitest';
-import { parseAudioRetention, formatRow, formatTime, tableColor, GROUPS, groupState, parseEnabled, parseRetention, sourceKeyOf, SOURCES } from '../app/raakadata-asetukset';
+import { parseVideoRetention, parseAudioRetention, formatRow, formatTime, tableColor, GROUPS, groupState, parseEnabled, parseRetention, sourceKeyOf, SOURCES } from '../app/raakadata-asetukset';
 
 describe('Raakadatan asetukset', () => {
   it('suodattimessa on 17 lähdettä kuudessa ryhmässä, issues 18–20 lisäsivät äänen luokittelun, äänitallenteen, osamatkat ja vaihdot', () => {
@@ -31,6 +31,13 @@ describe('Raakadatan asetukset', () => {
     expect(parseAudioRetention('0')).toBe(1);
     expect(parseAudioRetention('1000')).toBe(720);
     expect(parseAudioRetention('48')).toBe(48);
+  });
+
+  it('kojelautakameran säilytys on 1–730 tuntia, oletus 72, issue 24', () => {
+    expect(parseVideoRetention(null)).toBe(72);
+    expect(parseVideoRetention('0')).toBe(1);
+    expect(parseVideoRetention('1000')).toBe(730);
+    expect(parseVideoRetention('730')).toBe(730);
   });
 
   it('ryhmän ruutu on merkitty vain, kun kaikki sen lähteet ovat päällä', () => {

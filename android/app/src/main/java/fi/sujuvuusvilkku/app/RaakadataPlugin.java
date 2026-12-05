@@ -34,6 +34,8 @@ import java.util.List;
         @Permission(alias = "bluetooth", strings = { android.Manifest.permission.BLUETOOTH_SCAN }),
         // Issue 18: äänen luokittelu.
         @Permission(alias = "microphone", strings = { android.Manifest.permission.RECORD_AUDIO }),
+        // Issue 24: kojelautakamera tallentaa videon äänen kanssa.
+        @Permission(alias = "camera", strings = { android.Manifest.permission.CAMERA }),
     }
 )
 public class RaakadataPlugin extends Plugin {
@@ -174,6 +176,7 @@ public class RaakadataPlugin extends Plugin {
             if (parts != null) for (File f : parts) f.delete();
         }
         handler.post(() -> deleteExpiredAudio(ctx));
+        handler.post(() -> Kojelautakamera.deleteExpired(ctx));
     }
 
     @Override
@@ -196,8 +199,11 @@ public class RaakadataPlugin extends Plugin {
         SharedPreferences sp = getContext().getSharedPreferences(PREFS_GROUP, Context.MODE_PRIVATE);
         boolean audio = "true".equals(sp.getString(MicrophoneService.CLASSIFIER_TABLE, null))
             || "true".equals(sp.getString(MicrophoneService.RECORD_TABLE, null));
-        requestPermissionForAliases(audio ? new String[] { "activity", "bluetooth", "microphone" } : new String[] { "activity", "bluetooth" },
-            call, "permissionsAnswered");
+        java.util.List<String> aliases = new java.util.ArrayList<>(java.util.Arrays.asList("activity", "bluetooth"));
+        // Kojelautakamera vaatii kameran ja mikrofonin, vain kehitysversiossa, issue 24.
+        if (audio || BuildConfig.TEST_BUILD) aliases.add("microphone");
+        if (BuildConfig.TEST_BUILD) aliases.add("camera");
+        requestPermissionForAliases(aliases.toArray(new String[0]), call, "permissionsAnswered");
     }
 
     @PermissionCallback
@@ -408,6 +414,15 @@ public class RaakadataPlugin extends Plugin {
             File[] files = FlacRecorder.dir(getContext()).listFiles((d, n) -> n.endsWith(".flac"));
             if (files != null) for (File f : files) f.delete();
         }
+        Kojelautakamera.deleteAll(getContext());
+        call.resolve();
+    }
+
+    /** Kojelautakamera, issue 24: autoilu alkoi tai päättyi. Kehitysversion ulkopuolella ei tee mitään. */
+    @PluginMethod
+    public void kojelautakamera(PluginCall call) {
+        if (Boolean.TRUE.equals(call.getBoolean("on"))) Kojelautakamera.start(getContext());
+        else Kojelautakamera.stop(getContext());
         call.resolve();
     }
 

@@ -167,6 +167,7 @@ class RaakadataCollector {
         @Override
         public void run() {
             RaakadataPlugin.deleteExpiredAudio(context);
+            Kojelautakamera.deleteExpired(context);
             Handler h = handler;
             if (h != null) h.postDelayed(this, RaakadataPlugin.HOUR_MS);
         }

@@ -28,6 +28,20 @@ export function parseAudioRetention(value: string | null): number {
   return Math.min(AUDIO_RETENTION_MAX, Math.max(AUDIO_RETENTION_MIN, Math.round(n)));
 }
 
+/** Kojelautakameran videon säilytys tunteina, issue 24. Käyttäjä 5.12.2026: "käyttäjä valitsee talletusajan 1–730 tuntia asetuksesta" ja "oletus 72". */
+export const VIDEO_RETENTION_MIN = 1;
+export const VIDEO_RETENTION_MAX = 730;
+export const VIDEO_RETENTION_DEFAULT = 72;
+/** Preferences-avain, sama kuin Kojelautakamera.RETENTION_KEY. Oma ehdotus. */
+export const VIDEO_RETENTION_KEY = 'videon_sailytysaika';
+
+/** Tallennettu videon säilytysaika tunteina. Puuttuva tai kelvoton arvo antaa 72, rajojen ulkopuolinen rajataan välille 1–730. */
+export function parseVideoRetention(value: string | null): number {
+  const n = value === null || value.trim() === '' ? NaN : Number(value);
+  if (!Number.isFinite(n)) return VIDEO_RETENTION_DEFAULT;
+  return Math.min(VIDEO_RETENTION_MAX, Math.max(VIDEO_RETENTION_MIN, Math.round(n)));
+}
+
 export interface Source {
   /** Preferences-avain. Taulun nimi, ja sensor_event-ruuduissa lisäksi Androidin anturityypin vakio. */
   key: string;

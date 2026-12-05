@@ -4,7 +4,7 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Capacitor } from '@capacitor/core';
 import type { Location } from '@capacitor-community/background-geolocation';
-import { AUDIO_RETENTION_KEY, AUDIO_RETENTION_MAX, AUDIO_RETENTION_MIN, parseAudioRetention, ageText, latestState, pruneSamples, rateFromSamples, rateText, type CounterSample, groupState, GROUPS, parseEnabled, parseRetention, RETENTION_KEY, RETENTION_MAX, RETENTION_MIN, formatRow, formatTime, LOG_BUFFER, tableColor, sourceKeyOf, SOURCES } from './raakadata-asetukset';
+import { VIDEO_RETENTION_KEY, VIDEO_RETENTION_MAX, VIDEO_RETENTION_MIN, parseVideoRetention, AUDIO_RETENTION_KEY, AUDIO_RETENTION_MAX, AUDIO_RETENTION_MIN, parseAudioRetention, ageText, latestState, pruneSamples, rateFromSamples, rateText, type CounterSample, groupState, GROUPS, parseEnabled, parseRetention, RETENTION_KEY, RETENTION_MAX, RETENTION_MIN, formatRow, formatTime, LOG_BUFFER, tableColor, sourceKeyOf, SOURCES } from './raakadata-asetukset';
 
 /** Natiivi liitännäinen tiedostossa android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataPlugin.java. */
 export interface RaakadataPlugin {
@@ -22,6 +22,8 @@ export interface RaakadataPlugin {
   start(): Promise<{ activity: boolean; bluetooth: boolean }>;
   /** Kysyy mikrofonin luvan, kun äänen ruutu kytketään päälle, ja käynnistää mikrofonipalvelun luvan saatuaan. */
   microphone(): Promise<{ granted: boolean }>;
+  /** Kojelautakamera, issue 24: on true autoilun alkaessa, false sen päättyessä. Vain kehitysversiossa. */
+  kojelautakamera(options: { on: boolean }): Promise<void>;
   /** Versio ja automaattipäivityksen tila ⋮-valikkoon. */
   paivitys(): Promise<{ versionName: string; testBuild: boolean; status: string }>;
   /** Lopettaa keruun. */
@@ -60,6 +62,14 @@ export async function startCollection(onProblem: (text: string) => void) {
   if (!granted.activity) denied.push('liikkumisen tunnistus');
   if (!granted.bluetooth) denied.push('Bluetooth-skannaus');
   if (denied.length > 0) onProblem(`Lupa evätty: ${denied.join(', ')}.`);
+}
+
+/** Kojelautakamera käynnissä autoilun ajan, issue 24. Käyttäjä 5.12.2026: "tallennetaan niin kauan kun autoilu liikkumistapa on päällä. tallennus pysähtyy kun autoilu pysähtyy." */
+let dashcamOn = false;
+export function setDashcam(on: boolean) {
+  if (!Capacitor.isNativePlatform() || on === dashcamOn) return;
+  dashcamOn = on;
+  void Raakadata.kojelautakamera({ on }).catch(() => undefined);
 }
 
 export async function stopCollection() {
@@ -359,6 +369,21 @@ export async function setupRaakadataDialog(onClear: () => void, onStatus: (text:
     const hours = parseAudioRetention(audioRetention.value);
     audioRetention.value = String(hours);
     void Preferences.set({ key: AUDIO_RETENTION_KEY, value: String(hours) });
+  });
+
+  // Kojelautakameran videon säilytys tunteina, issue 24.
+  // Asetus näkyy vain kehitysversiossa, jossa kamera on käytössä.
+  const videoLabel = document.getElementById('videon-sailytys')!;
+  videoLabel.hidden = true;
+  if (Capacitor.isNativePlatform()) void Raakadata.paivitys().then((p) => (videoLabel.hidden = !p.testBuild)).catch(() => undefined);
+  const videoRetention = document.getElementById('videon-sailytysaika') as HTMLInputElement;
+  videoRetention.min = String(VIDEO_RETENTION_MIN);
+  videoRetention.max = String(VIDEO_RETENTION_MAX);
+  videoRetention.value = String(parseVideoRetention(await get(VIDEO_RETENTION_KEY)));
+  videoRetention.addEventListener('change', () => {
+    const hours = parseVideoRetention(videoRetention.value);
+    videoRetention.value = String(hours);
+    void Preferences.set({ key: VIDEO_RETENTION_KEY, value: String(hours) });
   });
 
   const groups = document.getElementById('raakadata-ryhmat')!;

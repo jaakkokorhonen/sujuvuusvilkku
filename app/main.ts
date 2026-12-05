@@ -21,7 +21,7 @@ import { createSqliteStore } from './sqlite-store';
 import { Preferences } from '@capacitor/preferences';
 import { renderLaheisyys } from './laheisyys';
 import { parseView, VIEW_KEY, VIEWS, type View } from './raakadata-asetukset';
-import { Raakadata, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection, storeModeSwitch } from './raakadata';
+import { Raakadata, setDashcam, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection, storeModeSwitch } from './raakadata';
 import './style.css';
 
 const MODES: { mode: Mode; label: string }[] = [
@@ -91,6 +91,8 @@ async function startRecording() {
     if (Capacitor.isNativePlatform()) transitionListener = await Raakadata.addListener('activity_transition', onActivityTransition);
     try {
       await startCollection((text) => status(text, true));
+      // Issue 24: tallennus alkaa autoilulla, joten kamera käynnistyy. Luvat kysytään keruun käynnistyksessä.
+      setDashcam(selectedMode === 'car');
     } catch (e) {
       status(`Raakadatan keruu ei käynnistynyt: ${(e as Error).message}`, true);
     }
@@ -108,6 +110,7 @@ async function stopRecording() {
   recognized = null;
   if ($('tila').textContent === STILL_TEXT) status('');
   renderModes();
+  setDashcam(false);
   await stopCollection();
   // Odotetaan jonossa olevat pisteet ennen tallennuksen lopettamista.
   await queue;
@@ -165,6 +168,8 @@ function switchMode(mode: Mode, source?: 'user' | 'activity_recognition') {
   if (source && mode !== selectedMode) void storeModeSwitch(mode, source).catch(() => undefined);
   selectedMode = mode;
   renderModes();
+  // Issue 24: kojelautakamera autoilun ajan.
+  if (recorder) setDashcam(selectedMode === 'car');
   if (recorder) {
     const old = recorder;
     queue = queue
