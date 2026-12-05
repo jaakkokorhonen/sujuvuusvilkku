@@ -17,7 +17,7 @@ import { watchLocation, openLocationSettings, updateNotification } from './locat
 import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
 import { loadNetwork } from './network';
 import { createSqliteStore } from './sqlite-store';
-import { Raakadata, renderLog, setupRaakadataDialog } from './raakadata';
+import { Raakadata, renderLog, setupRaakadataDialog, startCollection, stopCollection } from './raakadata';
 import './style.css';
 
 const MODES: { mode: Mode; label: string }[] = [
@@ -81,6 +81,7 @@ async function startRecording() {
       (message) => status(message, true),
     );
     await refreshNotification();
+    await startCollection((text) => status(text, true));
   } catch (e) {
     status(`Sijaintia ei saatu: ${(e as Error).message}`, true);
     await stopRecording();
@@ -90,6 +91,7 @@ async function startRecording() {
 async function stopRecording() {
   if (stopWatching) await stopWatching();
   stopWatching = null;
+  await stopCollection();
   // Odotetaan jonossa olevat pisteet ennen tallennuksen lopettamista.
   await queue;
   await recorder?.stop();

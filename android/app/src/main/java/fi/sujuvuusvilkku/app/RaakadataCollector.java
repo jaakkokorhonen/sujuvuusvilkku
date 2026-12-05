@@ -1,0 +1,578 @@
+package fi.sujuvuusvilkku.app;
+
+import android.annotation.SuppressLint;
+import android.app.PendingIntent;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.le.BluetoothLeScanner;
+import android.bluetooth.le.ScanCallback;
+import android.bluetooth.le.ScanRecord;
+import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanSettings;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.location.GnssAutomaticGainControl;
+import android.location.GnssClock;
+import android.location.GnssMeasurement;
+import android.location.GnssMeasurementsEvent;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.ParcelUuid;
+import android.util.SparseArray;
+import com.google.android.gms.location.ActivityRecognition;
+import com.google.android.gms.location.ActivityRecognitionClient;
+import com.google.android.gms.location.ActivityRecognitionResult;
+import com.google.android.gms.location.ActivityTransition;
+import com.google.android.gms.location.ActivityTransitionEvent;
+import com.google.android.gms.location.ActivityTransitionRequest;
+import com.google.android.gms.location.ActivityTransitionResult;
+import com.google.android.gms.location.DetectedActivity;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * Raakadatan keruu sovelluksen prosessissa, kun tallennus on päällä. Issue 13 vaiheet 5–7, päätös B:
+ * taustasijaintiliitännäisen etualapalvelu pitää prosessin elossa. Jokainen lähde kirjoittaa vain, jos sen
+ * suodatinavain on päällä SharedPreferencesissä (CapacitorStorage). Sarakkeet ovat tietomallin taulukosta.
+ * Rivit kerätään jonoon ja kirjoitetaan omassa HandlerThreadissa yhdessä transaktiossa, jotta käyttöliittymän
+ * säie ei esty nopeiden anturien takia.
+ */
+class RaakadataCollector {
+
+    /**
+     * Kirjoitus- ja tapahtumaväli 100 ms. AVOIN: lähde puuttuu. Perustelu: lokinäkymä näyttää vain näytölle mahtuvat
+     * rivit, ja ihmissilmä ei erota yli kymmentä päivitystä sekunnissa luettavana tekstinä, joten JS:lle lähetetään
+     * enintään uusin rivi jokaisesta lähteestä 100 ms välein. Taulut saavat silti kaikki rivit.
+     */
+    static final long FLUSH_MS = 100;
+
+    /** Activity Recognition -arvioiden väli. 0 = nopein, "raakadatana aluksi kaikki mitä sieltä tulee sellaisenaan". */
+    static final long ACTIVITY_INTERVAL_MS = 0;
+
+    static final String ACTION_TRANSITION = "fi.sujuvuusvilkku.app.ACTIVITY_TRANSITION";
+    static final String ACTION_RECOGNITION = "fi.sujuvuusvilkku.app.ACTIVITY_RECOGNITION";
+
+    /** Activity Recognition -vaihdokset tietomallin mukaan: IN_VEHICLE, ON_BICYCLE, STILL, WALKING ja RUNNING, ENTER ja EXIT. */
+    static final int[] TRANSITION_ACTIVITIES = {
+        DetectedActivity.IN_VEHICLE, DetectedActivity.ON_BICYCLE, DetectedActivity.STILL, DetectedActivity.WALKING, DetectedActivity.RUNNING,
+    };
+
+    static final class Row {
+        final String table;
+        final String sourceKey;
+        final ContentValues values;
+        Row(String table, String sourceKey, ContentValues values) {
+            this.table = table;
+            this.sourceKey = sourceKey;
+            this.values = values;
+        }
+    }
+
+    private final RaakadataPlugin plugin;
+    private final Context context;
+    private final ConcurrentLinkedQueue<Row> queue = new ConcurrentLinkedQueue<>();
+    private HandlerThread thread;
+    private Handler handler;
+    private boolean running;
+    /** Lähteet, joiden käynnistys epäonnistui, tilarivin tekstiä varten. */
+    final List<String> problems = java.util.Collections.synchronizedList(new ArrayList<>());
+
+    private final List<LocationListener> locationListeners = new ArrayList<>();
+    private GnssMeasurementsEvent.Callback gnssCallback;
+    private final List<SensorEventListener> sensorListeners = new ArrayList<>();
+    private ScanCallback scanCallback;
+    private PendingIntent transitionIntent;
+    private PendingIntent recognitionIntent;
+    private boolean bleStarted;
+
+    private final SharedPreferences prefs;
+    /** Suodattimen muutos käynnistää lähteet uudelleen. Vahva viite, koska SharedPreferences pitää kuuntelijan heikkona. */
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (p, key) -> {
+        if (key != null && !key.equals(RaakadataPlugin.RETENTION_KEY) && handler != null) handler.post(this::restartSources);
+    };
+
+    private final Runnable flusher = new Runnable() {
+        @Override
+        public void run() {
+            flush();
+            if (handler != null) handler.postDelayed(this, FLUSH_MS);
+        }
+    };
+
+    RaakadataCollector(RaakadataPlugin plugin, Context context) {
+        this.plugin = plugin;
+        this.context = context.getApplicationContext();
+        this.prefs = this.context.getSharedPreferences(RaakadataPlugin.PREFS_GROUP, Context.MODE_PRIVATE);
+    }
+
+    boolean enabled(String key) {
+        // Oletuksena päällä, vain "false" kytkee pois (app/raakadata-asetukset.ts parseEnabled).
+        return !"false".equals(prefs.getString(key, null));
+    }
+
+    synchronized void start() {
+        if (running) return;
+        running = true;
+        thread = new HandlerThread("raakadata");
+        thread.start();
+        handler = new Handler(thread.getLooper());
+        prefs.registerOnSharedPreferenceChangeListener(prefsListener);
+        handler.post(this::startSources);
+        handler.postDelayed(flusher, FLUSH_MS);
+    }
+
+    synchronized void stop() {
+        if (!running) return;
+        running = false;
+        prefs.unregisterOnSharedPreferenceChangeListener(prefsListener);
+        Handler h = handler;
+        HandlerThread t = thread;
+        h.post(() -> {
+            stopSources();
+            bleStarted = false;
+            flush();
+            t.quitSafely();
+        });
+        h.removeCallbacks(flusher);
+        handler = null;
+        thread = null;
+    }
+
+    void enqueue(String table, String sourceKey, ContentValues v) {
+        queue.add(new Row(table, sourceKey, v));
+    }
+
+    /** Kirjoittaa jonon yhdessä transaktiossa ja lähettää uusimman rivin lähteittäin lokinäkymälle. */
+    void flush() {
+        if (queue.isEmpty()) return;
+        Map<String, Row> latest = new LinkedHashMap<>();
+        List<Row> batch = new ArrayList<>();
+        Row r;
+        while ((r = queue.poll()) != null) {
+            batch.add(r);
+            latest.put(r.sourceKey, r);
+        }
+        plugin.insertBatch(batch);
+        for (Row row : latest.values()) plugin.emitRow(row.table, row.values);
+    }
+
+    private void restartSources() {
+        stopSources();
+        startSources();
+    }
+
+    private void startSources() {
+        problems.clear();
+        if (enabled("location")) startLocation();
+        if (enabled("gnss_clock") || enabled("gnss_measurement") || enabled("gnss_agc")) startGnss();
+        startSensors();
+        if (enabled("activity_transition") || enabled("activity_recognition")) startActivity();
+        if (enabled("ble_scan") || enabled("ble_record")) startBle();
+        // Activity Recognitionin epäonnistuminen tulee myöhemmin, joten tila lähetetään myös hetken päästä.
+        plugin.emitProblems(problems);
+        handler.postDelayed(() -> plugin.emitProblems(problems), 3000);
+    }
+
+    private void stopSources() {
+        LocationManager lm = context.getSystemService(LocationManager.class);
+        for (LocationListener l : locationListeners) lm.removeUpdates(l);
+        locationListeners.clear();
+        if (gnssCallback != null) lm.unregisterGnssMeasurementsCallback(gnssCallback);
+        gnssCallback = null;
+        SensorManager sm = context.getSystemService(SensorManager.class);
+        for (SensorEventListener l : sensorListeners) sm.unregisterListener(l);
+        sensorListeners.clear();
+        ActivityRecognitionClient ar = ActivityRecognition.getClient(context);
+        try {
+            if (transitionIntent != null) ar.removeActivityTransitionUpdates(transitionIntent);
+            if (recognitionIntent != null) ar.removeActivityUpdates(recognitionIntent);
+        } catch (SecurityException ignored) {
+            // Lupa evätty, päivityksiä ei ollut.
+        }
+        transitionIntent = null;
+        recognitionIntent = null;
+        stopBle();
+    }
+
+    // ---------------- location ----------------
+
+    @SuppressLint("MissingPermission")
+    private void startLocation() {
+        LocationManager lm = context.getSystemService(LocationManager.class);
+        for (String provider : lm.getAllProviders()) {
+            LocationListener l = new LocationListener() {
+                @Override public void onLocationChanged(Location loc) { enqueueLocation(loc); }
+                @Override public void onStatusChanged(String p, int s, Bundle b) {}
+                @Override public void onProviderEnabled(String p) {}
+                @Override public void onProviderDisabled(String p) {}
+            };
+            try {
+                // minTime 0 ja minDistance 0: kaikki mitä lähde antaa.
+                lm.requestLocationUpdates(provider, 0L, 0f, l, handler.getLooper());
+                locationListeners.add(l);
+            } catch (SecurityException | IllegalArgumentException e) {
+                problems.add("location " + provider);
+            }
+        }
+    }
+
+    void enqueueLocation(Location l) {
+        ContentValues v = new ContentValues();
+        v.put("provider", l.getProvider());
+        v.put("time", l.getTime());
+        v.put("elapsedRealtimeNanos", l.getElapsedRealtimeNanos());
+        if (Build.VERSION.SDK_INT >= 29 && l.hasElapsedRealtimeUncertaintyNanos()) v.put("elapsedRealtimeUncertaintyNanos", l.getElapsedRealtimeUncertaintyNanos());
+        v.put("latitude", l.getLatitude());
+        v.put("longitude", l.getLongitude());
+        if (l.hasAccuracy()) v.put("accuracy", l.getAccuracy());
+        if (l.hasAltitude()) v.put("altitude", l.getAltitude());
+        if (l.hasVerticalAccuracy()) v.put("verticalAccuracyMeters", l.getVerticalAccuracyMeters());
+        if (Build.VERSION.SDK_INT >= 34 && l.hasMslAltitude()) v.put("mslAltitudeMeters", l.getMslAltitudeMeters());
+        if (Build.VERSION.SDK_INT >= 34 && l.hasMslAltitudeAccuracy()) v.put("mslAltitudeAccuracyMeters", l.getMslAltitudeAccuracyMeters());
+        if (l.hasSpeed()) v.put("speed", l.getSpeed());
+        if (l.hasSpeedAccuracy()) v.put("speedAccuracyMetersPerSecond", l.getSpeedAccuracyMetersPerSecond());
+        if (l.hasBearing()) v.put("bearing", l.getBearing());
+        if (l.hasBearingAccuracy()) v.put("bearingAccuracyDegrees", l.getBearingAccuracyDegrees());
+        v.put("isMock", (Build.VERSION.SDK_INT >= 31 ? l.isMock() : l.isFromMockProvider()) ? 1 : 0);
+        enqueue("location", "location", v);
+    }
+
+    // ---------------- GNSS ----------------
+
+    @SuppressLint("MissingPermission")
+    private void startGnss() {
+        LocationManager lm = context.getSystemService(LocationManager.class);
+        gnssCallback = new GnssMeasurementsEvent.Callback() {
+            @Override
+            public void onGnssMeasurementsReceived(GnssMeasurementsEvent event) {
+                enqueueGnss(event);
+            }
+        };
+        try {
+            if (!lm.registerGnssMeasurementsCallback(gnssCallback, handler)) {
+                gnssCallback = null;
+                problems.add("GNSS");
+            }
+        } catch (SecurityException e) {
+            gnssCallback = null;
+            problems.add("GNSS");
+        }
+    }
+
+    void enqueueGnss(GnssMeasurementsEvent event) {
+        GnssClock c = event.getClock();
+        // time: saman mittauskerran GnssClock.getElapsedRealtimeNanos, jos se puuttuu, vastaanottohetki.
+        long time = Build.VERSION.SDK_INT >= 29 && c.hasElapsedRealtimeNanos()
+            ? RaakadataPlugin.timeFromElapsedNanos(c.getElapsedRealtimeNanos())
+            : System.currentTimeMillis();
+        long timeNanos = c.getTimeNanos();
+        if (enabled("gnss_clock")) {
+            ContentValues v = new ContentValues();
+            v.put("time", time);
+            v.put("timeNanos", timeNanos);
+            v.put("hardwareClockDiscontinuityCount", c.getHardwareClockDiscontinuityCount());
+            if (Build.VERSION.SDK_INT >= 29 && c.hasElapsedRealtimeNanos()) v.put("elapsedRealtimeNanos", c.getElapsedRealtimeNanos());
+            if (Build.VERSION.SDK_INT >= 29 && c.hasElapsedRealtimeUncertaintyNanos()) v.put("elapsedRealtimeUncertaintyNanos", c.getElapsedRealtimeUncertaintyNanos());
+            if (c.hasTimeUncertaintyNanos()) v.put("timeUncertaintyNanos", c.getTimeUncertaintyNanos());
+            if (c.hasLeapSecond()) v.put("leapSecond", c.getLeapSecond());
+            if (c.hasFullBiasNanos()) v.put("fullBiasNanos", c.getFullBiasNanos());
+            if (c.hasBiasNanos()) v.put("biasNanos", c.getBiasNanos());
+            if (c.hasBiasUncertaintyNanos()) v.put("biasUncertaintyNanos", c.getBiasUncertaintyNanos());
+            if (c.hasDriftNanosPerSecond()) v.put("driftNanosPerSecond", c.getDriftNanosPerSecond());
+            if (c.hasDriftUncertaintyNanosPerSecond()) v.put("driftUncertaintyNanosPerSecond", c.getDriftUncertaintyNanosPerSecond());
+            if (Build.VERSION.SDK_INT >= 30) {
+                if (c.hasReferenceConstellationTypeForIsb()) v.put("referenceConstellationTypeForIsb", c.getReferenceConstellationTypeForIsb());
+                if (c.hasReferenceCarrierFrequencyHzForIsb()) v.put("referenceCarrierFrequencyHzForIsb", c.getReferenceCarrierFrequencyHzForIsb());
+                if (c.hasReferenceCodeTypeForIsb()) v.put("referenceCodeTypeForIsb", c.getReferenceCodeTypeForIsb());
+            }
+            enqueue("gnss_clock", "gnss_clock", v);
+        }
+        if (enabled("gnss_measurement")) {
+            for (GnssMeasurement m : event.getMeasurements()) {
+                ContentValues v = new ContentValues();
+                v.put("time", time);
+                v.put("timeNanos", timeNanos);
+                v.put("svid", m.getSvid());
+                v.put("constellationType", m.getConstellationType());
+                v.put("state", m.getState());
+                v.put("timeOffsetNanos", m.getTimeOffsetNanos());
+                v.put("receivedSvTimeNanos", m.getReceivedSvTimeNanos());
+                v.put("receivedSvTimeUncertaintyNanos", m.getReceivedSvTimeUncertaintyNanos());
+                v.put("cn0DbHz", m.getCn0DbHz());
+                if (Build.VERSION.SDK_INT >= 30 && m.hasBasebandCn0DbHz()) v.put("basebandCn0DbHz", m.getBasebandCn0DbHz());
+                if (m.hasSnrInDb()) v.put("snrInDb", m.getSnrInDb());
+                v.put("pseudorangeRateMetersPerSecond", m.getPseudorangeRateMetersPerSecond());
+                v.put("pseudorangeRateUncertaintyMetersPerSecond", m.getPseudorangeRateUncertaintyMetersPerSecond());
+                v.put("accumulatedDeltaRangeState", m.getAccumulatedDeltaRangeState());
+                v.put("accumulatedDeltaRangeMeters", m.getAccumulatedDeltaRangeMeters());
+                v.put("accumulatedDeltaRangeUncertaintyMeters", m.getAccumulatedDeltaRangeUncertaintyMeters());
+                v.put("multipathIndicator", m.getMultipathIndicator());
+                if (m.hasCarrierFrequencyHz()) v.put("carrierFrequencyHz", m.getCarrierFrequencyHz());
+                if (Build.VERSION.SDK_INT >= 29 && m.hasCodeType()) v.put("codeType", m.getCodeType());
+                if (Build.VERSION.SDK_INT >= 30) {
+                    if (m.hasFullInterSignalBiasNanos()) v.put("fullInterSignalBiasNanos", m.getFullInterSignalBiasNanos());
+                    if (m.hasFullInterSignalBiasUncertaintyNanos()) v.put("fullInterSignalBiasUncertaintyNanos", m.getFullInterSignalBiasUncertaintyNanos());
+                    if (m.hasSatelliteInterSignalBiasNanos()) v.put("satelliteInterSignalBiasNanos", m.getSatelliteInterSignalBiasNanos());
+                    if (m.hasSatelliteInterSignalBiasUncertaintyNanos()) v.put("satelliteInterSignalBiasUncertaintyNanos", m.getSatelliteInterSignalBiasUncertaintyNanos());
+                }
+                enqueue("gnss_measurement", "gnss_measurement", v);
+            }
+        }
+        // GnssAutomaticGainControl on API-tasolta 33.
+        if (Build.VERSION.SDK_INT >= 33 && enabled("gnss_agc")) {
+            for (GnssAutomaticGainControl a : event.getGnssAutomaticGainControls()) {
+                ContentValues v = new ContentValues();
+                v.put("time", time);
+                v.put("timeNanos", timeNanos);
+                v.put("constellationType", a.getConstellationType());
+                v.put("carrierFrequencyHz", a.getCarrierFrequencyHz());
+                v.put("levelDb", a.getLevelDb());
+                enqueue("gnss_agc", "gnss_agc", v);
+            }
+        }
+    }
+
+    // ---------------- anturit ----------------
+
+    private void startSensors() {
+        SensorManager sm = context.getSystemService(SensorManager.class);
+        registerSensor(sm, Sensor.TYPE_ACCELEROMETER, "sensor_event TYPE_ACCELEROMETER");
+        registerSensor(sm, Sensor.TYPE_GYROSCOPE, "sensor_event TYPE_GYROSCOPE");
+        registerSensor(sm, Sensor.TYPE_STEP_DETECTOR, "step_detector");
+        registerSensor(sm, Sensor.TYPE_STEP_COUNTER, "step_counter");
+    }
+
+    private void registerSensor(SensorManager sm, int type, String key) {
+        if (!enabled(key)) return;
+        Sensor s = sm.getDefaultSensor(type);
+        if (s == null) {
+            problems.add(key);
+            return;
+        }
+        SensorEventListener l = new SensorEventListener() {
+            @Override public void onSensorChanged(SensorEvent e) { enqueueSensor(e, key); }
+            @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+        };
+        // SENSOR_DELAY_FASTEST: "raakadatana aluksi kaikki mitä sieltä tulee sellaisenaan". Yli 200 Hz vaatii HIGH_SAMPLING_RATE_SENSORS.
+        if (sm.registerListener(l, s, SensorManager.SENSOR_DELAY_FASTEST, handler)) sensorListeners.add(l);
+        else problems.add(key);
+    }
+
+    void enqueueSensor(SensorEvent e, String key) {
+        ContentValues v = new ContentValues();
+        v.put("time", RaakadataPlugin.timeFromElapsedNanos(e.timestamp));
+        v.put("timestamp", e.timestamp);
+        int type = e.sensor.getType();
+        if (type == Sensor.TYPE_STEP_DETECTOR) {
+            // Arvo on aina 1.0, joten sitä ei tallenneta.
+            enqueue("step_detector", key, v);
+        } else if (type == Sensor.TYPE_STEP_COUNTER) {
+            v.put("steps", e.values[0]);
+            enqueue("step_counter", key, v);
+        } else {
+            v.put("sensorType", type);
+            v.put("x", e.values[0]);
+            v.put("y", e.values[1]);
+            v.put("z", e.values[2]);
+            v.put("accuracy", e.accuracy);
+            if (Build.VERSION.SDK_INT >= 34) v.put("firstEventAfterDiscontinuity", e.firstEventAfterDiscontinuity ? 1 : 0);
+            enqueue("sensor_event", key, v);
+        }
+    }
+
+    // ---------------- Activity Recognition ----------------
+
+    private PendingIntent activityIntent(String action, int requestCode) {
+        Intent i = new Intent(context, ActivityReceiver.class).setAction(action);
+        // FLAG_MUTABLE: Play-palvelut lisäävät tuloksen intentin extroihin.
+        return PendingIntent.getBroadcast(context, requestCode, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+    }
+
+    @SuppressLint("MissingPermission")
+    private void startActivity() {
+        ActivityRecognitionClient ar = ActivityRecognition.getClient(context);
+        try {
+            if (enabled("activity_transition")) {
+                List<ActivityTransition> list = new ArrayList<>();
+                for (int a : TRANSITION_ACTIVITIES) {
+                    list.add(new ActivityTransition.Builder().setActivityType(a).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_ENTER).build());
+                    list.add(new ActivityTransition.Builder().setActivityType(a).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_EXIT).build());
+                }
+                transitionIntent = activityIntent(ACTION_TRANSITION, 1);
+                ar.requestActivityTransitionUpdates(new ActivityTransitionRequest(list), transitionIntent)
+                    .addOnFailureListener(e -> problems.add("activity_transition"));
+            }
+            if (enabled("activity_recognition")) {
+                recognitionIntent = activityIntent(ACTION_RECOGNITION, 2);
+                ar.requestActivityUpdates(ACTIVITY_INTERVAL_MS, recognitionIntent)
+                    .addOnFailureListener(e -> problems.add("activity_recognition"));
+            }
+        } catch (SecurityException e) {
+            problems.add("Activity Recognition");
+        }
+    }
+
+    /** ActivityReceiver kutsuu, kun Play-palvelut lähettävät tuloksen. */
+    void onActivityIntent(Intent intent) {
+        if (!running) return;
+        if (ActivityTransitionResult.hasResult(intent) && enabled("activity_transition")) {
+            ActivityTransitionResult result = ActivityTransitionResult.extractResult(intent);
+            if (result != null) for (ActivityTransitionEvent e : result.getTransitionEvents()) {
+                ContentValues v = new ContentValues();
+                v.put("time", RaakadataPlugin.timeFromElapsedNanos(e.getElapsedRealTimeNanos()));
+                v.put("elapsedRealTimeNanos", e.getElapsedRealTimeNanos());
+                v.put("activityType", e.getActivityType());
+                v.put("transitionType", e.getTransitionType());
+                enqueue("activity_transition", "activity_transition", v);
+                // Vaiheen 9 kulkutavan vaihtoa varten jokainen vaihdos myös heti omana tapahtumanaan.
+                plugin.emitTransition(v);
+            }
+        }
+        if (ActivityRecognitionResult.hasResult(intent) && enabled("activity_recognition")) {
+            ActivityRecognitionResult result = ActivityRecognitionResult.extractResult(intent);
+            if (result != null) for (DetectedActivity d : result.getProbableActivities()) {
+                ContentValues v = new ContentValues();
+                v.put("time", result.getTime());
+                v.put("elapsedRealtimeMillis", result.getElapsedRealtimeMillis());
+                v.put("type", d.getType());
+                v.put("confidence", d.getConfidence());
+                enqueue("activity_recognition", "activity_recognition", v);
+            }
+        }
+    }
+
+    // ---------------- Bluetooth LE ----------------
+
+    @SuppressLint("MissingPermission")
+    private void startBle() {
+        // Yksi käynnistys tallennusta kohden: Android rajoittaa sovelluksen viiteen skannauksen käynnistykseen
+        // 30 sekunnissa. Suodattimen muutos ei käynnistä skannausta uudelleen, vaan kuuntelija tarkistaa avaimet.
+        if (bleStarted) return;
+        BluetoothManager bm = context.getSystemService(BluetoothManager.class);
+        BluetoothLeScanner scanner = bm == null || bm.getAdapter() == null ? null : bm.getAdapter().getBluetoothLeScanner();
+        if (scanner == null) {
+            problems.add("Bluetooth pois päältä");
+            return;
+        }
+        scanCallback = new ScanCallback() {
+            @Override public void onScanResult(int callbackType, ScanResult result) { enqueueBle(result); }
+            @Override public void onBatchScanResults(List<ScanResult> results) { for (ScanResult r : results) enqueueBle(r); }
+            @Override public void onScanFailed(int errorCode) {
+                problems.add("Bluetooth LE " + errorCode);
+                plugin.emitProblems(problems);
+            }
+        };
+        // setLegacy(false): myös laajennetut mainokset. AVOIN: skannaustila SCAN_MODE_LOW_LATENCY valittu, koska
+        // "kaikki mitä sieltä tulee", lähdettä tai mitattua virrankulutusta ei ole.
+        ScanSettings settings = new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).setLegacy(false).build();
+        try {
+            scanner.startScan(null, settings, scanCallback);
+            bleStarted = true;
+        } catch (SecurityException e) {
+            scanCallback = null;
+            problems.add("Bluetooth LE");
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void stopBle() {
+        // Pysäytetään vain, kun tallennus loppuu (bleStarted nollataan stopissa) tai molemmat ruudut ovat pois.
+        if (scanCallback == null || (running && (enabled("ble_scan") || enabled("ble_record")))) return;
+        BluetoothManager bm = context.getSystemService(BluetoothManager.class);
+        try {
+            BluetoothLeScanner scanner = bm.getAdapter().getBluetoothLeScanner();
+            if (scanner != null) scanner.stopScan(scanCallback);
+        } catch (SecurityException ignored) {
+            // Lupa poistettu kesken.
+        }
+        scanCallback = null;
+        bleStarted = false;
+    }
+
+    void enqueueBle(ScanResult r) {
+        long time = RaakadataPlugin.timeFromElapsedNanos(r.getTimestampNanos());
+        String address = r.getDevice().getAddress();
+        if (enabled("ble_scan")) {
+            ContentValues v = new ContentValues();
+            v.put("time", time);
+            v.put("timestampNanos", r.getTimestampNanos());
+            v.put("address", address);
+            v.put("rssi", r.getRssi());
+            v.put("txPower", r.getTxPower());
+            v.put("isLegacy", r.isLegacy() ? 1 : 0);
+            v.put("isConnectable", r.isConnectable() ? 1 : 0);
+            v.put("dataStatus", r.getDataStatus());
+            v.put("primaryPhy", r.getPrimaryPhy());
+            v.put("secondaryPhy", r.getSecondaryPhy());
+            v.put("advertisingSid", r.getAdvertisingSid());
+            v.put("periodicAdvertisingInterval", r.getPeriodicAdvertisingInterval());
+            enqueue("ble_scan", "ble_scan", v);
+        }
+        ScanRecord rec = r.getScanRecord();
+        if (rec != null && enabled("ble_record")) {
+            ContentValues v = new ContentValues();
+            v.put("time", time);
+            v.put("timestampNanos", r.getTimestampNanos());
+            v.put("address", address);
+            v.put("advertiseFlags", rec.getAdvertiseFlags());
+            v.put("deviceName", rec.getDeviceName());
+            v.put("txPowerLevel", rec.getTxPowerLevel());
+            // AVOIN: tietomalli ei määrää kokoelmien tallennusmuotoa. Ne tallennetaan JSON-tekstinä, UUIDt merkkijonoina
+            // ja tavut base64-muodossa, samassa muodossa kuin BLOB siirtyy sillan yli.
+            v.put("serviceUuids", uuids(rec.getServiceUuids()));
+            if (Build.VERSION.SDK_INT >= 29) v.put("serviceSolicitationUuids", uuids(rec.getServiceSolicitationUuids()));
+            v.put("manufacturerSpecificData", manufacturer(rec.getManufacturerSpecificData()));
+            v.put("serviceData", serviceData(rec.getServiceData()));
+            v.put("bytes", rec.getBytes());
+            enqueue("ble_record", "ble_record", v);
+        }
+    }
+
+    static String b64(byte[] b) {
+        return b == null ? null : android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
+    }
+
+    static String uuids(List<ParcelUuid> list) {
+        if (list == null) return null;
+        JSONArray a = new JSONArray();
+        for (ParcelUuid u : list) a.put(u.toString());
+        return a.toString();
+    }
+
+    static String manufacturer(SparseArray<byte[]> data) {
+        if (data == null) return null;
+        JSONObject o = new JSONObject();
+        try {
+            for (int i = 0; i < data.size(); i++) o.put(String.valueOf(data.keyAt(i)), b64(data.valueAt(i)));
+        } catch (org.json.JSONException ignored) {
+            // Avaimet ovat merkkijonoja, ei voi tapahtua.
+        }
+        return o.toString();
+    }
+
+    static String serviceData(Map<ParcelUuid, byte[]> data) {
+        if (data == null) return null;
+        JSONObject o = new JSONObject();
+        try {
+            for (Map.Entry<ParcelUuid, byte[]> e : data.entrySet()) o.put(e.getKey().toString(), b64(e.getValue()));
+        } catch (org.json.JSONException ignored) {
+            // Avaimet ovat merkkijonoja, ei voi tapahtua.
+        }
+        return o.toString();
+    }
+}

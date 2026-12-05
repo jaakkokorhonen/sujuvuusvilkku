@@ -12,14 +12,26 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.util.List;
 
 /**
  * Raakadata: oma natiivi liitännäinen, joka omistaa raakadatatiedoston raakadataSQLite.db.
  * Lähde: tietomalli.md, osio "Raakadata", kohdat "Tiedosto ja keruu", "Tyhjennys" ja "Säilytys",
  * ja issue 13 vaihe 2. Rekisteröinti: Capacitorin ohje "Custom Native Android Code", MainActivity.
  */
-@CapacitorPlugin(name = "Raakadata")
+@CapacitorPlugin(
+    name = "Raakadata",
+    permissions = {
+        // Issue 13 vaihe 6: askelanturit ja Activity Recognition vaativat ACTIVITY_RECOGNITION, Bluetooth LE BLUETOOTH_SCAN.
+        // HIGH_SAMPLING_RATE_SENSORS on asennusaikainen lupa, joten sitä ei kysytä.
+        @Permission(alias = "activity", strings = { android.Manifest.permission.ACTIVITY_RECOGNITION }),
+        @Permission(alias = "bluetooth", strings = { android.Manifest.permission.BLUETOOTH_SCAN }),
+    }
+)
 public class RaakadataPlugin extends Plugin {
 
     static final String DB_NAME = "raakadataSQLite.db";
@@ -88,6 +100,8 @@ public class RaakadataPlugin extends Plugin {
     static final long DAY_MS = 24L * 60 * 60 * 1000;
 
     private SQLiteDatabase db;
+    /** Käynnissä oleva keruu, ActivityReceiverin käyttöön. */
+    static volatile RaakadataCollector collector;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable daily = new Runnable() {
         @Override
@@ -120,6 +134,80 @@ public class RaakadataPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         handler.removeCallbacks(daily);
+        if (collector != null) collector.stop();
+        collector = null;
+    }
+
+    /**
+     * Käynnistää keruun tallennuksen alkaessa. Kysyy ensin luvat ACTIVITY_RECOGNITION ja BLUETOOTH_SCAN ja palauttaa
+     * niiden tilat, jotta evätty lupa näkyy tilarivillä. Keruu käynnistyy myös, jos lupa evätään, ja lähteet ilman lupaa
+     * jäävät pois.
+     */
+    @PluginMethod
+    public void start(PluginCall call) {
+        requestPermissionForAliases(new String[] { "activity", "bluetooth" }, call, "permissionsAnswered");
+    }
+
+    @PermissionCallback
+    private void permissionsAnswered(PluginCall call) {
+        if (collector == null) collector = new RaakadataCollector(this, getContext());
+        collector.start();
+        JSObject ret = new JSObject();
+        ret.put("activity", getPermissionState("activity") == PermissionState.GRANTED);
+        ret.put("bluetooth", getPermissionState("bluetooth") == PermissionState.GRANTED);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void stop(PluginCall call) {
+        if (collector != null) collector.stop();
+        collector = null;
+        call.resolve();
+    }
+
+    /** Keruun rivit yhdessä transaktiossa. Kutsutaan keruun HandlerThreadista. */
+    synchronized void insertBatch(List<RaakadataCollector.Row> rows) {
+        db.beginTransaction();
+        try {
+            for (RaakadataCollector.Row r : rows) db.insert(r.table, null, r.values);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    static JSObject toJs(android.content.ContentValues values) {
+        JSObject row = new JSObject();
+        for (String key : values.keySet()) {
+            Object v = values.get(key);
+            if (v instanceof byte[]) row.put(key, android.util.Base64.encodeToString((byte[]) v, android.util.Base64.NO_WRAP));
+            else row.put(key, v == null ? JSObject.NULL : v);
+        }
+        return row;
+    }
+
+    /** Lokinäkymän tapahtuma "row", sama muoto kuin add-metodissa. */
+    void emitRow(String table, android.content.ContentValues values) {
+        JSObject event = new JSObject();
+        event.put("table", table);
+        event.put("row", toJs(values));
+        notifyListeners("row", event);
+    }
+
+    /** Jokainen Activity Recognition -vaihdos tapahtumana "activity_transition", vaihetta 9 varten. */
+    void emitTransition(android.content.ContentValues values) {
+        notifyListeners("activity_transition", toJs(values));
+    }
+
+    /** Lähteet, joiden keruu ei käynnistynyt, tapahtumana "sourceProblems" tilariviä varten. */
+    void emitProblems(List<String> problems) {
+        JSArray list = new JSArray();
+        synchronized (problems) {
+            for (String p : problems) list.put(p);
+        }
+        JSObject event = new JSObject();
+        event.put("sources", list);
+        notifyListeners("sourceProblems", event);
     }
 
     static int parseRetention(String value) {

@@ -16,11 +16,44 @@ export interface RaakadataPlugin {
   add(options: { table: string; row: Record<string, unknown> }): Promise<void>;
   /** Taulun uusimmat rivit lokinäkymää varten. */
   query(options: { table: string; limit: number }): Promise<{ rows: Record<string, unknown>[] }>;
+  /** Käynnistää keruun, kysyy luvat ACTIVITY_RECOGNITION ja BLUETOOTH_SCAN ja palauttaa, myönnettiinkö ne. */
+  start(): Promise<{ activity: boolean; bluetooth: boolean }>;
+  /** Lopettaa keruun. */
+  stop(): Promise<void>;
   /** Lisätty rivi tapahtumana lokinäkymän virtaa varten. BLOB-arvot ovat base64-muodossa. */
   addListener(event: 'row', listener: (e: { table: string; row: Record<string, unknown> }) => void): Promise<PluginListenerHandle>;
+  /** Jokainen Activity Recognition -vaihdos, taulun activity_transition rivi. Vaihe 9 käyttää. */
+  addListener(
+    event: 'activity_transition',
+    listener: (e: { time: number; elapsedRealTimeNanos: number; activityType: number; transitionType: number }) => void,
+  ): Promise<PluginListenerHandle>;
+  /** Lähteet, joiden keruu ei käynnistynyt. */
+  addListener(event: 'sourceProblems', listener: (e: { sources: string[] }) => void): Promise<PluginListenerHandle>;
 }
 
 export const Raakadata = registerPlugin<RaakadataPlugin>('Raakadata');
+
+let problemsListener: PluginListenerHandle | null = null;
+
+/**
+ * Raakadatan keruu tallennuksen ajan, issue 13 vaiheet 5–7. Evätyt luvat ja käynnistymättömät lähteet
+ * kerrotaan funktiolle onProblem tilarivin tekstinä.
+ */
+export async function startCollection(onProblem: (text: string) => void) {
+  if (!Capacitor.isNativePlatform()) return;
+  problemsListener ??= await Raakadata.addListener('sourceProblems', ({ sources }) => {
+    if (sources.length > 0) onProblem(`Raakadataa ei kerätä: ${sources.join(', ')}.`);
+  });
+  const granted = await Raakadata.start();
+  const denied = [];
+  if (!granted.activity) denied.push('liikkumisen tunnistus');
+  if (!granted.bluetooth) denied.push('Bluetooth-skannaus');
+  if (denied.length > 0) onProblem(`Lupa evätty: ${denied.join(', ')}.`);
+}
+
+export async function stopCollection() {
+  if (Capacitor.isNativePlatform()) await Raakadata.stop();
+}
 
 async function get(key: string) {
   return (await Preferences.get({ key })).value;

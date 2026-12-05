@@ -24,6 +24,11 @@
 
         </activity>
 
+        <!-- Activity Recognitionin vaihdokset ja arviot PendingIntentistä, issue 13 vaihe 7. -->
+        <receiver
+            android:name=".ActivityReceiver"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -38,4 +43,12 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Raakadata, issue 13 vaihe 6 ja tietomalli.md "Raakadata". -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Ei merkintää neverForLocation, koska skannauksesta päätellään sijaintia. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <!-- Android 11 ja vanhemmat: skannaus vaatii vanhat luvat, Bluetooth permissions -ohje. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
 </manifest>
