@@ -272,6 +272,7 @@ Laskenta tehdään natiivisti minuutin välein. Taulun `ble_scan` rivit kootaan 
 
 Nämä säännöt syntyivät koodia kirjoitettaessa. Jokainen on oma ehdotus toteutuksessa, ei käyttäjän päätös.
 
+- Automaattipäivityksen tarkistus sovelluksen avauksessa tehdään enintään kerran 10 minuutissa, koska avaus toistuu jokaisella näytön avauksella ja GitHubin tunnistamattomien pyyntöjen raja on 60 tunnissa. Jo ladattu päivitys asennetaan välistä riippumatta. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
 - Sama askelmittarin tapahtuma eli sama aikaleima ei tallennu uudelleen, kun lähteet käynnistyvät uudelleen. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
 - Sama liikkumistavan vaihdos ei tallennu uudelleen, kun `elapsedRealTimeNanos` ei ole uudempi kuin jo tallennetun. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
 - Vain suodattimen avaimet käynnistävät keruun uudelleen. Muut asetukset, säilytysaika ja näkymä, eivät käynnistä. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
