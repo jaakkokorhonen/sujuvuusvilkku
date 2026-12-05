@@ -51,6 +51,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .merkki{position:absolute;top:1px;transform:translateX(-50%);font-size:10px;color:var(--mute)}
 .merkki.ala{top:13px}
 .kulkutavat{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px}
+.kulkutavat .viiva-kuva{display:inline-block;vertical-align:middle;margin-right:6px;color:var(--ink)}
 .kulkutavat .viiva{display:inline-block;width:24px;border-top:3px solid var(--ink);vertical-align:middle;margin-right:6px}
 /* MapLibren ohjaimet: oikea yläkulma ja tumma, kompakti attribuutio. */
 .maplibregl-ctrl-top-right{top:0;right:var(--sr)}

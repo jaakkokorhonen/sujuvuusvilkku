@@ -6,7 +6,7 @@ export interface Fix {
 }
 
 /** Kulkutapa OpenTripPlannerin nimillä pienillä kirjaimilla. */
-export type Mode = 'walk' | 'bicycle' | 'car';
+export type Mode = 'walk' | 'running' | 'bicycle' | 'car';
 
 /** OSM-tie testien tieverkoissa. nodes viittaa Graph.nodes-avaimiin järjestyksessä. */
 export interface Way {
