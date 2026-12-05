@@ -13,8 +13,20 @@ CREATE TABLE IF NOT EXISTS segment (
 
 export async function createSqliteStore(name = 'sujuvuusvilkku'): Promise<Store> {
   const sqlite = new SQLiteConnection(CapacitorSQLite);
-  const db: SQLiteDBConnection = await sqlite.createConnection(name, false, 'no-encryption', 1, false);
-  await db.open();
+  // Natiiviyhteys säilyy WebView-sivun uudelleenlatauksen yli, mutta JS-puolen
+  // yhteyskartta tyhjenee. Pluginin dokumentaation mukaan
+  // (@capacitor-community/sqlite 8.1.1, dist/esm/definitions.d.ts,
+  // ISQLiteConnection: checkConnectionsConsistency, isConnection,
+  // retrieveConnection; SQLiteDBConnection: isDBOpen)
+  // checkConnectionsConsistency poistaa epäjohdonmukaiset yhteydet, minkä
+  // jälkeen olemassa oleva yhteys haetaan tai uusi luodaan.
+  const consistent = (await sqlite.checkConnectionsConsistency()).result;
+  const exists = (await sqlite.isConnection(name, false)).result;
+  const db: SQLiteDBConnection =
+    consistent && exists
+      ? await sqlite.retrieveConnection(name, false)
+      : await sqlite.createConnection(name, false, 'no-encryption', 1, false);
+  if (!(await db.isDBOpen()).result) await db.open();
   await db.execute(SCHEMA);
   return {
     async add(list) {
