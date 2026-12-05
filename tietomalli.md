@@ -203,11 +203,11 @@ Lähde: käyttäjän päätös 5.12.2026, issue 26. Käyttäjä: "tarvitset tiet
 | Tieto | Lähde | Kenttä lähteessä |
 |---|---|---|
 | ajoradan leveys | Digiroad, Leveys, Tietolajien kuvaus 2/2026 s. 47 ja 85 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, `ARVO` cm |
-| kaistojen määrä suunnittain | Digiroad, Kaistojen lukumääräs. 52 ja 92 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, `VAIK_SUUNT`, `ARVO` |
-| liikennevirran suunta | Digiroad, tielinkkis. 17 ja 59, sekä OSM | `AJOSUUNTA`, OSM `oneway` |
-| päällystetty tie, eli onko piennarta | Digiroad, Päällystetty ties. 47 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, päällysteen luokka |
-| nopeusrajoitus | Digiroad, Nopeusrajoituss. 45 ja 77, sekä taajama-alue | `ARVO`, `VAIK_SUUNT`, tiedosto `scripts/taajama-alue.geojson` |
-| tielinkin geometria liitosta varten | Digiroad, tielinkkis. 59 | `LINK_ID`, geometria ETRS-TM35FIN |
+| kaistojen määrä suunnittain | Digiroad, Kaistojen lukumäärä, sivut 52 ja 92 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, `VAIK_SUUNT`, `ARVO` |
+| liikennevirran suunta | Digiroad, tielinkki, sivut 17 ja 59, sekä OSM | `AJOSUUNTA`, OSM `oneway` |
+| päällystetty tie, eli onko piennarta | Digiroad, Päällystetty tie, sivu 47 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, päällysteen luokka |
+| nopeusrajoitus | Digiroad, Nopeusrajoitus, sivut 45 ja 77, sekä taajama-alue | `ARVO`, `VAIK_SUUNT`, tiedosto `scripts/taajama-alue.geojson` |
+| tielinkin geometria liitosta varten | Digiroad, tielinkki, sivu 59 | `LINK_ID`, geometria ETRS-TM35FIN |
 | jalkakäytävät ja pyörätiet omina viivoinaan | OSM | `highway=footway`, `highway=cycleway` |
 | jalkakäytävä tien ominaisuutena | OSM | `sidewalk` |
 | missä saa pyöräillä | OSM | `bicycle`, `cycleway=lane`, `oneway:bicycle` |
