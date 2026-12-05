@@ -250,6 +250,24 @@ Tyhjennys: raakadatalla ja sujuvuussegmenteillä on eri tyhjennystoiminnot. Pois
 
 Säilytys: raakadataa säilytetään oletuksena 30 vuorokautta, ja säilytysaika on asetus sovelluksen asetuksissa. Käyttäjä 5.12.2026: "login säilytysaika voi olla asetus sovelluksen asetuksissa". Asetus on ⋮-valikossa. Käyttäjä 5.12.2026: "asetukset ⋮-valikkoon, valitsin jolla voi valita luvun että kuinka monta päivää". Valitsimen pienin arvo on 1 päivä ja suurin 730 päivää. Käyttäjä 5.12.2026: "pienin 1 päivä, suurin 730 päivää". Kerran vuorokaudessa raakadatataulujen rivit poistetaan, jos niiden `time` on säilytysaikaa vanhempi. Käynnistyksestä mitattua aikaa ei käytetä poistoon, koska se alkaa puhelimen uudelleenkäynnistyksessä alusta. Taulu `segment` jää poiston ulkopuolelle. Poisto ajetaan sovelluksen käynnistyessä ja sen jälkeen 24 tunnin välein sovelluksen prosessissa, samassa paikassa kuin keruu. Jokaisen taulun sarakkeella `time` on indeksi. Käyttäjä 5.12.2026: "no saako niin että säilyttää dataa 30 päivää ja poistaa kerran päivässä vanhimman 31. päivän" ja "vahvistan, kirjaa 30 päivän säilytys".
 
+### Bluetooth-läheisyys ja Jaccard-luku
+
+Läheisyysnäkymän suunnitelma on issuessa [Bluetooth-läheisyysnäkymä](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/15). Laitteen havainnot kootaan 60 sekunnin ikkunoihin taulusta `ble_scan`. Laitteen joukko on niiden ikkunoiden joukko, joissa laite näkyi.
+
+Kahden laitteen Jaccard-luku on yhteisten ikkunoiden määrä jaettuna niiden ikkunoiden määrällä, joissa jompikumpi näkyi: `|A∩B| / |A∪B|`. Arvo on 0, kun laitteet eivät näkyneet koskaan samaan aikaan, ja 1, kun ne näkyivät aina yhdessä. Esimerkki: kuulokkeet näkyvät minuutteina 1–10 ja kello minuutteina 3–12, jolloin yhteisiä ikkunoita on 8, kaikkia 12 ja Jaccard-luku on 0,67.
+
+Omat laitteet opitaan Jaccard-luvun avulla. Käyttäjä 5.12.2026: "opetellaan jaccardin avulla mitkä on omia laitteita."
+
+Raja-arvot: laitepari kuuluu samaan klusteriin, kun Jaccard-luku on vähintään 0,6 ja yhteisiä ikkunoita on vähintään 5. Laite kulkee mukana, kun se näkyy peräkkäisissä ikkunoissa, joiden aikana puhelin on liikkunut taulun `fused` mukaan yhteensä yli 200 metriä. Arvot ovat avustajan ehdotuksia, ja käyttäjä listasi ne 5.12.2026 sanoin: "Raja-arvot. Jaccard-raja 0,6 ja 5 ikkunaa sekä mukana kulkemisen raja 200 metriä ovat omia ehdotuksiani. Esimerkki: puhelin ja kuulokkeet näkyvät yhdessä 48 ikkunassa 50:stä, jolloin Jaccard-luku on 0,96, eli ne ovat selvästi samaa klusteria."
+
+Mukana kulkeneet laitteet ovat oma klusterinsa, eivätkä ne kuulu Jaccard-klustereihin. Käyttäjä 5.12.2026: "näytä mukana kulkeneet laitteet omana klusterinaan". Laitteen mukana kulkema matka on puhelimen liike yhteensä niiden ikkunoiden aikana, joissa laite näkyi.
+
+Mallilaskenta puhelimen 5.12.2026 datasta, 191 osoitetta noin viiden tunnin ajalta: viiden ikkunan rajalla syntyi 15 klusteria ja 103 laitetta, ilman rajaa 31 klusteria ja 158 laitetta. Käyttäjä 5.12.2026: "laske testiksi klusterit ilman viiden ikkunan rajaa". Mukana kulkeneita oli 7, ja niiden matka oli 202–672 metriä.
+
+Oikeusperuste on kotitalouspoikkeus, GDPR artikla 2 kohta 2 c. Käyttäjä 5.12.2026: "kirjaa oikeusperusteeksi kotitalouspoikkeus". Poikkeus perustuu henkilökohtaisuuteen, ei kiinteistöön. Käyttäjä 5.12.2026: "kotitalouspoikkeus tarkoittaa, että tietosuojalainsäädäntöä ei sovelleta, kun kyse ainoastaan henkilökohtaisesta koskevasta toiminnasta. ei se ole sidottu kiinteistöön vaan henkilökohtaisuuteen. kuten tässä data jää vain laitteeseen". Data käsitellään kotitalouksien palvelukehitykseen, ja se siirtyy puhelimesta vain kehittäjän omalle tietokoneelle. Käyttäjä 5.12.2026: "Palvelukehityksessä tieto ei nyt lähde puhelimesta. me tietenkin otetaan sitä myös tietokoneelle palvelukehitystarkoituksessa, mutta edelleen henkilökohtaisella laitteella henkilökohtaisuuteen perustuen". Käyttäjä 5.12.2026: "kyllähän valvontakameradatakin luetaan jollekin päätelaitteelle katsottavaksi. mutta henkilökohtaisuuteen perustuen." Osoitteet tallennetaan sellaisinaan, ilman pseudonymisointia. Lähteet: tietosuojavaltuutetun toimiston [Usein kysyttyä: kameravalvonta](https://tietosuoja.fi/-/usein-kysyttya-asuminen-vuokraustoiminta-ja-asuntonaytot-kaksoiskappale-1), kysymys "Saako asukas asentaa valvontakameran omalle kotipihalleen?", ja [Henkilötietojen käsittelyperusteet](https://tietosuoja.fi/kasittelyperusteet).
+
+Laskenta tehdään natiivisti minuutin välein. Taulun `ble_scan` rivit kootaan ikkunoittain ja osoitteittain koostetauluun, jossa on havaintojen määrä ja RSSI:n mediaani, ja puhelimen liike ikkunassa lasketaan taulusta `fused`. Toteutussuunnitelma on issuessa 15.
+
 ### Toteutuksessa tehdyt säännöt
 
 Nämä säännöt syntyivät koodia kirjoitettaessa. Jokainen on oma ehdotus toteutuksessa, ei käyttäjän päätös.
