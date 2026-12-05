@@ -5,7 +5,7 @@ Ajo: python3 -I scripts/hae-lahteet.py LAHDE_KANSIO [kunta ...]
 - helsinki-kevytliikenne.json: Helsingin avoin WFS, taso avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue, CC BY 4.0.
 Digiroad haetaan käsin: https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/, R-irrotus, maakuntapaketit
 UUSIMAA.zip ja VARSINAIS-SUOMI.zip. Pura tietolajit DR_LINKKI, DR_LEVEYS ja DR_NOPEUSRAJOITUS kansioon
-digiroad/<paketti>/<alue>/ ja poista zip.
+digiroad/<paketti>/<alue>/, tietolaji DR_LIIKENNEMERKIT kansioon liikennemerkit/<paketti>/<alue>/, ja poista zip.
 """
 import json, sys, time, urllib.request, urllib.parse
 from pathlib import Path

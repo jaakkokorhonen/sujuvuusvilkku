@@ -4,7 +4,7 @@ lähdetietokanta, Segmenttien rakennussäännöt, Liikkumismuodot tageista ja Ol
 joita kalibroidaan myöhemmin. Lähteet haetaan skriptillä scripts/hae-lahteet.py.
 Ajo: uv run --no-project --with pyshp --with shapely --with pyproj python -I scripts/build-network.py LAHDE_KANSIO [ULOS.db] [--polygon RAJAUS.geojson]
 Rajaus: mukaan tulevat tiet, joiden jokin solmu on rajauksen sisällä.
-LAHDE_KANSIO: osm/<kunta>.json, digiroad/<maakuntapaketti>/<alue>/DR_*.shp, taajama.json ja helsinki-kevytliikenne.json.
+LAHDE_KANSIO: osm/<kunta>.json, digiroad/<maakuntapaketti>/<alue>/DR_*.shp, liikennemerkit/<maakuntapaketti>/<alue>/DR_LIIKENNEMERKIT.*, taajama.json ja helsinki-kevytliikenne.json.
 """
 import json, math, re, glob, collections, sqlite3, struct, time, os
 from pathlib import Path
@@ -152,6 +152,40 @@ def linear(name, fields):
 LEV = linear('DR_LEVEYS', ['ALKU_M', 'LOPPU_M', 'ARVO'])
 NOP = linear('DR_NOPEUSRAJOITUS', ['ALKU_M', 'LOPPU_M', 'VAIK_SUUNT', 'ARVO'])
 log('Leveys-linkkejä', len(LEV), 'nopeusrajoitus-linkkejä', len(NOP))
+# Nopeusrajoitusalueet, tietomalli.md Nopeusrajoitus: merkistä C34 alue etenee vain
+# merkin takana linkeille, joiden Digiroad-nopeusrajoitus on merkin arvo, eikä etene
+# linkille, jolla on päättymismerkki C35 tai toisen arvon C34 (skenaario 2).
+# LIIKSUUNTA 4 = kohti linkin loppua, 3 = kohti alkua (oletus, Tietolajien kuvaus
+# 2/2026 ajosuuntataulukko).
+AREA = {}
+_signs = []
+for d in sorted(glob.glob(str(SRC / 'liikennemerkit' / '*' / '*') + '/')):
+    for rec in shapefile.Reader(d + 'DR_LIIKENNEMERKIT').iterRecords(fields=['LINK_ID', 'TYYPPI', 'ARVO', 'LIIKSUUNTA']):
+        if rec['TYYPPI'] in ('C34', 'C35') and rec['LINK_ID'] in links: _signs.append(rec.as_dict())
+_val = collections.defaultdict(set)
+for lid, rows in NOP.items():
+    for r in rows: _val[lid].add(r[3])
+_key = lambda p: (round(p[0], 1), round(p[1], 1))
+_at = collections.defaultdict(list)
+for lid, L in links.items():
+    c = L[0].coords; _at[_key(c[0])].append(lid); _at[_key(c[-1])].append(lid)
+_c35 = {x['LINK_ID'] for x in _signs if x['TYYPPI'] == 'C35'}
+_c34 = collections.defaultdict(set)
+for x in _signs:
+    if x['TYYPPI'] == 'C34' and x['ARVO']: _c34[x['LINK_ID']].add(int(x['ARVO']))
+for x in _signs:
+    if x['TYYPPI'] != 'C34' or not x['ARVO']: continue
+    v = int(x['ARVO']); l0 = x['LINK_ID']; c = links[l0][0].coords
+    seen = {l0}; q = [c[-1] if x['LIIKSUUNTA'] == 4 else c[0]]
+    while q:
+        e = q.pop()
+        for n in _at[_key(e)]:
+            if n in seen or v not in _val[n]: continue
+            seen.add(n)
+            if n in _c35 or (_c34[n] and v not in _c34[n]): continue
+            cc = links[n][0].coords; q.append(cc[-1] if _key(cc[0]) == _key(e) else cc[0])
+    for n in seen: AREA[n] = v
+log('nopeusrajoitusalueiden merkit', len(_signs), 'aluelinkit', len(AREA))
 lids = list(links); tree = STRtree([links[i][0] for i in lids])
 foot_lines = [LineString([nodes[n] for n in w['nodes'] if n in nodes]) for w in ways
               if w.get('tags', {}).get('highway') == 'footway' and w['tags'].get('footway') != 'crossing'
@@ -260,13 +294,24 @@ def out(p, line, seq, changed):
     C_TAG[(MUNI, p['tags'])] += 1; C_MODE[(MUNI, p['liikkumismuodot'])] += 1; C_TOT[MUNI] += 1
     if p['nopeusrajoitus_lahde']: C_SRC[(MUNI, p['nopeusrajoitus_lahde'])] += 1
 match_by_tag = collections.defaultdict(lambda: [0, 0])
+# Alueen rajoitus Digiroadiin liittymättömälle ajoneuvotielle, kuten pihatielle, joka
+# alkaa tai päättyy alueen kadulle liittyvän palan solmuun. Käyttäjä 5.12.2026: "osm voi
+# auttaa tulkitsemaan, mille kadulle sitä sovelletaan" ja "vie skenaario 2 tieverkon rakennukseen".
+MATCHES = []
+NODE_AREA = {}
+for w, ids in pieces:
+    t = w.get('tags', {}); g = LineString([nodes[n] for n in ids])
+    mt = match(g, t) if g.length > 0 else None
+    MATCHES.append(mt)
+    if mt and mt[0] in AREA:
+        for n in (ids[0], ids[-1]): NODE_AREA[n] = AREA[mt[0]]
 for _pi, (w, ids) in enumerate(pieces):
     if _pi % 50000 == 0: log('pala', _pi, '/', len(pieces))
     MUNI = way_muni[w['id']]
     t = w.get('tags', {}); tag = tag_of(t); h = t.get('highway', '')
     if tag not in TAGS: stats[f'tag ei taulukossa: {tag}'] += 1
     g = LineString([nodes[n] for n in ids])
-    mt = match(g, t) if g.length > 0 else None
+    mt = MATCHES[_pi]
     match_by_tag[tag][0 if mt else 1] += 1; match_by_muni[MUNI][0 if mt else 1] += 1
     lid, m, agree = (mt[0], mt[2], mt[3]) if mt else (None, None, None)
     width = None
@@ -299,6 +344,7 @@ for _pi, (w, ids) in enumerate(pieces):
                 ok = [r for r in at(NOP.get(lid, []), m) if r[2] in (1, want)]
                 if ok: lim = ok[0][3]
             if lim: p['nopeusrajoitus'], p['nopeusrajoitus_lahde'] = lim, 'digiroad'
+            elif not mt and (NODE_AREA.get(ids[0]) or NODE_AREA.get(ids[-1])): p['nopeusrajoitus'], p['nopeusrajoitus_lahde'] = NODE_AREA.get(ids[0]) or NODE_AREA.get(ids[-1]), 'alue'
             elif h in ('living_street', 'pedestrian'): p['nopeusrajoitus'], p['nopeusrajoitus_lahde'] = 20, 'laki20'
             elif taajama.contains(g.interpolate(0.5, normalized=True)): p['nopeusrajoitus'], p['nopeusrajoitus_lahde'] = 50, 'taajama50'
             else: p['nopeusrajoitus'], p['nopeusrajoitus_lahde'] = 80, 'ulko80'
