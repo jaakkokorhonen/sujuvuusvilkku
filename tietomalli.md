@@ -203,11 +203,11 @@ Lähde: käyttäjän päätös 5.12.2026, issue 26. Käyttäjä: "tarvitset tiet
 | Tieto | Lähde | Kenttä lähteessä |
 |---|---|---|
 | ajoradan leveys | Digiroad, Leveys, Tietolajien kuvaus 2/2026 s. 47 ja 85 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, `ARVO` cm |
-| kaistojen määrä suunnittain | Digiroad, Kaistojen lukumäärä, s. 52 ja 92 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, `VAIK_SUUNT`, `ARVO` |
-| liikennevirran suunta | Digiroad, tielinkki, s. 17 ja 59, sekä OSM | `AJOSUUNTA`, OSM `oneway` |
-| päällystetty tie, eli onko piennarta | Digiroad, Päällystetty tie, s. 47 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, päällysteen luokka |
-| nopeusrajoitus | Digiroad, Nopeusrajoitus, s. 45 ja 77, sekä taajama-alue | `ARVO`, `VAIK_SUUNT`, tiedosto `scripts/taajama-alue.geojson` |
-| tielinkin geometria liitosta varten | Digiroad, tielinkki, s. 59 | `LINK_ID`, geometria ETRS-TM35FIN |
+| kaistojen määrä suunnittain | Digiroad, Kaistojen lukumääräs. 52 ja 92 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, `VAIK_SUUNT`, `ARVO` |
+| liikennevirran suunta | Digiroad, tielinkkis. 17 ja 59, sekä OSM | `AJOSUUNTA`, OSM `oneway` |
+| päällystetty tie, eli onko piennarta | Digiroad, Päällystetty ties. 47 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, päällysteen luokka |
+| nopeusrajoitus | Digiroad, Nopeusrajoituss. 45 ja 77, sekä taajama-alue | `ARVO`, `VAIK_SUUNT`, tiedosto `scripts/taajama-alue.geojson` |
+| tielinkin geometria liitosta varten | Digiroad, tielinkkis. 59 | `LINK_ID`, geometria ETRS-TM35FIN |
 | jalkakäytävät ja pyörätiet omina viivoinaan | OSM | `highway=footway`, `highway=cycleway` |
 | jalkakäytävä tien ominaisuutena | OSM | `sidewalk` |
 | missä saa pyöräillä | OSM | `bicycle`, `cycleway=lane`, `oneway:bicycle` |
@@ -217,6 +217,32 @@ Lähde: käyttäjän päätös 5.12.2026, issue 26. Käyttäjä: "tarvitset tiet
 Digiroad: julkaisu 2/2026, R-irrotus, maakuntapaketit `UUSIMAA.zip` ja `VARSINAIS-SUOMI.zip`, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/. Lisenssi CC BY 4.0, lähdemerkintä "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY". OSM: © OpenStreetMapin tekijät, ODbL.
 
 Liitos: Digiroadin tielinkit ovat Maastotietokannan geometriaa ja segmentit OSM:n, joten Digiroadin tieto liitetään segmenttiin geometrian perusteella. Liitostapa on ensimmäisessä vedoksessa, ja se katselmoidaan datan perusteella.
+
+## Segmenttien rakennussäännöt
+
+Lähde: käyttäjän päätökset 5.12.2026, issue 26. Käyttäjä: "ei ole mitään yhtä sääntöä. näistä pitää tehdä taulukko mistä päätellään eri teiden olosuhteita" ja "jos on shoulder niin ainakin tehdään yksisuuntainen piennar. jos on sidewalk=both, tehdään molemmille puolille jalkakäytävät molempiin suuntiin."
+
+Tieverkon rakennus päättelee jokaisen OSM-tien tageista ja rakennuksen lähdetietokannasta, mitä segmenttejä tiestä tehdään. Jokainen rivi on yksi ehto ja sen tulos.
+
+| Ehto OSM-tiellä | Rakennettavat segmentit | Lähde |
+|---|---|---|
+| `shoulder=yes`, `both`, `left` tai `right` | piennar `shoulder` kulkusuunnan oikealle puolelle, yksisuuntainen | käyttäjä 5.12.2026, tieliikennelaki 2 § 6 kohta ja 18 § |
+| `sidewalk=both` | jalkakäytävä `footway` kummallekin puolelle, molempiin suuntiin | käyttäjä 5.12.2026 |
+| `sidewalk=left` tai `right` | jalkakäytävä `footway` sille puolelle, molempiin suuntiin | käyttäjä 5.12.2026: "juuri näin, lisää nämä tietomalli md:hen" |
+| `sidewalk=separate` tai `sidewalk:<puoli>=separate` | ei rakenneta, erikseen piirretty jalkakäytävä on jo segmentteinä | käyttäjä 5.12.2026: "juuri näin, lisää nämä tietomalli md:hen" |
+| `sidewalk=no` | ei jalkakäytävää | käyttäjä 5.12.2026: "juuri näin, lisää nämä tietomalli md:hen" |
+| ei `sidewalk`-tagia ja rinnalla piirretty jalkakäytävä | ei rakenneta jalkakäytävää eikä piennarta | käyttäjä 5.12.2026: "juuri näin, lisää nämä tietomalli md:hen" |
+| `foot=no` tai `foot=use_sidepath` | ei kävelysegmenttiä tielle | käyttäjä 5.12.2026: "juuri näin, lisää nämä tietomalli md:hen", OSM Key:foot |
+| `highway=motorway` | vain autoilu | käyttäjä 5.12.2026: "juuri näin, lisää nämä tietomalli md:hen", tieliikennelaki 58 § |
+| `highway=cycleway` ja `foot=designated` | pyöräily ja kävely, molempiin suuntiin | käyttäjä 5.12.2026: "juuri näin, lisää nämä tietomalli md:hen" |
+| `highway=cycleway` ja `foot=no` | vain pyöräily, molempiin suuntiin | käyttäjä 5.12.2026: "juuri näin, lisää nämä tietomalli md:hen" |
+| `oneway=yes` | ajoradan segmentti vain sallittuun suuntaan | käyttäjä 5.12.2026: "juuri näin, lisää nämä tietomalli md:hen" |
+| kävelyn segmentti, kaksisuuntainen väylä | kumpikin suunta kulkusuunnan oikealle puolelle väylän keskiviivasta | käyttäjä 5.12.2026: "no eihän vaan jalankulkijat väistää toisiaan oikealta" |
+| pyöräilyn segmentti, kaksisuuntainen pyörätie | kumpikin suunta kulkusuunnan oikealle puolelle keskiviivasta | käyttäjä 5.12.2026: "pyörätielläkin pidetään oikea, jos on kaksisuuntainen pyörätie. mechelininkadulta pitäisi löytyä yksisuuntaiset pyörätiet" |
+| `highway=cycleway` ja `oneway=yes` | pyöräilyn segmentti vain sallittuun suuntaan | käyttäjä 5.12.2026: "pyörätielläkin pidetään oikea, jos on kaksisuuntainen pyörätie. mechelininkadulta pitäisi löytyä yksisuuntaiset pyörätiet", OSM Key:oneway |
+| `cycleway:right=lane` tai `cycleway:left=lane` tiellä | pyöräkaista `cycle_lane` sille puolelle, yksisuuntainen, ajoradan kulkusuuntaan | käyttäjä 5.12.2026: "pyörätielläkin pidetään oikea, jos on kaksisuuntainen pyörätie. mechelininkadulta pitäisi löytyä yksisuuntaiset pyörätiet", tieliikennelaki 2 § 10 kohta, OSM Key:cycleway |
+
+Rinnakkaisen jalkakäytävän tunnistus on ensimmäisessä vedoksessa: jalkakäytävä enintään 8 m päässä, suuntaero enintään 20° ja vähintään 60 % pituudesta. Raja-arvot ovat oletuksia ilman lähdettä.
 
 ## Jakso
 
