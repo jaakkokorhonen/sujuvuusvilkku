@@ -241,6 +241,7 @@ Tieverkon rakennus päättelee jokaisen OSM-tien tageista ja rakennuksen lähdet
 | pyöräilyn segmentti, kaksisuuntainen pyörätie | kumpikin suunta kulkusuunnan oikealle puolelle keskiviivasta | käyttäjä 5.12.2026: "pyörätielläkin pidetään oikea, jos on kaksisuuntainen pyörätie. mechelininkadulta pitäisi löytyä yksisuuntaiset pyörätiet" |
 | `highway=cycleway` ja `oneway=yes` | pyöräilyn segmentti vain sallittuun suuntaan | käyttäjä 5.12.2026: "pyörätielläkin pidetään oikea, jos on kaksisuuntainen pyörätie. mechelininkadulta pitäisi löytyä yksisuuntaiset pyörätiet", OSM Key:oneway |
 | `cycleway:right=lane` tai `cycleway:left=lane` tiellä | pyöräkaista `cycle_lane` sille puolelle, yksisuuntainen, ajoradan kulkusuuntaan | käyttäjä 5.12.2026: "pyörätielläkin pidetään oikea, jos on kaksisuuntainen pyörätie. mechelininkadulta pitäisi löytyä yksisuuntaiset pyörätiet", tieliikennelaki 2 § 10 kohta, OSM Key:cycleway |
+| ajoradan segmentti, jonka kulkusuunnan puolella on pyöräkaista `cycle_lane` | ajoradan segmentti ilman pyöräilyä, pyöräily kulkee pyöräkaistalla | käyttäjä 5.12.2026: "poista bicycle autosegmentiltä kun vieressä on pyöräkaista" |
 
 Rinnakkaisen jalkakäytävän tunnistus on ensimmäisessä vedoksessa: jalkakäytävä enintään 8 m päässä, suuntaero enintään 20° ja vähintään 60 % pituudesta. Raja-arvot ovat oletuksia ilman lähdettä.
 
