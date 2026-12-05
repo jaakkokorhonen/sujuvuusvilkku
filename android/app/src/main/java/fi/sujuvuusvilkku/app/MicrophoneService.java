@@ -11,7 +11,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
-import android.os.Build;
+import android.media.MediaRecorder;
 import android.os.IBinder;
 import android.os.SystemClock;
 import android.util.Log;
@@ -28,39 +28,44 @@ import com.google.mediapipe.tasks.core.BaseOptions;
 import java.util.List;
 
 /**
- * Äänen luokittelu MediaPipe Audio Classifierilla, issue 18. Mikrofonin näytteet luokitellaan puhelimessa
- * YAMNet-mallilla ja hävitetään. Tauluun audio_classifier tallentuu vain luokat, yksi rivi luokkaa kohden ikkunassa.
+ * Mikrofonin etualapalvelu: äänen luokittelu (issue 18) ja äänen tallennus FLAC-muodossa (issue 19).
+ *
+ * Yksi AudioRecord, äänilähde MIC, mono, 16-bittinen, 16 kHz, syöttää molempia. Android ei lupaa kahdelle
+ * kaappaajalle muuta kuin että "the other gets silence" (developer.android.com, sharing-audio-input). 16 kHz on
+ * YAMNetin syöte, joten luokittelu saa saman datan ilman muunnosta. Käyttäjä 5.12.2026: "eikö defaultata 16 kHz mitä
+ * MediaPipe Audio Classifier käyttää?" ja äänilähteestä "testataan MIC kun se kerran on yhtä hyvä".
  *
  * Etualapalvelun tyyppi on microphone. Android ei salli sen luomista taustalla: "you cannot create a `microphone`
  * foreground service while your app is in the background" (developer.android.com, fgs/restrictions-bg-start).
- * Siksi käynnistys taustalla, esimerkiksi automaattipäivityksen jälkeen, epäonnistuu ja näkyy tilarivillä.
- *
- * MediaPipe-ohje (developers.google.com/edge/mediapipe/solutions/audio/audio_classifier/android): tila
- * AUDIO_STREAM, tulokset resultListenerille, syöte classifyAsync(audioData, aikaleima).
  */
-public class AudioClassifierService extends Service {
+public class MicrophoneService extends Service {
 
-    static final String TABLE = "audio_classifier";
-    private static final String TAG = "AudioClassifier";
-    private static final String CHANNEL = "aanen_luokittelu";
+    static final String CLASSIFIER_TABLE = "audio_classifier";
+    static final String RECORD_TABLE = "audio_record";
+    private static final String TAG = "Mikrofoni";
+    private static final String CHANNEL = "mikrofoni";
     private static final int NOTIFICATION_ID = 18;
-    /** YAMNetin syöte "1 x 15600" näytettä, ohjeen esimerkissä 16 kHz eli 0,975 s. Ikkunat eivät limity, issue 18. */
-    static final int WINDOW = 15600;
+    static final int AUDIO_SOURCE = MediaRecorder.AudioSource.MIC;
     static final int SAMPLE_RATE = 16000;
-    /** Ikkunan kesto millisekunteina, 15 600 / 16 000 s. */
+    /** YAMNetin syöte "1 x 15600" näytettä eli 0,975 s. Ikkunat eivät limity, issue 18. */
+    static final int WINDOW = 15600;
     static final long WINDOW_MS = WINDOW * 1000L / SAMPLE_RATE;
 
+    /** Käynnissä oleva palvelu, jotta keskeneräisiä tiedostoja ei poisteta kesken tallennuksen. */
+    static volatile boolean running;
+
     private AudioClassifier classifier;
+    private FlacRecorder recorder;
     private AudioRecord record;
     private Thread reader;
-    private volatile boolean running;
+    private volatile boolean reading;
 
     static void start(Context context) {
-        context.startForegroundService(new Intent(context, AudioClassifierService.class));
+        context.startForegroundService(new Intent(context, MicrophoneService.class));
     }
 
     static void stop(Context context) {
-        context.stopService(new Intent(context, AudioClassifierService.class));
+        context.stopService(new Intent(context, MicrophoneService.class));
     }
 
     @Override
@@ -68,21 +73,21 @@ public class AudioClassifierService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (running) return START_NOT_STICKY;
+        if (reading) return START_NOT_STICKY;
         try {
             startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
         } catch (RuntimeException e) {
             // SecurityException ilman lupaa RECORD_AUDIO tai taustalta käynnistettynä.
             Log.w(TAG, "startForeground", e);
-            problem("Äänen luokittelu: mikrofoni käynnistyy, kun sovellus on näkyvissä ja lupa on annettu");
+            problem("Mikrofoni käynnistyy, kun sovellus on näkyvissä ja lupa on annettu");
             stopSelf();
             return START_NOT_STICKY;
         }
         try {
-            startClassifier();
+            startCapture();
         } catch (RuntimeException e) {
-            Log.w(TAG, "classifier", e);
-            problem("Äänen luokittelu");
+            Log.w(TAG, "capture", e);
+            problem("Mikrofoni");
             stopSelf();
         }
         return START_NOT_STICKY;
@@ -93,64 +98,90 @@ public class AudioClassifierService extends Service {
         if (c != null) c.problem(text);
     }
 
+    private static boolean enabled(String key) {
+        RaakadataCollector c = RaakadataPlugin.collector;
+        return c != null && c.enabled(key);
+    }
+
     private Notification notification() {
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Äänen luokittelu", NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Mikrofoni", NotificationManager.IMPORTANCE_LOW));
         return new Notification.Builder(this, CHANNEL)
             .setSmallIcon(getApplicationInfo().icon)
-            .setContentTitle("Äänen luokittelu")
-            .setContentText("Mikrofonin ääni luokitellaan puhelimessa, ääntä ei tallenneta")
+            .setContentTitle("Mikrofoni")
+            .setContentText("Raakadata: äänen luokittelu ja äänitallenne puhelimeen")
             .setOngoing(true)
             .build();
     }
 
     @SuppressLint("MissingPermission")
-    private void startClassifier() {
-        AudioClassifier.AudioClassifierOptions options = AudioClassifier.AudioClassifierOptions.builder()
-            .setBaseOptions(BaseOptions.builder().setModelAssetPath("yamnet.tflite").build())
-            .setRunningMode(RunningMode.AUDIO_STREAM)
-            // Kaikki luokat, issue 18 päätös 2. Ei categoryDenylist-listaa, päätös 3.
-            .setMaxResults(-1)
-            .setResultListener(this::onResult)
-            .setErrorListener(e -> Log.w(TAG, "classify", e))
-            .build();
-        classifier = AudioClassifier.createFromOptions(this, options);
-        record = new AudioRecord(android.media.MediaRecorder.AudioSource.MIC, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_FLOAT,
-            Math.max(AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT), WINDOW * 4));
+    private void startCapture() {
+        if (enabled(CLASSIFIER_TABLE)) {
+            AudioClassifier.AudioClassifierOptions options = AudioClassifier.AudioClassifierOptions.builder()
+                .setBaseOptions(BaseOptions.builder().setModelAssetPath("yamnet.tflite").build())
+                .setRunningMode(RunningMode.AUDIO_STREAM)
+                // Kaikki luokat, issue 18 päätös 2. Ei categoryDenylist-listaa, päätös 3.
+                .setMaxResults(-1)
+                .setResultListener(this::onResult)
+                .setErrorListener(e -> Log.w(TAG, "classify", e))
+                .build();
+            classifier = AudioClassifier.createFromOptions(this, options);
+        }
+        record = new AudioRecord(AUDIO_SOURCE, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+            Math.max(AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), WINDOW * 4));
+        if (record.getState() != AudioRecord.STATE_INITIALIZED) throw new IllegalStateException("AudioRecord 16 kHz");
+        if (enabled(RECORD_TABLE)) recorder = new FlacRecorder(this, record, AUDIO_SOURCE, SAMPLE_RATE);
         record.startRecording();
+        reading = true;
         running = true;
-        reader = new Thread(this::readLoop, "aanen-luokittelu");
+        reader = new Thread(this::readLoop, "mikrofoni");
         reader.start();
     }
 
     private void readLoop() {
-        AudioData data = AudioData.create(
+        AudioData data = classifier == null ? null : AudioData.create(
             AudioData.AudioDataFormat.builder().setNumOfChannels(1).setSampleRate(SAMPLE_RATE).build(), WINDOW);
-        float[] window = new float[WINDOW];
-        while (running) {
+        short[] window = new short[WINDOW];
+        long frames = 0;
+        while (reading) {
             int read = 0;
-            while (running && read < WINDOW) {
+            while (reading && read < WINDOW) {
                 int n = record.read(window, read, WINDOW - read, AudioRecord.READ_BLOCKING);
-                if (n < 0) { running = false; break; }
+                if (n < 0) { reading = false; break; }
                 read += n;
             }
-            if (!running) break;
-            // Aikaleima on ikkunan alku käynnistyksestä mitattuna, jotta time lasketaan samalla kaavalla kuin
-            // muissa tauluissa (issue 18). Ohjeen esimerkin uptimeMillis pysähtyy syväunen ajaksi.
-            long start = SystemClock.elapsedRealtime() - WINDOW_MS;
-            data.load(window);
-            try {
-                classifier.classifyAsync(data, start);
-            } catch (RuntimeException e) {
-                Log.w(TAG, "classifyAsync", e);
+            if (read == 0) break;
+            if (recorder != null) {
+                try {
+                    recorder.write(window, read, frames);
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "flac", e);
+                    problem("Äänitallenne");
+                    recorder = null;
+                }
             }
+            frames += read;
+            if (data != null && read == WINDOW) {
+                // Aikaleima on ikkunan alku käynnistyksestä mitattuna, jotta time lasketaan samalla kaavalla kuin
+                // muissa tauluissa (issue 18). Ohjeen esimerkin uptimeMillis pysähtyy syväunen ajaksi.
+                long start = SystemClock.elapsedRealtime() - WINDOW_MS;
+                data.load(window);
+                try {
+                    classifier.classifyAsync(data, start);
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "classifyAsync", e);
+                }
+            }
+        }
+        // Keskeneräinen tiedosto suljetaan ja tallennetaan, jotta pysäytys ei hukkaa viimeistä pätkää.
+        if (recorder != null) {
+            try { recorder.finish(); } catch (RuntimeException e) { Log.w(TAG, "flac finish", e); }
         }
     }
 
     private void onResult(AudioClassifierResult result) {
         RaakadataCollector c = RaakadataPlugin.collector;
-        if (c == null || !c.enabled(TABLE)) return;
+        if (c == null || !c.enabled(CLASSIFIER_TABLE)) return;
         long nowMs = System.currentTimeMillis();
         long nowElapsed = SystemClock.elapsedRealtime();
         for (ClassificationResult cr : result.classificationResults()) {
@@ -167,11 +198,11 @@ public class AudioClassifierService extends Service {
                     v.put("timestampMs", ts);
                     v.put("headIndex", cl.headIndex());
                     v.put("headName", cl.headName().orElse(null));
-                    v.put("index", cat.index());
+                    v.put("\"index\"", cat.index());
                     v.put("score", cat.score());
                     v.put("categoryName", cat.categoryName());
                     v.put("displayName", cat.displayName());
-                    c.enqueue(TABLE, TABLE, v);
+                    c.enqueue(CLASSIFIER_TABLE, CLASSIFIER_TABLE, v);
                 }
             }
         }
@@ -179,20 +210,24 @@ public class AudioClassifierService extends Service {
 
     @Override
     public void onDestroy() {
-        running = false;
+        reading = false;
         if (record != null) {
             try { record.stop(); } catch (IllegalStateException ignored) { }
-            record.release();
-            record = null;
         }
         if (reader != null) {
-            try { reader.join(2000); } catch (InterruptedException ignored) { }
+            try { reader.join(5000); } catch (InterruptedException ignored) { }
             reader = null;
+        }
+        if (record != null) {
+            record.release();
+            record = null;
         }
         if (classifier != null) {
             classifier.close();
             classifier = null;
         }
+        recorder = null;
+        running = false;
         super.onDestroy();
     }
 }

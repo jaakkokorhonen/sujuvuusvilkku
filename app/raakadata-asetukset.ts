@@ -1,4 +1,4 @@
-// Raakadatan asetukset: säilytysaika ja suodattimen 14 lähdettä kuudessa ryhmässä.
+// Raakadatan asetukset: säilytysajat ja suodattimen 15 lähdettä kuudessa ryhmässä.
 // Lähde: tietomalli.md, osio "Raakadata", kohdat "Suodatin", "Käyttöliittymä" ja "Säilytys".
 // Tässä tiedostossa on vain puhdas logiikka, jotta se voidaan testata ilman laitetta.
 
@@ -13,6 +13,20 @@ export const RETENTION_DEFAULT = 30;
  * AVOIN: avaimen nimeä ei ole määritelty tietomallissa.
  */
 export const RETENTION_KEY = 'sailytysaika';
+
+/** Äänitallenteen säilytys tunteina, issue 19. Käyttäjä 5.12.2026: "eli 1-720 tuntia. käyttäjä asettaa" ja "oletuskierto 72 tuntia". */
+export const AUDIO_RETENTION_MIN = 1;
+export const AUDIO_RETENTION_MAX = 720;
+export const AUDIO_RETENTION_DEFAULT = 72;
+/** Preferences-avain, sama kuin RaakadataPlugin.AUDIO_RETENTION_KEY. Oma ehdotus. */
+export const AUDIO_RETENTION_KEY = 'aanen_sailytysaika';
+
+/** Tallennettu äänen säilytysaika tunteina. Puuttuva tai kelvoton arvo antaa 72, rajojen ulkopuolinen rajataan välille 1–720. */
+export function parseAudioRetention(value: string | null): number {
+  const n = value === null || value.trim() === '' ? NaN : Number(value);
+  if (!Number.isFinite(n)) return AUDIO_RETENTION_DEFAULT;
+  return Math.min(AUDIO_RETENTION_MAX, Math.max(AUDIO_RETENTION_MIN, Math.round(n)));
+}
 
 export interface Source {
   /** Preferences-avain. Taulun nimi, ja sensor_event-ruuduissa lisäksi Androidin anturityypin vakio. */
@@ -69,9 +83,12 @@ export const GROUPS: Group[] = [
     ],
   },
   {
-    // Issue 18: MediaPipe Audio Classifier, vain luokat, ei ääntä.
+    // Issue 18: MediaPipe Audio Classifier, vain luokat. Issue 19: äänitallenne FLAC-tiedostoina.
     label: 'Ääni',
-    sources: [{ key: 'audio_classifier', table: 'audio_classifier', label: 'Äänen luokittelu' }],
+    sources: [
+      { key: 'audio_classifier', table: 'audio_classifier', label: 'Äänen luokittelu' },
+      { key: 'audio_record', table: 'audio_record', label: 'Äänitallenne' },
+    ],
   },
 ];
 
@@ -87,8 +104,8 @@ export function parseRetention(value: string | null): number {
   return Math.min(RETENTION_MAX, Math.max(RETENTION_MIN, Math.round(n)));
 }
 
-/** Lähteet, jotka ovat oletuksena pois päältä. Issue 18: äänen luokittelu. */
-export const DEFAULT_OFF = new Set(['audio_classifier']);
+/** Lähteet, jotka ovat oletuksena pois päältä. Issue 18 äänen luokittelu ja issue 19 äänitallenne. */
+export const DEFAULT_OFF = new Set(['audio_classifier', 'audio_record']);
 
 /** Lähteen valinta. Oletuksena päällä, joten vain "false" kytkee pois. Oletuksena pois oleva lähde kytkeytyy vain arvolla "true". */
 export function parseEnabled(value: string | null, key = ''): boolean {
@@ -250,7 +267,7 @@ export function rateText(perSecond: number): string {
 }
 
 /** Lähteet, jotka tuottavat rivejä vain tapahtumista, joten niiden ikää ei näytetä oranssina. Tietomalli, Viimeisimmät. */
-export const EVENT_SOURCES = new Set(['step_detector', 'step_counter', 'activity_transition', 'activity_recognition']);
+export const EVENT_SOURCES = new Set(['step_detector', 'step_counter', 'activity_transition', 'activity_recognition', 'audio_record']);
 
 export type LatestState = 'off' | 'empty' | 'fresh' | 'stale';
 

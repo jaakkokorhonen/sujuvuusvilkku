@@ -46,9 +46,9 @@
             </intent-filter>
         </receiver>
 
-        <!-- Äänen luokittelu, issue 18. -->
+        <!-- Mikrofoni: äänen luokittelu ja äänitallenne, issues 18 ja 19. -->
         <service
-            android:name=".AudioClassifierService"
+            android:name=".MicrophoneService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
 

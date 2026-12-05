@@ -4,7 +4,7 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Capacitor } from '@capacitor/core';
 import type { Location } from '@capacitor-community/background-geolocation';
-import { ageText, latestState, pruneSamples, rateFromSamples, rateText, type CounterSample, groupState, GROUPS, parseEnabled, parseRetention, RETENTION_KEY, RETENTION_MAX, RETENTION_MIN, formatRow, formatTime, LOG_BUFFER, tableColor, sourceKeyOf, SOURCES } from './raakadata-asetukset';
+import { AUDIO_RETENTION_KEY, AUDIO_RETENTION_MAX, AUDIO_RETENTION_MIN, parseAudioRetention, ageText, latestState, pruneSamples, rateFromSamples, rateText, type CounterSample, groupState, GROUPS, parseEnabled, parseRetention, RETENTION_KEY, RETENTION_MAX, RETENTION_MIN, formatRow, formatTime, LOG_BUFFER, tableColor, sourceKeyOf, SOURCES } from './raakadata-asetukset';
 
 /** Natiivi liitännäinen tiedostossa android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataPlugin.java. */
 export interface RaakadataPlugin {
@@ -160,7 +160,7 @@ function startBatches() {
 
 /**
  * Lokinäkymä: valittujen lähteiden viimeiset 1 000 riviä, uusin yläreunassa. Uudet rivit tulevat
- * natiivin liitännäisen "row"-tapahtumasta kerran sekunnissa eränä. Ylärivillä "Näytetään: N/14 lähdettä · Muuta"
+ * natiivin liitännäisen "row"-tapahtumasta kerran sekunnissa eränä. Ylärivillä "Näytetään: N/15 lähdettä · Muuta"
  * avaa Raakadata-ikkunan, ja alas vieritys pysäyttää virtauksen. Tietomalli, osio "Raakadata", Käyttöliittymä ja Lokinäkymä.
  */
 export async function renderLog(container: HTMLElement) {
@@ -235,7 +235,7 @@ async function listenRows() {
 let latestTimer: ReturnType<typeof setInterval> | null = null;
 
 /**
- * Viimeisimmät: 14 kiinteää riviä Raakadata-ikkunan järjestyksessä. Ylärivillä lähteen nimi ryhmän värillä
+ * Viimeisimmät: 15 kiinteää riviä Raakadata-ikkunan järjestyksessä. Ylärivillä lähteen nimi ryhmän värillä
  * ja ikä ja nopeus, alarivillä uusimman rivin kentät. Rivit päivittyvät paikallaan kerran sekunnissa.
  * Tietomalli, osio "Raakadata", Viimeisimmät.
  */
@@ -318,6 +318,17 @@ export async function setupRaakadataDialog(onClear: () => void) {
     const days = parseRetention(retention.value);
     retention.value = String(days);
     void Preferences.set({ key: RETENTION_KEY, value: String(days) });
+  });
+
+  // Äänitallenteen säilytys tunteina, issue 19.
+  const audioRetention = document.getElementById('aanen-sailytysaika') as HTMLInputElement;
+  audioRetention.min = String(AUDIO_RETENTION_MIN);
+  audioRetention.max = String(AUDIO_RETENTION_MAX);
+  audioRetention.value = String(parseAudioRetention(await get(AUDIO_RETENTION_KEY)));
+  audioRetention.addEventListener('change', () => {
+    const hours = parseAudioRetention(audioRetention.value);
+    audioRetention.value = String(hours);
+    void Preferences.set({ key: AUDIO_RETENTION_KEY, value: String(hours) });
   });
 
   const groups = document.getElementById('raakadata-ryhmat')!;

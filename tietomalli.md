@@ -174,6 +174,7 @@ Lähde: käyttäjän päätökset 5.12.2026, kirjattu tiedoston [kayttotapaukset
 | `activity_transition` | Activity Recognition, `ActivityTransitionEvent` | liikkumistavan vaihdos | `time, elapsedRealTimeNanos, activityType, transitionType` |
 | `activity_recognition` | Activity Recognition, `ActivityRecognitionResult` ja `DetectedActivity` | todennäköinen liikkumistapa | `time, elapsedRealtimeMillis, type, confidence` |
 | `audio_classifier` | MediaPipe Audio Classifier, `AudioClassifierResult`, `ClassificationResult`, `Classifications` ja `Category`, issue [18](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/18) | luokka yhdessä 0,975 sekunnin ikkunassa | `time, timestampMs, headIndex, headName, index, score, categoryName, displayName` |
+| `audio_record` | Androidin `AudioRecord` ja `AudioTimestamp`, issue [19](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/19) | kymmenen minuutin FLAC-tiedosto | `time, framePosition, nanoTime, audioSource, sampleRate, file` |
 
 Liitokset ja arvot:
 
@@ -192,7 +193,7 @@ Puhelimesta luettu, Samsung SM-S938B, Android 17:
 
 Lähteet: Androidin lähdekoodi [GnssMeasurement.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/location/java/android/location/GnssMeasurement.java), [GnssAutomaticGainControl.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/location/java/android/location/GnssAutomaticGainControl.java), [SensorEvent.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/hardware/SensorEvent.java), [ScanResult.java](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/framework/java/android/bluetooth/le/ScanResult.java) ja [ScanRecord.java](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/framework/java/android/bluetooth/le/ScanRecord.java) sekä dokumentaatio [Location](https://developer.android.com/reference/android/location/Location), [GnssClock](https://developer.android.com/reference/android/location/GnssClock), [Sensor](https://developer.android.com/reference/android/hardware/Sensor), [Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions), [ActivityTransitionEvent](https://developers.google.com/android/reference/com/google/android/gms/location/ActivityTransitionEvent), [DetectedActivity](https://developers.google.com/android/reference/com/google/android/gms/location/DetectedActivity), [ActivityRecognitionResult](https://developers.google.com/android/reference/com/google/android/gms/location/ActivityRecognitionResult) ja [Activity transitions](https://developer.android.com/develop/sensors-and-location/location/transitions).
 
-Suodatin: sama suodatin päättää, mitä raakadataa kerätään ja mitä lokinäkymä näyttää. Käyttäjä 5.12.2026: "filtteri voisi samalla kontrolloida mitä dataa kerätään". Jokaisella raakadatataululla on oma valintaruutunsa, mutta `sensor_event` jakautuu anturityypin mukaan kahdeksi ruuduksi, kiihtyvyysanturiksi ja gyroskoopiksi, joten ruutuja on 14. Merkittyä lähdettä kerätään ja se näkyy lokissa. Merkitsemätöntä ei kerätä, ja sen jo kerätyt rivit jäävät, kunnes säilytysaika poistaa ne. Käyttäjä 5.12.2026 kysymykseen, poistaako ruudun poisto lähteen jo kerätyt rivit: "ei". Oletuksena kaikki ovat päällä. Käyttäjä 5.12.2026: "raakadatana aluksi kaikki mitä sieltä tulee sellaisenaan". Suodatin ohjaa vain raakadatan tallennusta. Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta. Ryhmät:
+Suodatin: sama suodatin päättää, mitä raakadataa kerätään ja mitä lokinäkymä näyttää. Käyttäjä 5.12.2026: "filtteri voisi samalla kontrolloida mitä dataa kerätään". Jokaisella raakadatataululla on oma valintaruutunsa, mutta `sensor_event` jakautuu anturityypin mukaan kahdeksi ruuduksi, kiihtyvyysanturiksi ja gyroskoopiksi, joten ruutuja on 15. Merkittyä lähdettä kerätään ja se näkyy lokissa. Merkitsemätöntä ei kerätä, ja sen jo kerätyt rivit jäävät, kunnes säilytysaika poistaa ne. Käyttäjä 5.12.2026 kysymykseen, poistaako ruudun poisto lähteen jo kerätyt rivit: "ei". Oletuksena kaikki ovat päällä. Käyttäjä 5.12.2026: "raakadatana aluksi kaikki mitä sieltä tulee sellaisenaan". Suodatin ohjaa vain raakadatan tallennusta. Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta. Ryhmät:
 
 | Ryhmä | Lähteet |
 |---|---|
@@ -201,9 +202,9 @@ Suodatin: sama suodatin päättää, mitä raakadataa kerätään ja mitä lokin
 | Bluetooth | `ble_scan`, `ble_record` |
 | Anturit | `sensor_event` kiihtyvyysanturi, `sensor_event` gyroskooppi, `step_detector`, `step_counter` |
 | Liikkumisen tunnistus | `activity_transition`, `activity_recognition` |
-| Ääni | `audio_classifier` |
+| Ääni | `audio_classifier`, `audio_record` |
 
-Käyttöliittymä: ⋮-valikossa on kohta "Raakadata" kohtien "Sijaintiasetukset" ja "Poista segmentit" välissä. Se avaa koko näytön `<dialog>`-ikkunan, jossa on numerokenttä säilytysajalle, 1–730 päivää, jokaiselle ryhmälle `<fieldset>`, jonka otsikon valintaruutu kytkee koko ryhmän, lähteiden valintaruudut suomenkielisellä nimellä ja taulun nimellä, huomautus "Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta." ja painike "Valmis". Muutokset tulevat voimaan heti. Lokinäkymän yläreunan rivi "Näytetään: N/14 lähdettä · Muuta" avaa saman ikkunan. Käyttäjä 5.12.2026: "kirjaa suodatin ja käyttöliittymä issueen ja tietomalliin". Ruutujen nimet, käyttäjä 5.12.2026: "kirjaa nämä ja toteuta":
+Käyttöliittymä: ⋮-valikossa on kohta "Raakadata" kohtien "Sijaintiasetukset" ja "Poista segmentit" välissä. Se avaa koko näytön `<dialog>`-ikkunan, jossa on numerokenttä säilytysajalle, 1–730 päivää, jokaiselle ryhmälle `<fieldset>`, jonka otsikon valintaruutu kytkee koko ryhmän, lähteiden valintaruudut suomenkielisellä nimellä ja taulun nimellä, huomautus "Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta." ja painike "Valmis". Muutokset tulevat voimaan heti. Lokinäkymän yläreunan rivi "Näytetään: N/15 lähdettä · Muuta" avaa saman ikkunan. Käyttäjä 5.12.2026: "kirjaa suodatin ja käyttöliittymä issueen ja tietomalliin". Ruutujen nimet, käyttäjä 5.12.2026: "kirjaa nämä ja toteuta":
 
 | Ryhmä | Ruudut |
 |---|---|
@@ -212,7 +213,7 @@ Käyttöliittymä: ⋮-valikossa on kohta "Raakadata" kohtien "Sijaintiasetukset
 | Bluetooth | Vastaanotetut mainokset `ble_scan`, Mainosten sisältö `ble_record` |
 | Anturit | Kiihtyvyysanturi, Gyroskooppi, Askeltunnistin, Askelmittari |
 | Liikkumisen tunnistus | Vaihdokset `activity_transition`, Arviot `activity_recognition` |
-| Ääni | Äänen luokittelu `audio_classifier` |
+| Ääni | Äänen luokittelu `audio_classifier`, Äänitallenne `audio_record` |
 
 Asetusten avaimet ovat taulujen nimet, anturiruuduissa taulun nimi ja Androidin anturityyppi, esimerkiksi `sensor_event TYPE_ACCELEROMETER`, ja säilytysajan avain on `sailytysaika`. Sarakkeiden SQL-tyypit tulevat rajapinnan getterin Java-tyypistä: `long`, `int` ja `boolean` ovat `INTEGER`, `double` ja `float` `REAL`, `String` `TEXT` ja `byte[]` `BLOB`.
 
@@ -227,7 +228,7 @@ Lokinäkymä: suodattimen mukaiset rivit virtaavat näkymään sitä mukaa kuin 
 
 Näkymät: otsikkorivin alla on kolmiosainen valitsin "Kartta | Virta | Viimeisimmät", samaa tyyliä kuin kulkutapapainikkeet mutta matalampi. ⋮-valikossa ei ole kohtaa "Loki". Valittu näkymä säilyy sovelluksen uudelleenkäynnistyksen yli, ja kulkutapapainikkeet näkyvät kaikissa näkymissä. Virta on yllä kuvattu loki. Käyttäjä 5.12.2026: "ehkä voisi olla parempi tapa vaihtaa Kartta | Virta | Viimeisimmät välillä" ja "A, kirjaa ja toteuta".
 
-Viimeisimmät: jokaisella 14 suodatinlähteellä on yksi kiinteä, kahden tekstirivin korkuinen rivi Raakadata-ikkunan järjestyksessä. Ensimmäisellä rivillä on lähteen nimi ryhmän värillä ja oikealla ikä ja nopeus, esimerkiksi "0,4 s sitten · 18,0/s". Toisella rivillä ovat viimeisimmän rivin kentät lokin väreillä kolmella desimaalilla, katkaistuna kolmeen pisteeseen. Tilat: "ei kerätä", kun ruutu on pois, himmeänä; "ei rivejä", kun keruu on päällä mutta rivejä ei ole tullut; ikä oranssina, kun se on yli 10 sekuntia. Raja 10 sekuntia on oma ehdotus. Askeltunnistin, askelmittari, vaihdokset ja arviot tuottavat rivejä vain tapahtumista, joten niiden ikää ei näytetä oranssina. Yli minuutin ikä näytetään tunteina ja minuutteina, esimerkiksi "6 h 33 min sitten". Käyttäjä 5.12.2026: "Korjaa ne". Arvot ja ikä päivittyvät paikallaan kerran sekunnissa. Nopeus on viimeisen 10 sekunnin rivimäärä jaettuna kymmenellä liitännäisen rivilaskurista, joka lisätään rivitapahtumaan. Avattaessa näkymä hakee jokaisesta taulusta uusimman rivin. Napautus avaa rivin kaikki kentät täysinä arvoina. Käyttäjä 5.12.2026: "A, kirjaa ja toteuta".
+Viimeisimmät: jokaisella 15 suodatinlähteellä on yksi kiinteä, kahden tekstirivin korkuinen rivi Raakadata-ikkunan järjestyksessä. Ensimmäisellä rivillä on lähteen nimi ryhmän värillä ja oikealla ikä ja nopeus, esimerkiksi "0,4 s sitten · 18,0/s". Toisella rivillä ovat viimeisimmän rivin kentät lokin väreillä kolmella desimaalilla, katkaistuna kolmeen pisteeseen. Tilat: "ei kerätä", kun ruutu on pois, himmeänä; "ei rivejä", kun keruu on päällä mutta rivejä ei ole tullut; ikä oranssina, kun se on yli 10 sekuntia. Raja 10 sekuntia on oma ehdotus. Askeltunnistin, askelmittari, vaihdokset ja arviot tuottavat rivejä vain tapahtumista, joten niiden ikää ei näytetä oranssina. Yli minuutin ikä näytetään tunteina ja minuutteina, esimerkiksi "6 h 33 min sitten". Käyttäjä 5.12.2026: "Korjaa ne". Arvot ja ikä päivittyvät paikallaan kerran sekunnissa. Nopeus on viimeisen 10 sekunnin rivimäärä jaettuna kymmenellä liitännäisen rivilaskurista, joka lisätään rivitapahtumaan. Avattaessa näkymä hakee jokaisesta taulusta uusimman rivin. Napautus avaa rivin kaikki kentät täysinä arvoina. Käyttäjä 5.12.2026: "A, kirjaa ja toteuta".
 
 Lokinäkymän värit tummalla taustalla, Okabe–Ito-paletin ryhmävärit, käyttäjä 5.12.2026: "kirjaa värit ja toteuta":
 
@@ -273,11 +274,11 @@ Laskenta tehdään natiivisti minuutin välein. Taulun `ble_scan` rivit kootaan 
 
 ### Äänen luokittelu
 
-Lähde: issue [Äänen luokittelu MediaPipe Audio Classifierilla](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/18), jonka viisi ehdotusta käyttäjä hyväksyi 5.12.2026: "hyväksyn ehdotukset". Taulu on `audio_classifier`, kaikki luokat tallennetaan (`maxResults` -1), puheluokkia ei rajata pois, riippuvuus on `com.google.mediapipe:tasks-audio:1.3.0` ja ikkunat eivät limity. Salakuuntelusta käyttäjä 5.12.2026: "Lakitekstiä ei tarvitse tarkistaa, kotitalousperuste".
+Lähde: issue [Äänen luokittelu MediaPipe Audio Classifierilla](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/18), jonka viisi ehdotusta käyttäjä hyväksyi 5.12.2026: "hyväksyn ehdotukset". Taulu on `audio_classifier`, kaikki luokat tallennetaan, `maxResults` -1, puheluokkia ei rajata pois, riippuvuus on `com.google.mediapipe:tasks-audio:1.3.0` ja ikkunat eivät limity. Salakuuntelusta käyttäjä 5.12.2026: "Lakitekstiä ei tarvitse tarkistaa, kotitalousperuste".
 
-Mikrofonin näytteet luetaan `AudioRecord`ista 16 kHz:n liukulukuina 15 600 näytteen ikkunoissa, luokitellaan YAMNet-mallilla `yamnet.tflite` tilassa `AUDIO_STREAM` ja hävitetään. Malli on sovelluksen assets-kansiossa, ladattu Googlen osoitteesta `storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite`, 4 126 810 tavua. Yksi ikkuna tuottaa 521 riviä, yhden jokaisesta YAMNetin luokasta. `classifyAsync`-kutsun aikaleima on ikkunan alku `SystemClock.elapsedRealtime()`-aikana, ja `time` lasketaan siitä samalla kaavalla kuin muissa tauluissa.
+Mikrofonin näytteet luetaan `AudioRecord`ista 16 kHz:n 16-bittisinä näytteinä 15 600 näytteen ikkunoissa, luokitellaan YAMNet-mallilla `yamnet.tflite` tilassa `AUDIO_STREAM` ja hävitetään. Malli on sovelluksen assets-kansiossa, ladattu Googlen osoitteesta `storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite`, 4 126 810 tavua. Yksi ikkuna tuottaa 521 riviä, yhden jokaisesta YAMNetin luokasta. `classifyAsync`-kutsun aikaleima on ikkunan alku `SystemClock.elapsedRealtime()`-aikana, ja `time` lasketaan siitä samalla kaavalla kuin muissa tauluissa.
 
-Etualapalvelu on oma, tyyppiä `microphone`, ja se vaatii luvat `RECORD_AUDIO` ja `FOREGROUND_SERVICE_MICROPHONE`. Androidin mukaan "you cannot create a `microphone` foreground service while your app is in the background", joten luokittelu ei käynnisty automaattipäivityksen tai puhelimen uudelleenkäynnistyksen jälkeen ennen kuin sovellus avataan. Epäonnistuminen näkyy tilarivillä.
+Etualapalvelu on `MicrophoneService`, tyyppiä `microphone`, yhteinen äänitallenteen kanssa, ja se vaatii luvat `RECORD_AUDIO` ja `FOREGROUND_SERVICE_MICROPHONE`. Androidin mukaan "you cannot create a `microphone` foreground service while your app is in the background", joten luokittelu ei käynnisty automaattipäivityksen tai puhelimen uudelleenkäynnistyksen jälkeen ennen kuin sovellus avataan. Epäonnistuminen näkyy tilarivillä.
 
 Toteutuksessa tehdyt ehdotukset, ei käyttäjän päätöksiä:
 - Ruutu on oletuksena pois päältä, ja vain arvo "true" kytkee sen päälle. Mikrofonin lupa kysytään tallennuksen alkaessa vain, kun ruutu on päällä.
@@ -286,6 +287,23 @@ Toteutuksessa tehdyt ehdotukset, ei käyttäjän päätöksiä:
 - Uudet taulut luodaan tietokantaa avattaessa ilman versionnostoa, koska versionnosto pudottaisi kerätyn raakadatan.
 - MediaPipe vaatii Android 9:n eli API 28:n, sovellus API 26:n. Kirjasto sallitaan manifestissa, ja luokittelu käynnistyy vain API 28:sta alkaen.
 - MediaPipen natiivikirjastot kasvattavat APK:ta noin 56 Mt kahdelle arkkitehtuurille, myös tuotantoversiossa.
+
+### Äänitallenne
+
+Lähde: issue [Mikrofonin äänen tallennus FLAC-muodossa](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/19). Käyttäjä 5.12.2026: "mikrofonille pitää olla tuntisääntö, että montako tuntia mikrofonin raakadataa säästetään", "eli 1-720 tuntia. käyttäjä asettaa. tiedostot 10 min pätkissä ja mekanismi poistaa vanhin", "eikö defaultata 16 kHz mitä MediaPipe Audio Classifier käyttää?", "oletuskierto 72 tuntia" ja "testataan MIC kun se kerran on yhtä hyvä, miksi pitäisi tukea montaa jos ei tarvitse? me periaatteessa otetaan raakadata niin siinä on eniten analysointiarvoa".
+
+Mikrofonipalvelu `MicrophoneService` lukee yhtä `AudioRecord`ia, äänilähde `MIC`, mono, 16-bittinen, 16 kHz, ja syöttää samaa dataa sekä äänen luokittelulle että äänitallenteelle. Äänitallenne koodataan häviöttömästi FLAC-muodossa Androidin `MediaCodec`-kooderilla `audio/flac`, pakkaustaso 5, joka on kooderin oletus. Jokaiselle kymmenen minuutin tiedostolle luodaan oma kooderi, jotta tiedosto saa oman FLAC-otsikon. Otsikko ja kehykset kirjoitetaan peräkkäin tiedostoon `files/aani/<time>.flac.part`, joka nimetään `.flac`-päätteiseksi valmiina, ja vasta silloin tauluun `audio_record` lisätään rivi. Pysäytys sulkee ja tallentaa keskeneräisen tiedoston.
+
+Rivin `framePosition` on tiedoston ensimmäisen näytteen järjestysnumero mikrofonin luvussa, ja `nanoTime` on sen sieppausaika käynnistyksestä mitattuna. Se lasketaan `AudioRecord.getTimestamp(TIMEBASE_BOOTTIME)`-arvosta: `nanoTime = ts.nanoTime + (framePosition − ts.framePosition) × 10⁹ / sampleRate`. `time` lasketaan `nanoTime`sta samalla kaavalla kuin muissa tauluissa.
+
+Säilytys: Raakadata-ikkunassa on kenttä "Äänitallenteen säilytys", 1–720 tuntia, oletus 72, avain `aanen_sailytysaika`. Kerran tunnissa poistetaan tiedostot ja rivit, joiden `time` on asetusta vanhempi, vanhimmasta alkaen. Päiväsäilytys ei koske taulua `audio_record`. Poista raakadata poistaa myös valmiit äänitiedostot. Kokoja pakkaamattomana 16 kHz:llä bittinopeudesta laskettuna: 19,2 Mt kymmenen minuutin tiedostoa kohden, 8,3 Gt 72 tunnissa ja 83 Gt 720 tunnissa. FLAC on pienempi, ja pakkaussuhde mitataan puhelimella.
+
+Toteutuksessa tehdyt ehdotukset, ei käyttäjän päätöksiä:
+- Ruutu "Äänitallenne" on oletuksena pois päältä kuten äänen luokittelu.
+- Keskeneräiset `.part`-tiedostot poistetaan liitännäisen latautuessa, kun mikrofoni ei tallenna.
+- Suodattimen muutos käynnistää mikrofonipalvelun uudelleen, jolloin käynnissä oleva tiedosto suljetaan lyhyempänä ja uusi alkaa.
+- Viimeisimmät ei näytä äänitallenteen ikää oranssina, kuten ei tapahtumalähteidenkään, koska rivi tulee vain kymmenen minuutin välein.
+- Jos 16 kHz ei toimi puhelimessa, palvelu ilmoittaa tilarivillä "Mikrofoni", eikä 44,1 kHz:n varavaihtoehtoa ole vielä toteutettu.
 
 ### Toteutuksessa tehdyt säännöt
 

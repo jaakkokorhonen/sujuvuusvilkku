@@ -1,12 +1,12 @@
 // Raakadatan asetukset. Testit on johdettu tiedoston tietomalli.md osiosta "Raakadata".
 import { describe, expect, it } from 'vitest';
-import { formatRow, formatTime, tableColor, GROUPS, groupState, parseEnabled, parseRetention, sourceKeyOf, SOURCES } from '../app/raakadata-asetukset';
+import { parseAudioRetention, formatRow, formatTime, tableColor, GROUPS, groupState, parseEnabled, parseRetention, sourceKeyOf, SOURCES } from '../app/raakadata-asetukset';
 
 describe('Raakadatan asetukset', () => {
-  it('suodattimessa on 14 lähdettä kuudessa ryhmässä, issue 18 lisäsi äänen luokittelun', () => {
+  it('suodattimessa on 15 lähdettä kuudessa ryhmässä, issues 18 ja 19 lisäsivät äänen luokittelun ja äänitallenteen', () => {
     expect(GROUPS).toHaveLength(6);
-    expect(SOURCES).toHaveLength(14);
-    expect(new Set(SOURCES.map((s) => s.key)).size).toBe(14);
+    expect(SOURCES).toHaveLength(15);
+    expect(new Set(SOURCES.map((s) => s.key)).size).toBe(15);
   });
 
   it('säilytysaika on oletuksena 30 päivää ja rajattu välille 1–730', () => {
@@ -23,6 +23,14 @@ describe('Raakadatan asetukset', () => {
     // Issue 18: äänen luokittelu on oletuksena pois, vain "true" kytkee päälle.
     expect(parseEnabled(null, 'audio_classifier')).toBe(false);
     expect(parseEnabled('true', 'audio_classifier')).toBe(true);
+    expect(parseEnabled(null, 'audio_record')).toBe(false);
+  });
+
+  it('äänitallenteen säilytys on 1–720 tuntia, oletus 72, issue 19', () => {
+    expect(parseAudioRetention(null)).toBe(72);
+    expect(parseAudioRetention('0')).toBe(1);
+    expect(parseAudioRetention('1000')).toBe(720);
+    expect(parseAudioRetention('48')).toBe(48);
   });
 
   it('ryhmän ruutu on merkitty vain, kun kaikki sen lähteet ovat päällä', () => {

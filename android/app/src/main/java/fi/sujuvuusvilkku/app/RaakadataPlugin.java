@@ -1,7 +1,9 @@
 package fi.sujuvuusvilkku.app;
 
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.database.Cursor;
+import java.io.File;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.os.Handler;
@@ -60,6 +62,8 @@ public class RaakadataPlugin extends Plugin {
         { "activity_recognition", "time INTEGER, elapsedRealtimeMillis INTEGER, type INTEGER, confidence INTEGER" },
         // Issue 18, MediaPipe Audio Classifier: Category.index on SQL:n varattu sana, joten se on lainausmerkeissä.
         { "audio_classifier", "time INTEGER, timestampMs INTEGER, headIndex INTEGER, headName TEXT, \"index\" INTEGER, score REAL, categoryName TEXT, displayName TEXT" },
+        // Issue 19: yksi rivi on yksi kymmenen minuutin FLAC-tiedosto. Kentät AudioTimestamp-oliosta ja AudioRecordista.
+        { "audio_record", "time INTEGER, framePosition INTEGER, nanoTime INTEGER, audioSource INTEGER, sampleRate INTEGER, file TEXT" },
     };
 
     /**
@@ -102,6 +106,15 @@ public class RaakadataPlugin extends Plugin {
     static final int RETENTION_MAX = 730;
     static final int RETENTION_DEFAULT = 30;
     static final long DAY_MS = 24L * 60 * 60 * 1000;
+    /**
+     * Äänitallenteen säilytys tunteina, issue 19. Käyttäjä 5.12.2026: "eli 1-720 tuntia. käyttäjä asettaa" ja
+     * "oletuskierto 72 tuntia". Avain on sama kuin app/raakadata-asetukset.ts AUDIO_RETENTION_KEY.
+     */
+    static final String AUDIO_RETENTION_KEY = "aanen_sailytysaika";
+    static final int AUDIO_RETENTION_MIN = 1;
+    static final int AUDIO_RETENTION_MAX = 720;
+    static final int AUDIO_RETENTION_DEFAULT = 72;
+    static final long HOUR_MS = 60L * 60 * 1000;
 
     /**
      * Tiedosto ja keruu ovat prosessin laajuisia (päätös B, tietomalli.md "Tiedosto ja keruu"): keruu on päällä
@@ -115,6 +128,14 @@ public class RaakadataPlugin extends Plugin {
     /** Viimeksi ladattu liitännäinen, jotta automaattipäivityksen tila näkyy tilarivillä tapahtumana paivitys. */
     static volatile RaakadataPlugin instance;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    /** Äänitallenteen poisto kerran tunnissa, issue 19: "mekanismi poistaa vanhin". */
+    private final Runnable hourly = new Runnable() {
+        @Override
+        public void run() {
+            deleteExpiredAudio();
+            handler.postDelayed(this, HOUR_MS);
+        }
+    };
     private final Runnable daily = new Runnable() {
         @Override
         public void run() {
@@ -156,11 +177,18 @@ public class RaakadataPlugin extends Plugin {
         // Säilytyspoisto sovelluksen käynnistyessä ja sen jälkeen kerran vuorokaudessa.
         // AVOIN: tietomallin mukaan poisto ajetaan taustapalvelussa, joka tehdään vaiheessa 5.
         handler.post(daily);
+        // Keskeneräiset .part-tiedostot jäävät, jos prosessi kuolee kesken tiedoston. Ne poistetaan, kun mikrofoni ei tallenna.
+        if (!MicrophoneService.running) {
+            File[] parts = FlacRecorder.dir(getContext()).listFiles((d, n) -> n.endsWith(".part"));
+            if (parts != null) for (File f : parts) f.delete();
+        }
+        handler.post(hourly);
     }
 
     @Override
     protected void handleOnDestroy() {
         handler.removeCallbacks(daily);
+        handler.removeCallbacks(hourly);
         if (instance == this) instance = null;
         // Keruu jatkuu prosessissa. Rivit kirjoitetaan edelleen, tapahtumat pudotetaan, kunnes uusi liitännäinen liittyy.
         RaakadataCollector c = collector;
@@ -174,9 +202,10 @@ public class RaakadataPlugin extends Plugin {
      */
     @PluginMethod
     public void start(PluginCall call) {
-        // Mikrofonin lupa kysytään vain, kun äänen luokittelu on valittu suodattimessa (issue 18).
-        boolean audio = "true".equals(getContext().getSharedPreferences(PREFS_GROUP, android.content.Context.MODE_PRIVATE)
-            .getString(AudioClassifierService.TABLE, null));
+        // Mikrofonin lupa kysytään vain, kun äänen luokittelu tai äänitallenne on valittu suodattimessa (issues 18 ja 19).
+        SharedPreferences sp = getContext().getSharedPreferences(PREFS_GROUP, Context.MODE_PRIVATE);
+        boolean audio = "true".equals(sp.getString(MicrophoneService.CLASSIFIER_TABLE, null))
+            || "true".equals(sp.getString(MicrophoneService.RECORD_TABLE, null));
         requestPermissionForAliases(audio ? new String[] { "activity", "bluetooth", "microphone" } : new String[] { "activity", "bluetooth" },
             call, "permissionsAnswered");
     }
@@ -324,11 +353,35 @@ public class RaakadataPlugin extends Plugin {
         synchronized (DB_LOCK) {
         db.beginTransaction();
         try {
-            for (String[] t : TABLES) db.execSQL("DELETE FROM " + t[0] + " WHERE time < ?", new Object[] { wall });
+            // audio_record noudattaa tuntisäilytystä, deleteExpiredAudio.
+            for (String[] t : TABLES) if (!t[0].equals(MicrophoneService.RECORD_TABLE))
+                db.execSQL("DELETE FROM " + t[0] + " WHERE time < ?", new Object[] { wall });
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
         }
+        }
+    }
+
+    int audioRetentionHours() {
+        SharedPreferences prefs = getContext().getSharedPreferences(PREFS_GROUP, Context.MODE_PRIVATE);
+        try {
+            int h = (int) Math.round(Double.parseDouble(prefs.getString(AUDIO_RETENTION_KEY, "")));
+            return Math.min(AUDIO_RETENTION_MAX, Math.max(AUDIO_RETENTION_MIN, h));
+        } catch (NumberFormatException e) {
+            return AUDIO_RETENTION_DEFAULT;
+        }
+    }
+
+    /** Poistaa tuntiasetusta vanhemmat äänitiedostot ja niiden rivit, vanhimmasta alkaen. */
+    void deleteExpiredAudio() {
+        long wall = System.currentTimeMillis() - audioRetentionHours() * HOUR_MS;
+        File dir = FlacRecorder.dir(getContext());
+        synchronized (DB_LOCK) {
+            try (Cursor c = db.rawQuery("SELECT file FROM audio_record WHERE time < ? ORDER BY time", new String[] { String.valueOf(wall) })) {
+                while (c.moveToNext()) if (!c.isNull(0)) new File(dir, c.getString(0)).delete();
+            }
+            db.execSQL("DELETE FROM audio_record WHERE time < ?", new Object[] { wall });
         }
     }
 
@@ -342,6 +395,9 @@ public class RaakadataPlugin extends Plugin {
             } finally {
                 db.endTransaction();
             }
+            // Poista raakadata poistaa myös äänitiedostot, issue 19. Keskeneräinen tiedosto jää tallentimelle.
+            File[] files = FlacRecorder.dir(getContext()).listFiles((d, n) -> n.endsWith(".flac"));
+            if (files != null) for (File f : files) f.delete();
         }
         call.resolve();
     }
