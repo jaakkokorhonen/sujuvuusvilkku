@@ -59,6 +59,14 @@ let problemsListener: PluginListenerHandle | null = null;
  * Raakadatan keruu tallennuksen ajan, issue 13 vaiheet 5–7. Evätyt luvat ja käynnistymättömät lähteet
  * kerrotaan funktiolle onProblem tilarivin tekstinä.
  */
+/** Teksti, jonka kaannaDom vaihtaa kielen vaihtuessa. */
+function kaannettava(key: string) {
+  const el = document.createElement('span');
+  el.dataset.i18n = key;
+  el.textContent = t(key);
+  return el;
+}
+
 export async function startCollection(onProblem: (text: string) => void) {
   if (!Capacitor.isNativePlatform()) return;
   problemsListener ??= await Raakadata.addListener('sourceProblems', ({ sources }) => {
@@ -401,7 +409,7 @@ export async function setupRaakadataDialog(onClear: () => void, onStatus: (text:
     const groupBox = document.createElement('input');
     groupBox.type = 'checkbox';
     const legendLabel = document.createElement('label');
-    legendLabel.append(groupBox, ' ', Object.assign(document.createElement('span'), { textContent: t(`ryhma.${group.label}`), dataset: { i18n: `ryhma.${group.label}` } }));
+    legendLabel.append(groupBox, ' ', kaannettava(`ryhma.${group.label}`));
     legend.append(legendLabel);
     fs.append(legend);
     const boxes: HTMLInputElement[] = [];
@@ -412,7 +420,7 @@ export async function setupRaakadataDialog(onClear: () => void, onStatus: (text:
       const label = document.createElement('label');
       const code = document.createElement('code');
       code.textContent = source.table;
-      label.append(box, ' ', Object.assign(document.createElement('span'), { textContent: t(`lahde.${source.key}`), dataset: { i18n: `lahde.${source.key}` } }), ' ', code);
+      label.append(box, ' ', kaannettava(`lahde.${source.key}`), ' ', code);
       fs.append(label);
       boxes.push(box);
       box.addEventListener('change', () => {
