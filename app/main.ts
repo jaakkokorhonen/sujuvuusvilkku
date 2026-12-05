@@ -13,7 +13,7 @@ import {
   type Recorder,
   type Store,
 } from '../src/index';
-import { watchLocation, openLocationSettings } from './location';
+import { watchLocation, openLocationSettings, updateNotification } from './location';
 import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
 import { loadNetwork } from './network';
 import { createSqliteStore } from './sqlite-store';
@@ -62,7 +62,9 @@ function savedRecordingMode(): Mode | null {
 }
 
 async function startRecording() {
-  const rec = startRecorder(store, network, selectedMode);
+  // Ilmoituksen segmenttimäärät päivitetään aina, kun jakso tallentuu.
+  const notifyingStore: Store = { ...store, add: async (list) => { await store.add(list); await refreshNotification(); } };
+  const rec = startRecorder(notifyingStore, network, selectedMode);
   recorder = rec;
   saveRecordingState(true);
   $('tallennus').textContent = 'Lopeta tallennus';
@@ -77,6 +79,7 @@ async function startRecording() {
       },
       (message) => status(message, true),
     );
+    await refreshNotification();
   } catch (e) {
     status(`Sijaintia ei saatu: ${(e as Error).message}`, true);
     await stopRecording();
@@ -115,16 +118,31 @@ function renderModes() {
   );
 }
 
+async function fluencyLines() {
+  const segments = await store.getAll();
+  return MODES.flatMap(({ mode }) =>
+    computeFluency(segments, mode).map(({ startNode, endNode, entry }) => ({ startNode, endNode, mode, speedKmh: kmh(entry.speed), count: entry.count })),
+  );
+}
+
+// Esimerkiksi "Kävely 0, Pyöräily 0, Autoilu 0 segmenttiä".
+function countsText(lines: Awaited<ReturnType<typeof fluencyLines>>) {
+  return `${MODES.map(({ mode, label }) => `${label} ${lines.filter((l) => l.mode === mode).length}`).join(', ')} segmenttiä`;
+}
+
+// Tallennuksen ilmoitus näyttää samat segmenttimäärät kuin näkymä.
+async function refreshNotification(lines?: Awaited<ReturnType<typeof fluencyLines>>) {
+  if (!stopWatching && !recorder) return;
+  await updateNotification(countsText(lines ?? (await fluencyLines()))).catch(() => undefined);
+}
+
 async function showFluency() {
   // Kaikki kulkutavat samalla kartalla. Käyttäjän päätös 4.12.2026:
   // "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista".
-  const segments = await store.getAll();
-  const lines = MODES.flatMap(({ mode }) =>
-    computeFluency(segments, mode).map(({ startNode, endNode, entry }) => ({ startNode, endNode, mode, speedKmh: kmh(entry.speed), count: entry.count })),
-  );
+  const lines = await fluencyLines();
   map.show(lines, network);
-  const counts = MODES.map(({ mode, label }) => `${label} ${lines.filter((l) => l.mode === mode).length}`).join(', ');
-  $('nakyma').textContent = `Oma sujuvuus: ${counts} segmenttiä`;
+  $('nakyma').textContent = `Oma sujuvuus: ${countsText(lines)}`;
+  await refreshNotification(lines);
 }
 
 function confirmAction(question: string, action: () => Promise<void>) {

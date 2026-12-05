@@ -29,3 +29,82 @@ index 2d88a67..0bdb492 100644
          }
      }
      lintOptions {
+diff --git a/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocation.java b/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocation.java
+index a92fcf9..1f93c91 100644
+--- a/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocation.java
++++ b/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocation.java
+@@ -50,6 +50,8 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+ )
+ public class BackgroundGeolocation extends Plugin {
+     private BackgroundGeolocationService.LocalBinder service = null;
++    // Sujuvuusvilkku-lisäys: viimeisin ilmoituksen rakentaja, jotta tekstiä voi päivittää.
++    private Notification.Builder notificationBuilder = null;
+     private Boolean stoppedWithoutPermissions = false;
+ 
+     private void fetchLastLocation(PluginCall call) {
+@@ -154,6 +156,7 @@ public class BackgroundGeolocation extends Plugin {
+                 builder.setChannelId(BackgroundGeolocationService.class.getPackage().getName());
+             }
+ 
++            notificationBuilder = builder;
+             backgroundNotification = builder.build();
+         }
+         service.addWatcher(
+@@ -196,6 +199,22 @@ public class BackgroundGeolocation extends Plugin {
+         call.resolve();
+     }
+ 
++    // Sujuvuusvilkku-lisäys: vaihtaa käynnissä olevan ilmoituksen tekstin
++    // käynnistämättä vahtia uudelleen, jotta sijaintipisteitä ei menetetä.
++    @PluginMethod()
++    public void updateNotification(PluginCall call) {
++        String message = call.getString("message");
++        if (message == null) {
++            call.reject("Missing message.");
++            return;
++        }
++        if (notificationBuilder != null && service != null) {
++            notificationBuilder.setContentText(message);
++            service.updateNotification(notificationBuilder.build());
++        }
++        call.resolve();
++    }
++
+     @PluginMethod()
+     public void openSettings(PluginCall call) {
+         Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+diff --git a/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocationService.java b/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocationService.java
+index 6d7392c..ba39034 100644
+--- a/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocationService.java
++++ b/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocationService.java
+@@ -87,6 +87,19 @@ public class BackgroundGeolocationService extends Service {
+ 
+     // Handles requests from the activity.
+     public class LocalBinder extends Binder {
++        // Sujuvuusvilkku-lisäys: korvaa vahtien ilmoituksen ja näyttää sen samalla tunnisteella.
++        void updateNotification(Notification notification) {
++            for (Watcher watcher : watchers) {
++                if (watcher.backgroundNotification != null) {
++                    watcher.backgroundNotification = notification;
++                }
++            }
++            if (getNotification() != null) {
++                android.app.NotificationManager manager = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
++                manager.notify(NOTIFICATION_ID, notification);
++            }
++        }
++
+         void addWatcher(
+                 final String id,
+                 Notification backgroundNotification,
+diff --git a/node_modules/@capacitor-community/background-geolocation/definitions.d.ts b/node_modules/@capacitor-community/background-geolocation/definitions.d.ts
+index 5ae4202..5277c3a 100644
+--- a/node_modules/@capacitor-community/background-geolocation/definitions.d.ts
++++ b/node_modules/@capacitor-community/background-geolocation/definitions.d.ts
+@@ -114,4 +114,6 @@ export interface BackgroundGeolocationPlugin {
+      * Opens the settings page of the app.
+      */
+     openSettings(): Promise<void>;
++    /** Sujuvuusvilkku-lisäys (Android): vaihtaa taustailmoituksen tekstin. */
++    updateNotification(options: { message: string }): Promise<void>;
+ }

@@ -30,4 +30,8 @@ export async function watchLocation(onFix: (fix: Fix) => void, onError: (message
   return () => BackgroundGeolocation.removeWatcher({ id });
 }
 
+// Vaihtaa tallennuksen ilmoituksen tekstin. Natiivimetodi on lisätty liitännäiseen patch-packagella.
+export const updateNotification = (message: string) =>
+  Capacitor.getPlatform() === 'android' ? BackgroundGeolocation.updateNotification({ message }) : Promise.resolve();
+
 export const openLocationSettings = () => BackgroundGeolocation.openSettings();
