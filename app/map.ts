@@ -71,7 +71,7 @@ export async function createMap(container: HTMLElement) {
         center: CENTER,
         zoom: ZOOM,
         sources: { protomaps: { type: 'vector', url: `pmtiles://${location.origin}/kartta.pmtiles`, attribution: '© OpenStreetMap' } },
-        layers: layers('protomaps', namedFlavor('light'), { lang: 'fi' }).filter((l) => l.type !== 'symbol'),
+        layers: layers('protomaps', namedFlavor('black'), { lang: 'fi' }).filter((l) => l.type !== 'symbol'),
       }
     : { version: 8, center: CENTER, zoom: ZOOM, sources: {}, layers: [{ id: 'tausta', type: 'background', paint: { 'background-color': '#eef0ec' } }] };
 
