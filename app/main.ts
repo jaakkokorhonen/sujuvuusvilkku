@@ -65,7 +65,8 @@ async function startRecording() {
   recorder = startRecorder(store, network, selectedMode);
   saveRecordingState(true);
   setRecordingUi(true);
-  status(`${MODES.find((m) => m.mode === selectedMode)!.label}: Tallennus päällä`);
+  // Tallennuksen tila näkyy otsikkorivin punaisena pisteenä ja kulkutapa alareunassa.
+  status('');
   let queue = Promise.resolve();
   try {
     stopWatching = await watchLocation(
@@ -123,7 +124,8 @@ function renderModes() {
           recorder.stop();
           recorder = startRecorder(store, network, selectedMode);
           saveRecordingState(true);
-          status(`${MODES.find((m) => m.mode === selectedMode)!.label}: Tallennus päällä`);
+          // Tallennuksen tila näkyy otsikkorivin punaisena pisteenä ja kulkutapa alareunassa.
+  status('');
         }
       });
       return b;

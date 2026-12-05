@@ -10,9 +10,9 @@ button:disabled{opacity:.5}
 .ylapalkki{display:flex;align-items:center;gap:8px;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(var(--st) + 4px) calc(var(--sr) + 4px) 4px calc(var(--sl) + 12px);position:relative;z-index:3}
 .otsake{flex:1}
 h1{font-size:17px;margin:0}
-.tilarivi{margin:0;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tilarivi{margin:0;font-size:13px;color:var(--mute)}
 #tila.virhe{color:var(--err)}
-#nakyma{font-size:12px;margin-left:6px}
+#nakyma{display:block;font-size:12px}
 .valikko{position:relative}
 #valikko-nappi{border:0;font-size:22px;padding:0}
 .valikko-lista{position:absolute;right:0;top:100%;margin-top:4px;background:#161616;border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;width:220px}
