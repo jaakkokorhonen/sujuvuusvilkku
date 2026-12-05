@@ -295,16 +295,6 @@ def match(g, t):
 def at(rows, m):
     return [r for r in rows if r[0] - 0.5 <= m <= r[1] + 0.5]
 
-def side_has_sidewalk(t, side):
-    s = t.get('sidewalk', '')
-    return s in ('both', 'yes') or s == side or t.get(f'sidewalk:{side}') == 'yes' or t.get('sidewalk:both') == 'yes'
-
-def side_has_separate(t, side):  # käyttäjä: sidewalk=separate on kaksisuuntainen kävely erillisellä footwaylla
-    return 'separate' in (t.get('sidewalk'), t.get('sidewalk:both'), t.get(f'sidewalk:{side}'))
-
-def side_no_shoulder(t, side):
-    return t.get('shoulder') == 'no' or t.get(f'shoulder:{side}') == 'no' or (t.get('shoulder') in ('left', 'right') and t.get('shoulder') != side)
-
 stats = collections.Counter()
 for _f in (OUT_DB,):
     if _f.exists(): _f.unlink()
