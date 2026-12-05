@@ -296,13 +296,14 @@ Mikrofonipalvelu `MicrophoneService` lukee yhtä `AudioRecord`ia, äänilähde `
 
 Rivin `framePosition` on tiedoston ensimmäisen näytteen järjestysnumero mikrofonin luvussa, ja `nanoTime` on sen sieppausaika käynnistyksestä mitattuna. Se lasketaan `AudioRecord.getTimestamp(TIMEBASE_BOOTTIME)`-arvosta: `nanoTime = ts.nanoTime + (framePosition − ts.framePosition) × 10⁹ / sampleRate`. `time` lasketaan `nanoTime`sta samalla kaavalla kuin muissa tauluissa.
 
-Säilytys: Raakadata-ikkunassa on kenttä "Äänitallenteen säilytys", 1–720 tuntia, oletus 72, avain `aanen_sailytysaika`. Kerran tunnissa poistetaan tiedostot ja rivit, joiden `time` on asetusta vanhempi, vanhimmasta alkaen. Päiväsäilytys ei koske taulua `audio_record`. Poista raakadata poistaa myös valmiit äänitiedostot. Kokoja pakkaamattomana 16 kHz:llä bittinopeudesta laskettuna: 19,2 Mt kymmenen minuutin tiedostoa kohden, 8,3 Gt 72 tunnissa ja 83 Gt 720 tunnissa. FLAC on pienempi, ja pakkaussuhde mitataan puhelimella.
+Säilytys: Raakadata-ikkunassa on kenttä "Äänitallenteen säilytys", 1–720 tuntia, oletus 72, avain `aanen_sailytysaika`. Kerran tunnissa poistetaan tiedostot ja rivit, joiden `time` on asetusta vanhempi, vanhimmasta alkaen. Päiväsäilytys ei koske taulua `audio_record`. Poista raakadata poistaa myös valmiit äänitiedostot. Kokoja pakkaamattomana 16 kHz:llä bittinopeudesta laskettuna: 19,2 Mt kymmenen minuutin tiedostoa kohden, 8,3 Gt 72 tunnissa ja 83 Gt 720 tunnissa. Mittaus puhelimella SM-S938B 5.12.2026 hiljaisessa huoneessa: kymmenen minuutin tiedosto 6 633 878 tavua, 34,6 % pakkaamattomasta, joka vastaa noin 40 Mt tunnissa, 2,9 Gt 72 tunnissa ja 29 Gt 720 tunnissa. Tiedosto purkautui `ffmpeg`illä täsmälleen 600,0 sekunniksi. Meluisampi ääni pakkautuu huonommin.
 
 Toteutuksessa tehdyt ehdotukset, ei käyttäjän päätöksiä:
 - Ruutu "Äänitallenne" on oletuksena pois päältä kuten äänen luokittelu.
 - Keskeneräiset `.part`-tiedostot poistetaan liitännäisen latautuessa, kun mikrofoni ei tallenna.
 - Suodattimen muutos käynnistää mikrofonipalvelun uudelleen, jolloin käynnissä oleva tiedosto suljetaan lyhyempänä ja uusi alkaa.
 - Viimeisimmät ei näytä äänitallenteen ikää oranssina, kuten ei tapahtumalähteidenkään, koska rivi tulee vain kymmenen minuutin välein.
+- Puhelimen FLAC-kooderi ei antanut loppumerkkiä, joten sen odotus tiedostoa suljettaessa on rajattu kahteen sekuntiin.
 - Jos 16 kHz ei toimi puhelimessa, palvelu ilmoittaa tilarivillä "Mikrofoni", eikä 44,1 kHz:n varavaihtoehtoa ole vielä toteutettu.
 
 ### Toteutuksessa tehdyt säännöt

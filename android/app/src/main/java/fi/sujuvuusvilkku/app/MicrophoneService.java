@@ -120,8 +120,8 @@ public class MicrophoneService extends Service {
             AudioClassifier.AudioClassifierOptions options = AudioClassifier.AudioClassifierOptions.builder()
                 .setBaseOptions(BaseOptions.builder().setModelAssetPath("yamnet.tflite").build())
                 .setRunningMode(RunningMode.AUDIO_STREAM)
-                // Kaikki luokat, issue 18 päätös 2. Ei categoryDenylist-listaa, päätös 3.
-                .setMaxResults(-1)
+                // Kaikki luokat, issue 18 päätös 2. Ohjeen mukaan -1 palauttaa kaikki, mutta 1.3.0 hylkää sen
+                // ("If specified, maxResults must be > 0"), joten maxResults jätetään asettamatta. Ei categoryDenylist-listaa, päätös 3.
                 .setResultListener(this::onResult)
                 .setErrorListener(e -> Log.w(TAG, "classify", e))
                 .build();

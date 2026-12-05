@@ -30,6 +30,8 @@ class FlacRecorder {
     /** Kooderin oletustaso 5 (C2SoftFlacEnc.h FLAC_COMPRESSION_LEVEL_DEFAULT), issue 19. */
     static final int COMPRESSION_LEVEL = 5;
     private static final long TIMEOUT_US = 10_000;
+    /** Loppumerkin odotus 200 × 10 ms = 2 s. Oma ehdotus ilman lähdettä. */
+    private static final int EOS_WAIT_POLLS = 200;
 
     static File dir(Context context) {
         return new File(context.getFilesDir(), "aani");
@@ -148,6 +150,7 @@ class FlacRecorder {
 
     /** Kirjoittaa kooderin tulosteet tiedostoon. Otsikko (BUFFER_FLAG_CODEC_CONFIG) tulee ensin. */
     private boolean drain(boolean untilEos) {
+        int idle = 0;
         while (true) {
             int index = codec.dequeueOutputBuffer(info, TIMEOUT_US);
             if (index >= 0) {
@@ -166,6 +169,11 @@ class FlacRecorder {
                 if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return true;
             } else if (index == MediaCodec.INFO_TRY_AGAIN_LATER) {
                 if (!untilEos) return false;
+                // Puhelimessa SM-S938B kooderi ei antanut loppumerkkiä, ja odotus jäi ikuiseksi. Odotus rajataan
+                // kahteen sekuntiin, jonka jälkeen tiedosto suljetaan kirjoitetuilla kehyksillä.
+                if (++idle > EOS_WAIT_POLLS) return false;
+            } else {
+                idle = 0;
             }
         }
     }
