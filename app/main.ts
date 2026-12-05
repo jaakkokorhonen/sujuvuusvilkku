@@ -81,7 +81,11 @@ async function startRecording() {
       (message) => status(message, true),
     );
     await refreshNotification();
-    await startCollection((text) => status(text, true));
+    try {
+      await startCollection((text) => status(text, true));
+    } catch (e) {
+      status(`Raakadatan keruu ei käynnistynyt: ${(e as Error).message}`, true);
+    }
   } catch (e) {
     status(`Sijaintia ei saatu: ${(e as Error).message}`, true);
     await stopRecording();

@@ -116,6 +116,9 @@ public class RaakadataPlugin extends Plugin {
         db = new SQLiteOpenHelper(getContext(), DB_NAME, null, DB_VERSION) {
             @Override
             public void onCreate(SQLiteDatabase d) {
+                // Versio 0 voi olla vaiheiden 1–2 skeema ilman SQLiteOpenHelperia ja saraketta time, jolloin
+                // CREATE INDEX ... (time) kaatuisi ja liitännäinen ei latautuisi. Testivaiheen taulut pudotetaan, ks. DB_VERSION.
+                for (String[] t : TABLES) d.execSQL("DROP TABLE IF EXISTS " + t[0]);
                 createTables(d);
             }
 
