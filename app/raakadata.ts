@@ -10,6 +10,8 @@ import { VIDEO_RETENTION_KEY, VIDEO_RETENTION_MAX, VIDEO_RETENTION_MIN, parseVid
 export interface RaakadataPlugin {
   /** Poistaa kaikki raakadatarivit. */
   clear(): Promise<void>;
+  /** Issue 27: paikallaan natiivi keruu ei kirjoita taulua location. */
+  paikalla(options: { paikalla: boolean }): Promise<void>;
   /** Poistaa säilytysaikaa vanhemmat rivit. Säilytysaika luetaan SharedPreferencesistä. */
   deleteOlderThan(): Promise<void>;
   /** Lisää rivin tauluun. Taulun sarakkeet, joita rivissä ei ole, jäävät NULLiksi. */

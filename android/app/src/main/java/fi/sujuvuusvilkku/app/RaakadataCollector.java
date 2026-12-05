@@ -93,6 +93,8 @@ class RaakadataCollector {
     private HandlerThread thread;
     private volatile Handler handler;
     private volatile boolean running;
+    /** Issue 27: paikallaan GPS-pisteitä ei kirjoiteta tauluun location. */
+    volatile boolean paikalla;
     /** Lähteet, joiden käynnistys epäonnistui, tilarivin tekstiä varten. */
     final List<String> problems = java.util.Collections.synchronizedList(new ArrayList<>());
 
@@ -365,6 +367,7 @@ class RaakadataCollector {
     }
 
     void enqueueLocation(Location l) {
+        if (paikalla) return;
         ContentValues v = new ContentValues();
         v.put("provider", l.getProvider());
         v.put("time", l.getTime());

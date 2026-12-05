@@ -21,7 +21,7 @@ import { createSqliteStore } from './sqlite-store';
 import { Preferences } from '@capacitor/preferences';
 import { renderLaheisyys } from './laheisyys';
 import { parseView, VIEW_KEY, VIEWS, type View } from './raakadata-asetukset';
-import { Raakadata, setDashcam, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection, storeModeSwitch } from './raakadata';
+import { Raakadata, setDashcam, storeFused, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection, storeModeSwitch } from './raakadata';
 import { naytaSegmentti, setNopeusnaytto } from './nopeusnaytto';
 import './style.css';
 
@@ -31,6 +31,9 @@ const MODES: { mode: Mode; label: string }[] = [
   { mode: 'bicycle', label: 'Pyöräily' },
   { mode: 'car', label: 'Autoilu' },
 ];
+/** Paikallaan-tila, issue 27: viides painike ensimmäisenä vasemmalla. Ei kulkutapa, joten segmenttejä ei tallennu. */
+type Choice = Mode | 'still';
+const BUTTONS: { mode: Choice; label: string }[] = [{ mode: 'still', label: 'Paikalla' }, ...MODES];
 /** Tallennuksen tila säilyy sovelluksen uudelleenkäynnistyksen yli. */
 const RECORDING_KEY = 'tallennus';
 
@@ -39,7 +42,9 @@ const kmh = (mps: number) => Math.round(mps * 36) / 10;
 
 let store: Store;
 let network: CompactNetwork;
-let selectedMode: Mode = 'walk';
+let selectedMode: Choice = 'walk';
+/** Tallennus päällä. Paikallaan recorder on null, mutta tallennus on päällä. */
+let recording = false;
 let recorder: Recorder | null = null;
 let stopWatching: (() => Promise<void>) | null = null;
 let map: Awaited<ReturnType<typeof createMap>>;
@@ -62,10 +67,10 @@ function saveRecordingState(on: boolean) {
   }
 }
 
-function savedRecordingMode(): Mode | null {
+function savedRecordingMode(): Choice | null {
   try {
     const m = localStorage.getItem(RECORDING_KEY);
-    return MODES.some((x) => x.mode === m) ? (m as Mode) : null;
+    return BUTTONS.some((x) => x.mode === m) ? (m as Choice) : null;
   } catch {
     return null;
   }
@@ -74,15 +79,23 @@ function savedRecordingMode(): Mode | null {
 /** Sijaintipisteet ja kulkutavan vaihto käsitellään yhdessä jonossa, jotta ne tapahtuvat järjestyksessä. */
 let queue: Promise<unknown> = Promise.resolve();
 
+/** Paikallaan tallenninta ei ajeta. */
+const newRecorder = (mode: Choice) => (mode === 'still' ? null : startRecorder(store, network, mode, naytaSegmentti));
+
 async function startRecording() {
-  recorder = startRecorder(store, network, selectedMode, naytaSegmentti);
+  recording = true;
+  recorder = newRecorder(selectedMode);
   saveRecordingState(true);
   setRecordingUi(true);
   // Tallennuksen tila näkyy otsikkorivin punaisena pisteenä ja kulkutapa alareunassa.
   status('');
   try {
     stopWatching = await watchLocation(
-      (fix) => {
+      (fix, location) => {
+        // Issue 27: paikallaan GPS-pisteitä ei kirjoiteta eikä anneta tallentimelle.
+        if (selectedMode === 'still') return;
+        // Raakadata: piste tauluun fused, jos lähde on valittu. Segmenttien tallennus ei riipu tästä.
+        storeFused(location).catch((e) => console.error('fused', e));
         // Pisteet käsitellään järjestyksessä, koska tallennus on asynkronista.
         queue = queue.then(() => recorder?.push(fix)).catch((e) => status((e as Error).message, true));
       },
@@ -92,6 +105,7 @@ async function startRecording() {
     if (Capacitor.isNativePlatform()) transitionListener = await Raakadata.addListener('activity_transition', onActivityTransition);
     try {
       await startCollection((text) => status(text, true));
+      await setPaikalla();
       // Issue 24: tallennus alkaa autoilulla, joten kamera käynnistyy. Luvat kysytään keruun käynnistyksessä.
       setDashcam(selectedMode === 'car');
       setNopeusnaytto(selectedMode === 'car');
@@ -119,6 +133,7 @@ async function stopRecording() {
   await queue;
   await recorder?.stop();
   recorder = null;
+  recording = false;
   saveRecordingState(false);
   setRecordingUi(false);
   status('Tallennus pois päältä.');
@@ -139,12 +154,12 @@ let setMenuOpen: (open: boolean, focusFirst?: boolean) => void = () => {};
 
 /** Kun tallennus ei ole päällä, valikko avautuu sovellusta avattaessa ja siihen palattaessa. */
 function openMenuIfIdle() {
-  if (!recorder) setMenuOpen(true, true);
+  if (!recording) setMenuOpen(true, true);
 }
 
 function renderModes() {
   $('kulkutapa').replaceChildren(
-    ...MODES.map(({ mode, label }) => {
+    ...BUTTONS.map(({ mode, label }) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = label;
@@ -166,22 +181,28 @@ function renderModes() {
  * Vanha tallennus tallentaa keskeneräisen jaksonsa vanhalla kulkutavalla.
  * Sama kulkutapa tallentaa keskeneräisen jakson ja jatkaa samalla kulkutavalla.
  */
-function switchMode(mode: Mode, source?: 'user' | 'activity_recognition') {
+/** Natiivi keruu ei kirjoita taulua location paikallaan, issue 27. */
+const setPaikalla = () => (Capacitor.isNativePlatform() ? Raakadata.paikalla({ paikalla: selectedMode === 'still' }).catch(() => undefined) : Promise.resolve());
+
+function switchMode(mode: Choice, source?: 'user' | 'activity_recognition') {
   // Issue 20: kulkutavan vaihdot tallennetaan tekijän kanssa. Saman kulkutavan uudelleenkäynnistys ei ole vaihto.
   if (source && mode !== selectedMode) void storeModeSwitch(mode, source).catch(() => undefined);
   selectedMode = mode;
   renderModes();
   // Issue 24: kojelautakamera autoilun ajan.
-  if (recorder) setDashcam(selectedMode === 'car');
-  if (recorder) setNopeusnaytto(selectedMode === 'car');
-  if (recorder) {
+  if (recording) setDashcam(selectedMode === 'car');
+  if (recording) setNopeusnaytto(selectedMode === 'car');
+  if (recording) {
+    void setPaikalla();
     const old = recorder;
     queue = queue
       .then(async () => {
-        await old.stop();
-        recorder = startRecorder(store, network, selectedMode, naytaSegmentti);
+        await old?.stop();
+        recorder = newRecorder(mode);
         saveRecordingState(true);
         status('');
+        // Paikallaan kartta näyttää keskeneräisen jakson tallennuksen jälkeen tuloksen lopullisena.
+        if (mode === 'still') await showFluency();
       })
       .catch((e) => status((e as Error).message, true));
   }
@@ -199,12 +220,13 @@ let transitionListener: PluginListenerHandle | null = null;
 
 /** Puhelimen tunnistus vaihtaa kulkutavan kuten painike. EXIT tai STILL tallentaa keskeneräisen jakson. */
 function onActivityTransition(e: { activityType: number; transitionType: number }) {
-  if (!recorder) return;
+  if (!recording) return;
   const mode = ACTIVITY_MODE[e.activityType];
   if (e.transitionType === ENTER) {
     if (e.activityType === STILL) {
       recognized = null;
-      switchMode(selectedMode);
+      // Issue 27: tunnistus valitsee Paikalla-painikkeen.
+      if (selectedMode !== 'still') switchMode('still', 'activity_recognition');
       // switchMode tyhjentää tilarivin jonossa, joten teksti asetetaan sen jälkeen.
       queue = queue.then(() => {
         if (recognized === null) status(STILL_TEXT);
@@ -345,7 +367,7 @@ async function setupPostinumeroDialog() {
       queue = queue
         .then(async () => {
           await old.stop();
-          recorder = startRecorder(store, network, selectedMode, naytaSegmentti);
+          recorder = newRecorder(selectedMode);
         })
         .catch((e) => status((e as Error).message, true));
       await queue;
@@ -419,7 +441,7 @@ async function main() {
   if (!map.hasBase) $('nakyma').textContent = 'Pohjakarttaa ei ole asennettu';
 
   button.disabled = false;
-  button.addEventListener('click', () => (recorder ? stopRecording() : startRecording()));
+  button.addEventListener('click', () => (recording ? stopRecording() : startRecording()));
   setupMenu();
   await setupPostinumeroDialog();
   $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status('Asetuksia ei voitu avata.', true)));

@@ -257,6 +257,14 @@ public class RaakadataPlugin extends Plugin {
         notifyListeners("paivitys", event);
     }
 
+    /** Issue 27: Paikalla-kulkutapa. Paikallaan keruu ei kirjoita taulua location. */
+    @PluginMethod
+    public void paikalla(PluginCall call) {
+        RaakadataCollector c = collector;
+        if (c != null) c.paikalla = Boolean.TRUE.equals(call.getBoolean("paikalla", false));
+        call.resolve();
+    }
+
     @PluginMethod
     public void stop(PluginCall call) {
         synchronized (RaakadataPlugin.class) {
