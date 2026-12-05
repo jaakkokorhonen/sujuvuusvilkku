@@ -59,7 +59,7 @@ Missä:
 - Tieverkon rakennus `scripts/build-network.mjs` lukee tiet OSM-otteesta ja pilkkoo ne segmenteiksi. Sovelluksen tieverkkotiedostossa teitä ei ole.
 - Testeissä tyypit `Graph` ja `Way` tiedostossa [src/types.ts](src/types.ts).
 
-Sovelluksen tieverkkotiedostossa tien tagit ovat segmentin kentässä `tags`, katso Segmentti tieverkossa.
+Sovelluksen tieverkkotiedostoon tallennetaan tien `highway`-tagin arvo segmentin kenttään `tags`, katso Segmentti tieverkossa ja Tagit.
 
 ## Risteys
 
@@ -98,7 +98,7 @@ Tämä on tieverkon rakennuksen tulos.
 | `start_node` | risteyssolmu, josta segmentti alkaa |
 | `end_node` | risteyssolmu tai tien pää, johon segmentti päättyy |
 | `geometry` | segmentin koordinaatit järjestyksessä alusta loppuun |
-| `tags` | sen OSM-tien tagit sellaisinaan JSON-oliona, josta segmentti on pilkottu, esimerkiksi `{"highway":"tertiary","name":"Kuusitie","sidewalk":"no"}`. Käyttäjä 5.12.2026: "lisää tags segmentti tieverkossa alle ja päivitä tietomalli". |
+| `tags` | segmentin tagi, yksi arvo osion Tagit taulukosta, esimerkiksi `tertiary`, `footway` tai `shoulder`. Tieverkon rakennus ottaa arvon OSM-tien `highway`-tagista, pientaresegmentti saa arvon `shoulder` ja yksityistie arvon `private`. Käyttäjä 5.12.2026: "lisää tags segmentti tieverkossa alle ja päivitä tietomalli" ja "eikä tarvitse sanoa highway":"tertiary kun tertiary sisältää saman tietoarvon". |
 | `nopeusrajoitus` | nopeusrajoitus km/h, Digiroadin `ARVO`. Tyhjä, jos Digiroadissa ei ole rajoitusta. |
 
 Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy useammassa tiessä, eli risteyksessä, sekä tien päässä. Renkaat ja silmukat: segmentti, jolla on samat päätesolmut kuin toisella segmentillä, katkaistaan välisolmusta, joka on lähimpänä segmentin pituuden puoliväliä. Silmukka eli segmentti, joka alkaa ja päättyy samaan solmuun, katkaistaan kahdesta välisolmusta, jotka ovat lähimpänä pituuden kolmannesta ja kahta kolmannesta, kolmeksi osaksi. Suorat kahden solmun segmentit jäävät ennalleen, koska samojen solmujen välinen suora on sama viiva. Käyttäjä 5.12.2026: "katkaise renkaat ja silmukat tieverkon rakennuksessa renkaan tai silmukan puoliväliä lähimpänä olevasta nodesta". Käyttäjä 5.12.2026: "Katkaistaanko silmukat kahdesta kohdasta?" "jep".
@@ -108,6 +108,52 @@ Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy useammass
 Kulku.js saa reitiksi vain alku- ja loppusolmun. Kenttää `geometry` tarvitaan kartan piirtämiseen ja lähimmän segmentin valintaan, koska OSM:n tie kulkee muotopisteidensä kautta ja 42 prosentissa segmenteistä on välisolmuja. Järjestys on geometriassa, joten erillistä järjestyssaraketta ei tarvita.
 
 Missä: tieverkkotiedoston taulu `segment` ja muistissa `CompactNetwork`-rakenteen taulukot `segmentStart`, `segmentEnd`, `segmentOffsets` ja `coords` tiedostossa [src/network.ts](src/network.ts). Kenttiä `tags` ja `nopeusrajoitus` ei vielä ole tieverkon rakennuksessa eikä tieverkkotiedostossa, issue 25.
+
+#### Tagit
+
+Lähde: käyttäjän päätökset 5.12.2026. Käyttäjä: "voidaan sallia suomenkieliset ja englanninkieliset ja ruotsinkieliset", "joo no varmaan vältetään åäö merkkejä kuitenkin", "lisää vielä savo ja espanja", "Sanan yksityistie savonkielinen vastine on yksityenen.", "noni tämä on hyvä. kirjaa myös taulukkoon tagin näyttömuoto. lisää tietomalliin."
+
+Tagi sallitaan millä tahansa viidestä kielestä, ja kunkin rivin tagit tarkoittavat samaa. Tagissa ei ole merkkejä å, ä ja ö eikä aksentteja: ä → a, ö → o, å → a, í → i ja é → e, ja välilyönnin tilalla on alaviiva. Näyttömuoto on sama sana oikeinkirjoitettuna, ja sovellus näyttää sen käyttäjän kielellä. Taulukon solussa on ensin tagi ja sen jälkeen näyttömuoto. Käyttäjä 5.12.2026: "miksi tagit ja näyttömuodot on eri taulukossa?"
+
+| englanniksi | suomeksi | ruotsiksi | espanjaksi | savoksi |
+|---|---|---|---|---|
+| `motorway` Motorway | `moottoritie` Moottoritie | `motorvag` Motorväg | `autopista` Autopista | `moottoritia` Moottoritiä |
+| `trunk` Trunk road | `valtatie` Valtatie | `riksvag` Riksväg | `autovia` Autovía | `valtatia` Valtatiä |
+| `primary` Primary road | `kantatie` Kantatie | `stamvag` Stamväg | `primaria` Primaria | `kantatia` Kantatiä |
+| `secondary` Secondary road | `seututie` Seututie | `regional_vag` Regional väg | `secundaria` Secundaria | `seututia` Seututiä |
+| `tertiary` Tertiary road | `yhdystie` Yhdystie | `forbindelsevag` Förbindelseväg | `terciaria` Terciaria | `yhdystia` Yhdystiä |
+| `unclassified` Unclassified road | `muu_tie` Muu tie | `ovrig_vag` Övrig väg | `sin_clasificar` Sin clasificar | `muu_tia` Muu tiä |
+| `residential` Residential road | `liityntakatu` Liityntäkatu | `anslutningsgata` Anslutningsgata | `residencial` Residencial | `liityntakatu` Liityntäkatu |
+| `living_street` Living street | `pihakatu` Pihakatu | `gardsgata` Gårdsgata | `calle_de_convivencia` Calle de convivencia | `pihakatu` Pihakatu |
+| `pedestrian` Pedestrian street | `kavelykatu` Kävelykatu | `gagata` Gågata | `via_peatonal` Vía peatonal | `kavelykatu` Kävelykatu |
+| `footway` Footway | `jalkakaytava` Jalkakäytävä | `gangbana` Gångbana | `senda_a_pie` Senda a pie | `jalakakaytava` Jalakakäytävä |
+| `cycleway` Cycleway | `pyoratie` Pyörätie | `cykelbana` Cykelbana | `ciclovia` Ciclovía | `pyoratia` Pyörätiä |
+| `road` Road | `tie` Tie | `vag` Väg | `carretera` Carretera | `tia` Tiä |
+| `path` Path | `polku` Polku | `stig` Stig | `sendero` Sendero | `poloku` Poloku |
+| `shoulder` Shoulder | `piennar` Piennar | `vagren` Vägren | `arcen` Arcén | `piennar` Piennar |
+| `private` Private road | `yksityistie` Yksityistie | `enskild_vag` Enskild väg | `privado` Privado | `yksityenen` Yksityenen |
+| `service` Service road | `pihatie` Pihatie | `servicevag` Serviceväg | `servicio` Servicio | `pihatia` Pihatiä |
+| `track` Track | `ajopolku` Ajopolku | `korstig` Körstig | `pista` Pista | `ajopoloku` Ajopoloku |
+| `steps` Steps | `portaat` Portaat | `trappa` Trappa | `escalera` Escalera | `portaat` Portaat |
+| `bridleway` Bridleway | `ratsastustie` Ratsastustie | `ridvag` Ridväg | `via_ecuestre` Vía ecuestre | `ratsastustia` Ratsastustiä |
+| `busway` Busway | `bussitie` Bussitie | `bussvag` Bussväg | `via_de_autobus` Vía de autobús | `bussitia` Bussitiä |
+| `via_ferrata` Via ferrata | `via_ferrata` Via ferrata | `via_ferrata` Via ferrata | `via_ferrata` Vía ferrata | `via_ferrata` Via ferrata |
+| `motorway_link` Motorway link | `moottoritien_ramppi` Moottoritien ramppi | `motorvagsramp` Motorvägsramp | `enlace_autopista` Enlace autopista | `moottoritian_ramppi` Moottoritiän ramppi |
+| `trunk_link` Trunk link | `valtatien_ramppi` Valtatien ramppi | `riksvagsramp` Riksvägsramp | `enlace_autovia` Enlace autovía | `valtatian_ramppi` Valtatiän ramppi |
+| `primary_link` Primary link | `kantatien_ramppi` Kantatien ramppi | `stamvagsramp` Stamvägsramp | `enlace_primaria` Enlace primaria | `kantatian_ramppi` Kantatiän ramppi |
+| `secondary_link` Secondary link | `seututien_ramppi` Seututien ramppi | `regionalvagsramp` Regionalvägsramp | `enlace_secundaria` Enlace secundaria | `seututian_ramppi` Seututiän ramppi |
+| `tertiary_link` Tertiary link | `yhdystien_ramppi` Yhdystien ramppi | `forbindelsevagsramp` Förbindelsevägsramp | `enlace_terciaria` Enlace terciaria | `yhdystian_ramppi` Yhdystiän ramppi |
+| `cycle_lane` Cycle lane | `pyorakaista` Pyöräkaista | `cykelfalt` Cykelfält | `carril_bici` Carril bici | `pyorakaesta` Pyöräkaesta |
+| `crossing` Crossing | `suojatie` Suojatie | `overgangsstalle` Övergångsställe | `paso_de_peatones` Paso de peatones | `suojatia` Suojatiä |
+
+Lähteet:
+
+- Englanti: OSM:n `highway`-arvot, https://wiki.openstreetmap.org/wiki/Key:highway, ja avain `shoulder`, https://wiki.openstreetmap.org/wiki/Key:shoulder. `private` on OSM:ssä `access=private`.
+- Suomi ja ruotsi: tieliikennelaki 729/2018 2 § suomeksi ja ruotsiksi: moottoritie, pihakatu, kävelykatu, jalkakäytävä, pyörätie, piennar, tie ja yksityinen tie. Laki 503/2005 4 § ruotsiksi: "riksvägar, stamvägar, regionala vägar eller förbindelsevägar". OSM Fi:Key:highway: valtatie, kantatie, seututie, yhdystie ja "muu tieverkkoon kuuluva tie". Digiroadin toiminnallinen luokka 5 Liityntäkatu, Anslutningsgata, Tietolajien kuvaus 2/2026 s. 16–17 ja Beskrivning av dataslag 2/2026. Polku on käyttäjän sana: "kyllä osm sisältää yleensä myös puistojen polut".
+- Espanja: OSM ES:Key:highway, taulukko Viales, ja ES:Key:shoulder.
+- Savo: `yksityenen` on käyttäjän sana. Muut savon sanat ovat avustajan ehdotuksia ilman lähdettä, ja käyttäjä hyväksyi taulukon sanoin "noni tämä on hyvä".
+- Lisätagit, käyttäjä 5.12.2026: "Lisää kaikki". Lähteet: OSM Fi:Key:highway: "portaat", "liikennemerkillä osoitettu ratsastustie", "yksinomaan linja-autoliikenteelle osoitettu tie", "liikennemerkillä osoitetun moottoritien ramppi", "valtatien ramppi", "kantatien ramppi", "seututien ramppi", "yhdystien ramppi" ja `service` "autoiluun tarkoitettu pihaan, liikkeeseen tai pysäköinti- tai teollisuusalueelle" johtava tie. Digiroadin toiminnallinen luokka 7 Ajopolku, Körstig, vastineena arvolle `track`. Tieliikennelaki 2 § 10 kohta pyöräkaista, cykelfält, ja 8 kohta suojatie, övergångsställe. OSM ES:Key:highway, Viales: servicio, pista, escalera, vía ecuestre, enlace autopista, enlace autovía, enlace primaria ja enlace secundaria. Avustajan ehdotuksia ilman lähdettä: tagit `cycle_lane` ja `crossing`, joille OSM:ssä ei ole `highway`-arvoa viivana, pihatie, bussitie, ruotsin serviceväg, trappa, ridväg, bussväg ja ramppien nimet, espanjan vía de autobús, vía ferrata, enlace terciaria, carril bici ja paso de peatones, savon sanat sekä englanninkieliset näyttömuodot.
+- Avustajan ehdotuksia, jotka käyttäjä hyväksyi samalla: `muu_tie`, `ovrig_vag`, `liityntakatu` vastineena arvolle `residential`, `stig`, `privado` ja englanninkieliset näyttömuodot.
 
 #### Nopeusrajoitus
 
