@@ -266,10 +266,6 @@ class RaakadataCollector {
 
     /** Issues 18 ja 19. Mikrofonipalvelua ei voi luoda taustalla, joten epäonnistuminen näkyy tilarivillä. */
     private void startAudio() {
-        if (Build.VERSION.SDK_INT < 28) {
-            problems.add("Mikrofoni vaatii Android 9:n");
-            return;
-        }
         try {
             MicrophoneService.start(context);
         } catch (RuntimeException e) {

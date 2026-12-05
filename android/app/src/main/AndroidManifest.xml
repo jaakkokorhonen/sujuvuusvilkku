@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-
-    <!-- MediaPipe tasks-audio 1.3.0 vaatii minSdkVersion 28, sovellus 26. Äänen luokittelu käynnistyy vain
-         API 28:sta alkaen (RaakadataCollector.startAudio), joten muut lähteet toimivat vanhemmillakin. -->
-    <uses-sdk tools:overrideLibrary="com.google.mediapipe.tasks.audio, com.google.mediapipe.tasks.core" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
         android:allowBackup="false"

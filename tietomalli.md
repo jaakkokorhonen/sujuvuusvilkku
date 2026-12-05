@@ -285,7 +285,7 @@ Toteutuksessa tehdyt ehdotukset, ei käyttäjän päätöksiä:
 - Ikkunan luokat lisätään tauluun käänteisessä järjestyksessä, jotta ikkunan viimeinen rivi, jonka Virta ja Viimeisimmät näyttävät, on todennäköisin luokka. Viimeisimmät näyttää siksi yhden luokan, ei kolmea.
 - Sarake `index` on SQL:n varattu sana, joten se on taulussa lainausmerkeissä.
 - Uudet taulut luodaan tietokantaa avattaessa ilman versionnostoa, koska versionnosto pudottaisi kerätyn raakadatan.
-- MediaPipe vaatii Android 9:n eli API 28:n, sovellus API 26:n. Kirjasto sallitaan manifestissa, ja luokittelu käynnistyy vain API 28:sta alkaen.
+- MediaPipe vaatii Android 9:n eli API 28:n, joten sovelluksen alaraja on nostettu API 28:aan, ks. kayttotapaukset.md.
 - MediaPipen natiivikirjastot kasvattavat APK:ta noin 56 Mt kahdelle arkkitehtuurille, myös tuotantoversiossa.
 
 ### Äänitallenne
