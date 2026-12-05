@@ -451,6 +451,28 @@ public class RaakadataPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Läheisyys-näkymän data ajalta [from, to), issue 15. Lasketaan taustasäikeessä. */
+    @PluginMethod
+    public void laheisyys(PluginCall call) {
+        Long from = call.getLong("from");
+        Long to = call.getLong("to");
+        if (from == null || to == null) {
+            call.reject("from tai to puuttuu");
+            return;
+        }
+        new Thread(() -> {
+            try {
+                JSObject ret;
+                synchronized (DB_LOCK) {
+                    ret = Laheisyys.compute(db, from, to);
+                }
+                call.resolve(ret);
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            }
+        }).start();
+    }
+
     @PluginMethod
     public void query(PluginCall call) {
         String table = call.getString("table");

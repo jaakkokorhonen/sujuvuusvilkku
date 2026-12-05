@@ -197,7 +197,7 @@ export function formatRow(table: string, row: Record<string, unknown>, options: 
 export const LOG_BUFFER = 1000;
 
 /** Näkymät otsikkorivin valitsimessa. Tietomalli, osio "Raakadata", Näkymät. */
-export const VIEWS = ['Kartta', 'Virta', 'Viimeisimmät'] as const;
+export const VIEWS = ['Kartta', 'Virta', 'Viimeisimmät', 'Läheisyys'] as const;
 export type View = (typeof VIEWS)[number];
 /** Preferences-avain valitulle näkymälle. AVOIN: avaimen nimeä ei ole määritelty tietomallissa. */
 export const VIEW_KEY = 'nakyma';

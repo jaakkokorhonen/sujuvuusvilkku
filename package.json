@@ -30,8 +30,10 @@
     "@capacitor/local-notifications": "^9.0.0",
     "@capacitor/preferences": "^9.0.2",
     "@protomaps/basemaps": "^5.7.2",
+    "@types/three": "^0.170.0",
     "maplibre-gl": "^6.21.0",
     "pmtiles": "^4.5.0",
-    "sql.js": "^1.17.0"
+    "sql.js": "^1.17.0",
+    "three": "^0.170.0"
   }
 }
