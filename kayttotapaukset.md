@@ -56,6 +56,8 @@ Avoin: OSM:ssä jalkakäytävä on joko oma viivansa, `footway=sidewalk`, tai pe
 
 ## Päätetyt valinnat
 
+- **Automaattipäivitys:** testiversio tarkistaa GitHub Releasesista uuden testiversion kerran tunnissa, lataa sen aina verkosta riippumatta, asentaa sen automaattisesti ja jatkaa tallennusta automaattisesti päivityksen jälkeen. Käyttäjä 5.12.2026 kysymyksiin tarkistuksen tiheydestä, Wi-Fi-rajauksesta, asennustavasta, tallennuksesta ja seurattavista versioista: "kerran tunnissa", "ei. aina.", "automaattisesti", "jatketaan tallennusta automaattisesti" ja "testibuildeja". Toteutusta odottavat faktojen tarkistus Androidin päivitysehdoista ja etualapalvelun käynnistyksestä päivityksen jälkeen.
+- **Tuotantoversio:** tuotantoversiossa tallennetaan vain segmentit, ei raakadataa. Käyttäjä 5.12.2026: "tuotantoversiossa nauhoitetaan vain segmenttejä".
 - **Näyttö päällä:** näyttö pysyy päällä aina, kun sovellus on auki, ikkunan lipulla `FLAG_KEEP_SCREEN_ON`. Taustalla tai virtanapilla sammutettuna lippu ei vaikuta. Käyttäjä 5.12.2026: "aina kun sovellus on auki, kirjaa ja toteuta" ja "tausta on musta joten se helpottaa virrankulutusta".
 - **Liikkumistavan ja askelten tunnistus:** käytetään Google Play -palveluiden Activity Recognition -rajapintaa sekä Androidin askelmittaria ja askeltunnistinta. Käyttäjä 5.12.2026: "käytetään Activity Recognition -rajapintaa ja step_counter ja step_detector". Tietomalli ja tallennuksen tapa on päätetty, katso [tietomalli.md](tietomalli.md) osio Raakadata.
 
