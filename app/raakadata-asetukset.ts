@@ -191,9 +191,17 @@ function fi1(n: number) {
   return n.toFixed(1).replace('.', ',');
 }
 
-/** Ikä tekstinä, esimerkiksi "0,4 s sitten". */
+/**
+ * Ikä tekstinä. Alle minuutin ikä sekunteina yhdellä desimaalilla, esimerkiksi "0,4 s sitten", alle tunnin
+ * minuutteina, esimerkiksi "12 min sitten", ja sitä pidempi tunteina ja minuutteina, esimerkiksi "6 h 33 min sitten".
+ * Tietomalli, Viimeisimmät.
+ */
 export function ageText(nowMs: number, rowMs: number): string {
-  return `${fi1(Math.max(0, nowMs - rowMs) / 1000)} s sitten`;
+  const ms = Math.max(0, nowMs - rowMs);
+  if (ms < 60_000) return `${fi1(ms / 1000)} s sitten`;
+  const min = Math.floor(ms / 60_000);
+  if (min < 60) return `${min} min sitten`;
+  return `${Math.floor(min / 60)} h ${min % 60} min sitten`;
 }
 
 export interface CounterSample {
@@ -232,11 +240,14 @@ export function rateText(perSecond: number): string {
   return `${fi1(perSecond)}/s`;
 }
 
+/** Lähteet, jotka tuottavat rivejä vain tapahtumista, joten niiden ikää ei näytetä oranssina. Tietomalli, Viimeisimmät. */
+export const EVENT_SOURCES = new Set(['step_detector', 'step_counter', 'activity_transition', 'activity_recognition']);
+
 export type LatestState = 'off' | 'empty' | 'fresh' | 'stale';
 
-/** Viimeisimmät-rivin tila: ei kerätä, ei rivejä, tuore tai yli 10 sekuntia vanha. */
-export function latestState(enabled: boolean, rowMs: number | null, nowMs: number): LatestState {
+/** Viimeisimmät-rivin tila: ei kerätä, ei rivejä, tuore tai yli 10 sekuntia vanha. Tapahtumalähde ei ole koskaan vanha. */
+export function latestState(enabled: boolean, rowMs: number | null, nowMs: number, key = ''): LatestState {
   if (!enabled) return 'off';
   if (rowMs == null) return 'empty';
-  return nowMs - rowMs > STALE_MS ? 'stale' : 'fresh';
+  return nowMs - rowMs > STALE_MS && !EVENT_SOURCES.has(key) ? 'stale' : 'fresh';
 }

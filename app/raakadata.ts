@@ -195,6 +195,8 @@ export async function renderLog(container: HTMLElement) {
     await listenRows();
   }
   // time on kaikissa tauluissa Unix-millisekunteja, joten taulujen rivit voi järjestää yhteen.
+  // Uudempi kutsu on jo korvannut tämän listan, joten tämä haku jätetään kesken.
+  if (!list.isConnected) return;
   rows.sort((x, y) => Number(y.row.time) - Number(x.row.time));
   list.append(...rows.slice(0, LOG_BUFFER).map(({ table, row }) => logItem(table, row)));
   logList = list;
@@ -265,7 +267,7 @@ export async function renderLatest(container: HTMLElement) {
       const entry = latest.get(source.key);
       const on = enabled.get(source.key) ?? true;
       const now = Date.now();
-      const state = latestState(on, entry ? Number(entry.row.time) : null, now);
+      const state = latestState(on, entry ? Number(entry.row.time) : null, now, source.key);
       li.classList.toggle('pois', state === 'off');
       info.classList.toggle('vanha', state === 'stale');
       info.textContent =

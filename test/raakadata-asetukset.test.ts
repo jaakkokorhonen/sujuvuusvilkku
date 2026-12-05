@@ -102,4 +102,17 @@ describe('Näkymät ja Viimeisimmät', () => {
     expect(latestState(true, 0, 10_000)).toBe('fresh');
     expect(latestState(true, 0, 10_001)).toBe('stale');
   });
+
+  it('tapahtumista rivejä tuottavien lähteiden ikää ei näytetä oranssina', () => {
+    for (const key of ['step_detector', 'step_counter', 'activity_transition', 'activity_recognition'])
+      expect(latestState(true, 0, 3_600_000, key)).toBe('fresh');
+    expect(latestState(true, 0, 10_001, 'fused')).toBe('stale');
+  });
+
+  it('yli minuutin ikä näytetään minuutteina tai tunteina ja minuutteina', () => {
+    expect(ageText(59_900, 0)).toBe('59,9 s sitten');
+    expect(ageText(60_000, 0)).toBe('1 min sitten');
+    expect(ageText(59 * 60_000 + 59_000, 0)).toBe('59 min sitten');
+    expect(ageText((6 * 60 + 33) * 60_000 + 20_000, 0)).toBe('6 h 33 min sitten');
+  });
 });

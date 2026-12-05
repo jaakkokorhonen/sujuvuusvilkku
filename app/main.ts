@@ -345,18 +345,30 @@ async function main() {
     return b;
   });
   $('nakymavalitsin').replaceChildren(...viewButtons);
-  const refreshView = () => {
-    const pane = panes[view];
-    if (!pane) return Promise.resolve();
-    return (view === 'Virta' ? renderLog(pane) : renderLatest(pane)).catch((e) => status((e as Error).message, true));
+  // Näkyvyys johdetaan aina muuttujasta view, ja jokainen asynkroninen vaihe tarkistaa sen uudelleen, joten
+  // myöhässä valmistuva vanhan valinnan tallennus tai haku ei voi näyttää tai piilottaa väärää osiota.
+  const applyView = () => {
+    VIEWS.forEach((name, i) => viewButtons[i].setAttribute('aria-pressed', String(name === view)));
+    for (const name of VIEWS) if (panes[name]) panes[name]!.hidden = name !== view;
+    // Kartan selitteet ja ohjaimet piilotetaan muissa näkymissä CSS:llä.
+    $('kartta').parentElement?.classList.toggle('lokissa', view !== 'Kartta');
+  };
+  const refreshView = async () => {
+    const v = view;
+    const pane = panes[v];
+    if (!pane) return;
+    try {
+      await (v === 'Virta' ? renderLog(pane) : renderLatest(pane));
+    } catch (e) {
+      status((e as Error).message, true);
+    }
+    applyView();
   };
   const showView = async (v: View, save: boolean) => {
     view = v;
-    VIEWS.forEach((name, i) => viewButtons[i].setAttribute('aria-pressed', String(name === v)));
-    for (const name of VIEWS) if (panes[name]) panes[name]!.hidden = name !== v;
-    // Kartan selitteet ja ohjaimet piilotetaan muissa näkymissä CSS:llä.
-    $('kartta').parentElement?.classList.toggle('lokissa', v !== 'Kartta');
+    applyView();
     if (save) await Preferences.set({ key: VIEW_KEY, value: v });
+    if (view !== v) return;
     await refreshView();
   };
   await showView(view, false);
