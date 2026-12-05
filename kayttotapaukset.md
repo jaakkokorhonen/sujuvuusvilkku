@@ -56,6 +56,8 @@ Avoin: OSM:ssä jalkakäytävä on joko oma viivansa, `footway=sidewalk`, tai pe
 
 ## Päätetyt valinnat
 
+- **Liikkumistavan ja askelten tunnistus:** käytetään Google Play -palveluiden Activity Recognition -rajapintaa sekä Androidin askelmittaria ja askeltunnistinta. Käyttäjä 5.12.2026: "käytetään Activity Recognition -rajapintaa ja step_counter ja step_detector". Tietomalli ja tallennuksen tapa ovat avoinna.
+
 - **GPS-pisteet tallennetaan raakadatana:** puhelimen tietokantaan tallennetaan jokainen sijaintipiste läpinäkyvyyden vuoksi, ja sovelluksessa on lokinäkymä, joka korvaa kartan ⋮-valikosta valittaessa. Käyttäjä 5.12.2026: "eiköhän sen login datan voi laittaa sinne sqliteen niin on pidemmän päälle paremmassa suojassa" ja "no nyt muutettiin mielemme, että läpinäkyvyysmielessä tallennetaankin pisteet tietokantaan raakadatana". Tämä korvaa käyttötapauksen Tallennus lauseen "GPS-pisteitä, reittiä tai matkoja ei tallenneta" GPS-pisteiden osalta. Avoinna: säilytysaika ja taulun kentät.
 
 - **Tietokannan nimi ja oletuskulkutapa:** puhelimen tietokannan nimi on `sujuvuusvilkku`, ja sovellus avautuu kulkutavalla `walk`. Käyttäjä 5.12.2026: "sujuvuusvilkku on hyvä nimi kannalle." ja "Oletuskulkutapa pitäisi olla kävely".
