@@ -19,3 +19,12 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Säilytyssäännöt tulevat kirjastojen omista consumer-säännöistä, joten tähän ei tarvita omia:
+# - @capacitor/android: consumerProguardFiles 'proguard-rules.pro' säilyttää kaikki
+#   com.getcapacitor.Plugin-aliluokat kokonaan sekä annotaatiot, joten myös
+#   @capacitor-community/sqlite ja @capacitor-community/background-geolocation, joilla ei ole omia sääntöjä.
+#   https://github.com/ionic-team/capacitor/blob/main/android/capacitor/proguard-rules.pro
+# - @capacitor/local-notifications: consumerProguardFiles "proguard-rules.pro".
+# - net.zetetic:sqlcipher-android (sqlite-liitännäisen riippuvuus): AAR:n proguard.txt säilyttää net.zetetic.database.**.
+# - Manifestissa esitellyt palvelut ja vastaanottimet R8 säilyttää itse.

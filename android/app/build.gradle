@@ -17,6 +17,10 @@ android {
         versionCode((System.getenv("APP_VERSION_CODE") ?: "1").toInteger())
         versionName(System.getenv("APP_VERSION_NAME") ?: "0.0.0-dev")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            // Vain puhelinten ABI:t. x86-kirjastot palvelevat vain emulaattoreita.
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -51,7 +55,10 @@ android {
         release {
             // Ilman julkaisuavainta release allekirjoitetaan debug-avaimella, jotta APK asentuu.
             signingConfig System.getenv("ANDROID_KEYSTORE_FILE") ? signingConfigs.release : signingConfigs.debug
-            minifyEnabled false
+            // Koodin ja resurssien karsinta. Capacitorin liitännäisten säilytyssäännöt tulevat
+            // kirjastojen omista consumer-säännöistä, katso proguard-rules.pro.
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
