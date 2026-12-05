@@ -139,14 +139,13 @@ Kartan väriasteikko tiedostossa [app/map.ts](app/map.ts) käyttää samoja aske
 
 ## Sujuvuus
 
-Lähde: speksin päätös. Sujuvuus on saman segmentin ja kulkutavan `average_speed`-arvojen keskiarvo ja kulkukertojen määrä. Kartta piirtää sen segmentin alku- ja loppusolmun väliin. Segmentin kaksi kulkusuuntaa piirretään samalle viivalle, ja kartta piirtää ne viimeisimmän `end_timestamp`-arvon mukaan järjestettynä, jolloin viimeksi kuljettu suunta on päällä. Käyttäjä 5.12.2026: "oletuksena kartalle piirretään viimeisin reitti päälle" ja "kirjoita, toteuta".
+Lähde: speksin päätös. Sujuvuus on saman segmentin ja kulkutavan `average_speed`-arvojen keskiarvo ja kulkukertojen määrä. Kartta piirtää sen segmentin alku- ja loppusolmun väliin. Segmentin kaksi kulkusuuntaa piirretään samalle viivalle, ja kartta piirtää ne siinä järjestyksessä, jossa niitä on viimeksi kuljettu, jolloin viimeksi kuljettu suunta on päällä. Järjestys tulee rivien aikajärjestyksestä, eikä sitä tallenneta kenttään. Käyttäjä 5.12.2026: "oletuksena kartalle piirretään viimeisin reitti päälle" ja "kirjoita, toteuta".
 
 | Kenttä | Tyyppi | Yksikkö |
 |---|---|---|
 | avain | `start_node`, `end_node` ja `mode` | |
 | `speed` | luku | m/s |
 | `count` | kokonaisluku | |
-| `endTimestamp` | rivien viimeisin `end_timestamp` | ms |
 
 Missä: tyyppi `FluencyEntry` tiedostossa [src/types.ts](src/types.ts) ja laskenta tiedostossa [src/fluency.ts](src/fluency.ts).
 

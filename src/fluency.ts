@@ -7,21 +7,22 @@ import type { FluencyEntry, Mode, Segment } from './types';
 export const segmentKey = (startNode: string, endNode: string) => `${startNode} ${endNode}`;
 
 export function createFluencyMap(mode: Mode) {
-  const sums = new Map<string, { startNode: string; endNode: string; sum: number; count: number; endTimestamp: number }>();
-  const entry = (s: { sum: number; count: number; endTimestamp: number }): FluencyEntry => ({
+  const sums = new Map<string, { startNode: string; endNode: string; sum: number; count: number }>();
+  const entry = (s: { sum: number; count: number }): FluencyEntry => ({
     speed: s.sum / s.count,
     count: s.count,
-    endTimestamp: s.endTimestamp,
   });
   return {
     add(segments: Segment[]) {
       for (const r of segments) {
         if (r.mode !== mode || !Number.isFinite(r.averageSpeed)) continue;
         const key = segmentKey(r.start.node, r.end.node);
-        const s = sums.get(key) ?? { startNode: r.start.node, endNode: r.end.node, sum: 0, count: 0, endTimestamp: -Infinity };
+        const s = sums.get(key) ?? { startNode: r.start.node, endNode: r.end.node, sum: 0, count: 0 };
         s.sum += r.averageSpeed;
         s.count += 1;
-        s.endTimestamp = Math.max(s.endTimestamp, r.end.timestamp);
+        // Rivit tulevat aikajärjestyksessä. Avain poistetaan ja lisätään
+        // uudelleen, jolloin Mapin järjestys on vanhimmasta viimeksi nähtyyn.
+        sums.delete(key);
         sums.set(key, s);
       }
     },
@@ -30,12 +31,12 @@ export function createFluencyMap(mode: Mode) {
       return s && entry(s);
     },
     /**
-     * Järjestetty vanhimmasta viimeisimpään end_timestamp-arvoon, jotta kartta
+     * Järjestetty vanhimmasta viimeksi kuljettuun, jotta kartta
      * piirtää viimeksi kuljetun suunnan päälle. Käyttäjä 5.12.2026: "oletuksena
      * kartalle piirretään viimeisin reitti päälle".
      */
     entries(): { startNode: string; endNode: string; entry: FluencyEntry }[] {
-      return [...sums.values()].sort((a, b) => a.endTimestamp - b.endTimestamp).map((s) => ({ startNode: s.startNode, endNode: s.endNode, entry: entry(s) }));
+      return [...sums.values()].map((s) => ({ startNode: s.startNode, endNode: s.endNode, entry: entry(s) }));
     },
   };
 }

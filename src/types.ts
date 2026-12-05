@@ -49,8 +49,6 @@ export interface FluencyEntry {
   /** average_speed-arvojen keskiarvo, m/s. */
   speed: number;
   count: number;
-  /** Rivien viimeisin end_timestamp, ms. Kartta piirtää viimeisimmän päälle. */
-  endTimestamp: number;
 }
 
 /**

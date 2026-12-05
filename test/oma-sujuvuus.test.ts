@@ -23,7 +23,7 @@ describe('Oman sujuvuuden katselu', () => {
     const list = [segment('2', '1', 20, 'bicycle', 300_000), segment('1', '2', 12, 'bicycle', 100_000), segment('1', '2', 12, 'bicycle', 500_000)];
     const out = computeFluency(list, 'bicycle');
     expect(out.map((f) => [f.startNode, f.endNode])).toEqual([['2', '1'], ['1', '2']]);
-    expect(out[1].entry.endTimestamp).toBe(500_000);
+    expect(out[1].entry.count).toBe(2);
   });
 
   it('kävely, pyöräily ja autoilu samalla tiellä kertyvät eri karttoihin', () => {
