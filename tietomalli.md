@@ -77,7 +77,7 @@ Missä:
 - Kulku.js:n tyyppi `KulkuFix` tiedostossa [src/kulku/fix.ts](src/kulku/fix.ts).
 - Sovelluksen tyyppi `Fix` tiedostossa [src/types.ts](src/types.ts) eli `lon`, `lat` ja `timestamp` millisekunteina. Se muunnetaan kulku.js:n muotoon funktiolla `toKulkuFix`.
 
-GPS-pisteitä ei tallenneta.
+GPS-pisteitä ei vielä tallenneta. Raakadatan tallennus on suunniteltu tiedoston tietomalli.md osiossa Raakadata ja issuessa 13.
 
 Avoin: sovelluksen tyypin nimi `Fix` ei tule kulku.js:stä.
 

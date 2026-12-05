@@ -61,13 +61,15 @@ function savedRecordingMode(): Mode | null {
   }
 }
 
+/** Sijaintipisteet ja kulkutavan vaihto käsitellään yhdessä jonossa, jotta ne tapahtuvat järjestyksessä. */
+let queue: Promise<unknown> = Promise.resolve();
+
 async function startRecording() {
   recorder = startRecorder(store, network, selectedMode);
   saveRecordingState(true);
   setRecordingUi(true);
   // Tallennuksen tila näkyy otsikkorivin punaisena pisteenä ja kulkutapa alareunassa.
   status('');
-  let queue = Promise.resolve();
   try {
     stopWatching = await watchLocation(
       (fix) => {
@@ -86,6 +88,8 @@ async function startRecording() {
 async function stopRecording() {
   if (stopWatching) await stopWatching();
   stopWatching = null;
+  // Odotetaan jonossa olevat pisteet ennen tallennuksen lopettamista.
+  await queue;
   await recorder?.stop();
   recorder = null;
   saveRecordingState(false);
@@ -125,10 +129,15 @@ function renderModes() {
         // Kulkutavan vaihto tallennuksen aikana: uusi tallennus uudella kulkutavalla.
         // Vanha tallennus tallentaa keskeneräisen jaksonsa vanhalla kulkutavalla.
         if (recorder) {
-          void recorder.stop();
-          recorder = startRecorder(store, network, selectedMode);
-          saveRecordingState(true);
-          status('');
+          const old = recorder;
+          queue = queue
+            .then(async () => {
+              await old.stop();
+              recorder = startRecorder(store, network, selectedMode);
+              saveRecordingState(true);
+              status('');
+            })
+            .catch((e) => status((e as Error).message, true));
         }
       });
       return b;

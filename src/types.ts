@@ -53,7 +53,8 @@ export interface FluencyEntry {
 
 /**
  * Laitteen tietokanta. Tallennetaan vain jaksojen kuljetut segmentit, ei
- * matkoja eikä GPS-pisteitä. Kaikki metodit ovat asynkronisia, koska
+ * matkoja. GPS-pisteitä ei vielä tallenneta, raakadatan tallennus on suunniteltu
+ * tiedoston tietomalli.md osiossa Raakadata ja issuessa 13. Kaikki metodit ovat asynkronisia, koska
  * SQLite-liitännäinen on. Testeissä ja selainversiossa käytetään muistissa
  * toimivaa toteutusta.
  */

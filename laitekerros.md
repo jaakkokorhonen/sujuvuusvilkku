@@ -35,7 +35,7 @@ Sijainnin asetukset ovat sujuvuusnavigaattorin mukaiset: tarkka sijainti eikä e
 
 Päätös: `@capacitor-community/sqlite` 8.1.1, MIT, vaatii `@capacitor/core` 8.0.0 tai uudemman. Yhteensopivuutta Capacitor 9:n kanssa en ole kokeillut.
 
-Taulu on `segment(start_node, end_node, end_timestamp, average_speed, mode)`, katso [tietomalli.md](tietomalli.md). Matkoja tai GPS-pisteitä ei tallenneta. Pisteet käsitellään vain muistissa, ja segmentti tallennetaan, kun se valmistuu. Jos sovellus sulkeutuu, valmistuneet segmentit ovat tallessa ja keskeneräinen jää pois.
+Taulu on `segment(start_node, end_node, end_timestamp, average_speed, mode)`, katso [tietomalli.md](tietomalli.md). Matkoja ei tallenneta. GPS-pisteitä ei vielä tallenneta. Raakadatan tallennus on suunniteltu tiedoston tietomalli.md osiossa Raakadata ja issuessa 13. Pisteet käsitellään vain muistissa, ja segmentti tallennetaan, kun se valmistuu. Jos sovellus sulkeutuu, valmistuneet segmentit ovat tallessa ja keskeneräinen jää pois.
 
 ### 4. OSM-tieverkko puhelimessa
 
