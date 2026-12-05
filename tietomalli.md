@@ -13,6 +13,8 @@ classDiagram
     start_node
     end_node
     geometry
+    tags
+    nopeusrajoitus
   }
   class segment["kuljettu segmentti, taulu segment"] {
     start_node
@@ -57,7 +59,7 @@ Missä:
 - Tieverkon rakennus `scripts/build-network.mjs` lukee tiet OSM-otteesta ja pilkkoo ne segmenteiksi. Sovelluksen tieverkkotiedostossa teitä ei ole.
 - Testeissä tyypit `Graph` ja `Way` tiedostossa [src/types.ts](src/types.ts).
 
-Sovelluksen tieverkkotiedostoon ei tallenneta OSM:n tageja.
+Sovelluksen tieverkkotiedostossa tien tagit ovat segmentin kentässä `tags`, katso Segmentti tieverkossa.
 
 ## Risteys
 
@@ -96,6 +98,8 @@ Tämä on tieverkon rakennuksen tulos.
 | `start_node` | risteyssolmu, josta segmentti alkaa |
 | `end_node` | risteyssolmu tai tien pää, johon segmentti päättyy |
 | `geometry` | segmentin koordinaatit järjestyksessä alusta loppuun |
+| `tags` | sen OSM-tien tagit sellaisinaan JSON-oliona, josta segmentti on pilkottu, esimerkiksi `{"highway":"tertiary","name":"Kuusitie","sidewalk":"no"}`. Käyttäjä 5.12.2026: "lisää tags segmentti tieverkossa alle ja päivitä tietomalli". |
+| `nopeusrajoitus` | nopeusrajoitus km/h, Digiroadin `ARVO`. Tyhjä, jos Digiroadissa ei ole rajoitusta. |
 
 Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy useammassa tiessä, eli risteyksessä, sekä tien päässä. Renkaat ja silmukat: segmentti, jolla on samat päätesolmut kuin toisella segmentillä, katkaistaan välisolmusta, joka on lähimpänä segmentin pituuden puoliväliä. Silmukka eli segmentti, joka alkaa ja päättyy samaan solmuun, katkaistaan kahdesta välisolmusta, jotka ovat lähimpänä pituuden kolmannesta ja kahta kolmannesta, kolmeksi osaksi. Suorat kahden solmun segmentit jäävät ennalleen, koska samojen solmujen välinen suora on sama viiva. Käyttäjä 5.12.2026: "katkaise renkaat ja silmukat tieverkon rakennuksessa renkaan tai silmukan puoliväliä lähimpänä olevasta nodesta". Käyttäjä 5.12.2026: "Katkaistaanko silmukat kahdesta kohdasta?" "jep".
 
@@ -103,18 +107,11 @@ Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy useammass
 
 Kulku.js saa reitiksi vain alku- ja loppusolmun. Kenttää `geometry` tarvitaan kartan piirtämiseen ja lähimmän segmentin valintaan, koska OSM:n tie kulkee muotopisteidensä kautta ja 42 prosentissa segmenteistä on välisolmuja. Järjestys on geometriassa, joten erillistä järjestyssaraketta ei tarvita.
 
-Missä: tieverkkotiedoston taulu `segment` ja muistissa `CompactNetwork`-rakenteen taulukot `segmentStart`, `segmentEnd`, `segmentOffsets` ja `coords` tiedostossa [src/network.ts](src/network.ts).
+Missä: tieverkkotiedoston taulu `segment` ja muistissa `CompactNetwork`-rakenteen taulukot `segmentStart`, `segmentEnd`, `segmentOffsets` ja `coords` tiedostossa [src/network.ts](src/network.ts). Kenttiä `tags` ja `nopeusrajoitus` ei vielä ole tieverkon rakennuksessa eikä tieverkkotiedostossa, issue 25.
 
-### Nopeusrajoitus segmentillä
+#### Nopeusrajoitus
 
-Lähde: käyttäjän päätökset 5.12.2026, issue 25. Käyttäjä: "miksi nopeusrajoitus ei olisi segmentin parametri?", "miksi segmentit ei vastaisi nopeusrajoituksia, nehän on kirjattu digiroadiin?" ja "öö onhan meidän ajoteillä suunta". Nopeusrajoitus on tieverkon segmentin kenttä, ja se liitetään segmenttiin tieverkon rakennuksessa. Puhelimeen ei tuoda Digiroadin linkkejä.
-
-Segmentti saa Digiroadin nopeusrajoituksen kentät sellaisinaan. Segmentin suunta `start_node` → `end_node` vastaa Digiroadin digitointisuuntaa, joten `VAIK_SUUNT` ilmaistaan suhteessa siihen. Näyttö hakee arvon, jonka `VAIK_SUUNT` vastaa suuntaa, jota seurattavaa segmenttiä kuljetaan.
-
-| Kenttä | Sisältö |
-|---|---|
-| `VAIK_SUUNT` | 1 molempiin suuntiin, 2 suuntaan `start_node` → `end_node`, 3 suuntaan `end_node` → `start_node` |
-| `ARVO` | nopeusrajoitus km/h |
+Lähde: käyttäjän päätökset 5.12.2026, issue 25. Käyttäjä: "miksi nopeusrajoitus ei olisi segmentin parametri?", "miksi segmentit ei vastaisi nopeusrajoituksia, nehän on kirjattu digiroadiin?" ja "öö onhan meidän ajoteillä suunta". Käyttäjä: "ni miksi se ei ole: segmentti tieverkossa start_node end_node geometry, nopeusrajoitus". Käyttäjä 5.12.2026: "miksi tarvitset digiroadille oman taulun? kun neuvoin että nopeusrajoitus segmentti tieverkossa parametriksi." Nopeusrajoitus on segmentin kenttä `nopeusrajoitus`, ja se liitetään segmenttiin tieverkon rakennuksessa Digiroadin kentästä `ARVO`. Puhelimeen ei tuoda Digiroadin linkkejä.
 
 Digiroadin lähde: Digitraffic Road Network, julkaisu 2/2026, [Tietolajien kuvaus 2/2026](https://tie.digitraffic.fi/roadnetwork/digiroad/2026_02/Julkaisudokumentit/FI_Tietolajien_kuvaus_2_2026.pdf), luku 4.4.1 Nopeusrajoitus ja liite 1. Lisenssi CC BY 4.0, lähdemerkintä "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY". Digiroadin nopeusrajoituksen kentät:
 
