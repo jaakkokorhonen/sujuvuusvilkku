@@ -12,7 +12,7 @@ import { layers, namedFlavor } from '@protomaps/basemaps';
 import { PMTiles, Protocol } from 'pmtiles';
 import { segmentCoordinates, SPEED_STEPS_KMH, type CompactNetwork, type Mode } from '../src/index';
 
-export interface SpeedLine {
+interface SpeedLine {
   startNode: string;
   endNode: string;
   mode: Mode;

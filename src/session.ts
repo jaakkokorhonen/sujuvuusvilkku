@@ -8,7 +8,7 @@ import type { CompactNetwork } from './network';
 import type { Fix, Mode, Store } from './types';
 
 /** Sovelluksen GPS-piste kulku.js:n fix-muotoon. */
-export const toKulkuFix = (fix: Fix): KulkuFix => ({
+const toKulkuFix = (fix: Fix): KulkuFix => ({
   type: 'Feature',
   geometry: { type: 'Point', coordinates: [fix.lon, fix.lat] },
   properties: { timestamp: new Date(fix.timestamp) },

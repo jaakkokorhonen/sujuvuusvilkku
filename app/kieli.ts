@@ -19,7 +19,7 @@ export const KIELET = [
 export type Kieli = (typeof KIELET)[number]['koodi'];
 
 /** Preferences-avain. Natiivikoodi lukee saman avaimen tiedostosta CapacitorStorage, Kieli.java. */
-export const KIELI_KEY = 'kieli';
+const KIELI_KEY = 'kieli';
 
 void i18next.init({
   lng: 'fi',
