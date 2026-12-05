@@ -36,7 +36,7 @@ TOL_M = 8.0
 FOOT_DIST_M = 8.0  # residential ja unclassified
 FOOT_DIST_BIG_M = 12.0  # muut ajoneuvotiet, tietomalli.md
 FOOT_BEARING = 20.0
-# Sivusiirto vain, kun leveys tunnetaan datasta. Käyttäjä 5.12.2026: "ei siirretä viivoja sattumanvaraisesti."
+# Sivusiirto vain, kun leveys tunnetaan datasta. Päätös 5.12.2026, tietomalli.md, osio Segmenttien rakennussäännöt.
 FOOT_SHARE = 0.6
 BEARING_DEG = 30.0
 
@@ -48,7 +48,7 @@ VEHICLE = set('motorway trunk primary secondary tertiary unclassified residentia
 NONMOTOR = set('footway cycleway path pedestrian steps track bridleway crossing platform'.split())
 VEHICLE |= {'winter_road', 'ice_road'}
 # Tieverkon sallitut tiet ja pääsysuodatin, tietomalli.md. OSRM-profiilit foot.lua,
-# bicycle.lua ja car.lua. Käyttäjä 5.12.2026: "Hyväksyn kaikki kolme, tee yksi verkko."
+# bicycle.lua ja car.lua. Kaikki kolme profiilia, yksi verkko. Päätös 5.12.2026.
 ALLOWED_HIGHWAY = {
     'walk': set('primary primary_link secondary secondary_link tertiary tertiary_link unclassified residential living_street service track path steps pedestrian platform footway'.split()),
     'bicycle': set('cycleway primary primary_link secondary secondary_link tertiary tertiary_link residential unclassified living_street service track path footway pedestrian steps'.split()),
@@ -61,8 +61,8 @@ _BLOCK_CAR = {'no', 'agricultural', 'forestry', 'emergency', 'psv', 'taxi', 'sha
 BLOCK = {'walk': _BLOCK_FOOT, 'bicycle': _BLOCK_FOOT, 'car': _BLOCK_CAR}
 def allowed_modes(t):
     h = t.get('highway', ''); out = set()
-    # Ristiriidassa osio Liikkumismuodot tageista voittaa. Käyttäjä 5.12.2026:
-    # "noudatetaan liikkumismuotojen sääntöä". Pyörätie tageilla foot=yes tai
+    # Ristiriidassa osio Liikkumismuodot tageista voittaa. Päätös 5.12.2026, tietomalli.md,
+    # osio Tieverkon sallitut tiet ja pääsysuodatin. Pyörätie tageilla foot=yes tai
     # designated sallii kävelyn, ja ratsastustie kävelyn sekä pyöräilyn tageilla
     # bicycle=yes tai designated, vaikka ne puuttuvat OSRM:n listoista.
     extra = set()
@@ -299,7 +299,7 @@ def side_has_sidewalk(t, side):
     s = t.get('sidewalk', '')
     return s in ('both', 'yes') or s == side or t.get(f'sidewalk:{side}') == 'yes' or t.get('sidewalk:both') == 'yes'
 
-def side_has_separate(t, side):  # käyttäjä: sidewalk=separate on kaksisuuntainen kävely erillisellä footwaylla
+def side_has_separate(t, side):  # sidewalk=separate on kaksisuuntainen kävely erillisellä footwaylla, tietomalli.md, osio Segmenttien rakennussäännöt
     return 'separate' in (t.get('sidewalk'), t.get('sidewalk:both'), t.get(f'sidewalk:{side}'))
 
 def side_no_shoulder(t, side):
@@ -326,8 +326,8 @@ def out(p, line, seq, changed):
     if p['nopeusrajoitus_lahde']: C_SRC[(MUNI, p['nopeusrajoitus_lahde'])] += 1
 match_by_tag = collections.defaultdict(lambda: [0, 0])
 # Alueen rajoitus Digiroadiin liittymättömälle ajoneuvotielle, kuten pihatielle, joka
-# alkaa tai päättyy alueen kadulle liittyvän palan solmuun. Käyttäjä 5.12.2026: "osm voi
-# auttaa tulkitsemaan, mille kadulle sitä sovelletaan" ja "vie skenaario 2 tieverkon rakennukseen".
+# alkaa tai päättyy alueen kadulle liittyvän palan solmuun. OSM auttaa tulkitsemaan, mille kadulle rajoitusta
+# sovelletaan. Päätös 5.12.2026, tietomalli.md, osio Segmentti tieverkossa.
 MATCHES = []
 NODE_AREA = {}
 for w, ids in pieces:
@@ -365,7 +365,7 @@ for _pi, (w, ids) in enumerate(pieces):
             pass
         if offset_frac and not width:
             stats[f'leveys puuttuu, ei siirtoa ({rakennettu or kind})'] += 1
-        if keep_right:  # käyttäjä: "jalankulkijat väistää toisiaan oikealta"
+        if keep_right:  # jalankulkijat väistävät toisiaan oikealta, tietomalli.md, osio Segmenttien rakennussäännöt
             line = line.offset_curve(-keep_right)
             if line.geom_type != 'LineString': line = max(line.geoms, key=lambda q: q.length)
         p = dict(start_node=seq[0], end_node=seq[-1], tags=kind, nopeusrajoitus=None,
@@ -405,7 +405,7 @@ for _pi, (w, ids) in enumerate(pieces):
         built_sides = []
         # sidewalk=yes ilman puolitageja: puoli ei ole tiedossa (OSM wiki Key:sidewalk,
         # "Either both sides or one side"), joten yksi kaksisuuntainen kävelysegmentti
-        # ilman sivusiirtoa. Käyttäjä 5.12.2026: "ei siirretä viivoja sattumanvaraisesti."
+        # ilman sivusiirtoa. Viivoja ei siirretä sattumanvaraisesti. Päätös 5.12.2026, tietomalli.md, osio Segmenttien rakennussäännöt.
         sidewalk_unknown_side = (t.get('sidewalk') == 'yes' and not any(k.startswith('sidewalk:') for k in t)
                                  and not no_foot and w['id'] not in NO_SIDEWALK_WAYS)
         if sidewalk_unknown_side: walk_elsewhere = True
@@ -432,7 +432,7 @@ for _pi, (w, ids) in enumerate(pieces):
                     test_centre = cl if side == 'right' else LineString(cl.coords[::-1])
                     if parallel_footway(test_centre, test_line, FOOT_DIST_M if h in ('residential', 'unclassified') else FOOT_DIST_BIG_M):
                         walk_elsewhere = True; stats['rinnakkainen piirretty footway, ei rakenneta'] += 1
-        # käyttäjä: "poista bicycle autosegmentiltä kun vieressä on pyöräkaista"
+        # Autosegmentiltä poistetaan bicycle, kun vieressä on pyöräkaista, tietomalli.md, osio Segmenttien rakennussäännöt
         lane_dirs_all = set()
         for side in ('right', 'left'):
             v = t.get(f'cycleway:{side}') or t.get('cycleway:both') or (t.get('cycleway') if side == 'right' or not ow else None)

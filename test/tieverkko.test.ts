@@ -24,7 +24,7 @@ describe('Tieverkko', () => {
     for (const [a, b, len, tags] of db.exec('SELECT start_node, end_node, LENGTH(geometry), tags FROM segment')[0].values) {
       if ((len as number) <= 16) continue;
       // sidewalk=both-kadun molemmat jalkakäytävät ovat samalla solmuparilla.
-      // Käyttäjä 5.12.2026: "ni mitä väliä?" Tietomalli.md, Segmentti tieverkossa.
+      // Päällekkäisyys ei haittaa. Päätös 5.12.2026, tietomalli.md, osio Segmentti tieverkossa.
       if (String(tags).split(',')[0] === 'footway') continue;
       const bits = modeBits(String(tags));
       const key = `${a} ${b}`;

@@ -38,8 +38,8 @@ import java.util.Collections;
 
 /**
  * Kojelautakameran etualapalvelu, tyypit camera ja microphone, issue 24. Takakameran 1080p-kuva koodataan häviöttömästi
- * x264:llä ja ääni AAC:nä MP4-tiedostoihin. Käyttäjä 5.12.2026: "H.264 -qp 0, x264 veryfast, MP4 ratkaisee meidän
- * tarpeen". Uusi tiedosto alkaa avainkuvasta, kun edellinen on 1 Gt, käyttäjä 5.12.2026: "joo tehdään gigan pätkiä."
+ * x264:llä ja ääni AAC:nä MP4-tiedostoihin. Koodaus on H.264 qp 0, x264 veryfast, MP4. Uusi tiedosto alkaa
+ * avainkuvasta, kun edellinen on 1 Gt. Päätökset 5.12.2026, issue 24.
  */
 public class KojelautakameraService extends Service {
     private static final String TAG = Kojelautakamera.TAG;

@@ -84,7 +84,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   // segmentin pää. Tien pää, jota mikään muu tie ei käytä, on yhden segmentin pää.
   // Suljetun tien, jota mikään muu tie ei käytä, alku- ja loppusolmu on
   // saman segmentin molemmat päät, joten se lasketaan tässä risteykseksi.
-  // Umpikuja palauttaa näin saman segmentin. Käyttäjän päätös 5.12.2026: ei ongelma.
+  // Umpikuja palauttaa näin saman segmentin. Ei ongelma, päätös 5.12.2026.
   const ends = new Int32Array(net.nodeCount);
   for (let s = 0; s < net.segmentCount; s++) {
     ends[segmentStart[s]]++;
@@ -178,8 +178,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   let fixesAfterEnd = 0;
   /**
    * Kulku.js:n itinerary watcher sanoi, ettei seurattava segmentti kelpaa.
-   * Käyttäjän päätös 5.12.2026: "joo jos kulku js ei kerro että se kelpasi,
-   * sitten se ei kelvannut".
+   * Segmentti ei kelpaa, jos kulku.js ei kerro sen kelvanneen. Päätös 5.12.2026,
+   * kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Kelpaaminen kulku.js:n kertomana.
    */
   let offItinerary = false;
   /** Edellisen palautetun segmentin loppuohitus, ms. Nollataan hylkäyksessä. */
@@ -215,8 +215,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       if (f.outsideEnd) f.reachedEnd = true;
     }
     const passed = f.estimatePassingTime(f.smooth(distance, fix.properties.timestamp));
-    // Käyttäjän päätös 5.12.2026: "joo jos kulku js ei kerro että se kelpasi,
-    // sitten se ei kelvannut".
+    // Kelpaa vain, jos kulku.js kertoo sen kelvanneen. Päätös 5.12.2026,
+    // kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Kelpaaminen kulku.js:n kertomana.
     return f.nearEnd ? passed : null;
   };
 
@@ -225,8 +225,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     let best: number | null = followed?.o ?? null;
     let bestCount = best === null ? 0 : (counts.get(best) ?? 0);
     // Tasatilanteessa seurattava pysyy, ja ilman seurattavaa valitaan ensimmäinen.
-    // Käyttäjän päätös 5.12.2026: "ei ole realistinen tilanne että olisi
-    // tilastollisesti merkittävä", joten nykyinen toiminta pidetään.
+    // Päätös 5.12.2026: tilastollisesti merkittävä tasatilanne ei ole realistinen,
+    // joten nykyinen toiminta pidetään.
     for (const [o, c] of counts) {
       if (c > bestCount) {
         best = o;
@@ -270,8 +270,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
         // Kulku.js kertoo kuljetun segmentin ohitusajoilla. Jos alkuohitus on
         // ennen edellisen kuljetun segmentin loppuohitusta tai loppu ei ole
         // alun jälkeen, analyst löysi vanhan ohituksen uudelleen, eikä tämä
-        // kulku kelvannut. Käyttäjän päätös 5.12.2026: "joo jos kulku js ei
-        // kerro että se kelpasi, sitten se ei kelvannut".
+        // kulku kelvannut. Päätös 5.12.2026,
+        // kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Kelpaaminen kulku.js:n kertomana.
         const startMs = s.start.timestamp.getTime();
         const endMs = s.end.timestamp.getTime();
         if ((lastEnd !== null && startMs < lastEnd) || endMs <= startMs) return [];

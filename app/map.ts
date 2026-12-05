@@ -21,7 +21,7 @@ export interface SpeedLine {
 
 /**
  * Yhteinen nopeusasteikko kaikille kulkutaville: turbo-paletti logaritmisena
- * 3–140 km/h. Askeleet ovat käyttäjän päättämät selitteen merkit, jotka ovat
+ * 3–140 km/h, päätös 4.12.2026, kayttotapaukset.md, osio Päätetyt valinnat. Askeleet ovat selitteen merkit, jotka ovat
  * myös jakson nopeusluokat (SPEED_STEPS_KMH tiedostossa src/jakso.ts), ja väri
  * liukuu niiden välillä. Värit on laskettu d3-scale-chromaticin turbosta
  * väliltä 0,05–0,95, jotta ääripäät eivät ole liian tummia. Värit ovat
@@ -134,7 +134,7 @@ export async function createMap(container: HTMLElement) {
     });
   }
 
-  // Valittujen postinumeroalueiden reunat, issue 29. Valitsematonta aluetta ei merkitä. Käyttäjä 5.12.2026: "N3".
+  // Valittujen postinumeroalueiden reunat, issue 29. Valitsematonta aluetta ei merkitä. Päätös 5.12.2026.
   map.addSource('postinumeroalueet', {
     type: 'geojson',
     data: { type: 'FeatureCollection', features: [] },

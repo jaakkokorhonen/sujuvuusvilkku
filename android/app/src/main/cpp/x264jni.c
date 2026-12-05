@@ -1,4 +1,4 @@
-// x264-kääre kojelautakameralle, issue 24: häviötön H.264, käyttäjä 5.12.2026 "H.264 -qp 0, x264 veryfast, MP4".
+// x264-kääre kojelautakameralle, issue 24: häviötön H.264, qp 0, x264 veryfast, MP4. Päätös 5.12.2026.
 // Kamera antaa YUV_420_888-kuvat, jotka kopioidaan I420-muotoon ja koodataan vakiokvantisoinnilla 0.
 #include <jni.h>
 #include <stdint.h>

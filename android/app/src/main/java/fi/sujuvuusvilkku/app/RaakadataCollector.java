@@ -112,13 +112,13 @@ class RaakadataCollector {
     private Long lastLegEnd;
     private Long lastLegTime;
 
-    /** Osamatka 10 minuuttia ennen ja 60 minuuttia jälkeen. Käyttäjä 5.12.2026: "10 minuuttia ennen, 60 jälkeen." */
+    /** Osamatka 10 minuuttia ennen ja 60 minuuttia jälkeen. Päätös 5.12.2026, tietomalli.md, osio Osamatkat ja kulkutavan vaihdot. */
     static final long LEG_BEFORE_MS = 10 * 60 * 1000L;
     static final long LEG_AFTER_MS = 60 * 60 * 1000L;
 
     /**
-     * Osamatka ENTER-vaihdoksesta, issue 20. Päällekkäinen aika kuuluu vain ensimmäiseen osamatkaan. Käyttäjä 5.12.2026:
-     * "14.10–15.00 data tallentuu vain ensimmäiseen jaksoon tai muuten täytetään tietokanta."
+     * Osamatka ENTER-vaihdoksesta, issue 20. Päällekkäinen aika kuuluu vain ensimmäiseen osamatkaan.
+     * Päätös 5.12.2026, tietomalli.md, osio Osamatkat ja kulkutavan vaihdot.
      */
     private void leg(ContentValues transition) {
         if (!enabled("leg")) return;

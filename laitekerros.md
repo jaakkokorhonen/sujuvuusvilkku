@@ -1,6 +1,6 @@
 # Laitekerroksen suunnitelma
 
-Laitekerros yhdistää puhelimen ominaisuudet ytimeen, joka on jo toteutettu ja testattu kansiossa `src`. Käyttäjä hyväksyi 4.12.2026 kaikki ehdotukset sanoin "hyväksyn ehdotukset". Ehdotukset ovat siis nyt päätöksiä. Kirjastojen versiot ja lisenssit on tarkistettu npm:stä 4.12.2026.
+Laitekerros yhdistää puhelimen ominaisuudet ytimeen, joka on jo toteutettu ja testattu kansiossa `src`. **Päätös 4.12.2026.** Kaikki ehdotukset on hyväksytty, joten ne ovat päätöksiä. Kirjastojen versiot ja lisenssit on tarkistettu npm:stä 4.12.2026.
 
 ## Mitä laitekerros tekee käyttötapauksittain
 
@@ -30,7 +30,7 @@ Alustakohtaiset asetukset:
 - **iOS:** `NSLocationWhenInUseUsageDescription` ja `NSLocationAlwaysAndWhenInUseUsageDescription` täytetään selkeällä perustelulla. Wrapperin katselmoinnissa juuri tämä teksti oli tyhjä. `UIBackgroundModes` sisältää arvon `location`.
 - **Android:** `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION` sekä etualapalvelu, jonka ilmoitus näkyy tallennuksen ajan. Ilmoitus kertoo käyttäjälle, että tallennus on käynnissä. Raakadatan keruuta varten manifestissa ovat lisäksi `ACTIVITY_RECOGNITION`, `BLUETOOTH_SCAN` ilman merkintää `neverForLocation` ja `HIGH_SAMPLING_RATE_SENSORS`, sekä `android:allowBackup="false"`. Ne ovat manifestissa.
 
-Sijainnin asetukset ovat sujuvuusnavigaattorin mukaiset: tarkka sijainti eikä etäisyyssuodatinta. Sujuvuusnavigaattori käytti asetuksia `watch: true` ja `enableHighAccuracy: true` ilman etäisyyssuodatinta. Käyttäjä: "palauta 1–3 kulku.js:n mukaisiksi".
+Sijainnin asetukset ovat sujuvuusnavigaattorin mukaiset: tarkka sijainti eikä etäisyyssuodatinta. Sujuvuusnavigaattori käytti asetuksia `watch: true` ja `enableHighAccuracy: true` ilman etäisyyssuodatinta. Sijainnin asetukset palautetaan kulku.js:n mukaisiksi.
 
 ### 3. Tallennus
 

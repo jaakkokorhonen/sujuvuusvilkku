@@ -14,12 +14,10 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Nopeusrajoitusnäyttö lukitusnäytön päällä autoilun ajan, issue 25. Käyttäjä 5.12.2026:
- * "näytetään nopeusrajoitusnäyttö koko näytön kokoisena". Näyttölukko pysyy päällä:
+ * Nopeusrajoitusnäyttö lukitusnäytön päällä autoilun ajan, koko näytön kokoisena, issue 25. Näyttölukko pysyy päällä:
  * setShowWhenLocked näyttää aktiviteetin lukitusnäytön päällä avaamatta lukkoa.
- * Rajoitus on juuri päättyneen autoilun segmentin kenttä nopeusrajoitus, käyttäjä 5.12.2026:
- * "Näytetään juuri päättyneen segmentin rajoitus". Värit issuen 25 mukaan, käyttäjä 5.12.2026:
- * "värit hyväksytään sellaisenaan".
+ * Rajoitus on juuri päättyneen autoilun segmentin kenttä nopeusrajoitus. Värit issuen 25 mukaan.
+ * Päätökset 5.12.2026, issue 25.
  */
 public class NopeusActivity extends Activity {
     private static final int RED = 0xFFE24B4A;
@@ -128,7 +126,7 @@ public class NopeusActivity extends Activity {
         }
         sign.setText(r == null ? "" : String.valueOf(r));
         speed.setText(v == null ? "" : String.valueOf(v));
-        // Ylitys nopeuden vieressä, käyttäjä 5.12.2026: "ei vaan esim +6 nopeusnäytön vieressä."
+        // Ylitys näytetään nopeuden vieressä, esimerkiksi +6. Päätös 5.12.2026, issue 25.
         boolean ylitys = r != null && v != null && v > r;
         over.setText(ylitys ? "+" + (v - r) : "");
         over.setVisibility(ylitys ? TextView.VISIBLE : TextView.GONE);

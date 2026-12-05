@@ -259,8 +259,8 @@ async function refreshNotification(lines?: Awaited<ReturnType<typeof fluencyLine
 }
 
 async function showFluency() {
-  // Kaikki kulkutavat samalla kartalla. Käyttäjän päätös 4.12.2026:
-  // "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista".
+  // Kaikki kulkutavat samalla kartalla, ja kartalla näytetään oma data kaikista liikkumistavoista.
+  // Päätös 4.12.2026, kayttajapolut.md, osio Oman sujuvuuden katselu.
   const lines = await fluencyLines();
   map.show(lines, network);
   $('nakyma').textContent = countsText(lines);

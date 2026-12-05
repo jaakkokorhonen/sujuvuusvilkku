@@ -3,7 +3,7 @@
 // Tässä tiedostossa on vain puhdas logiikka, jotta se voidaan testata ilman laitetta.
 import { intlKieli, t } from './kieli';
 
-/** Säilytysajan rajat ja oletus päivinä. Käyttäjä 5.12.2026: "pienin 1 päivä, suurin 730 päivää", oletus 30. */
+/** Säilytysajan rajat ja oletus päivinä. Rajat 1–730 päivää, oletus 30. Päätös 5.12.2026, tietomalli.md, osio Raakadata. */
 export const RETENTION_MIN = 1;
 export const RETENTION_MAX = 730;
 export const RETENTION_DEFAULT = 30;
@@ -15,7 +15,7 @@ export const RETENTION_DEFAULT = 30;
  */
 export const RETENTION_KEY = 'sailytysaika';
 
-/** Äänitallenteen säilytys tunteina, issue 19. Käyttäjä 5.12.2026: "eli 1-720 tuntia. käyttäjä asettaa" ja "oletuskierto 72 tuntia". */
+/** Äänitallenteen säilytys tunteina, issue 19. Rajat 1–720 tuntia, oletus 72. Päätös 5.12.2026, tietomalli.md, osio Äänitallenne. */
 export const AUDIO_RETENTION_MIN = 1;
 export const AUDIO_RETENTION_MAX = 720;
 export const AUDIO_RETENTION_DEFAULT = 72;
@@ -29,7 +29,7 @@ export function parseAudioRetention(value: string | null): number {
   return Math.min(AUDIO_RETENTION_MAX, Math.max(AUDIO_RETENTION_MIN, Math.round(n)));
 }
 
-/** Kojelautakameran videon säilytys tunteina, issue 24. Käyttäjä 5.12.2026: "käyttäjä valitsee talletusajan 1–730 tuntia asetuksesta" ja "oletus 72". */
+/** Kojelautakameran videon säilytys tunteina, issue 24. Rajat 1–730 tuntia, oletus 72. Päätös 5.12.2026. */
 export const VIDEO_RETENTION_MIN = 1;
 export const VIDEO_RETENTION_MAX = 730;
 export const VIDEO_RETENTION_DEFAULT = 72;

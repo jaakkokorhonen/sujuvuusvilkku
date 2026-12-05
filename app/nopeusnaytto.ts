@@ -1,7 +1,7 @@
 // Nopeusrajoitusnäyttö lukitusnäytön päällä autoilun ajan, issue 25. Näkymä on
 // natiivi NopeusActivity; tämä moduuli kertoo sille, milloin autoilu on päällä,
 // ajonopeuden ja juuri päättyneen segmentin nopeusrajoituksen.
-// Käyttäjä 5.12.2026: "Näytetään juuri päättyneen segmentin rajoitus".
+// Näytetään juuri päättyneen segmentin rajoitus. Päätös 5.12.2026, issue 25.
 // Parhaillaan seurattavan segmentin rajoitus on issuessa 35.
 import { Capacitor } from '@capacitor/core';
 import initSqlJs from 'sql.js';
@@ -35,7 +35,7 @@ async function loadLimits(): Promise<Map<string, number>> {
 
 let on = false;
 
-/** Autoilu alkoi tai päättyi. Vain autoilussa, käyttäjä 5.12.2026: "vain autoilu". */
+/** Autoilu alkoi tai päättyi. Vain autoilussa, päätös 5.12.2026, issue 25. */
 export function setNopeusnaytto(value: boolean) {
   if (!Capacitor.isNativePlatform() || value === on) return;
   on = value;

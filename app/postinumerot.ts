@@ -2,7 +2,7 @@
 // pilkulla erotettuina, esimerkiksi "00430, 00100, 25900". Tieverkko rajataan
 // valittuihin alueisiin, ja koska segmenttejä syntyy vain tieverkolla, tallennus
 // rajautuu samalla. Kartalla piirretään valittujen alueiden reunat, eikä
-// valitsematonta aluetta merkitä. Käyttäjä 5.12.2026: "A1, N3".
+// valitsematonta aluetta merkitä. Päätös 5.12.2026, kayttotapaukset.md, osio Päätetyt valinnat.
 //
 // Aineisto public/postinumerot.geojson: Tilastokeskus, Paavo-postinumeroalueet
 // 2026, geo.stat.fi postialue:pno, CC BY 4.0. Sovelluksen mukana, eikä mitään

@@ -1,6 +1,6 @@
 // OSM-tieverkko. Sovelluksen mukana tulee SQLite-tiedosto
 // public/assets/databases/tieverkkoSQLite.db (Helsinki, Espoo, Vantaa ja
-// Kemiönsaari, käyttäjän päätös 4.12.2026). Tiedosto luetaan suoraan
+// Kemiönsaari, päätös 4.12.2026, kayttotapaukset.md, osio Päätetyt valinnat). Tiedosto luetaan suoraan
 // web-näkymässä sql.js:llä, joka on SQLite WebAssemblyksi käännettynä.
 //
 // Aiemmin tiedosto luettiin SQLite-liitännäisen kautta, mutta koko tieverkon

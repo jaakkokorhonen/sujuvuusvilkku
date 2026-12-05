@@ -6,8 +6,7 @@
 // koordinaatti. Risteys tunnistetaan yhteisestä päätesolmun tunnisteesta.
 // Segmentit ovat suunnattuja: segmenttiä kuljetaan vain alkusolmusta
 // loppusolmuun, ja kaksisuuntaisella tiellä on oma segmentti kumpaankin
-// suuntaan. Käyttäjä 5.12.2026: "ei voi kulkea segmenttiä toiseen suuntaan,
-// segmentit tehdään yksisuuntaisiksi".
+// suuntaan. Päätös 5.12.2026, kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Seurattava segmentti.
 // Tietomalli: tietomalli.md, "Solmu" ja "Segmentti tieverkossa".
 import type { Graph, Mode } from './types';
 
