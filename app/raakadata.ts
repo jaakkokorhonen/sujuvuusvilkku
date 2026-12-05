@@ -4,7 +4,7 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Capacitor } from '@capacitor/core';
 import type { Location } from '@capacitor-community/background-geolocation';
-import { groupState, GROUPS, parseEnabled, parseRetention, RETENTION_KEY, RETENTION_MAX, RETENTION_MIN, formatRow, sourceKeyOf, SOURCES } from './raakadata-asetukset';
+import { groupState, GROUPS, parseEnabled, parseRetention, RETENTION_KEY, RETENTION_MAX, RETENTION_MIN, formatRow, formatTime, tableColor, sourceKeyOf, SOURCES } from './raakadata-asetukset';
 
 /** Natiivi liitännäinen tiedostossa android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataPlugin.java. */
 export interface RaakadataPlugin {
@@ -89,11 +89,21 @@ let logList: HTMLOListElement | null = null;
 let logEnabled = new Set<string>();
 let listening = false;
 
+function span(className: string, text: string) {
+  const el = document.createElement('span');
+  el.className = className;
+  el.textContent = text;
+  return el;
+}
+
+/** Rakentaa rivin DOM-solmuina ja textContentilla, jotta laitteen lähettämä teksti ei voi tuoda mukaan HTML:ää. */
 function logItem(table: string, row: Record<string, unknown>) {
   const li = document.createElement('li');
-  const code = document.createElement('code');
-  code.textContent = table;
-  li.append(code, ' ', formatRow(table, row));
+  const name = span('loki-taulu', table);
+  name.style.color = tableColor(table);
+  li.append(name);
+  if (row.time != null) li.append(' ', span('loki-aika', formatTime(Number(row.time))));
+  for (const f of formatRow(table, row)) li.append(' ', span('loki-kentta', f.name), ' ', span(f.kind === 'null' ? 'loki-tyhja' : 'loki-arvo', f.text));
   return li;
 }
 

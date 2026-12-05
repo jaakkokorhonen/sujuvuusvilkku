@@ -252,8 +252,8 @@ function renderLegend() {
   ).join('');
   const modes = MODES.map(({ mode }) => {
     const style = MODE_STYLE[mode];
-    if (mode === 'running') {
-      // CSS-reunaviivalla ei saa viiva-pistettä, joten juoksun selitemerkki on SVG samalla dasharraylla (leveys 3 px).
+    if (style.dash?.includes(0) && style.round && style.dash.length > 2) {
+      // CSS-reunaviivalla ei saa viiva-pistettä, joten viiva-pisteen selitemerkki on SVG samalla dasharraylla (leveys 3 px).
       const dash = style.dash!.map((d) => d * 3).join(' ');
       return `<span><svg class="viiva-kuva" width="24" height="6" aria-hidden="true"><line x1="1.5" y1="3" x2="22.5" y2="3" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="${dash}"/></svg>${style.label}</span>`;
     }

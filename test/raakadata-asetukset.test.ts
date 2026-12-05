@@ -1,6 +1,6 @@
 // Raakadatan asetukset. Testit on johdettu tiedoston tietomalli.md osiosta "Raakadata".
 import { describe, expect, it } from 'vitest';
-import { formatRow, GROUPS, groupState, parseEnabled, parseRetention, sourceKeyOf, SOURCES } from '../app/raakadata-asetukset';
+import { formatRow, formatTime, tableColor, GROUPS, groupState, parseEnabled, parseRetention, sourceKeyOf, SOURCES } from '../app/raakadata-asetukset';
 
 describe('Raakadatan asetukset', () => {
   it('suodattimessa on 13 lähdettä viidessä ryhmässä', () => {
@@ -31,7 +31,23 @@ describe('Raakadatan asetukset', () => {
 
 describe('lokinäkymän rivit', () => {
   it('näyttää BLOB-arvon heksoina', () => {
-    expect(formatRow('ble_record', { address: 'AA', bytes: btoa('\x01\xff') })).toBe('address=AA bytes=01ff');
+    const fields = formatRow('ble_record', { address: 'AA', bytes: btoa('\x01\xff\x10\x20\x30') });
+    expect(fields).toEqual([
+      { name: 'address', text: 'AA', kind: 'value' },
+      { name: 'bytes', text: '01ff 1020 30', kind: 'value' },
+    ]);
+  });
+  it('jättää ajan pois kentistä ja merkitsee puuttuvan arvon', () => {
+    expect(formatRow('fused', { time: 5, speed: null })).toEqual([{ name: 'speed', text: 'null', kind: 'null' }]);
+  });
+  it('näyttää ajan paikallisena kellonaikana pilkkuerottimella', () => {
+    const d = new Date(2026, 11, 5, 9, 8, 7, 6);
+    expect(formatTime(d.getTime())).toBe('09.08.07,006');
+  });
+  it('värittää taulun nimen ryhmän värillä', () => {
+    expect(tableColor('fused')).toBe('#56B4E9');
+    expect(tableColor('sensor_event')).toBe('#009E73');
+    expect(tableColor('activity_recognition')).toBe('#F0E442');
   });
   it('erottaa sensor_event-rivit anturityypin mukaan', () => {
     expect(sourceKeyOf('sensor_event', { sensorType: 4 })).toBe('sensor_event TYPE_GYROSCOPE');

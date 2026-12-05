@@ -110,9 +110,47 @@ export function base64ToHex(b64: string): string {
   return out;
 }
 
-/** Lokirivin teksti: sarake=arvo välilyönnein, BLOB heksoina. */
-export function formatRow(table: string, row: Record<string, unknown>): string {
+/** Ryhmien värit lokinäkymässä, Okabe–Ito-paletti. Tietomalli, osio "Raakadata", Lokinäkymän värit. */
+export const GROUP_COLORS: Record<string, string> = {
+  Sijainti: '#56B4E9',
+  GNSS: '#E69F00',
+  Bluetooth: '#CC79A7',
+  Anturit: '#009E73',
+  'Liikkumisen tunnistus': '#F0E442',
+};
+
+/** Taulun ryhmän väri. */
+export function tableColor(table: string): string {
+  const group = GROUPS.find((g) => g.sources.some((s) => s.table === table));
+  return (group && GROUP_COLORS[group.label]) || '#E8E8E8';
+}
+
+/** Unix-millisekunnit paikallisena kellonaikana HH.MM.SS,mmm. */
+export function formatTime(ms: number): string {
+  const d = new Date(ms);
+  const p = (n: number, w = 2) => String(n).padStart(w, '0');
+  return `${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())},${p(d.getMilliseconds(), 3)}`;
+}
+
+/** Heksamerkkijono kahden tavun ryhmiin, ryhmät välilyönnillä. */
+export function groupHex(hex: string): string {
+  return (hex.match(/.{1,4}/g) ?? []).join(' ');
+}
+
+export interface LogField {
+  name: string;
+  /** Näytettävä arvo. Tyhjä, kun kind on null. */
+  text: string;
+  kind: 'value' | 'null';
+}
+
+/** Lokirivin kentät esitysmuodossa. Aika `time` jätetään pois, koska se näytetään rivin alussa. BLOB on heksoina kahden tavun ryhmissä. */
+export function formatRow(table: string, row: Record<string, unknown>): LogField[] {
   return Object.entries(row)
-    .map(([k, v]) => `${k}=${v == null ? '' : BLOB_COLUMNS.has(`${table}.${k}`) && typeof v === 'string' ? base64ToHex(v) : String(v)}`)
-    .join(' ');
+    .filter(([k]) => k !== 'time')
+    .map(([k, v]) =>
+      v == null
+        ? { name: k, text: 'null', kind: 'null' as const }
+        : { name: k, text: BLOB_COLUMNS.has(`${table}.${k}`) && typeof v === 'string' ? groupHex(base64ToHex(v)) : String(v), kind: 'value' as const },
+    );
 }

@@ -67,6 +67,12 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .loki[hidden]{display:none}
 .loki-otsake button{padding:2px 8px}
 .loki-rivit{list-style:none;margin:0;padding:0}
-.loki-rivit li{padding:2px 0;border-bottom:1px solid var(--line);word-break:break-all}
+.loki-rivit li{padding:0;word-break:break-all}
+.loki-taulu{font-weight:700}
+.loki-aika{font-family:ui-monospace,Menlo,monospace;color:#B0B0B0}
+.loki-kentta{color:#8A8A8A}
+.loki-kentta::after{content:'='}
+.loki-arvo{color:#E8E8E8}
+.loki-tyhja{color:#5A5A5A}
 .segmentit button{position:relative}
 .segmentit button.tunnistettu::after{content:"";position:absolute;left:50%;bottom:3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:currentColor}

@@ -35,15 +35,16 @@ const LOG_MAX = Math.log(SPEED_SCALE[SPEED_SCALE.length - 1].kmh);
 /** Askeleen kohta selitepalkilla prosentteina. */
 export const scalePosition = (kmh: number) => ((Math.log(kmh) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 100;
 
-/** Kulkutavan viivatyyli: kävely pisteinä, juoksu viiva-pisteenä, pyöräily katkoviivana, autoilu yhtenäisenä. */
+/** Kulkutavan viivatyyli: kävely pisteinä, juoksu katkoviivana, pyöräily viiva-pisteenä, autoilu yhtenäisenä. */
 export const MODE_STYLE: Record<Mode, { label: string; dash?: number[]; round?: boolean }> = {
   // Kävely: pyöreät pisteet, joiden väli on yhtä pitkä kuin pisteen halkaisija.
   // Nollan pituinen viiva pyöreällä päällä piirtyy viivan levyiseksi pisteeksi,
   // joten jakso 2 viivan leveyttä jättää pisteiden väliin yhden leveyden.
   walk: { label: 'Kävely', dash: [0, 2], round: true },
-  // Juoksu: viiva-piste. Nollan pituinen viiva pyöreällä päällä piirtyy pisteeksi.
-  running: { label: 'Juoksu', dash: [3, 1.5, 0, 1.5], round: true },
-  bicycle: { label: 'Pyöräily', dash: [2, 1.2] },
+  // Juoksu: katkoviiva tasapäisellä päällä.
+  running: { label: 'Juoksu', dash: [2, 1.2] },
+  // Pyöräily: viiva-piste. Nollan pituinen viiva pyöreällä päällä piirtyy pisteeksi.
+  bicycle: { label: 'Pyöräily', dash: [3, 1.5, 0, 1.5], round: true },
   car: { label: 'Autoilu' },
 };
 
