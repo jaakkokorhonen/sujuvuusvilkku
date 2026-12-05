@@ -104,11 +104,11 @@ class RaakadataCollector {
     private PendingIntent recognitionIntent;
     private boolean bleStarted;
     /** Viimeksi tallennetun askelmittari- ja vaihdostapahtuman oma aika, toistojen ohittamiseen. */
-    private Long lastStepTimestamp;
-    private Long lastTransitionNanos;
+    private Long lastStepTime;
+    private Long lastTransitionTime;
     /** Edellisen osamatkan loppu, jotta päällekkäinen aika kuuluu vain ensimmäiseen osamatkaan (issue 20). */
     private Long lastLegEnd;
-    private Long lastLegNanos;
+    private Long lastLegTime;
 
     /** Osamatka 10 minuuttia ennen ja 60 minuuttia jälkeen. Käyttäjä 5.12.2026: "10 minuuttia ennen, 60 jälkeen." */
     static final long LEG_BEFORE_MS = 10 * 60 * 1000L;
@@ -122,11 +122,11 @@ class RaakadataCollector {
         if (!enabled("leg")) return;
         // Toistettu vaihdos tunnistetaan taulun leg viimeisimmästä rivistä, joten tunnistus ei riipu suodattimesta
         // (tietomalli.md "Katselmoinnin korjaukset 5.12.2026").
-        long nanos = transition.getAsLong("elapsedRealTimeNanos");
-        if (lastLegNanos == null) lastLegNanos = RaakadataPlugin.lastValue("leg", "elapsedRealTimeNanos");
-        if (lastLegNanos != null && nanos <= lastLegNanos) return;
-        lastLegNanos = nanos;
+        // Vertailu seinäkellon time-sarakkeella, koska elapsedRealtime nollautuu laitteen uudelleenkäynnistyksessä.
         long time = transition.getAsLong("time");
+        if (lastLegTime == null) lastLegTime = RaakadataPlugin.lastValue("leg", "time");
+        if (lastLegTime != null && time <= lastLegTime) return;
+        lastLegTime = time;
         if (lastLegEnd == null) lastLegEnd = RaakadataPlugin.lastValue("leg", "end_timestamp");
         long start = time - LEG_BEFORE_MS;
         long end = time + LEG_AFTER_MS;
@@ -516,9 +516,11 @@ class RaakadataCollector {
         } else if (type == Sensor.TYPE_STEP_COUNTER) {
             // Rekisteröinti toistaa viimeisimmän tapahtuman, joten jokainen lähteiden uudelleenkäynnistys lisäisi
             // saman, tunteja vanhan rivin uudelleen. Sama timestamp on sama tapahtuma.
-            if (lastStepTimestamp == null) lastStepTimestamp = RaakadataPlugin.lastValue("step_counter", "timestamp");
-            if (lastStepTimestamp != null && lastStepTimestamp == e.timestamp) return;
-            lastStepTimestamp = e.timestamp;
+            // Vertailu seinäkellon time-sarakkeella, koska SensorEvent.timestamp nollautuu uudelleenkäynnistyksessä.
+            long stepTime = v.getAsLong("time");
+            if (lastStepTime == null) lastStepTime = RaakadataPlugin.lastValue("step_counter", "time");
+            if (lastStepTime != null && stepTime <= lastStepTime) return;
+            lastStepTime = stepTime;
             v.put("steps", e.values[0]);
             enqueue("step_counter", key, v);
         } else {
@@ -572,13 +574,15 @@ class RaakadataCollector {
             ActivityTransitionResult result = ActivityTransitionResult.extractResult(intent);
             // Pyynnön uusiminen toistaa viimeisimmän vaihdoksen. Aiemmin tallennettua aikaa vanhempi tai yhtä vanha
             // vaihdos on toisto. Saman tuloksen vaihdoksilla voi olla sama aika, joten raja otetaan ennen silmukkaa.
-            if (lastTransitionNanos == null) lastTransitionNanos = RaakadataPlugin.lastValue("activity_transition", "elapsedRealTimeNanos");
-            Long seen = lastTransitionNanos;
+            // Vertailu seinäkellon time-sarakkeella, koska elapsedRealtime nollautuu uudelleenkäynnistyksessä.
+            if (lastTransitionTime == null) lastTransitionTime = RaakadataPlugin.lastValue("activity_transition", "time");
+            Long seen = lastTransitionTime;
             if (result != null) for (ActivityTransitionEvent e : result.getTransitionEvents()) {
-                if (seen != null && e.getElapsedRealTimeNanos() <= seen) continue;
-                if (lastTransitionNanos == null || e.getElapsedRealTimeNanos() > lastTransitionNanos) lastTransitionNanos = e.getElapsedRealTimeNanos();
+                long eventTime = RaakadataPlugin.timeFromElapsedNanos(e.getElapsedRealTimeNanos());
+                if (seen != null && eventTime <= seen) continue;
+                if (lastTransitionTime == null || eventTime > lastTransitionTime) lastTransitionTime = eventTime;
                 ContentValues v = new ContentValues();
-                v.put("time", RaakadataPlugin.timeFromElapsedNanos(e.getElapsedRealTimeNanos()));
+                v.put("time", eventTime);
                 v.put("elapsedRealTimeNanos", e.getElapsedRealTimeNanos());
                 v.put("activityType", e.getActivityType());
                 v.put("transitionType", e.getTransitionType());
