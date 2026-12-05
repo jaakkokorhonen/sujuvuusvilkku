@@ -24,7 +24,15 @@ export async function watchLocation(onFix: (fix: Fix) => void, onError: (message
         onError(error.code === 'NOT_AUTHORIZED' ? 'Sijaintilupa puuttuu. Salli sijainti asetuksista.' : error.message);
         return;
       }
-      if (location) onFix({ lon: location.longitude, lat: location.latitude, timestamp: location.time ?? Date.now() });
+      if (!location) return;
+      // GPS-raakadataloki vain debug-käännöksessä: jokainen piste omalle rivilleen
+      // järjestelmälokiin muodossa GPS,aika,lat,lon,tarkkuus,nopeus. Julkaisukäännös ei kirjaa
+      // pisteitä, koska GPS-pisteitä ei tallenneta. Käyttäjä 5.12.2026: "tee gps raakadata logi
+      // jossa jokainen piste on uusi rivi".
+      if (import.meta.env.DEV) {
+        console.log(`GPS,${new Date(location.time ?? Date.now()).toISOString()},${location.latitude},${location.longitude},${location.accuracy},${location.speed ?? ''}`);
+      }
+      onFix({ lon: location.longitude, lat: location.latitude, timestamp: location.time ?? Date.now() });
     },
   );
   return () => BackgroundGeolocation.removeWatcher({ id });
