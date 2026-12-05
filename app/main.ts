@@ -62,10 +62,7 @@ function savedRecordingMode(): Mode | null {
 }
 
 async function startRecording() {
-  // Ilmoituksen segmenttimäärät päivitetään aina, kun jakso tallentuu.
-  const notifyingStore: Store = { ...store, add: async (list) => { await store.add(list); await refreshNotification(); } };
-  const rec = startRecorder(notifyingStore, network, selectedMode);
-  recorder = rec;
+  recorder = startRecorder(store, network, selectedMode);
   saveRecordingState(true);
   setRecordingUi(true);
   status(`${MODES.find((m) => m.mode === selectedMode)!.label}: Tallennus päällä`);
@@ -74,7 +71,7 @@ async function startRecording() {
     stopWatching = await watchLocation(
       (fix) => {
         // Pisteet käsitellään järjestyksessä, koska tallennus on asynkronista.
-        queue = queue.then(() => rec.push(fix)).catch((e) => status((e as Error).message, true));
+        queue = queue.then(() => recorder?.push(fix)).catch((e) => status((e as Error).message, true));
       },
       (message) => status(message, true),
     );
@@ -102,11 +99,6 @@ function setRecordingUi(on: boolean) {
   b.classList.toggle('paalla', on);
   b.setAttribute('aria-label', on ? 'Tallennus päällä, lopeta tallennus' : 'Aloita tallennus');
   $('tallennus-teksti').textContent = on ? 'Tallennus päällä' : 'Aloita tallennus';
-  setModeButtonsDisabled(on);
-}
-
-function setModeButtonsDisabled(disabled: boolean) {
-  for (const b of document.querySelectorAll<HTMLButtonElement>('#kulkutapa button')) b.disabled = disabled;
 }
 
 function renderModes() {
@@ -117,8 +109,17 @@ function renderModes() {
       b.textContent = label;
       b.setAttribute('aria-pressed', String(mode === selectedMode));
       b.addEventListener('click', () => {
+        if (mode === selectedMode) return;
         selectedMode = mode;
         renderModes();
+        // Kulkutavan vaihto tallennuksen aikana: uusi tallennus uudella kulkutavalla.
+        // Kesken oleva jakso jää pois, koska siinä voi olla kahden kulkutavan nopeuksia.
+        if (recorder) {
+          recorder.stop();
+          recorder = startRecorder(store, network, selectedMode);
+          saveRecordingState(true);
+          status(`${MODES.find((m) => m.mode === selectedMode)!.label}: Tallennus päällä`);
+        }
       });
       return b;
     }),
@@ -223,7 +224,7 @@ async function main() {
     return;
   }
   network = net;
-  store = Capacitor.isNativePlatform() ? await createSqliteStore() : createStore();
+  store = Capacitor.isNativePlatform() ? await createSqliteStore(() => refreshNotification()) : createStore();
   map = await createMap($('kartta'));
   if (!map.hasBase) $('nakyma').textContent = 'Pohjakarttaa ei ole asennettu';
 

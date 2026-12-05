@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS segment (
 );
 `;
 
-export async function createSqliteStore(name = 'sujuvuusvilkku'): Promise<Store> {
+/** onChange kutsutaan aina, kun segmenttejä on lisätty tai poistettu; sillä päivitetään tallennuksen ilmoitus. */
+export async function createSqliteStore(onChange: () => Promise<void> = async () => {}, name = 'sujuvuusvilkku'): Promise<Store> {
   const sqlite = new SQLiteConnection(CapacitorSQLite);
   // Natiiviyhteys säilyy WebView-sivun uudelleenlatauksen yli, mutta JS-puolen
   // yhteyskartta tyhjenee. Pluginin dokumentaation mukaan
@@ -39,6 +40,7 @@ export async function createSqliteStore(name = 'sujuvuusvilkku'): Promise<Store>
           r.mode,
         ]);
       }
+      await onChange();
     },
     async getAll() {
       const rows = (await db.query('SELECT * FROM segment')).values ?? [];
@@ -53,6 +55,7 @@ export async function createSqliteStore(name = 'sujuvuusvilkku'): Promise<Store>
     },
     async clear() {
       await db.execute('DELETE FROM segment;');
+      await onChange();
     },
   };
 }
