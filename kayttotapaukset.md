@@ -54,6 +54,16 @@ Malli:
 
 Avoin: OSM:ssä jalkakäytävä on joko oma viivansa, `footway=sidewalk`, tai pelkkä ajoradan ominaisuus, `sidewalk=both`. Jälkimmäisessä tapauksessa jalkakäytävällä ei ole omaa geometriaa, jolle nopeus voisi kertyä.
 
+## Jälkikäsittely raakadatasta, ehdotus
+
+Ehdotuksia vahvistettavaksi, ei käyttäjän päätöksiä. Pohja on käyttäjän valinta 4.12.2026 taustatallennuksesta: "2. on hyvä ja ihan linjassa sen kanssa miten softa toimii. on myös hyvä että ei tarvitse lisätä toiminnallisuuksia." Valinnan mukaan sovellus käsittelee pisteet segmenteiksi, kun se on käynnissä. Vaihtoehdot ja lähteet ovat sessiorepon tiedostossa `sqlite-prosessointi/README.md`.
+
+1. **Kiinnikuronta sovelluksen auetessa.** Kun sovellus käynnistyy tai palaa etualalle tallennuksen ollessa päällä, se lukee raakadatan sijaintipisteet viimeisimmän tallennetun segmentin `end_timestamp`-ajan jälkeen ja syöttää ne samalle tallentimelle ja kulku-ytimelle kuin live-pisteet. Sen jälkeen jatketaan live-pisteillä. Esimerkki: aamun pyörämatka katkesi klo 8.10, kun Android sulki sovelluksen. Sovellus avataan klo 17, ja segmentit klo 8.10 jälkeen syntyvät ja näkyvät kartalla.
+2. **Pistelähde.** Raakadatan taulusta `location` luetaan rivit, joiden `provider` on `fused`, koska live-tallennin saa pisteensä Fused Location Providerilta. Taulua `fused` ei käytetä, koska WebView kirjoittaa sen eikä se kirjoitu WebView'n kuoltua.
+3. **Kulkutapa.** Kulkutapa luetaan aikavälille kuten live-sovellus sen vaihtaisi: taulun `mode_switch` vaihdot ja niiden välissä taulun `activity_transition` ENTER-vaihdokset samalla muunnoksella kuin sovelluksen automaattivaihto. Paikallaan pisteitä ei käsitellä, kuten livenä.
+4. **Ei päällekkäisyyttä.** Käsittely alkaa viimeisimmän tallennetun segmentin jälkeen, joten jo tallennettuja segmenttejä ei korvata eikä lasketa toiseen kertaan.
+5. **Sama ydin.** Segmentit muodostaa kulku.js sellaisenaan samoilla säännöillä, nopeusrajalla ja kuuden sekunnin säännöllä.
+
 ## Päätetyt valinnat
 
 - **Ei synteettisiä testejä:** segmenttien muodostusta ei testata synteettisillä pisteillä, vaan oikealla GPS-datalla. Käyttäjä 5.12.2026: "ei tehdä synteettisiä testejä. ne ei auta mitään tässä projektissa kun on elävää gps dataa." Repo on julkinen, joten oikean datan toistot ajetaan repon ulkopuolella.
