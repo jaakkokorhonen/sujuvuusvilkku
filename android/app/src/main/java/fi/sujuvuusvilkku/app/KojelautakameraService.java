@@ -25,12 +25,19 @@ import java.util.Collections;
 
 /**
  * Kojelautakameran etualapalvelu, tyypit camera ja microphone, issue 24. Takakamera tallentaa videon äänen kanssa yhteen
- * MP4-tiedostoon, kunnes palvelu pysäytetään. Laatu on laitteen CamcorderProfile QUALITY_1080P, käyttäjä 5.12.2026: "1080p".
+ * 1 Gt:n MP4-pätkiin, kunnes palvelu pysäytetään. Laatu on laitteen CamcorderProfile QUALITY_1080P, käyttäjä 5.12.2026: "1080p".
  */
 public class KojelautakameraService extends Service {
     private static final String TAG = Kojelautakamera.TAG;
     private static final String CHANNEL = "kojelautakamera";
     private static final int NOTIFICATION_ID = 2400;
+
+    /**
+     * Tiedoston koko, jonka jälkeen tallennus jatkuu seuraavaan tiedostoon katkotta. Käyttäjä 5.12.2026: "joo tehdään
+     * gigan pätkiä." MediaRecorder vaihtaa tiedostoa katkotta vain koon perusteella: setMaxFileSize ja setNextOutputFile
+     * (developer.android.com, MediaRecorder). Issue 24, osio Pilkkominen.
+     */
+    static final long SPLIT_BYTES = 1_000_000_000L;
 
     /** Käynnissä oleva tallenne, jota poisto ei koske. */
     static volatile File current;
@@ -90,15 +97,28 @@ public class KojelautakameraService extends Service {
 
     private void record(CameraDevice d, String cameraId) {
         try {
-            File dir = Kojelautakamera.dir(this);
-            dir.mkdirs();
-            File f = new File(dir, System.currentTimeMillis() + ".mp4");
+            File f = newFile();
             CamcorderProfile p = CamcorderProfile.get(Integer.parseInt(cameraId), CamcorderProfile.QUALITY_1080P);
             recorder = new MediaRecorder(this);
             recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
             recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
             recorder.setProfile(p);
             recorder.setOutputFile(f);
+            recorder.setMaxFileSize(SPLIT_BYTES);
+            recorder.setOnInfoListener((mr, what, extra) -> {
+                if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_APPROACHING) {
+                    try {
+                        next = newFile();
+                        mr.setNextOutputFile(next);
+                    } catch (Exception e) { Log.e(TAG, "seuraavan tiedoston asetus epäonnistui", e); }
+                } else if (what == MediaRecorder.MEDIA_RECORDER_INFO_NEXT_OUTPUT_FILE_STARTED) {
+                    Log.i(TAG, "pätkä valmis " + (current != null ? current.getName() + " " + current.length() + " tavua" : "") + ", seuraava " + (next != null ? next.getName() : ""));
+                    current = next;
+                } else if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) {
+                    Log.e(TAG, "kokoraja täyttyi ilman seuraavaa tiedostoa, tallennus pysähtyi");
+                    stopSelf();
+                }
+            });
             recorder.prepare();
             Surface s = recorder.getSurface();
             d.createCaptureSession(Collections.singletonList(s), new CameraCaptureSession.StateCallback() {
@@ -120,6 +140,14 @@ public class KojelautakameraService extends Service {
             Log.e(TAG, "MediaRecorder epäonnistui", e);
             stopSelf();
         }
+    }
+
+    private volatile File next;
+
+    private File newFile() {
+        File dir = Kojelautakamera.dir(this);
+        dir.mkdirs();
+        return new File(dir, System.currentTimeMillis() + ".mp4");
     }
 
     @Override
