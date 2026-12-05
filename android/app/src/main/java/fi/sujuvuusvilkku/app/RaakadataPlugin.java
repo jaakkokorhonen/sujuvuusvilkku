@@ -133,21 +133,6 @@ public class RaakadataPlugin extends Plugin {
     /** Viimeksi ladattu liitännäinen, jotta automaattipäivityksen tila näkyy tilarivillä tapahtumana paivitys. */
     static volatile RaakadataPlugin instance;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    /** Äänitallenteen poisto kerran tunnissa, issue 19: "mekanismi poistaa vanhin". */
-    private final Runnable hourly = new Runnable() {
-        @Override
-        public void run() {
-            deleteExpiredAudio();
-            handler.postDelayed(this, HOUR_MS);
-        }
-    };
-    private final Runnable daily = new Runnable() {
-        @Override
-        public void run() {
-            deleteExpired();
-            handler.postDelayed(this, DAY_MS);
-        }
-    };
 
     @Override
     public void load() {
@@ -179,21 +164,21 @@ public class RaakadataPlugin extends Plugin {
         instance = this;
         RaakadataCollector c = collector;
         if (c != null) c.attach(this);
-        // Säilytyspoisto sovelluksen käynnistyessä ja sen jälkeen kerran vuorokaudessa.
-        // AVOIN: tietomallin mukaan poisto ajetaan taustapalvelussa, joka tehdään vaiheessa 5.
-        handler.post(daily);
+        // Säilytyspoisto sovelluksen käynnistyessä. Keruun aikana keruun säie poistaa kerran vuorokaudessa ja
+        // äänitiedostot kerran tunnissa (tietomalli.md "Katselmoinnin korjaukset 5.12.2026").
+        Context ctx = getContext();
+        handler.post(() -> deleteExpired(ctx));
         // Keskeneräiset .part-tiedostot jäävät, jos prosessi kuolee kesken tiedoston. Ne poistetaan, kun mikrofoni ei tallenna.
         if (!MicrophoneService.running) {
             File[] parts = FlacRecorder.dir(getContext()).listFiles((d, n) -> n.endsWith(".part"));
             if (parts != null) for (File f : parts) f.delete();
         }
-        handler.post(hourly);
+        handler.post(() -> deleteExpiredAudio(ctx));
     }
 
     @Override
     protected void handleOnDestroy() {
-        handler.removeCallbacks(daily);
-        handler.removeCallbacks(hourly);
+        handler.removeCallbacksAndMessages(null);
         if (instance == this) instance = null;
         // Keruu jatkuu prosessissa. Rivit kirjoitetaan edelleen, tapahtumat pudotetaan, kunnes uusi liitännäinen liittyy.
         RaakadataCollector c = collector;
@@ -227,6 +212,25 @@ public class RaakadataPlugin extends Plugin {
         JSObject ret = new JSObject();
         ret.put("activity", getPermissionState("activity") == PermissionState.GRANTED);
         ret.put("bluetooth", getPermissionState("bluetooth") == PermissionState.GRANTED);
+        call.resolve(ret);
+    }
+
+    /**
+     * Mikrofonin lupa, kun äänen ruutu kytketään päälle Raakadata-ikkunassa (tietomalli.md "Katselmoinnin korjaukset
+     * 5.12.2026"). Luvan saatuaan mikrofonipalvelu käynnistyy heti, jos tallennus on päällä.
+     */
+    @PluginMethod
+    public void microphone(PluginCall call) {
+        requestPermissionForAlias("microphone", call, "microphoneAnswered");
+    }
+
+    @PermissionCallback
+    private void microphoneAnswered(PluginCall call) {
+        boolean granted = getPermissionState("microphone") == PermissionState.GRANTED;
+        RaakadataCollector c = collector;
+        if (granted && c != null) c.audioPermissionGranted();
+        JSObject ret = new JSObject();
+        ret.put("granted", granted);
         call.resolve(ret);
     }
 
@@ -344,8 +348,8 @@ public class RaakadataPlugin extends Plugin {
         return now - retentionDays * DAY_MS * unitsPerMs;
     }
 
-    int retentionDays() {
-        SharedPreferences prefs = getContext().getSharedPreferences(PREFS_GROUP, android.content.Context.MODE_PRIVATE);
+    static int retentionDays(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_GROUP, android.content.Context.MODE_PRIVATE);
         return parseRetention(prefs.getString(RETENTION_KEY, null));
     }
 
@@ -353,8 +357,8 @@ public class RaakadataPlugin extends Plugin {
      * Poistaa säilytysaikaa vanhemmat rivit sarakkeen time mukaan, joka on kaikissa tauluissa Unix-millisekunteja.
      * Taulu segment on eri tiedostossa, joten se jää poiston ulkopuolelle.
      */
-    void deleteExpired() {
-        long wall = cutoff(System.currentTimeMillis(), retentionDays(), 1);
+    static void deleteExpired(Context context) {
+        long wall = cutoff(System.currentTimeMillis(), retentionDays(context), 1);
         synchronized (DB_LOCK) {
         db.beginTransaction();
         try {
@@ -368,8 +372,8 @@ public class RaakadataPlugin extends Plugin {
         }
     }
 
-    int audioRetentionHours() {
-        SharedPreferences prefs = getContext().getSharedPreferences(PREFS_GROUP, Context.MODE_PRIVATE);
+    static int audioRetentionHours(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_GROUP, Context.MODE_PRIVATE);
         try {
             int h = (int) Math.round(Double.parseDouble(prefs.getString(AUDIO_RETENTION_KEY, "")));
             return Math.min(AUDIO_RETENTION_MAX, Math.max(AUDIO_RETENTION_MIN, h));
@@ -379,9 +383,9 @@ public class RaakadataPlugin extends Plugin {
     }
 
     /** Poistaa tuntiasetusta vanhemmat äänitiedostot ja niiden rivit, vanhimmasta alkaen. */
-    void deleteExpiredAudio() {
-        long wall = System.currentTimeMillis() - audioRetentionHours() * HOUR_MS;
-        File dir = FlacRecorder.dir(getContext());
+    static void deleteExpiredAudio(Context context) {
+        long wall = System.currentTimeMillis() - audioRetentionHours(context) * HOUR_MS;
+        File dir = FlacRecorder.dir(context);
         synchronized (DB_LOCK) {
             try (Cursor c = db.rawQuery("SELECT file FROM audio_record WHERE time < ? ORDER BY time", new String[] { String.valueOf(wall) })) {
                 while (c.moveToNext()) if (!c.isNull(0)) new File(dir, c.getString(0)).delete();
@@ -409,7 +413,7 @@ public class RaakadataPlugin extends Plugin {
 
     @PluginMethod
     public void deleteOlderThan(PluginCall call) {
-        deleteExpired();
+        deleteExpired(getContext());
         call.resolve();
     }
 

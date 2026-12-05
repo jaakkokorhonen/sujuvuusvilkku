@@ -20,6 +20,8 @@ export interface RaakadataPlugin {
   query(options: { table: string; limit: number }): Promise<{ rows: Record<string, unknown>[] }>;
   /** Käynnistää keruun, kysyy luvat ACTIVITY_RECOGNITION ja BLUETOOTH_SCAN ja palauttaa, myönnettiinkö ne. */
   start(): Promise<{ activity: boolean; bluetooth: boolean }>;
+  /** Kysyy mikrofonin luvan, kun äänen ruutu kytketään päälle, ja käynnistää mikrofonipalvelun luvan saatuaan. */
+  microphone(): Promise<{ granted: boolean }>;
   /** Versio ja automaattipäivityksen tila ⋮-valikkoon. */
   paivitys(): Promise<{ versionName: string; testBuild: boolean; status: string }>;
   /** Lopettaa keruun. */
@@ -321,7 +323,23 @@ export async function renderLatest(container: HTMLElement) {
 }
 
 /** Rakentaa Raakadata-ikkunan sisällön ja kytkee sen. Muutokset tallentuvat heti. */
-export async function setupRaakadataDialog(onClear: () => void) {
+export async function setupRaakadataDialog(onClear: () => void, onStatus: (text: string) => void) {
+  // Mikrofonin lupa kysytään, kun äänen ruutu kytketään päälle (tietomalli.md "Katselmoinnin korjaukset 5.12.2026").
+  // Evätty lupa palauttaa ruudut pois päältä.
+  const AUDIO_KEYS = ['audio_classifier', 'audio_record'];
+  const askMicrophone = async (turnedOn: { key: string; box: HTMLInputElement }[], sync: () => void) => {
+    const audio = turnedOn.filter((t) => AUDIO_KEYS.includes(t.key));
+    if (audio.length === 0 || !Capacitor.isNativePlatform()) return;
+    const { granted } = await Raakadata.microphone();
+    if (granted) return;
+    for (const t of audio) {
+      t.box.checked = false;
+      await Preferences.set({ key: t.key, value: 'false' });
+    }
+    sync();
+    onStatus('Mikrofonin lupa evätty');
+  };
+
   const retention = document.getElementById('sailytysaika') as HTMLInputElement;
   retention.min = String(RETENTION_MIN);
   retention.max = String(RETENTION_MAX);
@@ -368,6 +386,7 @@ export async function setupRaakadataDialog(onClear: () => void) {
       box.addEventListener('change', () => {
         void Preferences.set({ key: source.key, value: String(box.checked) });
         sync();
+        if (box.checked) void askMicrophone([{ key: source.key, box }], sync);
       });
     }
     const sync = () => {
@@ -381,6 +400,7 @@ export async function setupRaakadataDialog(onClear: () => void) {
         void Preferences.set({ key: source.key, value: String(groupBox.checked) });
       });
       sync();
+      if (groupBox.checked) void askMicrophone(group.sources.map((source, i) => ({ key: source.key, box: boxes[i] })), sync);
     });
     sync();
     fieldsets.push(fs);

@@ -359,6 +359,7 @@ async function main() {
       if (Capacitor.isNativePlatform()) await Raakadata.clear();
       status('Raakadata poistettu.');
     }),
+    (text) => status(text, true),
   );
   // Näkymävalitsin Kartta | Virta | Viimeisimmät | Läheisyys. Valinta säilyy uudelleenkäynnistyksen yli, ja kulkutapapainikkeet
   // näkyvät kaikissa näkymissä. Tietomalli, osio "Raakadata", Näkymät.

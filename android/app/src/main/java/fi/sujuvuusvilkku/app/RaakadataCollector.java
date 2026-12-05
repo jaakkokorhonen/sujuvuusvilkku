@@ -108,6 +108,7 @@ class RaakadataCollector {
     private Long lastTransitionNanos;
     /** Edellisen osamatkan loppu, jotta päällekkäinen aika kuuluu vain ensimmäiseen osamatkaan (issue 20). */
     private Long lastLegEnd;
+    private Long lastLegNanos;
 
     /** Osamatka 10 minuuttia ennen ja 60 minuuttia jälkeen. Käyttäjä 5.12.2026: "10 minuuttia ennen, 60 jälkeen." */
     static final long LEG_BEFORE_MS = 10 * 60 * 1000L;
@@ -119,6 +120,12 @@ class RaakadataCollector {
      */
     private void leg(ContentValues transition) {
         if (!enabled("leg")) return;
+        // Toistettu vaihdos tunnistetaan taulun leg viimeisimmästä rivistä, joten tunnistus ei riipu suodattimesta
+        // (tietomalli.md "Katselmoinnin korjaukset 5.12.2026").
+        long nanos = transition.getAsLong("elapsedRealTimeNanos");
+        if (lastLegNanos == null) lastLegNanos = RaakadataPlugin.lastValue("leg", "elapsedRealTimeNanos");
+        if (lastLegNanos != null && nanos <= lastLegNanos) return;
+        lastLegNanos = nanos;
         long time = transition.getAsLong("time");
         if (lastLegEnd == null) lastLegEnd = RaakadataPlugin.lastValue("leg", "end_timestamp");
         long start = time - LEG_BEFORE_MS;
@@ -149,6 +156,36 @@ class RaakadataCollector {
         if (key.startsWith("sensor_event ")) return true;
         for (String[] t : RaakadataPlugin.TABLES) if (t[0].equals(key) && !key.equals("sensor_event")) return true;
         return false;
+    }
+
+    /**
+     * Äänitiedostojen poisto kerran tunnissa (issue 19: "mekanismi poistaa vanhin") ja raakadatan säilytyspoisto kerran
+     * vuorokaudessa keruun säikeessä, joten ne jatkuvat aktiviteetin tuhouduttua (tietomalli.md "Katselmoinnin
+     * korjaukset 5.12.2026").
+     */
+    private final Runnable hourly = new Runnable() {
+        @Override
+        public void run() {
+            RaakadataPlugin.deleteExpiredAudio(context);
+            Handler h = handler;
+            if (h != null) h.postDelayed(this, RaakadataPlugin.HOUR_MS);
+        }
+    };
+    private final Runnable daily = new Runnable() {
+        @Override
+        public void run() {
+            RaakadataPlugin.deleteExpired(context);
+            Handler h = handler;
+            if (h != null) h.postDelayed(this, RaakadataPlugin.DAY_MS);
+        }
+    };
+
+    /** Mikrofonin lupa annettiin. Mikrofonipalvelu käynnistyy heti, jos äänen ruutu on päällä. */
+    void audioPermissionGranted() {
+        Handler h = handler;
+        if (h != null) h.post(() -> {
+            if (running && (enabled(MicrophoneService.CLASSIFIER_TABLE) || enabled(MicrophoneService.RECORD_TABLE))) startAudio();
+        });
     }
 
     private final Runnable flusher = new Runnable() {
@@ -201,6 +238,8 @@ class RaakadataCollector {
         prefs.registerOnSharedPreferenceChangeListener(prefsListener);
         handler.post(this::startSources);
         handler.postDelayed(flusher, FLUSH_MS);
+        handler.postDelayed(hourly, RaakadataPlugin.HOUR_MS);
+        handler.postDelayed(daily, RaakadataPlugin.DAY_MS);
         context.registerReceiver(btReceiver, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), null, handler);
     }
 
@@ -218,6 +257,8 @@ class RaakadataCollector {
             t.quitSafely();
         });
         h.removeCallbacks(flusher);
+        h.removeCallbacks(hourly);
+        h.removeCallbacks(daily);
         handler = null;
         thread = null;
     }
