@@ -125,7 +125,7 @@ Puhelimen tietokantaan tallennetaan taulu `segment`, jossa yksi rivi on yksi kul
 | `end_node` | tunniste | | kulku.js `end.node` |
 | `end_timestamp` | aikaleima | | kulku.js `end.timestamp` |
 | `average_speed` | luku | m/s | kulku.js `averageSpeed` |
-| `mode` | `walk`, `bicycle` tai `car` | | OpenTripPlannerin kulkutavat pienillä kirjaimilla |
+| `mode` | `walk`, `bicycle`, `car` tai juoksun arvo | | OpenTripPlannerin kulkutavat pienillä kirjaimilla. Juoksu on neljäs kulkutapa, käyttäjä 5.12.2026: "running voi olla neljäs liikkumismuoto". OpenTripPlannerissa ei ole juoksua, joten arvon nimi on avoinna. |
 
 ## Jakso
 
@@ -200,6 +200,8 @@ Avoimet:
 - Liitännäisen tekotapa: oma natiivi liitännäinen vai laajennus taustasijaintiliitännäiseen patch-package-paikalla.
 
 ## Avoimet nimet ja arvot
+
+- Juoksun `mode`-arvo. OpenTripPlannerissa ei ole juoksua. Ehdotus: `running`, Activity Recognitionin tyypin `RUNNING` nimi pienillä kirjaimilla, kuten muut arvot.
 
 Näille nimille ja arvoille ei ole lähdettä eikä käyttäjän päätöstä. Ne ovat avustajan valintoja, joita ei ole katselmoitu.
 
