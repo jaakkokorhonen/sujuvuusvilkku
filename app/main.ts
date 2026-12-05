@@ -3,7 +3,7 @@
 // Tallennetaan vain tunnistetut segmentit, ei matkoja. Käyttäjä kytkee
 // tallennuksen kerran päälle, ja se pysyy päällä, myös sovelluksen
 // uudelleenkäynnistyksen yli, kunnes käyttäjä kytkee sen pois.
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import {
   computeFluency,
   createStore,
@@ -81,6 +81,7 @@ async function startRecording() {
       (message) => status(message, true),
     );
     await refreshNotification();
+    if (Capacitor.isNativePlatform()) transitionListener = await Raakadata.addListener('activity_transition', onActivityTransition);
     try {
       await startCollection((text) => status(text, true));
     } catch (e) {
@@ -95,6 +96,10 @@ async function startRecording() {
 async function stopRecording() {
   if (stopWatching) await stopWatching();
   stopWatching = null;
+  await transitionListener?.remove();
+  transitionListener = null;
+  recognized = '';
+  renderModes();
   await stopCollection();
   // Odotetaan jonossa olevat pisteet ennen tallennuksen lopettamista.
   await queue;
@@ -131,26 +136,60 @@ function renderModes() {
       b.textContent = label;
       b.setAttribute('aria-pressed', String(mode === selectedMode));
       b.addEventListener('click', () => {
-        if (mode === selectedMode) return;
-        selectedMode = mode;
-        renderModes();
-        // Kulkutavan vaihto tallennuksen aikana: uusi tallennus uudella kulkutavalla.
-        // Vanha tallennus tallentaa keskeneräisen jaksonsa vanhalla kulkutavalla.
-        if (recorder) {
-          const old = recorder;
-          queue = queue
-            .then(async () => {
-              await old.stop();
-              recorder = startRecorder(store, network, selectedMode);
-              saveRecordingState(true);
-              status('');
-            })
-            .catch((e) => status((e as Error).message, true));
-        }
+        if (mode !== selectedMode) switchMode(mode);
       });
       return b;
     }),
+    ...(recognized ? [Object.assign(document.createElement('span'), { textContent: `Tunnistettu: ${recognized}` })] : []),
   );
+}
+
+/**
+ * Kulkutavan vaihto tallennuksen aikana: uusi tallennus uudella kulkutavalla.
+ * Vanha tallennus tallentaa keskeneräisen jaksonsa vanhalla kulkutavalla.
+ * Sama kulkutapa tallentaa keskeneräisen jakson ja jatkaa samalla kulkutavalla.
+ */
+function switchMode(mode: Mode) {
+  selectedMode = mode;
+  renderModes();
+  if (recorder) {
+    const old = recorder;
+    queue = queue
+      .then(async () => {
+        await old.stop();
+        recorder = startRecorder(store, network, selectedMode);
+        saveRecordingState(true);
+        status('');
+      })
+      .catch((e) => status((e as Error).message, true));
+  }
+}
+
+/** Activity Recognitionin tyypit kulkutavoiksi, tietomalli.md. STILL (3) ei ole kulkutapa. */
+const ACTIVITY_MODE: Record<number, Mode> = { 0: 'car', 1: 'bicycle', 7: 'walk', 8: 'running' };
+const STILL = 3;
+const ENTER = 0;
+const EXIT = 1;
+/** Puhelimen tunnistama liikkumistapa kulkutavan painikkeiden vieressä. */
+let recognized = '';
+let transitionListener: PluginListenerHandle | null = null;
+
+/** Puhelimen tunnistus vaihtaa kulkutavan kuten painike. EXIT tai STILL tallentaa keskeneräisen jakson. */
+function onActivityTransition(e: { activityType: number; transitionType: number }) {
+  if (!recorder) return;
+  const mode = ACTIVITY_MODE[e.activityType];
+  if (e.transitionType === ENTER) {
+    const label = e.activityType === STILL ? 'paikallaan' : MODES.find((m) => m.mode === mode)?.label.toLowerCase();
+    if (!label) return;
+    recognized = label;
+    // Saman kulkutavan ENTER ei tee mitään, kuten saman painikkeen painallus.
+    if (mode) {
+      if (mode !== selectedMode) switchMode(mode);
+      else renderModes();
+    } else switchMode(selectedMode);
+  } else if (e.transitionType === EXIT && mode === selectedMode) {
+    switchMode(selectedMode);
+  }
 }
 
 async function fluencyLines() {
