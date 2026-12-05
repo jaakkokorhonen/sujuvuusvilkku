@@ -30,19 +30,24 @@ index 2d88a67..0bdb492 100644
      }
      lintOptions {
 diff --git a/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocation.java b/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocation.java
-index a92fcf9..1f93c91 100644
+index a92fcf9..967cb99 100644
 --- a/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocation.java
 +++ b/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocation.java
-@@ -50,6 +50,8 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+@@ -50,7 +50,13 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager;
  )
  public class BackgroundGeolocation extends Plugin {
      private BackgroundGeolocationService.LocalBinder service = null;
 +    // Sujuvuusvilkku-lisäys: viimeisin ilmoituksen rakentaja, jotta tekstiä voi päivittää.
 +    private Notification.Builder notificationBuilder = null;
      private Boolean stoppedWithoutPermissions = false;
++    // Sujuvuusvilkku-lisäys: tämän plugin-instanssin vahdit ja palveluyhteys, jotta
++    // palvelu jatkaa aktiviteetin tuhoutuessa ja uusi instanssi poistaa vanhat vahdit.
++    private final java.util.Set<String> ownWatcherIds = new java.util.HashSet<String>();
++    private ServiceConnection serviceConnection = null;
  
      private void fetchLastLocation(PluginCall call) {
-@@ -154,6 +156,7 @@ public class BackgroundGeolocation extends Plugin {
+         try {
+@@ -154,6 +160,7 @@ public class BackgroundGeolocation extends Plugin {
                  builder.setChannelId(BackgroundGeolocationService.class.getPackage().getName());
              }
  
@@ -50,7 +55,24 @@ index a92fcf9..1f93c91 100644
              backgroundNotification = builder.build();
          }
          service.addWatcher(
-@@ -196,6 +199,22 @@ public class BackgroundGeolocation extends Plugin {
+@@ -161,6 +168,8 @@ public class BackgroundGeolocation extends Plugin {
+                 backgroundNotification,
+                 call.getFloat("distanceFilter", 0f)
+         );
++        ownWatcherIds.add(call.getCallbackId());
++        service.removeWatchersExcept(ownWatcherIds);
+     }
+ 
+     @PermissionCallback
+@@ -189,6 +198,7 @@ public class BackgroundGeolocation extends Plugin {
+             return;
+         }
+         service.removeWatcher(callbackId);
++        ownWatcherIds.remove(callbackId);
+         PluginCall savedCall = getBridge().getSavedCall(callbackId);
+         if (savedCall != null) {
+             savedCall.release(getBridge());
+@@ -196,6 +206,22 @@ public class BackgroundGeolocation extends Plugin {
          call.resolve();
      }
  
@@ -73,8 +95,53 @@ index a92fcf9..1f93c91 100644
      @PluginMethod()
      public void openSettings(PluginCall call) {
          Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+@@ -300,9 +326,8 @@ public class BackgroundGeolocation extends Plugin {
+             manager.createNotificationChannel(channel);
+         }
+ 
+-        this.getContext().bindService(
+-                new Intent(this.getContext(), BackgroundGeolocationService.class),
+-                new ServiceConnection() {
++        // Sujuvuusvilkku-muutos: sovelluskonteksti, jotta sidos ei katkea aktiviteetin mukana.
++        serviceConnection = new ServiceConnection() {
+                     @Override
+                     public void onServiceConnected(ComponentName name, IBinder binder) {
+                         BackgroundGeolocation.this.service = (BackgroundGeolocationService.LocalBinder) binder;
+@@ -311,7 +336,10 @@ public class BackgroundGeolocation extends Plugin {
+                     @Override
+                     public void onServiceDisconnected(ComponentName name) {
+                     }
+-                },
++                };
++        this.getContext().getApplicationContext().bindService(
++                new Intent(this.getContext(), BackgroundGeolocationService.class),
++                serviceConnection,
+                 Context.BIND_AUTO_CREATE
+         );
+ 
+@@ -339,8 +367,18 @@ public class BackgroundGeolocation extends Plugin {
+ 
+     @Override
+     protected void handleOnDestroy() {
+-        if (service != null) {
+-            service.stopService();
++        // Sujuvuusvilkku-muutos: tallennuksen aikana palvelu jatkaa etualalla ja sidos
++        // jää voimaan. Ilman vahteja sidos puretaan, jolloin palvelu pysähtyy kuten ennen.
++        if (service == null || !service.hasWatchers()) {
++            if (serviceConnection != null) {
++                try {
++                    getContext().getApplicationContext().unbindService(serviceConnection);
++                } catch (IllegalArgumentException ignore) {}
++                serviceConnection = null;
++            }
++            if (service != null) {
++                service.stopService();
++            }
+         }
+         super.handleOnDestroy();
+     }
 diff --git a/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocationService.java b/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocationService.java
-index 6d7392c..ba39034 100644
+index 6d7392c..7851435 100644
 --- a/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocationService.java
 +++ b/node_modules/@capacitor-community/background-geolocation/android/src/main/java/com/equimaps/capacitor_background_geolocation/BackgroundGeolocationService.java
 @@ -87,6 +87,19 @@ public class BackgroundGeolocationService extends Service {
@@ -97,6 +164,35 @@ index 6d7392c..ba39034 100644
          void addWatcher(
                  final String id,
                  Notification backgroundNotification,
+@@ -191,6 +204,28 @@ public class BackgroundGeolocationService extends Service {
+             }
+         }
+ 
++        // Sujuvuusvilkku-lisäys: kertoo, onko tallennus käynnissä.
++        boolean hasWatchers() {
++            return !watchers.isEmpty();
++        }
++
++        // Sujuvuusvilkku-lisäys: poistaa tuhoutuneen aktiviteetin jättämät vahdit, kun uusi
++        // instanssi lisää omansa. Etualaa ei pudoteta, koska uuden vahdin ilmoitus näkyy.
++        void removeWatchersExcept(java.util.Set<String> keep) {
++            java.util.Iterator<Watcher> it = watchers.iterator();
++            while (it.hasNext()) {
++                Watcher watcher = it.next();
++                if (!keep.contains(watcher.id)) {
++                    watcher.client.removeLocationUpdates(watcher.locationCallback);
++                    it.remove();
++                }
++            }
++            Notification notification = getNotification();
++            if (notification != null) {
++                promote(notification);
++            }
++        }
++
+         void stopService() {
+             BackgroundGeolocationService.this.stopSelf();
+         }
 diff --git a/node_modules/@capacitor-community/background-geolocation/definitions.d.ts b/node_modules/@capacitor-community/background-geolocation/definitions.d.ts
 index 5ae4202..5277c3a 100644
 --- a/node_modules/@capacitor-community/background-geolocation/definitions.d.ts
