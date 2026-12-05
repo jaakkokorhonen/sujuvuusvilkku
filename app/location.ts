@@ -29,7 +29,9 @@ export async function watchLocation(onFix: (fix: Fix) => void, onError: (message
       // järjestelmälokiin muodossa GPS,aika,lat,lon,tarkkuus,nopeus. Julkaisukäännös ei kirjaa
       // pisteitä, koska GPS-pisteitä ei tallenneta. Käyttäjä 5.12.2026: "tee gps raakadata logi
       // jossa jokainen piste on uusi rivi".
-      if (import.meta.env.DEV) {
+      // MODE eikä DEV, koska vite build asettaa NODE_ENV=production myös tilassa
+      // development, jolloin DEV on false (Vite: Env Variables and Modes).
+      if (import.meta.env.MODE === 'development') {
         console.log(`GPS,${new Date(location.time ?? Date.now()).toISOString()},${location.latitude},${location.longitude},${location.accuracy},${location.speed ?? ''}`);
       }
       onFix({ lon: location.longitude, lat: location.latitude, timestamp: location.time ?? Date.now() });
