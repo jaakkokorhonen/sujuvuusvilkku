@@ -30,9 +30,10 @@ h1{font-size:17px;margin:0}
 .segmentit button:first-child{border-left:0}
 .segmentit button[aria-pressed=true]{background:var(--accent);color:#000;font-weight:600}
 .segmentit button:focus-visible{outline-offset:-3px;outline-color:var(--mute)}
-#tallennus{width:100%;font-weight:600;background:#262626;border-color:#4a4a4a;display:flex;align-items:center;justify-content:center;gap:8px}
-.tallennus-piste{display:none;width:10px;height:10px;border-radius:50%;background:var(--rec)}
-#tallennus.paalla .tallennus-piste{display:inline-block}
+#tallennus{font-weight:600}
+.tallennus-tila{margin:0;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
+.tallennus-tila[hidden]{display:none}
+.tallennus-piste{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--rec)}
 .poista{color:var(--err)}
 .rivi{display:flex;gap:8px;flex-wrap:wrap}
 dialog{border:1px solid var(--line);border-radius:8px;background:#161616;color:var(--ink);max-width:min(420px,90vw)}
