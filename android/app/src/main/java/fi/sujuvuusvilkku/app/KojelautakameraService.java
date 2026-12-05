@@ -25,7 +25,7 @@ import java.util.Collections;
 
 /**
  * Kojelautakameran etualapalvelu, tyypit camera ja microphone, issue 24. Takakamera tallentaa videon äänen kanssa yhteen
- * MP4-tiedostoon, kunnes palvelu pysäytetään. Laatu on laitteen oma CamcorderProfile QUALITY_HIGH.
+ * MP4-tiedostoon, kunnes palvelu pysäytetään. Laatu on laitteen CamcorderProfile QUALITY_1080P, käyttäjä 5.12.2026: "1080p".
  */
 public class KojelautakameraService extends Service {
     private static final String TAG = Kojelautakamera.TAG;
@@ -93,7 +93,7 @@ public class KojelautakameraService extends Service {
             File dir = Kojelautakamera.dir(this);
             dir.mkdirs();
             File f = new File(dir, System.currentTimeMillis() + ".mp4");
-            CamcorderProfile p = CamcorderProfile.get(Integer.parseInt(cameraId), CamcorderProfile.QUALITY_HIGH);
+            CamcorderProfile p = CamcorderProfile.get(Integer.parseInt(cameraId), CamcorderProfile.QUALITY_1080P);
             recorder = new MediaRecorder(this);
             recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
             recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
