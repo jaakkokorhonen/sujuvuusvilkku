@@ -21,8 +21,8 @@ android {
         buildConfigField "boolean", "TEST_BUILD", String.valueOf((System.getenv("APP_VERSION_NAME") ?: "0.0.0-dev").contains("-"))
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
-            // Vain puhelinten ABI:t. x86-kirjastot palvelevat vain emulaattoreita.
-            abiFilters 'arm64-v8a', 'armeabi-v7a'
+            // Vain 64-bittiset puhelimet. x86-kirjastot palvelevat vain emulaattoreita.
+            abiFilters 'arm64-v8a'
         }
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -52,6 +52,16 @@ android {
                 keyAlias System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword System.getenv("ANDROID_KEY_PASSWORD")
             }
+        }
+    }
+    packaging {
+        jniLibs {
+            // Natiivikirjastot pakattuina APK:hon, jotta lataus on pienempi.
+            // Asennettu koko kasvaa, koska Android purkaa kirjastot asennuksessa erikseen.
+            useLegacyPackaging true
+            // AudioClassifier lataa libmediapipe_tasks_jni.so:n (BaseAudioTaskApi). Audio-kirjastoa
+            // lataavat vain TextToSpeech ja AudioTranscriber, joita sovellus ei käytä.
+            excludes += ['**/libmediapipe_tasks_audio_jni.so']
         }
     }
     buildFeatures {
