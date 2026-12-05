@@ -222,6 +222,10 @@ Lokinäkymä: suodattimen mukaiset rivit virtaavat näkymään sitä mukaa kuin 
 5. Puskurissa on 1 000 riviä. Luku on oma ehdotus ilman muuta lähdettä.
 6. Lokinäkymässä ei näytetä kartan nopeusselitettä, kulkutapojen viivaselitettä eikä kartan ohjaimia. Käyttäjä 5.12.2026: "kartan visualisoinnin symboleita ei tarvitse loginäkymässä". BLOB-arvot siirtyvät sillan yli base64-muodossa ja näytetään heksoina. Poistojen jälkeen tilarivillä lukee "Segmentit poistettu." tai "Raakadata poistettu.". Käyttäjä 5.12.2026: "lokinäkymässä virtaa filtteröidyt logit niin että uusi data tulee yläreunaan. testaa montako riviä tälle puhelimelle mahtuu" ja "kirjaa nämä ja toteuta".
 
+Näkymät: otsikkorivin alla on kolmiosainen valitsin "Kartta | Virta | Viimeisimmät", samaa tyyliä kuin kulkutapapainikkeet mutta matalampi. ⋮-valikossa ei ole kohtaa "Loki". Valittu näkymä säilyy sovelluksen uudelleenkäynnistyksen yli, ja kulkutapapainikkeet näkyvät kaikissa näkymissä. Virta on yllä kuvattu loki. Käyttäjä 5.12.2026: "ehkä voisi olla parempi tapa vaihtaa Kartta | Virta | Viimeisimmät välillä" ja "A, kirjaa ja toteuta".
+
+Viimeisimmät: jokaisella 13 suodatinlähteellä on yksi kiinteä, kahden tekstirivin korkuinen rivi Raakadata-ikkunan järjestyksessä. Ensimmäisellä rivillä on lähteen nimi ryhmän värillä ja oikealla ikä ja nopeus, esimerkiksi "0,4 s sitten · 18,0/s". Toisella rivillä ovat viimeisimmän rivin kentät lokin väreillä kolmella desimaalilla, katkaistuna kolmeen pisteeseen. Tilat: "ei kerätä", kun ruutu on pois, himmeänä; "ei rivejä", kun keruu on päällä mutta rivejä ei ole tullut; ikä oranssina, kun se on yli 10 sekuntia. Raja 10 sekuntia on oma ehdotus. Arvot ja ikä päivittyvät paikallaan kerran sekunnissa. Nopeus on viimeisen 10 sekunnin rivimäärä jaettuna kymmenellä liitännäisen rivilaskurista, joka lisätään rivitapahtumaan. Avattaessa näkymä hakee jokaisesta taulusta uusimman rivin. Napautus avaa rivin kaikki kentät täysinä arvoina. Käyttäjä 5.12.2026: "A, kirjaa ja toteuta".
+
 Lokinäkymän värit tummalla taustalla, Okabe–Ito-paletin ryhmävärit, käyttäjä 5.12.2026: "kirjaa värit ja toteuta":
 
 | Osa | Väri |
