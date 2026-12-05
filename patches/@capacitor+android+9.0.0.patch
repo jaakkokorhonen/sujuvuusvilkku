@@ -1,25 +1,19 @@
 diff --git a/node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/WebViewLocalServer.java b/node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/WebViewLocalServer.java
-index 74a463f..505e180 100755
+index 74a463f..5e22e06 100755
 --- a/node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/WebViewLocalServer.java
 +++ b/node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/WebViewLocalServer.java
-@@ -446,6 +446,16 @@ public class WebViewLocalServer {
+@@ -446,6 +446,10 @@ public class WebViewLocalServer {
                      tempResponseHeaders.put("Accept-Ranges", "bytes");
                      tempResponseHeaders.put("Content-Range", "bytes " + fromRange + "-" + range + "/" + totalRange);
                      addProxyRouteSecurityHeaders(request.getUrl(), tempResponseHeaders);
 +                    // Patch for Capacitor issue #8371: the body must contain only the requested
-+                    // byte range, not the whole file. Skip to the start and limit the length.
-+                    long start = fromRange.isEmpty() ? 0 : Long.parseLong(fromRange);
-+                    long toSkip = start;
-+                    while (toSkip > 0) {
-+                        long skipped = responseStream.skip(toSkip);
-+                        if (skipped <= 0) break;
-+                        toSkip -= skipped;
-+                    }
-+                    responseStream = new BoundedInputStream(responseStream, Math.max(0, (long) range - start + 1));
++                    // byte range, not the whole file. The WebView skips to the start of the range
++                    // itself, so the stream is only cut after the last requested byte.
++                    responseStream = new BoundedInputStream(responseStream, (long) range + 1);
                  }
              } catch (IOException e) {
                  statusCode = 404;
-@@ -862,4 +872,42 @@ public class WebViewLocalServer {
+@@ -862,4 +866,42 @@ public class WebViewLocalServer {
      public String getBasePath() {
          return this.basePath;
      }
