@@ -82,4 +82,43 @@ describe('Tienpätkien seuranta', () => {
     expect(found.every((g) => g.speed < 100)).toBe(true);
     for (let i = 1; i < found.length; i++) expect(found[i].start).toBeGreaterThanOrEqual(found[i - 1].end);
   });
+
+  it('ei palauta risteyksen vieressä olevaa lyhyttä huoltotietä edestakaisin', () => {
+    // Regressio 5.12.2026 klo 15:05: 27 m:n huoltotie J–K risteyksen J
+    // vieressä palautui edestakaisin seitsemän kertaa, nopeudet 364–3548 km/h.
+    // Auto ajoi J:n ohi itään, kääntyi, palasi J:n ohi länteen ja kääntyi
+    // pohjoiseen, eikä käynyt huoltotiellä. Ohitusarvion minimi oli
+    // ensimmäinen risteyksen jälkeen syötetty piste, joten kulku.js ei nähnyt
+    // K:n ohitusta. Geometria on puhelimen datan muoto metreinä, origo keksitty.
+    // Huom: tämä synteettinen reitti ei toista silmukkaa korjausta edeltävällä
+    // koodilla, joten se vartioi käyttötapausta eikä ole varsinainen regressio.
+    const nodes: Record<string, [number, number]> = {
+      X0: p(1900, 740), X: p(2300, 770), Xs: p(2300, 500), C: p(2378, 779), W: p(2397, 778), J: p(2431, 787), K: p(2426, 813),
+      E: p(2456, 791), F: p(2514, 804), Fs: p(2530, 600), G: p(2640, 830), N: p(2350, 930),
+    };
+    const net = fromGraph({ nodes, ways: [
+      { id: 'w1', tags: { highway: 'residential' }, nodes: ['X0', 'X', 'C', 'W', 'J', 'E', 'F', 'G'] },
+      { id: 'w4', tags: { highway: 'residential' }, nodes: ['X', 'Xs'] },
+      { id: 'w5', tags: { highway: 'residential' }, nodes: ['F', 'Fs'] },
+      { id: 'w2', tags: { highway: 'service' }, nodes: ['J', 'K'] },
+      { id: 'w3', tags: { highway: 'residential' }, nodes: ['C', 'N'] },
+    ] });
+    const traverse = createWayTraverser(net, 'car');
+    const found: { name: string; speed: number }[] = [];
+    let t = 0;
+    const emit = (x: number, y: number) => {
+      const [lon, lat] = p(x, y);
+      for (const g of traverse(toKulkuFix({ lon, lat, timestamp: t++ * 1000 }))) found.push({ name: `${g.start.node}>${g.end.node}`, speed: g.averageSpeed * 3.6 });
+    };
+    // Reitti [x, y, pysähdys s]: 8 m/s, piste sekunnin välein.
+    const route: [number, number, number][] = [[1900, 740, 0], [2473, 796, 8], [2600, 823, 8], [2382, 780, 0], [2354, 902, 0], [2350, 930, 30]];
+    for (let i = 0; i < route.length - 1; i++) {
+      const [x0, y0] = route[i];
+      const [x1, y1, stop] = route[i + 1];
+      const length = Math.hypot(x1 - x0, y1 - y0);
+      for (let d = 0; d < length; d += 8) emit(x0 + ((x1 - x0) * d) / length, y0 + ((y1 - y0) * d) / length);
+      for (let k = 0; k < stop; k++) emit(x1, y1);
+    }
+    expect(found.every((g) => g.speed < 100)).toBe(true);
+  });
 });
