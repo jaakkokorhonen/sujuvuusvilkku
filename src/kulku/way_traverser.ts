@@ -63,6 +63,14 @@ interface Followed {
   estimatePassingTime: (smoothed: Smoothed[]) => Date | null;
   /** Kulku.js:n itinerary watcher seurattavan segmentin muodolle. */
   isOnItinerary: (fix: KulkuFix) => boolean;
+  /**
+   * Piste on käynyt loppusolmun watcherin säteellä. Sen jälkeen watcher ei
+   * hylkää, vaan pään ylityksen ratkaisee kulku.js:n ohitusarvio, jonka
+   * tasoitin viivästää tunnistusta SMOOTHING_WINDOW_IN_SECONDS / 2.
+   */
+  reachedEnd: boolean;
+  /** Piste on ollut loppusolmun säteen ulkopuolella, eli loppusolmua on lähestytty. */
+  outsideEnd: boolean;
 }
 
 export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
@@ -169,6 +177,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
    * sitten se ei kelvannut".
    */
   let offItinerary = false;
+  /** Edellisen palautetun segmentin loppuohitus, ms. Nollataan hylkäyksessä. */
+  let lastEnd: number | null = null;
 
   const nearestOutgoing = (fix: KulkuFix): number | null => {
     let best: number | null = null;
@@ -194,6 +204,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   /** Syöttää pisteen seurattavan päätesolmun tasoittimelle ja palauttaa ohitusajan, jos se tunnistettiin. */
   const feed = (f: Followed, fix: KulkuFix): Date | null => {
     const distance = calculateDistanceInMeters(nodePoint(endNodeOf(f.o)), fix);
+    if (distance > DEFAULT_OFF_ITINERARY_DISTANCE_IN_METERS) f.outsideEnd = true;
+    else if (f.outsideEnd) f.reachedEnd = true;
     return f.estimatePassingTime(f.smooth(distance, fix.properties.timestamp));
   };
 
@@ -217,6 +229,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       smooth: createSmoother(SMOOTHING_WINDOW_IN_SECONDS),
       estimatePassingTime: createNodePassingEstimator(),
       isOnItinerary: watchItinerary(best),
+      reachedEnd: false,
+      outsideEnd: false,
     };
     followed = f;
     endPassed = null;
@@ -241,6 +255,15 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     for (const fix of memory) {
       const [s] = analyseSegments(fix);
       if (s) {
+        // Kulku.js kertoo kuljetun segmentin ohitusajoilla. Jos alkuohitus on
+        // ennen edellisen kuljetun segmentin loppuohitusta tai loppu ei ole
+        // alun jälkeen, analyst löysi vanhan ohituksen uudelleen, eikä tämä
+        // kulku kelvannut. Käyttäjän päätös 5.12.2026: "joo jos kulku js ei
+        // kerro että se kelpasi, sitten se ei kelvannut".
+        const startMs = s.start.timestamp.getTime();
+        const endMs = s.end.timestamp.getTime();
+        if ((lastEnd !== null && startMs < lastEnd) || endMs <= startMs) return [];
+        lastEnd = endMs;
         return [{
           start: { node: nodeIdOf(net, start), timestamp: s.start.timestamp },
           end: { node: nodeIdOf(net, end), timestamp: s.end.timestamp },
@@ -284,6 +307,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
 
   const restart = (fix: KulkuFix) => {
     junction = -1;
+    lastEnd = null;
     followed = null;
     endPassed = null;
     offItinerary = false;
@@ -338,7 +362,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       startAtJunction(n, null);
       return [];
     }
-    if (followed && !endPassed && !followed.isOnItinerary(fix)) {
+    if (followed && !endPassed && !followed.reachedEnd && !followed.isOnItinerary(fix)) {
       restart(fix);
       return [];
     }

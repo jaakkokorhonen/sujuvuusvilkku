@@ -43,4 +43,43 @@ describe('Tienpätkien seuranta', () => {
     expect(durations.length).toBeGreaterThan(0);
     expect(durations.every((d) => d > 0)).toBe(true);
   });
+
+  it('ei palauta umpikujan segmenttiä uudelleen vanhoilla ohituksilla', () => {
+    // Regressio 5.12.2026 klo 14:54: auto ajoi 41 m umpikujaan ja takaisin, ja
+    // analyst palautti saman ohituksen moneen kertaan, nopeudet jopa 5876 km/h.
+    // Kulku.js:n ohitusajat kertovat, kelpasiko kulku: segmentti, jonka
+    // alkuohitus on ennen edellisen loppuohitusta, ei kelpaa.
+    const nodes: Record<string, [number, number]> = {
+      As: p(-600, 0), A: p(0, 0), An: p(0, 300), J: p(500, 0), D: p(500, 41), B: p(1000, 0), Bn: p(1000, 300), Bs: p(2000, 0),
+    };
+    // A ja B ovat risteyksiä poikkikatujen An ja Bn ansiosta, joten A–J ja
+    // J–B ovat kokonaisia segmenttejä. Reitti jatkuu B:n jälkeen 1000 m, jotta
+    // tasoittimen viive ehtii vahvistaa B:n ohituksen.
+    const net = fromGraph({ nodes, ways: [
+      { id: 'w1', tags: { highway: 'residential' }, nodes: ['As', 'A', 'J', 'B', 'Bs'] },
+      { id: 'w2', tags: { highway: 'residential' }, nodes: ['J', 'D'] },
+      { id: 'w3', tags: { highway: 'residential' }, nodes: ['A', 'An'] },
+      { id: 'w4', tags: { highway: 'residential' }, nodes: ['B', 'Bn'] },
+    ] });
+    const route: [number, number][] = [[-600, 0], [500, 0], [500, 41], [500, 0], [2000, 0]];
+    const traverse = createWayTraverser(net, 'car');
+    const found: { speed: number; start: number; end: number }[] = [];
+    let t = 0;
+    for (let i = 0; i < route.length - 1; i++) {
+      const [x0, y0] = route[i];
+      const [x1, y1] = route[i + 1];
+      const length = Math.hypot(x1 - x0, y1 - y0);
+      // Umpikujassa 3 m/s, muualla 10 m/s, piste sekunnin välein.
+      const step = length < 100 ? 3 : 10;
+      for (let s = 0; s < length; s += step, t++) {
+        const [lon, lat] = p(x0 + ((x1 - x0) * s) / length + 1, y0 + ((y1 - y0) * s) / length + 2);
+        for (const g of traverse(toKulkuFix({ lon, lat, timestamp: t * 1000 }))) {
+          found.push({ speed: g.averageSpeed * 3.6, start: g.start.timestamp.getTime(), end: g.end.timestamp.getTime() });
+        }
+      }
+    }
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.every((g) => g.speed < 100)).toBe(true);
+    for (let i = 1; i < found.length; i++) expect(found[i].start).toBeGreaterThanOrEqual(found[i - 1].end);
+  });
 });
