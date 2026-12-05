@@ -67,9 +67,8 @@ async function startRecording() {
   const rec = startRecorder(notifyingStore, network, selectedMode);
   recorder = rec;
   saveRecordingState(true);
-  $('tallennus').textContent = 'Lopeta tallennus';
-  setModeButtonsDisabled(true);
-  status(`${MODES.find((m) => m.mode === selectedMode)!.label}: tallennus päällä.`);
+  setRecordingUi(true);
+  status(`${MODES.find((m) => m.mode === selectedMode)!.label}: Tallennus päällä`);
   let queue = Promise.resolve();
   try {
     stopWatching = await watchLocation(
@@ -92,10 +91,18 @@ async function stopRecording() {
   recorder?.stop();
   recorder = null;
   saveRecordingState(false);
-  $('tallennus').textContent = 'Aloita tallennus';
-  setModeButtonsDisabled(false);
+  setRecordingUi(false);
   status('Tallennus pois päältä.');
   await showFluency();
+}
+
+/** Tallennuspainike: punainen piste ja teksti "Tallennus päällä", kun tallennus on käynnissä. */
+function setRecordingUi(on: boolean) {
+  const b = $('tallennus');
+  b.classList.toggle('paalla', on);
+  b.setAttribute('aria-label', on ? 'Tallennus päällä, lopeta tallennus' : 'Aloita tallennus');
+  $('tallennus-teksti').textContent = on ? 'Tallennus päällä' : 'Aloita tallennus';
+  setModeButtonsDisabled(on);
 }
 
 function setModeButtonsDisabled(disabled: boolean) {
@@ -141,7 +148,7 @@ async function showFluency() {
   // "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista".
   const lines = await fluencyLines();
   map.show(lines, network);
-  $('nakyma').textContent = `Oma sujuvuus: ${countsText(lines)}`;
+  $('nakyma').textContent = countsText(lines);
   await refreshNotification(lines);
 }
 
@@ -176,6 +183,30 @@ function renderLegend() {
     `<div class="kulkutavat">${modes}</div>`;
 }
 
+/** Yläpalkin valikko (⋮): avautuu painikkeesta, sulkeutuu valinnasta, Escistä tai ohi napautuksesta. */
+function setupMenu() {
+  const btn = $('valikko-nappi');
+  const list = $('valikko');
+  const setOpen = (open: boolean) => {
+    list.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+  };
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setOpen(list.hidden === true);
+  });
+  list.addEventListener('click', () => setOpen(false));
+  document.addEventListener('click', (e) => {
+    if (!list.hidden && !list.contains(e.target as Node)) setOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !list.hidden) {
+      setOpen(false);
+      btn.focus();
+    }
+  });
+}
+
 async function main() {
   renderLegend();
   const saved = savedRecordingMode();
@@ -198,7 +229,7 @@ async function main() {
 
   button.disabled = false;
   button.addEventListener('click', () => (recorder ? stopRecording() : startRecording()));
-  $('sujuvuus').addEventListener('click', showFluency);
+  setupMenu();
   $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status('Asetuksia ei voitu avata.', true)));
   $('poista-kaikki').addEventListener('click', () =>
     confirmAction('Poistetaanko kaikki tallennetut tieosuudet? Poistoa ei voi perua.', async () => {
