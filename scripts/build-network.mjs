@@ -168,6 +168,43 @@ for (const ids of wayNodes) {
   }
 }
 
+/**
+ * Renkaat ja silmukat: segmentti, jolla on samat päätesolmut kuin toisella
+ * segmentillä, tai joka alkaa ja päättyy samaan solmuun, katkaistaan välisolmusta,
+ * joka on lähimpänä segmentin pituuden puoliväliä. Näin jokainen segmentti
+ * yksilöityy alku- ja loppusolmullaan. Suorat kahden solmun segmentit jäävät
+ * ennalleen, koska samojen solmujen välinen suora on sama viiva. Käyttäjä
+ * 5.12.2026: "katkaise renkaat ja silmukat tieverkon rakennuksessa renkaan tai
+ * silmukan puoliväliä lähimpänä olevasta nodesta".
+ */
+const meters = (a, b) => {
+  const [lon1, lat1] = nodes.get(a);
+  const [lon2, lat2] = nodes.get(b);
+  const k = Math.cos(((lat1 + lat2) / 2) * (Math.PI / 180));
+  return Math.hypot((lon2 - lon1) * k, lat2 - lat1) * 111320;
+};
+const pairKey = (seg) => {
+  const a = seg[0];
+  const b = seg[seg.length - 1];
+  return a < b ? `${a},${b}` : `${b},${a}`;
+};
+const pairCount = new Map();
+for (const seg of segments) pairCount.set(pairKey(seg), (pairCount.get(pairKey(seg)) ?? 0) + 1);
+let splitCount = 0;
+for (let i = segments.length - 1; i >= 0; i--) {
+  const seg = segments[i];
+  const loop = seg[0] === seg[seg.length - 1];
+  if (seg.length < 3 || !(loop || pairCount.get(pairKey(seg)) > 1)) continue;
+  const cum = [0];
+  for (let k = 1; k < seg.length; k++) cum.push(cum[k - 1] + meters(seg[k - 1], seg[k]));
+  const half = cum[cum.length - 1] / 2;
+  let best = 1;
+  for (let k = 2; k < seg.length - 1; k++) if (Math.abs(cum[k] - half) < Math.abs(cum[best] - half)) best = k;
+  segments.splice(i, 1, seg.slice(0, best + 1), seg.slice(best));
+  splitCount++;
+}
+console.error(`Renkaita ja silmukoita katkaistu: ${splitCount}`);
+
 await mkdir('public/assets/databases', { recursive: true });
 await rm(OUT, { force: true });
 const db = new DatabaseSync(OUT);

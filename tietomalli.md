@@ -97,7 +97,7 @@ Tämä on tieverkon rakennuksen tulos.
 | `end_node` | risteyssolmu tai tien pää, johon segmentti päättyy |
 | `nodes` | segmentin solmut järjestyksessä alusta loppuun yhtenä listana, esimerkiksi `[25542890, 25542891, 25542895]` |
 
-Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy useammassa tiessä, eli risteyksessä, sekä tien päässä.
+Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy useammassa tiessä, eli risteyksessä, sekä tien päässä. Renkaat ja silmukat: segmentti, jolla on samat päätesolmut kuin toisella segmentillä, tai joka alkaa ja päättyy samaan solmuun, katkaistaan välisolmusta, joka on lähimpänä segmentin pituuden puoliväliä. Suorat kahden solmun segmentit jäävät ennalleen, koska samojen solmujen välinen suora on sama viiva. Käyttäjä 5.12.2026: "katkaise renkaat ja silmukat tieverkon rakennuksessa renkaan tai silmukan puoliväliä lähimpänä olevasta nodesta".
 
 Kulku.js saa reitiksi vain alku- ja loppusolmun. Kenttää `nodes` tarvitaan kartan piirtämiseen, koska OSM:n tie kulkee muotopisteidensä kautta ja 42 prosentissa segmenteistä on välisolmuja. Järjestys on listassa, joten erillistä järjestyssaraketta ei tarvita.
 
