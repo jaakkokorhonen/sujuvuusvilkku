@@ -2,8 +2,9 @@
 // Rakentaa sovelluksen mukana tulevan OSM-tieverkon SQLite-tiedostoksi
 // public/assets/databases/tieverkkoSQLite.db. Sovellus lukee koko tieverkon
 // muistiin käynnistyessään. Tiet pilkotaan segmenteiksi, ja tiedostoon
-// tallennetaan vain taulut meta, node ja segment. Tietomalli: tietomalli.md,
-// "Solmu" ja "Segmentti tieverkossa".
+// tallennetaan vain taulut meta ja segment. Segmentillä on alku- ja loppusolmun
+// OSM-tunniste ja geometria. Välisolmujen tunnisteita ei tallenneta. Tietomalli:
+// tietomalli.md, "Solmu" ja "Segmentti tieverkossa".
 //
 // Ajetaan kehityskoneella tai julkaisun rakennuksessa, ei puhelimessa. Alue
 // kulkee Overpass-rajapintaan, mutta käyttäjien sijainnit eivät.
@@ -42,13 +43,6 @@ const DEFAULT_RELATIONS = {
 const UUSIMAA_AREA = '3600037355';
 /** Tiet, joilla ei liikuta millään kulkutavalla. */
 const EXCLUDE = 'construction|proposed|abandoned|razed|bus_guideway|raceway|elevator|platform|corridor|escape|emergency_bay|rest_area|services';
-/**
- * Ruudun koko asteina, noin 1 km kumpaankin suuntaan Uudellamaalla.
- * AVOIN: ruutuhakemisto way_cell on poistettu, mutta meta-taulun cell_lon ja
- * cell_lat pidetään ennallaan, kunnes käyttäjä päättää niistä.
- */
-export const CELL_LON = 0.018;
-export const CELL_LAT = 0.009;
 const OUT = 'public/assets/databases/tieverkkoSQLite.db';
 
 const args = process.argv.slice(2);
@@ -227,24 +221,31 @@ db.exec(`
   PRAGMA journal_mode = OFF;
   PRAGMA synchronous = OFF;
   CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-  CREATE TABLE node (id INTEGER PRIMARY KEY, lon REAL NOT NULL, lat REAL NOT NULL);
-  CREATE TABLE segment (start_node INTEGER NOT NULL, end_node INTEGER NOT NULL, nodes TEXT NOT NULL);
+  CREATE TABLE segment (start_node INTEGER NOT NULL, end_node INTEGER NOT NULL, geometry BLOB NOT NULL);
 `);
-const insNode = db.prepare('INSERT INTO node (id, lon, lat) VALUES (?, ?, ?)');
-const insSegment = db.prepare('INSERT INTO segment (start_node, end_node, nodes) VALUES (?, ?, ?)');
+const insSegment = db.prepare('INSERT INTO segment (start_node, end_node, geometry) VALUES (?, ?, ?)');
+
+/**
+ * Geometria: segmentin koordinaatit järjestyksessä little-endian Int32-pareina
+ * (lon, lat) kiintopisteenä 1e-7 astetta. OSM tallentaa koordinaatit samalla
+ * tarkkuudella: https://wiki.openstreetmap.org/wiki/Node#Structure
+ */
+const geometry = (seg) => {
+  const buf = Buffer.alloc(seg.length * 8);
+  seg.forEach((id, k) => {
+    const [lon, lat] = nodes.get(id);
+    buf.writeInt32LE(Math.round(lon * 1e7), k * 8);
+    buf.writeInt32LE(Math.round(lat * 1e7), k * 8 + 4);
+  });
+  return buf;
+};
 
 db.exec('BEGIN');
-for (const seg of segments) insSegment.run(seg[0], seg[seg.length - 1], JSON.stringify(seg));
+for (const seg of segments) insSegment.run(seg[0], seg[seg.length - 1], geometry(seg));
 const used = new Set(wayNodes.flat());
-for (const id of used) {
-  const [lon, lat] = nodes.get(id);
-  insNode.run(id, Math.round(lon * 1e7) / 1e7, Math.round(lat * 1e7) / 1e7);
-}
 const insMeta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
 insMeta.run('osm_base', data.osm3s?.timestamp_osm_base ?? 'tuntematon');
 insMeta.run('area', opt('--pbf') ? `relaatiot ${opt('--relations') ?? Object.values(DEFAULT_RELATIONS).flat().join(',')}` : opt('--bbox') ?? opt('--area') ?? UUSIMAA_AREA);
-insMeta.run('cell_lon', String(CELL_LON));
-insMeta.run('cell_lat', String(CELL_LAT));
 insMeta.run('attribution', '© OpenStreetMapin tekijät, ODbL');
 db.exec('COMMIT');
 db.exec('VACUUM');

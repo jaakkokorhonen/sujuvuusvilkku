@@ -41,7 +41,7 @@ Taulu on `segment(start_node, end_node, end_timestamp, average_speed, mode)`, ka
 
 Segmenttien seuranta tarvitsee tieverkon. Vaihtoehdot ovat:
 
-- **Sovelluksen mukana tuleva alue.** Esimerkiksi pääkaupunkiseudun tiet ja polut esikäsitellään Geofabrikin Suomen OSM-otteesta rakennusvaiheessa ja pakataan sovellukseen. Mitään ei haeta käytön aikana, joten sijainti ei vuoda minnekään. Neljän kunnan tieverkko on 26,0 Mt.
+- **Sovelluksen mukana tuleva alue.** Esimerkiksi pääkaupunkiseudun tiet ja polut esikäsitellään Geofabrikin Suomen OSM-otteesta rakennusvaiheessa ja pakataan sovellukseen. Mitään ei haeta käytön aikana, joten sijainti ei vuoda minnekään. Neljän kunnan tieverkko on 10,2 Mt.
 - **Haku Overpass-rajapinnasta käyttäjän ympäriltä.** Sovellus pysyy pienenä ja toimii missä tahansa. Hinta on, että haettava alue paljastaa ulkopuoliselle palvelulle karkeasti, missä käyttäjä liikkuu.
 
 Päätös: sovelluksen mukana tuleva alue, koska se on ainoa vaihtoehto, joka pitää lupauksen siitä, että mikään ei lähde laitteesta.
@@ -67,5 +67,5 @@ Lukitun näytön testi pitää ajaa oikealla puhelimella, koska simulaattori ei 
 ## Avoimet kohdat
 
 - Mukana tulevan tieverkon ja karttatiilten alue.
-- Sujuvuuskartan 6 sekunnin raja ja akunkulutus todetaan oikeassa käytössä. Tieverkko on 26,0 Mt ja pohjakartta tasoilla 0–12 12,3 Mt.
+- Sujuvuuskartan 6 sekunnin raja ja akunkulutus todetaan oikeassa käytössä. Tieverkko on 10,2 Mt ja pohjakartta tasoilla 0–12 12,3 Mt.
 - SQLite-liitännäisen yhteensopivuus Capacitor 9:n kanssa.

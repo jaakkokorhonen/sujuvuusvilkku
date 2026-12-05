@@ -27,7 +27,7 @@ import { createSegmentAnalyst } from './segment_analyst';
 import { createSmoother, type Smoothed } from './smoother';
 import { linestring, point, pointOnLine, type LineStringFeature } from './turf';
 import { calculateDistanceInMeters } from './util';
-import { nodeIdOf, type CompactNetwork } from '../network';
+import { nodeIdOf, segmentPoints, type CompactNetwork } from '../network';
 
 /** Pisteitä, jotka odotetaan pään ylityksen jälkeen ennen tallennusta. Kohta 5. */
 const FIXES_AFTER_END = 3;
@@ -51,7 +51,7 @@ interface Followed {
 }
 
 export const createWayTraverser = (net: CompactNetwork) => {
-  const { segmentOffsets, segmentNodes, segmentStart, segmentEnd } = net;
+  const { segmentStart, segmentEnd } = net;
   // Risteys on segmenttien päätesolmu, johon päättyy useampi kuin yksi
   // segmentin pää. Tien pää, jota mikään muu tie ei käytä, on yhden segmentin pää.
   // Suljetun tien, jota mikään muu tie ei käytä, alku- ja loppusolmu on
@@ -76,20 +76,19 @@ export const createWayTraverser = (net: CompactNetwork) => {
     addOutgoing(segmentEnd[s], 2 * s + 1);
   }
 
-  /** Segmentin solmut kulkusuuntaan. */
-  const orientedNodes = (o: number): number[] => {
-    const s = o >> 1;
-    const nodes = Array.from(segmentNodes.subarray(segmentOffsets[s], segmentOffsets[s + 1]));
-    return o & 1 ? nodes.reverse() : nodes;
+  /** Segmentin koordinaatit kulkusuuntaan. */
+  const orientedCoordinates = (o: number): [number, number][] => {
+    const points = segmentPoints(net, o >> 1);
+    return o & 1 ? points.reverse() : points;
   };
   const startNodeOf = (o: number) => (o & 1 ? segmentEnd[o >> 1] : segmentStart[o >> 1]);
   const endNodeOf = (o: number) => (o & 1 ? segmentStart[o >> 1] : segmentEnd[o >> 1]);
   const lines = new Map<number, LineStringFeature>();
-  /** Segmentin muoto kaikkien solmujen kautta lähimmän segmentin valintaan. */
+  /** Segmentin muoto kaikkien koordinaattien kautta lähimmän segmentin valintaan. */
   const lineOf = (o: number) => {
     let line = lines.get(o);
     if (!line) {
-      line = linestring(orientedNodes(o).map((n) => [net.lon[n], net.lat[n]]));
+      line = linestring(orientedCoordinates(o));
       lines.set(o, line);
     }
     return line;
