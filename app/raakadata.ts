@@ -71,7 +71,7 @@ async function get(key: string) {
  * Kaikki taulun sarakkeet tulevat liitännäisen Location-oliosta sellaisenaan. Issue 13 vaihe 3.
  */
 export async function storeFused(location: Location) {
-  if (!Capacitor.isNativePlatform() || !parseEnabled(await get('fused'))) return;
+  if (!Capacitor.isNativePlatform() || !parseEnabled(await get('fused'), 'fused')) return;
   const { time, latitude, longitude, accuracy, altitude, altitudeAccuracy, speed, bearing, simulated } = location;
   await Raakadata.add({ table: 'fused', row: { time, latitude, longitude, accuracy, altitude, altitudeAccuracy, speed, bearing, simulated } });
 }
@@ -160,12 +160,12 @@ function startBatches() {
 
 /**
  * Lokinäkymä: valittujen lähteiden viimeiset 1 000 riviä, uusin yläreunassa. Uudet rivit tulevat
- * natiivin liitännäisen "row"-tapahtumasta kerran sekunnissa eränä. Ylärivillä "Näytetään: N/13 lähdettä · Muuta"
+ * natiivin liitännäisen "row"-tapahtumasta kerran sekunnissa eränä. Ylärivillä "Näytetään: N/14 lähdettä · Muuta"
  * avaa Raakadata-ikkunan, ja alas vieritys pysäyttää virtauksen. Tietomalli, osio "Raakadata", Käyttöliittymä ja Lokinäkymä.
  */
 export async function renderLog(container: HTMLElement) {
   const enabled = [];
-  for (const s of SOURCES) if (parseEnabled(await get(s.key))) enabled.push(s);
+  for (const s of SOURCES) if (parseEnabled(await get(s.key), s.key)) enabled.push(s);
   logEnabled = new Set(enabled.map((s) => s.key));
   const head = document.createElement('div');
   head.className = 'loki-otsake';
@@ -235,13 +235,13 @@ async function listenRows() {
 let latestTimer: ReturnType<typeof setInterval> | null = null;
 
 /**
- * Viimeisimmät: 13 kiinteää riviä Raakadata-ikkunan järjestyksessä. Ylärivillä lähteen nimi ryhmän värillä
+ * Viimeisimmät: 14 kiinteää riviä Raakadata-ikkunan järjestyksessä. Ylärivillä lähteen nimi ryhmän värillä
  * ja ikä ja nopeus, alarivillä uusimman rivin kentät. Rivit päivittyvät paikallaan kerran sekunnissa.
  * Tietomalli, osio "Raakadata", Viimeisimmät.
  */
 export async function renderLatest(container: HTMLElement) {
   const enabled = new Map<string, boolean>();
-  for (const s of SOURCES) enabled.set(s.key, parseEnabled(await get(s.key)));
+  for (const s of SOURCES) enabled.set(s.key, parseEnabled(await get(s.key), s.key));
   if (Capacitor.isNativePlatform()) {
     for (const table of new Set(SOURCES.map((s) => s.table))) {
       const res = await Raakadata.query({ table, limit: 1 });
@@ -335,7 +335,7 @@ export async function setupRaakadataDialog(onClear: () => void) {
     for (const source of group.sources) {
       const box = document.createElement('input');
       box.type = 'checkbox';
-      box.checked = parseEnabled(await get(source.key));
+      box.checked = parseEnabled(await get(source.key), source.key);
       const label = document.createElement('label');
       const code = document.createElement('code');
       code.textContent = source.table;

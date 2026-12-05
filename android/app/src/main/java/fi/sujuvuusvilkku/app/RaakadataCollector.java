@@ -152,8 +152,17 @@ class RaakadataCollector {
         // Tuotantoversio ei tallenna raakadataa, kayttotapaukset.md "Tuotantoversio". Activity Recognitionin
         // vaihdokset pyydetään silti, koska kulkutavan tunnistus käyttää niitä.
         if (!BuildConfig.TEST_BUILD) return false;
-        // Oletuksena päällä, vain "false" kytkee pois (app/raakadata-asetukset.ts parseEnabled).
-        return !"false".equals(prefs.getString(key, null));
+        // Oletuksena päällä, vain "false" kytkee pois (app/raakadata-asetukset.ts parseEnabled). Äänen luokittelu on
+        // oletuksena pois, vain "true" kytkee päälle (issue 18).
+        String value = prefs.getString(key, null);
+        if (AudioClassifierService.TABLE.equals(key)) return "true".equals(value);
+        return !"false".equals(value);
+    }
+
+    /** Lähteen ongelma tilariville, esimerkiksi mikrofonipalvelulta. */
+    void problem(String text) {
+        if (!problems.contains(text)) problems.add(text);
+        emitProblems();
     }
 
     synchronized void start() {
@@ -225,6 +234,7 @@ class RaakadataCollector {
         // Kulkutavan tunnistus tarvitsee vaihdokset suodattimesta riippumatta, joten startActivity pyytää ne aina.
         startActivity();
         if (enabled("ble_scan") || enabled("ble_record")) startBle();
+        if (enabled(AudioClassifierService.TABLE)) startAudio();
         // Activity Recognitionin epäonnistuminen tulee myöhemmin, joten tila lähetetään myös hetken päästä.
         emitProblems();
         handler.postDelayed(this::emitProblems, 3000);
@@ -249,6 +259,22 @@ class RaakadataCollector {
         transitionIntent = null;
         recognitionIntent = null;
         stopBle();
+        AudioClassifierService.stop(context);
+    }
+
+    // ---------------- audio_classifier ----------------
+
+    /** Issue 18. Mikrofonipalvelua ei voi luoda taustalla, joten epäonnistuminen näkyy tilarivillä. */
+    private void startAudio() {
+        if (Build.VERSION.SDK_INT < 28) {
+            problems.add("Äänen luokittelu vaatii Android 9:n");
+            return;
+        }
+        try {
+            AudioClassifierService.start(context);
+        } catch (RuntimeException e) {
+            problems.add("Äänen luokittelu: mikrofoni käynnistyy, kun sovellus on näkyvissä");
+        }
     }
 
     // ---------------- location ----------------

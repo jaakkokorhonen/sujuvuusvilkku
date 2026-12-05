@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { formatRow, formatTime, tableColor, GROUPS, groupState, parseEnabled, parseRetention, sourceKeyOf, SOURCES } from '../app/raakadata-asetukset';
 
 describe('Raakadatan asetukset', () => {
-  it('suodattimessa on 13 lähdettä viidessä ryhmässä', () => {
-    expect(GROUPS).toHaveLength(5);
-    expect(SOURCES).toHaveLength(13);
-    expect(new Set(SOURCES.map((s) => s.key)).size).toBe(13);
+  it('suodattimessa on 14 lähdettä kuudessa ryhmässä, issue 18 lisäsi äänen luokittelun', () => {
+    expect(GROUPS).toHaveLength(6);
+    expect(SOURCES).toHaveLength(14);
+    expect(new Set(SOURCES.map((s) => s.key)).size).toBe(14);
   });
 
   it('säilytysaika on oletuksena 30 päivää ja rajattu välille 1–730', () => {
@@ -20,6 +20,9 @@ describe('Raakadatan asetukset', () => {
   it('lähde on oletuksena päällä ja pois vain valinnalla', () => {
     expect(parseEnabled(null)).toBe(true);
     expect(parseEnabled('false')).toBe(false);
+    // Issue 18: äänen luokittelu on oletuksena pois, vain "true" kytkee päälle.
+    expect(parseEnabled(null, 'audio_classifier')).toBe(false);
+    expect(parseEnabled('true', 'audio_classifier')).toBe(true);
   });
 
   it('ryhmän ruutu on merkitty vain, kun kaikki sen lähteet ovat päällä', () => {

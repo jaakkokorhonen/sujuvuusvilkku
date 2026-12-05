@@ -173,6 +173,7 @@ Lähde: käyttäjän päätökset 5.12.2026, kirjattu tiedoston [kayttotapaukset
 | `step_counter` | askelmittari, `TYPE_STEP_COUNTER` | askelmäärän muutos | `time, timestamp, steps` |
 | `activity_transition` | Activity Recognition, `ActivityTransitionEvent` | liikkumistavan vaihdos | `time, elapsedRealTimeNanos, activityType, transitionType` |
 | `activity_recognition` | Activity Recognition, `ActivityRecognitionResult` ja `DetectedActivity` | todennäköinen liikkumistapa | `time, elapsedRealtimeMillis, type, confidence` |
+| `audio_classifier` | MediaPipe Audio Classifier, `AudioClassifierResult`, `ClassificationResult`, `Classifications` ja `Category`, issue [18](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/18) | luokka yhdessä 0,975 sekunnin ikkunassa | `time, timestampMs, headIndex, headName, index, score, categoryName, displayName` |
 
 Liitokset ja arvot:
 
@@ -191,7 +192,7 @@ Puhelimesta luettu, Samsung SM-S938B, Android 17:
 
 Lähteet: Androidin lähdekoodi [GnssMeasurement.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/location/java/android/location/GnssMeasurement.java), [GnssAutomaticGainControl.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/location/java/android/location/GnssAutomaticGainControl.java), [SensorEvent.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/hardware/SensorEvent.java), [ScanResult.java](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/framework/java/android/bluetooth/le/ScanResult.java) ja [ScanRecord.java](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/framework/java/android/bluetooth/le/ScanRecord.java) sekä dokumentaatio [Location](https://developer.android.com/reference/android/location/Location), [GnssClock](https://developer.android.com/reference/android/location/GnssClock), [Sensor](https://developer.android.com/reference/android/hardware/Sensor), [Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions), [ActivityTransitionEvent](https://developers.google.com/android/reference/com/google/android/gms/location/ActivityTransitionEvent), [DetectedActivity](https://developers.google.com/android/reference/com/google/android/gms/location/DetectedActivity), [ActivityRecognitionResult](https://developers.google.com/android/reference/com/google/android/gms/location/ActivityRecognitionResult) ja [Activity transitions](https://developer.android.com/develop/sensors-and-location/location/transitions).
 
-Suodatin: sama suodatin päättää, mitä raakadataa kerätään ja mitä lokinäkymä näyttää. Käyttäjä 5.12.2026: "filtteri voisi samalla kontrolloida mitä dataa kerätään". Jokaisella raakadatataululla on oma valintaruutunsa, mutta `sensor_event` jakautuu anturityypin mukaan kahdeksi ruuduksi, kiihtyvyysanturiksi ja gyroskoopiksi, joten ruutuja on 13. Merkittyä lähdettä kerätään ja se näkyy lokissa. Merkitsemätöntä ei kerätä, ja sen jo kerätyt rivit jäävät, kunnes säilytysaika poistaa ne. Käyttäjä 5.12.2026 kysymykseen, poistaako ruudun poisto lähteen jo kerätyt rivit: "ei". Oletuksena kaikki ovat päällä. Käyttäjä 5.12.2026: "raakadatana aluksi kaikki mitä sieltä tulee sellaisenaan". Suodatin ohjaa vain raakadatan tallennusta. Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta. Ryhmät:
+Suodatin: sama suodatin päättää, mitä raakadataa kerätään ja mitä lokinäkymä näyttää. Käyttäjä 5.12.2026: "filtteri voisi samalla kontrolloida mitä dataa kerätään". Jokaisella raakadatataululla on oma valintaruutunsa, mutta `sensor_event` jakautuu anturityypin mukaan kahdeksi ruuduksi, kiihtyvyysanturiksi ja gyroskoopiksi, joten ruutuja on 14. Merkittyä lähdettä kerätään ja se näkyy lokissa. Merkitsemätöntä ei kerätä, ja sen jo kerätyt rivit jäävät, kunnes säilytysaika poistaa ne. Käyttäjä 5.12.2026 kysymykseen, poistaako ruudun poisto lähteen jo kerätyt rivit: "ei". Oletuksena kaikki ovat päällä. Käyttäjä 5.12.2026: "raakadatana aluksi kaikki mitä sieltä tulee sellaisenaan". Suodatin ohjaa vain raakadatan tallennusta. Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta. Ryhmät:
 
 | Ryhmä | Lähteet |
 |---|---|
@@ -200,8 +201,9 @@ Suodatin: sama suodatin päättää, mitä raakadataa kerätään ja mitä lokin
 | Bluetooth | `ble_scan`, `ble_record` |
 | Anturit | `sensor_event` kiihtyvyysanturi, `sensor_event` gyroskooppi, `step_detector`, `step_counter` |
 | Liikkumisen tunnistus | `activity_transition`, `activity_recognition` |
+| Ääni | `audio_classifier` |
 
-Käyttöliittymä: ⋮-valikossa on kohta "Raakadata" kohtien "Sijaintiasetukset" ja "Poista segmentit" välissä. Se avaa koko näytön `<dialog>`-ikkunan, jossa on numerokenttä säilytysajalle, 1–730 päivää, jokaiselle ryhmälle `<fieldset>`, jonka otsikon valintaruutu kytkee koko ryhmän, lähteiden valintaruudut suomenkielisellä nimellä ja taulun nimellä, huomautus "Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta." ja painike "Valmis". Muutokset tulevat voimaan heti. Lokinäkymän yläreunan rivi "Näytetään: N/13 lähdettä · Muuta" avaa saman ikkunan. Käyttäjä 5.12.2026: "kirjaa suodatin ja käyttöliittymä issueen ja tietomalliin". Ruutujen nimet, käyttäjä 5.12.2026: "kirjaa nämä ja toteuta":
+Käyttöliittymä: ⋮-valikossa on kohta "Raakadata" kohtien "Sijaintiasetukset" ja "Poista segmentit" välissä. Se avaa koko näytön `<dialog>`-ikkunan, jossa on numerokenttä säilytysajalle, 1–730 päivää, jokaiselle ryhmälle `<fieldset>`, jonka otsikon valintaruutu kytkee koko ryhmän, lähteiden valintaruudut suomenkielisellä nimellä ja taulun nimellä, huomautus "Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta." ja painike "Valmis". Muutokset tulevat voimaan heti. Lokinäkymän yläreunan rivi "Näytetään: N/14 lähdettä · Muuta" avaa saman ikkunan. Käyttäjä 5.12.2026: "kirjaa suodatin ja käyttöliittymä issueen ja tietomalliin". Ruutujen nimet, käyttäjä 5.12.2026: "kirjaa nämä ja toteuta":
 
 | Ryhmä | Ruudut |
 |---|---|
@@ -210,6 +212,7 @@ Käyttöliittymä: ⋮-valikossa on kohta "Raakadata" kohtien "Sijaintiasetukset
 | Bluetooth | Vastaanotetut mainokset `ble_scan`, Mainosten sisältö `ble_record` |
 | Anturit | Kiihtyvyysanturi, Gyroskooppi, Askeltunnistin, Askelmittari |
 | Liikkumisen tunnistus | Vaihdokset `activity_transition`, Arviot `activity_recognition` |
+| Ääni | Äänen luokittelu `audio_classifier` |
 
 Asetusten avaimet ovat taulujen nimet, anturiruuduissa taulun nimi ja Androidin anturityyppi, esimerkiksi `sensor_event TYPE_ACCELEROMETER`, ja säilytysajan avain on `sailytysaika`. Sarakkeiden SQL-tyypit tulevat rajapinnan getterin Java-tyypistä: `long`, `int` ja `boolean` ovat `INTEGER`, `double` ja `float` `REAL`, `String` `TEXT` ja `byte[]` `BLOB`.
 
@@ -224,13 +227,13 @@ Lokinäkymä: suodattimen mukaiset rivit virtaavat näkymään sitä mukaa kuin 
 
 Näkymät: otsikkorivin alla on kolmiosainen valitsin "Kartta | Virta | Viimeisimmät", samaa tyyliä kuin kulkutapapainikkeet mutta matalampi. ⋮-valikossa ei ole kohtaa "Loki". Valittu näkymä säilyy sovelluksen uudelleenkäynnistyksen yli, ja kulkutapapainikkeet näkyvät kaikissa näkymissä. Virta on yllä kuvattu loki. Käyttäjä 5.12.2026: "ehkä voisi olla parempi tapa vaihtaa Kartta | Virta | Viimeisimmät välillä" ja "A, kirjaa ja toteuta".
 
-Viimeisimmät: jokaisella 13 suodatinlähteellä on yksi kiinteä, kahden tekstirivin korkuinen rivi Raakadata-ikkunan järjestyksessä. Ensimmäisellä rivillä on lähteen nimi ryhmän värillä ja oikealla ikä ja nopeus, esimerkiksi "0,4 s sitten · 18,0/s". Toisella rivillä ovat viimeisimmän rivin kentät lokin väreillä kolmella desimaalilla, katkaistuna kolmeen pisteeseen. Tilat: "ei kerätä", kun ruutu on pois, himmeänä; "ei rivejä", kun keruu on päällä mutta rivejä ei ole tullut; ikä oranssina, kun se on yli 10 sekuntia. Raja 10 sekuntia on oma ehdotus. Askeltunnistin, askelmittari, vaihdokset ja arviot tuottavat rivejä vain tapahtumista, joten niiden ikää ei näytetä oranssina. Yli minuutin ikä näytetään tunteina ja minuutteina, esimerkiksi "6 h 33 min sitten". Käyttäjä 5.12.2026: "Korjaa ne". Arvot ja ikä päivittyvät paikallaan kerran sekunnissa. Nopeus on viimeisen 10 sekunnin rivimäärä jaettuna kymmenellä liitännäisen rivilaskurista, joka lisätään rivitapahtumaan. Avattaessa näkymä hakee jokaisesta taulusta uusimman rivin. Napautus avaa rivin kaikki kentät täysinä arvoina. Käyttäjä 5.12.2026: "A, kirjaa ja toteuta".
+Viimeisimmät: jokaisella 14 suodatinlähteellä on yksi kiinteä, kahden tekstirivin korkuinen rivi Raakadata-ikkunan järjestyksessä. Ensimmäisellä rivillä on lähteen nimi ryhmän värillä ja oikealla ikä ja nopeus, esimerkiksi "0,4 s sitten · 18,0/s". Toisella rivillä ovat viimeisimmän rivin kentät lokin väreillä kolmella desimaalilla, katkaistuna kolmeen pisteeseen. Tilat: "ei kerätä", kun ruutu on pois, himmeänä; "ei rivejä", kun keruu on päällä mutta rivejä ei ole tullut; ikä oranssina, kun se on yli 10 sekuntia. Raja 10 sekuntia on oma ehdotus. Askeltunnistin, askelmittari, vaihdokset ja arviot tuottavat rivejä vain tapahtumista, joten niiden ikää ei näytetä oranssina. Yli minuutin ikä näytetään tunteina ja minuutteina, esimerkiksi "6 h 33 min sitten". Käyttäjä 5.12.2026: "Korjaa ne". Arvot ja ikä päivittyvät paikallaan kerran sekunnissa. Nopeus on viimeisen 10 sekunnin rivimäärä jaettuna kymmenellä liitännäisen rivilaskurista, joka lisätään rivitapahtumaan. Avattaessa näkymä hakee jokaisesta taulusta uusimman rivin. Napautus avaa rivin kaikki kentät täysinä arvoina. Käyttäjä 5.12.2026: "A, kirjaa ja toteuta".
 
 Lokinäkymän värit tummalla taustalla, Okabe–Ito-paletin ryhmävärit, käyttäjä 5.12.2026: "kirjaa värit ja toteuta":
 
 | Osa | Väri |
 |---|---|
-| Taulun nimi lihavoituna ryhmän värillä | Sijainti `#56B4E9`, GNSS `#E69F00`, Bluetooth `#CC79A7`, Anturit `#009E73`, Liikkumisen tunnistus `#F0E442` |
+| Taulun nimi lihavoituna ryhmän värillä | Sijainti `#56B4E9`, GNSS `#E69F00`, Bluetooth `#CC79A7`, Anturit `#009E73`, Liikkumisen tunnistus `#F0E442`, Ääni `#D55E00` |
 | Kentän nimi | `#8A8A8A` |
 | Arvo | `#E8E8E8` |
 | Aika `time` kellonaikana rivin alussa, tasalevyinen | `#B0B0B0` |
@@ -267,6 +270,22 @@ Mallilaskenta puhelimen 5.12.2026 datasta, 191 osoitetta noin viiden tunnin ajal
 Oikeusperuste on kotitalouspoikkeus, GDPR artikla 2 kohta 2 c. Käyttäjä 5.12.2026: "kirjaa oikeusperusteeksi kotitalouspoikkeus". Poikkeus perustuu henkilökohtaisuuteen, ei kiinteistöön. Käyttäjä 5.12.2026: "kotitalouspoikkeus tarkoittaa, että tietosuojalainsäädäntöä ei sovelleta, kun kyse ainoastaan henkilökohtaisesta koskevasta toiminnasta. ei se ole sidottu kiinteistöön vaan henkilökohtaisuuteen. kuten tässä data jää vain laitteeseen". Data käsitellään kotitalouksien palvelukehitykseen, ja se siirtyy puhelimesta vain kehittäjän omalle tietokoneelle. Käyttäjä 5.12.2026: "Palvelukehityksessä tieto ei nyt lähde puhelimesta. me tietenkin otetaan sitä myös tietokoneelle palvelukehitystarkoituksessa, mutta edelleen henkilökohtaisella laitteella henkilökohtaisuuteen perustuen". Käyttäjä 5.12.2026: "kyllähän valvontakameradatakin luetaan jollekin päätelaitteelle katsottavaksi. mutta henkilökohtaisuuteen perustuen." Osoitteet tallennetaan sellaisinaan, ilman pseudonymisointia. Lähteet: tietosuojavaltuutetun toimiston [Usein kysyttyä: kameravalvonta](https://tietosuoja.fi/-/usein-kysyttya-asuminen-vuokraustoiminta-ja-asuntonaytot-kaksoiskappale-1), kysymys "Saako asukas asentaa valvontakameran omalle kotipihalleen?", ja [Henkilötietojen käsittelyperusteet](https://tietosuoja.fi/kasittelyperusteet).
 
 Laskenta tehdään natiivisti minuutin välein. Taulun `ble_scan` rivit kootaan ikkunoittain ja osoitteittain koostetauluun, jossa on havaintojen määrä ja RSSI:n mediaani, ja puhelimen liike ikkunassa lasketaan taulusta `fused`. Toteutussuunnitelma on issuessa 15.
+
+### Äänen luokittelu
+
+Lähde: issue [Äänen luokittelu MediaPipe Audio Classifierilla](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/18), jonka viisi ehdotusta käyttäjä hyväksyi 5.12.2026: "hyväksyn ehdotukset". Taulu on `audio_classifier`, kaikki luokat tallennetaan (`maxResults` -1), puheluokkia ei rajata pois, riippuvuus on `com.google.mediapipe:tasks-audio:1.3.0` ja ikkunat eivät limity. Salakuuntelusta käyttäjä 5.12.2026: "Lakitekstiä ei tarvitse tarkistaa, kotitalousperuste".
+
+Mikrofonin näytteet luetaan `AudioRecord`ista 16 kHz:n liukulukuina 15 600 näytteen ikkunoissa, luokitellaan YAMNet-mallilla `yamnet.tflite` tilassa `AUDIO_STREAM` ja hävitetään. Malli on sovelluksen assets-kansiossa, ladattu Googlen osoitteesta `storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite`, 4 126 810 tavua. Yksi ikkuna tuottaa 521 riviä, yhden jokaisesta YAMNetin luokasta. `classifyAsync`-kutsun aikaleima on ikkunan alku `SystemClock.elapsedRealtime()`-aikana, ja `time` lasketaan siitä samalla kaavalla kuin muissa tauluissa.
+
+Etualapalvelu on oma, tyyppiä `microphone`, ja se vaatii luvat `RECORD_AUDIO` ja `FOREGROUND_SERVICE_MICROPHONE`. Androidin mukaan "you cannot create a `microphone` foreground service while your app is in the background", joten luokittelu ei käynnisty automaattipäivityksen tai puhelimen uudelleenkäynnistyksen jälkeen ennen kuin sovellus avataan. Epäonnistuminen näkyy tilarivillä.
+
+Toteutuksessa tehdyt ehdotukset, ei käyttäjän päätöksiä:
+- Ruutu on oletuksena pois päältä, ja vain arvo "true" kytkee sen päälle. Mikrofonin lupa kysytään tallennuksen alkaessa vain, kun ruutu on päällä.
+- Ikkunan luokat lisätään tauluun käänteisessä järjestyksessä, jotta ikkunan viimeinen rivi, jonka Virta ja Viimeisimmät näyttävät, on todennäköisin luokka. Viimeisimmät näyttää siksi yhden luokan, ei kolmea.
+- Sarake `index` on SQL:n varattu sana, joten se on taulussa lainausmerkeissä.
+- Uudet taulut luodaan tietokantaa avattaessa ilman versionnostoa, koska versionnosto pudottaisi kerätyn raakadatan.
+- MediaPipe vaatii Android 9:n eli API 28:n, sovellus API 26:n. Kirjasto sallitaan manifestissa, ja luokittelu käynnistyy vain API 28:sta alkaen.
+- MediaPipen natiivikirjastot kasvattavat APK:ta noin 56 Mt kahdelle arkkitehtuurille, myös tuotantoversiossa.
 
 ### Toteutuksessa tehdyt säännöt
 

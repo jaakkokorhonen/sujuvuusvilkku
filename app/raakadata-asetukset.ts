@@ -1,4 +1,4 @@
-// Raakadatan asetukset: säilytysaika ja suodattimen 13 lähdettä viidessä ryhmässä.
+// Raakadatan asetukset: säilytysaika ja suodattimen 14 lähdettä kuudessa ryhmässä.
 // Lähde: tietomalli.md, osio "Raakadata", kohdat "Suodatin", "Käyttöliittymä" ja "Säilytys".
 // Tässä tiedostossa on vain puhdas logiikka, jotta se voidaan testata ilman laitetta.
 
@@ -68,6 +68,11 @@ export const GROUPS: Group[] = [
       { key: 'activity_recognition', table: 'activity_recognition', label: 'Arviot' },
     ],
   },
+  {
+    // Issue 18: MediaPipe Audio Classifier, vain luokat, ei ääntä.
+    label: 'Ääni',
+    sources: [{ key: 'audio_classifier', table: 'audio_classifier', label: 'Äänen luokittelu' }],
+  },
 ];
 
 export const SOURCES: Source[] = GROUPS.flatMap((g) => g.sources);
@@ -82,9 +87,12 @@ export function parseRetention(value: string | null): number {
   return Math.min(RETENTION_MAX, Math.max(RETENTION_MIN, Math.round(n)));
 }
 
-/** Lähteen valinta. Oletuksena kaikki ovat päällä, joten vain "false" kytkee pois. */
-export function parseEnabled(value: string | null): boolean {
-  return value !== 'false';
+/** Lähteet, jotka ovat oletuksena pois päältä. Issue 18: äänen luokittelu. */
+export const DEFAULT_OFF = new Set(['audio_classifier']);
+
+/** Lähteen valinta. Oletuksena päällä, joten vain "false" kytkee pois. Oletuksena pois oleva lähde kytkeytyy vain arvolla "true". */
+export function parseEnabled(value: string | null, key = ''): boolean {
+  return DEFAULT_OFF.has(key) ? value === 'true' : value !== 'false';
 }
 
 /** Ryhmän otsikkoruudun tila sen lähteiden valinnoista. */
@@ -117,6 +125,7 @@ export const GROUP_COLORS: Record<string, string> = {
   Bluetooth: '#CC79A7',
   Anturit: '#009E73',
   'Liikkumisen tunnistus': '#F0E442',
+  Ääni: '#D55E00',
 };
 
 /** Taulun ryhmän väri. */

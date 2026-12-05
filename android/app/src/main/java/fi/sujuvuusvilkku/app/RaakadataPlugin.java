@@ -30,6 +30,8 @@ import java.util.List;
         // HIGH_SAMPLING_RATE_SENSORS on asennusaikainen lupa, joten sitä ei kysytä.
         @Permission(alias = "activity", strings = { android.Manifest.permission.ACTIVITY_RECOGNITION }),
         @Permission(alias = "bluetooth", strings = { android.Manifest.permission.BLUETOOTH_SCAN }),
+        // Issue 18: äänen luokittelu.
+        @Permission(alias = "microphone", strings = { android.Manifest.permission.RECORD_AUDIO }),
     }
 )
 public class RaakadataPlugin extends Plugin {
@@ -56,6 +58,8 @@ public class RaakadataPlugin extends Plugin {
         { "step_counter", "time INTEGER, timestamp INTEGER, steps REAL" },
         { "activity_transition", "time INTEGER, elapsedRealTimeNanos INTEGER, activityType INTEGER, transitionType INTEGER" },
         { "activity_recognition", "time INTEGER, elapsedRealtimeMillis INTEGER, type INTEGER, confidence INTEGER" },
+        // Issue 18, MediaPipe Audio Classifier: Category.index on SQL:n varattu sana, joten se on lainausmerkeissä.
+        { "audio_classifier", "time INTEGER, timestampMs INTEGER, headIndex INTEGER, headName TEXT, \"index\" INTEGER, score REAL, categoryName TEXT, displayName TEXT" },
     };
 
     /**
@@ -137,6 +141,13 @@ public class RaakadataPlugin extends Plugin {
                 for (String[] t : TABLES) d.execSQL("DROP TABLE IF EXISTS " + t[0]);
                 createTables(d);
             }
+
+            @Override
+            public void onOpen(SQLiteDatabase d) {
+                // Uudet taulut, kuten audio_classifier (issue 18), luodaan olemassa olevaan tiedostoon ilman
+                // versionnostoa, koska onUpgrade pudottaisi jo kerätyn raakadatan.
+                createTables(d);
+            }
         }.getWritableDatabase();
         }
         instance = this;
@@ -163,7 +174,11 @@ public class RaakadataPlugin extends Plugin {
      */
     @PluginMethod
     public void start(PluginCall call) {
-        requestPermissionForAliases(new String[] { "activity", "bluetooth" }, call, "permissionsAnswered");
+        // Mikrofonin lupa kysytään vain, kun äänen luokittelu on valittu suodattimessa (issue 18).
+        boolean audio = "true".equals(getContext().getSharedPreferences(PREFS_GROUP, android.content.Context.MODE_PRIVATE)
+            .getString(AudioClassifierService.TABLE, null));
+        requestPermissionForAliases(audio ? new String[] { "activity", "bluetooth", "microphone" } : new String[] { "activity", "bluetooth" },
+            call, "permissionsAnswered");
     }
 
     @PermissionCallback
@@ -223,8 +238,10 @@ public class RaakadataPlugin extends Plugin {
 
     static JSObject toJs(android.content.ContentValues values) {
         JSObject row = new JSObject();
-        for (String key : values.keySet()) {
-            Object v = values.get(key);
+        for (String column : values.keySet()) {
+            Object v = values.get(column);
+            // Varattu sana on lainausmerkeissä SQL:ää varten, JS saa sarakkeen nimen ilman niitä.
+            String key = column.startsWith("\"") ? column.substring(1, column.length() - 1) : column;
             if (v instanceof byte[]) row.put(key, android.util.Base64.encodeToString((byte[]) v, android.util.Base64.NO_WRAP));
             else row.put(key, v == null ? JSObject.NULL : v);
         }
@@ -394,7 +411,7 @@ public class RaakadataPlugin extends Plugin {
         }
         JSArray rows = new JSArray();
         synchronized (DB_LOCK) {
-        try (Cursor c = db.rawQuery("SELECT * FROM " + table + " ORDER BY time DESC LIMIT ?", new String[] { String.valueOf(limit) })) {
+        try (Cursor c = db.rawQuery("SELECT * FROM " + table + " ORDER BY time DESC, rowid DESC LIMIT ?", new String[] { String.valueOf(limit) })) {
             while (c.moveToNext()) {
                 JSObject row = new JSObject();
                 for (int i = 0; i < c.getColumnCount(); i++) {
