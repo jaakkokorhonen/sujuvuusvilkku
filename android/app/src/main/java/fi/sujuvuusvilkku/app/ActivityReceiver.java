@@ -11,6 +11,7 @@ import android.content.Intent;
 public class ActivityReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
+        Paivitys.onActivityIntent(context, intent);
         RaakadataCollector c = RaakadataPlugin.collector;
         if (c != null) c.onActivityIntent(intent);
     }

@@ -18,6 +18,8 @@ export interface RaakadataPlugin {
   query(options: { table: string; limit: number }): Promise<{ rows: Record<string, unknown>[] }>;
   /** Käynnistää keruun, kysyy luvat ACTIVITY_RECOGNITION ja BLUETOOTH_SCAN ja palauttaa, myönnettiinkö ne. */
   start(): Promise<{ activity: boolean; bluetooth: boolean }>;
+  /** Versio ja automaattipäivityksen tila ⋮-valikkoon. */
+  paivitys(): Promise<{ versionName: string; testBuild: boolean; status: string }>;
   /** Lopettaa keruun. */
   stop(): Promise<void>;
   /** Lisätty rivi tapahtumana lokinäkymän virtaa varten. BLOB-arvot ovat base64-muodossa. */

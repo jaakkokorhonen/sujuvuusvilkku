@@ -269,6 +269,13 @@ function renderLegend() {
     `<div class="kulkutavat">${modes}</div>`;
 }
 
+/** Versio ja päivityksen tila valikon alareunaan, esim. "Versio 0.0.1-testi.13 · päivitys ladattu". */
+async function showVersion() {
+  if (!Capacitor.isNativePlatform()) return;
+  const { versionName, status } = await Raakadata.paivitys();
+  $('versio').textContent = status ? `Versio ${versionName} · ${status}` : `Versio ${versionName}`;
+}
+
 /** Yläpalkin valikko (⋮): avautuu painikkeesta, sulkeutuu valinnasta, Escistä tai ohi napautuksesta. */
 function setupMenu() {
   const btn = $('valikko-nappi');
@@ -282,6 +289,7 @@ function setupMenu() {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     setOpen(list.hidden === true);
+    if (!list.hidden) void showVersion();
   });
   list.addEventListener('click', () => setOpen(false));
   document.addEventListener('click', (e) => {
@@ -297,6 +305,7 @@ function setupMenu() {
 
 async function main() {
   renderLegend();
+  void showVersion();
   const saved = savedRecordingMode();
   if (saved) selectedMode = saved;
   renderModes();

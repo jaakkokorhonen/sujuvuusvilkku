@@ -16,6 +16,9 @@ android {
         // Julkaisutyönkulku antaa version tagista ja ajonumeron, katso julkaisu.md.
         versionCode((System.getenv("APP_VERSION_CODE") ?: "1").toInteger())
         versionName(System.getenv("APP_VERSION_NAME") ?: "0.0.0-dev")
+        // Testiversio, jos versionimessä on väliviiva (esim. 0.0.1-testi.13 tai oletus 0.0.0-dev), kuten julkaisutyönkulun
+        // allekirjoitussääntö. Vain testiversio päivittyy itse ja tallentaa raakadataa, kayttotapaukset.md "Tuotantoversio".
+        buildConfigField "boolean", "TEST_BUILD", String.valueOf((System.getenv("APP_VERSION_NAME") ?: "0.0.0-dev").contains("-"))
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // Vain puhelinten ABI:t. x86-kirjastot palvelevat vain emulaattoreita.
@@ -51,6 +54,9 @@ android {
             }
         }
     }
+    buildFeatures {
+        buildConfig = true
+    }
     buildTypes {
         release {
             // Ilman julkaisuavainta release allekirjoitetaan debug-avaimella, jotta APK asentuu.
@@ -72,6 +78,8 @@ dependencies {
     implementation project(':capacitor-android')
     // Activity Recognition, issue 13 vaihe 7. Sama versio kuin taustasijaintiliitännäisellä (21.0.1).
     implementation "com.google.android.gms:play-services-location:21.0.1"
+    // Tunnin välein ajettava päivitystarkistus, katso Paivitys.init.
+    implementation "androidx.work:work-runtime:2.10.1"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

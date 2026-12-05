@@ -149,6 +149,9 @@ class RaakadataCollector {
     }
 
     boolean enabled(String key) {
+        // Tuotantoversio ei tallenna raakadataa, kayttotapaukset.md "Tuotantoversio". Activity Recognitionin
+        // vaihdokset pyydetään silti, koska kulkutavan tunnistus käyttää niitä.
+        if (!BuildConfig.TEST_BUILD) return false;
         // Oletuksena päällä, vain "false" kytkee pois (app/raakadata-asetukset.ts parseEnabled).
         return !"false".equals(prefs.getString(key, null));
     }

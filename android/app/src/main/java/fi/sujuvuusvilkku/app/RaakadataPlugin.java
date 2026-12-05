@@ -176,6 +176,16 @@ public class RaakadataPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    /** Versio ja automaattipäivityksen tila ⋮-valikkoon. */
+    @PluginMethod
+    public void paivitys(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("versionName", BuildConfig.VERSION_NAME);
+        ret.put("testBuild", BuildConfig.TEST_BUILD);
+        ret.put("status", BuildConfig.TEST_BUILD ? Paivitys.status(getContext()) : "");
+        call.resolve(ret);
+    }
+
     @PluginMethod
     public void stop(PluginCall call) {
         synchronized (RaakadataPlugin.class) {
@@ -318,6 +328,8 @@ public class RaakadataPlugin extends Plugin {
      */
     @PluginMethod
     public void add(PluginCall call) {
+        // Tuotantoversio ei tallenna raakadataa, kayttotapaukset.md "Tuotantoversio".
+        if (!BuildConfig.TEST_BUILD) { call.resolve(); return; }
         String table = call.getString("table");
         JSObject row = call.getObject("row");
         String columns = null;
