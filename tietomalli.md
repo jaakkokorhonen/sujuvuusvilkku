@@ -260,9 +260,12 @@ Kävelyn ja pyöräilyn segmentin siirto oikealle on OSM:n `width` jaettuna nelj
 |---|---|---|
 | `highway=cycleway` ilman `foot`-tagia | vain pyöräily | käyttäjä 5.12.2026: "saako jalankulkija kulkea pyörätiellä, jolla ei ole foot-tagia? ei." |
 | `highway=cycleway` ja `foot=yes` | pyöräily ja kävely | sama |
+| `highway=cycleway` ilman `foot`-tagia, vaikka tieliikennelain 13 § 2 momentti sallii jalankulkijan käyttää pyörätien reunaa | ei kävelyä | käyttäjä 5.12.2026: "joo no ei pyörätiellä kävelemisestä varmaan sakkoa saa mutta ei meidän tarvitse myöskään sitä fasilitoida" |
 | `highway=path`, ei `bicycle=no` | kävely, juoksu ja pyöräily | käyttäjä 5.12.2026: "B. Pyöräily mukaan. kyllä yleensä poluilla saa pyöräillä jos ei ole erikseen kielletty." |
 | `highway=path` ja `bicycle=no` | kävely ja juoksu | sama |
 | `surface=woodchips`, pururata | juoksu, talvella hiihto | käyttäjä 5.12.2026: "pururata, se on juoksemiseen, talvisin hiihtämiseen, ei kävelemiseen niinkään eikä pyöräilyyn." ja "A. pururata vain surface=woodchips". Hiihto issue 30, talvikausi issue 31 |
+| `highway=footway` ja `bicycle=yes` tai `bicycle=designated` | kävely, juoksu ja pyöräily | käyttäjä 5.12.2026: "A. pyöräily vain bicycle=yes tai designated", tieliikennelaki 729/2018 18 §: jalkakäytävällä saa ajaa polkupyörää vain alle 12-vuotias |
+| `highway=footway` ilman `bicycle=yes` tai `designated` | kävely ja juoksu | sama |
 | `highway=pedestrian`, ei `bicycle=no` | kävely, juoksu ja pyöräily | tieliikennelaki 729/2018 2 § 17 kohta: kävelykatu on "jalankulku- ja polkupyöräliikenteelle tarkoitettua", sama periaate kuin poluilla |
 
 ### Oletukset, joita kalibroidaan myöhemmin
