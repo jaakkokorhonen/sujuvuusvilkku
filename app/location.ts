@@ -3,6 +3,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation';
 import type { Fix } from '../src/index';
+import { naytaNopeus } from './nopeusnaytto';
 import { storeFused } from './raakadata';
 
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
@@ -38,6 +39,7 @@ export async function watchLocation(onFix: (fix: Fix) => void, onError: (message
       }
       // Raakadata: piste tauluun fused, jos lähde on valittu. Segmenttien tallennus ei riipu tästä.
       storeFused(location).catch((e) => console.error('fused', e));
+      naytaNopeus(location.speed);
       onFix({ lon: location.longitude, lat: location.latitude, timestamp: location.time ?? Date.now() });
     },
   );

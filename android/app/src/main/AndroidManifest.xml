@@ -24,6 +24,18 @@
 
         </activity>
 
+        <!-- Nopeusrajoitusnäyttö lukitusnäytön päällä autoilun ajan, issue 25. Oma tehtävä, jotta
+             takaisin vie lukitusnäytölle eikä sovellukseen. -->
+        <activity
+            android:name=".NopeusActivity"
+            android:theme="@style/AppTheme.NoActionBar"
+            android:launchMode="singleTask"
+            android:taskAffinity="fi.sujuvuusvilkku.app.nopeus"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:exported="false" />
+
         <!-- Activity Recognitionin vaihdokset ja arviot PendingIntentistä, issue 13 vaihe 7. -->
         <receiver
             android:name=".ActivityReceiver"

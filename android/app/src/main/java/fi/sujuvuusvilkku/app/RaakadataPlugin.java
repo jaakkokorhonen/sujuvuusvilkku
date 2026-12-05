@@ -426,6 +426,20 @@ public class RaakadataPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Nopeusrajoitusnäyttö, issue 25: on true autoilun alkaessa, false sen päättyessä. */
+    @PluginMethod
+    public void nopeusnaytto(PluginCall call) {
+        NopeusActivity.setOn(getContext(), Boolean.TRUE.equals(call.getBoolean("on")));
+        call.resolve();
+    }
+
+    /** Nopeusrajoitusnäytön arvot: rajoitus ja nopeus km/h. Puuttuva arvo jää ennalleen. */
+    @PluginMethod
+    public void nopeus(PluginCall call) {
+        NopeusActivity.update(call.getInt("rajoitus"), call.getInt("kmh"));
+        call.resolve();
+    }
+
     @PluginMethod
     public void deleteOlderThan(PluginCall call) {
         deleteExpired(getContext());

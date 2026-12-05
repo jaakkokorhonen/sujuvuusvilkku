@@ -22,6 +22,7 @@ import { Preferences } from '@capacitor/preferences';
 import { renderLaheisyys } from './laheisyys';
 import { parseView, VIEW_KEY, VIEWS, type View } from './raakadata-asetukset';
 import { Raakadata, setDashcam, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection, storeModeSwitch } from './raakadata';
+import { naytaSegmentti, setNopeusnaytto } from './nopeusnaytto';
 import './style.css';
 
 const MODES: { mode: Mode; label: string }[] = [
@@ -74,7 +75,7 @@ function savedRecordingMode(): Mode | null {
 let queue: Promise<unknown> = Promise.resolve();
 
 async function startRecording() {
-  recorder = startRecorder(store, network, selectedMode);
+  recorder = startRecorder(store, network, selectedMode, naytaSegmentti);
   saveRecordingState(true);
   setRecordingUi(true);
   // Tallennuksen tila näkyy otsikkorivin punaisena pisteenä ja kulkutapa alareunassa.
@@ -93,6 +94,7 @@ async function startRecording() {
       await startCollection((text) => status(text, true));
       // Issue 24: tallennus alkaa autoilulla, joten kamera käynnistyy. Luvat kysytään keruun käynnistyksessä.
       setDashcam(selectedMode === 'car');
+      setNopeusnaytto(selectedMode === 'car');
     } catch (e) {
       status(`Raakadatan keruu ei käynnistynyt: ${(e as Error).message}`, true);
     }
@@ -111,6 +113,7 @@ async function stopRecording() {
   if ($('tila').textContent === STILL_TEXT) status('');
   renderModes();
   setDashcam(false);
+  setNopeusnaytto(false);
   await stopCollection();
   // Odotetaan jonossa olevat pisteet ennen tallennuksen lopettamista.
   await queue;
@@ -170,12 +173,13 @@ function switchMode(mode: Mode, source?: 'user' | 'activity_recognition') {
   renderModes();
   // Issue 24: kojelautakamera autoilun ajan.
   if (recorder) setDashcam(selectedMode === 'car');
+  if (recorder) setNopeusnaytto(selectedMode === 'car');
   if (recorder) {
     const old = recorder;
     queue = queue
       .then(async () => {
         await old.stop();
-        recorder = startRecorder(store, network, selectedMode);
+        recorder = startRecorder(store, network, selectedMode, naytaSegmentti);
         saveRecordingState(true);
         status('');
       })
@@ -341,7 +345,7 @@ async function setupPostinumeroDialog() {
       queue = queue
         .then(async () => {
           await old.stop();
-          recorder = startRecorder(store, network, selectedMode);
+          recorder = startRecorder(store, network, selectedMode, naytaSegmentti);
         })
         .catch((e) => status((e as Error).message, true));
       await queue;

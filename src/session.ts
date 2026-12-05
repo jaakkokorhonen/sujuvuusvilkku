@@ -20,7 +20,16 @@ export interface Recorder {
   stop(): Promise<void>;
 }
 
-export function startRecorder(store: Store, network: CompactNetwork, mode: Mode): Recorder {
+/**
+ * onSegment saa jokaisen kuljetun segmentin heti sen päätyttyä, ennen jakson valmistumista.
+ * Nopeusrajoitusnäyttö käyttää sitä, issue 25.
+ */
+export function startRecorder(
+  store: Store,
+  network: CompactNetwork,
+  mode: Mode,
+  onSegment?: (segment: KulkuSegment) => void,
+): Recorder {
   const traverseWays = createWayTraverser(network, mode);
   const jakso = createJakso<KulkuSegment>(
     (s) => s.averageSpeed,
@@ -43,7 +52,9 @@ export function startRecorder(store: Store, network: CompactNetwork, mode: Mode)
   return {
     async push(fix) {
       if (stopped) return;
-      await save(traverseWays(toKulkuFix(fix)).flatMap((s) => jakso.add(s)));
+      const done = traverseWays(toKulkuFix(fix));
+      if (onSegment) done.forEach(onSegment);
+      await save(done.flatMap((s) => jakso.add(s)));
     },
     // Keskeneräisen jakson valmistuneet segmentit tallennetaan, kun tallennus
     // lopetetaan tai kulkutapa vaihdetaan. Kesken oleva segmentti ei tallennu.

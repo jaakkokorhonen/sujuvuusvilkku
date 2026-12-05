@@ -24,6 +24,10 @@ export interface RaakadataPlugin {
   microphone(): Promise<{ granted: boolean }>;
   /** Kojelautakamera, issue 24: on true autoilun alkaessa, false sen päättyessä. Vain kehitysversiossa. */
   kojelautakamera(options: { on: boolean }): Promise<void>;
+  /** Nopeusrajoitusnäyttö, issue 25: on true autoilun alkaessa, false sen päättyessä. */
+  nopeusnaytto(options: { on: boolean }): Promise<void>;
+  /** Nopeusrajoitusnäytön arvot. Puuttuva arvo jää ennalleen. */
+  nopeus(options: { rajoitus?: number; kmh?: number }): Promise<void>;
   /** Versio ja automaattipäivityksen tila ⋮-valikkoon. */
   paivitys(): Promise<{ versionName: string; testBuild: boolean; status: string }>;
   /** Lopettaa keruun. */
