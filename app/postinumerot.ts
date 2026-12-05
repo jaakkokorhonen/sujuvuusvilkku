@@ -81,7 +81,7 @@ function inRing(x: number, y: number, ring: Ring): boolean {
 }
 
 /** Onko piste jollakin alueista. Monikulmion reiät eivät kuulu alueeseen. */
-export function inAlueet(x: number, y: number, alueet: Alue[]): boolean {
+function inAlueet(x: number, y: number, alueet: Alue[]): boolean {
   for (const a of alueet) {
     if (x < a.bbox[0] || x > a.bbox[2] || y < a.bbox[1] || y > a.bbox[3]) continue;
     for (const poly of a.polygons) if (inRing(x, y, poly[0]) && !poly.slice(1).some((h) => inRing(x, y, h))) return true;
