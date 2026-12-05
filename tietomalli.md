@@ -6,15 +6,13 @@ Mallin päätökset ja käyttäjän sanat ovat tiedostossa [kayttotapaukset.md](
 
 ```mermaid
 classDiagram
-  class node {
+  class node["solmu, OSM"] {
     id
-    lon
-    lat
   }
   class tieverkon_segmentti["segmentti tieverkossa"] {
     start_node
     end_node
-    nodes
+    geometry
   }
   class segment["kuljettu segmentti, taulu segment"] {
     start_node
@@ -23,7 +21,7 @@ classDiagram
     average_speed
     mode
   }
-  tieverkon_segmentti --> node : start_node, end_node, nodes
+  tieverkon_segmentti --> node : start_node, end_node
   segment --> tieverkon_segmentti : start_node, end_node
 ```
 
@@ -37,10 +35,12 @@ Lähde: OSM `node`.
 | `lon` | luku | astetta | OSM |
 | `lat` | luku | astetta | OSM |
 
+Sovelluksen tieverkkotiedostossa ei ole solmutaulua. Solmun tunniste esiintyy vain segmentin päätesolmuna sarakkeissa `start_node` ja `end_node`, ja solmun koordinaatit ovat segmentin geometriassa. Päätesolmut pidetään OSM-tunnisteina, koska puhelimeen tallennetut kuljetut segmentit viittaavat niihin, tunniste pysyy samana tieverkon uudelleenrakennuksessa ja risteys tunnistetaan segmenttien yhteisestä tunnisteesta. Välisolmujen tunnisteita ei tallenneta, koska niitä tarvittiin vain piirtämiseen.
+
 Missä:
 
-- Tieverkkotiedoston taulu `node`.
-- Muistissa `CompactNetwork`-rakenteen taulukot `nodeIds`, `lon` ja `lat` tiedostossa [src/network.ts](src/network.ts).
+- Tieverkon rakennus `scripts/build-network.mjs` lukee solmut OSM-otteesta.
+- Muistissa `CompactNetwork`-rakenteen päätesolmujen taulukot `nodeIds`, `lon` ja `lat` tiedostossa [src/network.ts](src/network.ts). Koordinaatit otetaan segmentin ensimmäisestä tai viimeisestä pisteestä.
 
 ## Tie
 
@@ -95,15 +95,19 @@ Tämä on tieverkon rakennuksen tulos.
 |---|---|
 | `start_node` | risteyssolmu, josta segmentti alkaa |
 | `end_node` | risteyssolmu tai tien pää, johon segmentti päättyy |
-| `nodes` | segmentin solmut järjestyksessä alusta loppuun yhtenä listana, esimerkiksi `[25542890, 25542891, 25542895]` |
+| `geometry` | segmentin koordinaatit järjestyksessä alusta loppuun |
 
 Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy useammassa tiessä, eli risteyksessä, sekä tien päässä. Renkaat ja silmukat: segmentti, jolla on samat päätesolmut kuin toisella segmentillä, katkaistaan välisolmusta, joka on lähimpänä segmentin pituuden puoliväliä. Silmukka eli segmentti, joka alkaa ja päättyy samaan solmuun, katkaistaan kahdesta välisolmusta, jotka ovat lähimpänä pituuden kolmannesta ja kahta kolmannesta, kolmeksi osaksi. Suorat kahden solmun segmentit jäävät ennalleen, koska samojen solmujen välinen suora on sama viiva. Käyttäjä 5.12.2026: "katkaise renkaat ja silmukat tieverkon rakennuksessa renkaan tai silmukan puoliväliä lähimpänä olevasta nodesta". Käyttäjä 5.12.2026: "Katkaistaanko silmukat kahdesta kohdasta?" "jep".
 
-Kulku.js saa reitiksi vain alku- ja loppusolmun. Kenttää `nodes` tarvitaan kartan piirtämiseen, koska OSM:n tie kulkee muotopisteidensä kautta ja 42 prosentissa segmenteistä on välisolmuja. Järjestys on listassa, joten erillistä järjestyssaraketta ei tarvita.
+`start_node` ja `end_node` ovat OSM-solmujen tunnisteita. `geometry` on BLOB, jossa jokainen piste on kaksi little-endian Int32-lukua järjestyksessä pituusaste ja leveysaste, kiintopisteenä 1e-7 astetta. Ensimmäinen piste on alkusolmu ja viimeinen loppusolmu. Tarkkuus on sama, jolla OSM tallentaa solmun koordinaatit, katso [OSM Wiki, Node, Structure](https://wiki.openstreetmap.org/wiki/Node#Structure). Lähde on OSM-otteen solmujen koordinaatit. Käyttäjä 5.12.2026: "tee tiivistys ja päivitä tietomalli".
+
+Kulku.js saa reitiksi vain alku- ja loppusolmun. Kenttää `geometry` tarvitaan kartan piirtämiseen ja lähimmän segmentin valintaan, koska OSM:n tie kulkee muotopisteidensä kautta ja 42 prosentissa segmenteistä on välisolmuja. Järjestys on geometriassa, joten erillistä järjestyssaraketta ei tarvita.
+
+Missä: tieverkkotiedoston taulu `segment` ja muistissa `CompactNetwork`-rakenteen taulukot `segmentStart`, `segmentEnd`, `segmentOffsets` ja `coords` tiedostossa [src/network.ts](src/network.ts).
 
 ### Kuljettu segmentti
 
-Kulku.js:n segment analyst antaa kuljetusta segmentistä muistissa seuraavat tiedot, kun sille annetaan reitiksi segmentin solmut:
+Kulku.js:n segment analyst antaa kuljetusta segmentistä muistissa seuraavat tiedot, kun sille annetaan reitiksi segmentin alku- ja loppusolmu:
 
 | Kenttä | Tyyppi | Yksikkö |
 |---|---|---|
@@ -166,5 +170,5 @@ Näille nimille ja arvoille ei ole lähdettä eikä käyttäjän päätöstä. N
 | kartan `maxZoom: 16` funktiossa `fitBounds` | [app/map.ts](app/map.ts) rivi 84 |
 | kartan alareunan tyhjä tila `bottom: 260` pikseliä funktiossa `fitBounds` | [app/map.ts](app/map.ts) rivi 84 |
 | `GeolocateControl`-painikkeen asetukset `enableHighAccuracy: true` ja `trackUserLocation: true` | [app/map.ts](app/map.ts) rivi 107 |
-| tieverkosta pois jätetyt `highway`-arvot `construction\|proposed\|abandoned\|razed\|bus_guideway\|raceway\|elevator\|platform\|corridor\|escape\|emergency_bay\|rest_area\|services` | [scripts/build-network.mjs](scripts/build-network.mjs) rivi 44 |
-| pääsysuodatin `["access"!~"^(private\|no)$"]` | [scripts/build-network.mjs](scripts/build-network.mjs) rivit 85 ja 133 |
+| tieverkosta pois jätetyt `highway`-arvot `construction\|proposed\|abandoned\|razed\|bus_guideway\|raceway\|elevator\|platform\|corridor\|escape\|emergency_bay\|rest_area\|services` | [scripts/build-network.mjs](scripts/build-network.mjs) rivi 45 |
+| pääsysuodatin `["access"!~"^(private\|no)$"]` | [scripts/build-network.mjs](scripts/build-network.mjs) rivit 79 ja 127 |

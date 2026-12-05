@@ -24,7 +24,7 @@ npm install
 npm test
 ```
 
-Tieverkko on valmis tiedosto `public/assets/databases/tieverkkoSQLite.db` repossa: Helsinki, Espoo, Vantaa ja Kemiönsaari, OpenStreetMap-data 3.12.2026, 26,0 Mt. Se rakennettiin kerran skriptillä `scripts/build-network.mjs` Geofabrikin Suomi-otteesta osmium-työkalulla, eikä sitä rakenneta käännöksen tai julkaisun yhteydessä. Pohjakartta `public/kartta.pmtiles` on myös valmis tiedosto repossa: Protomapsin kooste 20261203 rajattuna samoille alueille ja tasoille 0–12, 12,3 Mt. Tiedosto `scripts/pohjakartta-alue.geojson` dokumentoi, miten kartta rajattiin. Julkaisutyönkulku ei rakenna sitä, katso [julkaisu.md](julkaisu.md).
+Tieverkko on valmis tiedosto `public/assets/databases/tieverkkoSQLite.db` repossa: Helsinki, Espoo, Vantaa ja Kemiönsaari, OpenStreetMap-data 3.12.2026, 10,2 Mt. Se rakennettiin kerran skriptillä `scripts/build-network.mjs` Geofabrikin Suomi-otteesta osmium-työkalulla, eikä sitä rakenneta käännöksen tai julkaisun yhteydessä. Pohjakartta `public/kartta.pmtiles` on myös valmis tiedosto repossa: Protomapsin kooste 20261203 rajattuna samoille alueille ja tasoille 0–12, 12,3 Mt. Tiedosto `scripts/pohjakartta-alue.geojson` dokumentoi, miten kartta rajattiin. Julkaisutyönkulku ei rakenna sitä, katso [julkaisu.md](julkaisu.md).
 
 Käännös puhelimeen:
 

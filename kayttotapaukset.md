@@ -69,6 +69,6 @@ Käyttäjä hyväksyi 4.12.2026 kaikki ehdotukset sanoin "hyväksyn ehdotukset".
 - **Tieverkko:** sovelluksen mukana, koska silloin mikään ei lähde laitteesta.
 - **Karttatiilet:** sovelluksen mukana tuleva PMTiles-paketti samasta syystä.
 
-- **Alue:** Helsinki, Espoo, Vantaa ja Kemiönsaari. Käyttäjä päätti ensin 4.12.2026: "alue on uusimaa. lataa se sqliteen valmiiksi". Uudenmaan tieverkko oli 83,4 Mt, ja käyttäjä rajasi: "tieverkko on liian iso. rajaa vain helsinki, espoo, vantaa, kemiönsaari". Neljän kunnan tieverkko on 26,0 Mt. Se tulee sovelluksen mukana SQLite-tiedostona, ja pohjakartta rajataan samoille alueille.
+- **Alue:** Helsinki, Espoo, Vantaa ja Kemiönsaari. Käyttäjä päätti ensin 4.12.2026: "alue on uusimaa. lataa se sqliteen valmiiksi". Uudenmaan tieverkko oli 83,4 Mt, ja käyttäjä rajasi: "tieverkko on liian iso. rajaa vain helsinki, espoo, vantaa, kemiönsaari". Neljän kunnan tieverkko oli 26,0 Mt ja geometrian tiivistyksen jälkeen 10,2 Mt. Se tulee sovelluksen mukana SQLite-tiedostona, ja pohjakartta rajataan samoille alueille.
 - **Kulkutapa ja segmentit:** kaikki kulkutavat käyttävät samaa tieverkkoa. Käyttäjä: "auton jälki ei voi kohdistua viereiselle jalkakäytävälle koska jalkakäytävä on eri paikassa kun missä auto meni." Segmentin valinta koko sen matkan sopivuudesta erottaa ajoradan ja jalkakäytävän.
 - **Tieverkko ladataan kokonaan** sovelluksen käynnistyessä. Tallennusta ei katkaista alueen reunalla.

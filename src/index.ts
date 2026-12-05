@@ -4,7 +4,7 @@ import type { Fix, Mode, Store } from './types';
 
 export type { Fix, FluencyEntry, Graph, Mode, Segment, Store, Way } from './types';
 export { createWayTraverser, type KulkuFix, type KulkuSegment } from './kulku';
-export { fromGraph, fromSqlite, nodeIdOf, segmentCoordinates, type CompactNetwork, type SqlDatabase } from './network';
+export { decodeGeometry, fromGraph, fromSqlite, nodeIdOf, segmentCoordinates, segmentPoints, type CompactNetwork, type SqlDatabase } from './network';
 export { computeFluency, createFluencyMap } from './fluency';
 export { createJakso, speedClass, SPEED_STEPS_KMH, MIN_SPEED_KMH, MIN_FLUENCY_DURATION_S } from './jakso';
 export { createStore } from './store';
