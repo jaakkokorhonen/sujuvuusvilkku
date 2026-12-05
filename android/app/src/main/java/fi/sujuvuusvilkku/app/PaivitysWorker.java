@@ -18,6 +18,12 @@ public class PaivitysWorker extends Worker {
             androidx.work.WorkManager.getInstance(getApplicationContext()).cancelUniqueWork(Paivitys.WORK_NAME);
             return Result.success();
         }
+        // Tallennuslippu voi jäädä todeksi, vaikka tallennus ei pyöri (esim. puhelimen uudelleenkäynnistyksen jälkeen).
+        // Silloin ei tarkisteta eikä ladata, koska sovellusta ei käytetä.
+        if (!appOpen && RaakadataPlugin.collector == null) {
+            androidx.work.WorkManager.getInstance(getApplicationContext()).cancelUniqueWork(Paivitys.WORK_NAME);
+            return Result.success();
+        }
         Paivitys.check(getApplicationContext(), appOpen);
         return Result.success();
     }

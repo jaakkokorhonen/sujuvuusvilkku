@@ -41,9 +41,12 @@ let recorder: Recorder | null = null;
 let stopWatching: (() => Promise<void>) | null = null;
 let map: Awaited<ReturnType<typeof createMap>>;
 
+// Odottava automaattipäivitys voittaa muut tilaviestit, jotta esim. tieverkon lataus ei peitä sitä.
+let updateStatus = '';
+
 function status(text: string, isError = false) {
   const el = $('tila');
-  el.textContent = text;
+  el.textContent = updateStatus && !isError ? updateStatus : text;
   el.classList.toggle('virhe', isError);
 }
 
@@ -309,7 +312,13 @@ async function main() {
   // Automaattipäivityksen asennus sovelluksen avautuessa näkyy tilarivillä, esim. "Päivitetään versioon 0.0.1-testi.14…".
   if (Capacitor.isNativePlatform()) {
     void Raakadata.addListener('paivitys', ({ status: text }) => {
-      if (text.startsWith('Päivitetään')) status(text);
+      if (text.startsWith('Päivitetään')) {
+        updateStatus = text;
+        status(text);
+      } else if (updateStatus) {
+        updateStatus = '';
+        status('');
+      }
     });
   }
   const saved = savedRecordingMode();

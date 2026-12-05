@@ -300,7 +300,7 @@ final class Paivitys {
             if (!appOpen) return;
             installing = true;
             setStatus(c, "Päivitetään versioon " + p.getString("versionName", "") + "…");
-            new Thread(() -> install(c, apk), "paivitys-asennus").start();
+            new Thread(() -> install(c, apk, true), "paivitys-asennus").start();
             return;
         }
         boolean still = p.getBoolean("still", false);
@@ -310,10 +310,11 @@ final class Paivitys {
             return;
         }
         installing = true;
-        new Thread(() -> install(c, apk), "paivitys-asennus").start();
+        new Thread(() -> install(c, apk, false), "paivitys-asennus").start();
     }
 
-    private static void install(Context c, File apk) {
+    /** openInstall: asennus alkoi sovelluksen avauksesta tallennuksen ollessa pois. Silloin tallennus tarkistetaan uudelleen ennen commitia. */
+    private static void install(Context c, File apk, boolean openInstall) {
         try {
             String sha = prefs(c).getString("sha256", "");
             if (!sha.equals(sha256(apk))) { apk.delete(); setStatus(c, "tiiviste ei täsmää"); return; }
@@ -345,6 +346,14 @@ final class Paivitys {
                 Intent result = new Intent(c, PaivitysAsennusReceiver.class);
                 // FLAG_MUTABLE, koska PackageInstaller lisää tulokseen tilan ja vahvistusintentin.
                 PendingIntent pending = PendingIntent.getBroadcast(c, id, result, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                if (openInstall && recording(c)) {
+                    // Käyttäjä aloitti tallennuksen latauksen aikana. Ei commitia, APK jää odottamaan STILL-tilaa ja näytön sammumista.
+                    s.abandon();
+                    Log.i(TAG, "tallennus alkoi ennen commitia, asennus odottaa STILL-tilaa ja sammutettua näyttöä");
+                    setStatus(c, "asennus odottaa tallennuksen aikaista ehtoa");
+                    installing = false;
+                    return;
+                }
                 if (!recording(c)) setStatus(c, "Päivitetään versioon " + prefs(c).getString("versionName", "") + "…");
                 else setStatus(c, "asennetaan " + prefs(c).getString("versionName", ""));
                 s.commit(pending.getIntentSender());
