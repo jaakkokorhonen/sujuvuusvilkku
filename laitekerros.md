@@ -10,7 +10,7 @@ Laitekerros yhdistää puhelimen ominaisuudet ytimeen, joka on jo toteutettu ja 
 | Nopeusraja | Ei omaa tehtävää. Ydin tallentaa vain segmentit, joiden nopeus on vähintään 3 km/h. |
 | Oma sujuvuuskartta | Kartta sujuvuudesta |
 | Datan poisto | Segmenttien poisto, Poista segmentit. Raakadatan poisto on oma toimintonsa, Poista raakadata. |
-| Raakadata | Oma natiivi liitännäinen kerää, tallentaa ja poistaa raakadatan omaan tiedostoonsa. Raakadata-ikkuna ja lokinäkymä. Suunniteltu issuessa 13, ei vielä toteutettu. |
+| Raakadata | Oma natiivi liitännäinen kerää, tallentaa ja poistaa raakadatan omaan tiedostoonsa. Raakadata-ikkuna sekä näkymät Virta ja Viimeisimmät. Toteutettu issuessa 13. |
 | Osuuksien muodostus segmenteistä | OSM-tieverkko puhelimessa |
 
 ## Osat
@@ -28,7 +28,7 @@ Vaihtoehto: `@transistorsoft/capacitor-background-geolocation` 9.8.1. Se on laaj
 Alustakohtaiset asetukset:
 
 - **iOS:** `NSLocationWhenInUseUsageDescription` ja `NSLocationAlwaysAndWhenInUseUsageDescription` täytetään selkeällä perustelulla. Wrapperin katselmoinnissa juuri tämä teksti oli tyhjä. `UIBackgroundModes` sisältää arvon `location`.
-- **Android:** `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION` sekä etualapalvelu, jonka ilmoitus näkyy tallennuksen ajan. Ilmoitus kertoo käyttäjälle, että tallennus on käynnissä. Raakadatan keruuta varten manifestiin tulevat lisäksi `ACTIVITY_RECOGNITION`, `BLUETOOTH_SCAN` ilman merkintää `neverForLocation` ja `HIGH_SAMPLING_RATE_SENSORS`, sekä `android:allowBackup="false"`. Nämä lisätään issuen 13 vaiheessa 6, eikä niitä ole vielä manifestissa.
+- **Android:** `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION` sekä etualapalvelu, jonka ilmoitus näkyy tallennuksen ajan. Ilmoitus kertoo käyttäjälle, että tallennus on käynnissä. Raakadatan keruuta varten manifestissa ovat lisäksi `ACTIVITY_RECOGNITION`, `BLUETOOTH_SCAN` ilman merkintää `neverForLocation` ja `HIGH_SAMPLING_RATE_SENSORS`, sekä `android:allowBackup="false"`. Ne ovat manifestissa.
 
 Sijainnin asetukset ovat sujuvuusnavigaattorin mukaiset: tarkka sijainti eikä etäisyyssuodatinta. Sujuvuusnavigaattori käytti asetuksia `watch: true` ja `enableHighAccuracy: true` ilman etäisyyssuodatinta. Käyttäjä: "palauta 1–3 kulku.js:n mukaisiksi".
 
@@ -36,7 +36,7 @@ Sijainnin asetukset ovat sujuvuusnavigaattorin mukaiset: tarkka sijainti eikä e
 
 Päätös: `@capacitor-community/sqlite` 8.1.1, MIT, vaatii `@capacitor/core` 8.0.0 tai uudemman. Yhteensopivuutta Capacitor 9:n kanssa en ole kokeillut.
 
-Taulu on `segment(start_node, end_node, end_timestamp, average_speed, mode)`, katso [tietomalli.md](tietomalli.md). Matkoja ei tallenneta. GPS-pisteitä ei vielä tallenneta. Raakadatan tallennus on suunniteltu tiedoston tietomalli.md osiossa Raakadata ja issuessa 13. Pisteet käsitellään vain muistissa, ja segmentti tallennetaan, kun se valmistuu. Jos sovellus sulkeutuu, valmistuneet segmentit ovat tallessa ja keskeneräinen jää pois.
+Taulu on `segment(start_node, end_node, end_timestamp, average_speed, mode)`, katso [tietomalli.md](tietomalli.md). Matkoja ei tallenneta. GPS-pisteet tallennetaan raakadatana omaan tiedostoonsa, katso [tietomalli.md](tietomalli.md) osio Raakadata. Segmenttien muodostuksessa pisteet käsitellään muistissa, ja segmentti tallennetaan, kun se valmistuu. Jos sovellus sulkeutuu, valmistuneet segmentit ovat tallessa ja keskeneräinen jää pois.
 
 ### 4. OSM-tieverkko puhelimessa
 
@@ -57,7 +57,7 @@ Karttatiilet: päätös on sovelluksen mukana tuleva `pmtiles`-paketti. Aiempi e
 
 ### 6. Raakadata
 
-Päätös 5.12.2026: oma natiivi Capacitor-liitännäinen kerää raakadatan ja omistaa erillisen tiedoston `raakadataSQLite.db`. Keruu ajetaan sovelluksen prosessissa taustasijaintiliitännäisen etualapalvelun varassa. Jos keruu katkeaa näytön sammuessa, siirrytään omaan etualapalveluun. Asetukset tallennetaan liitännäisellä `@capacitor/preferences`, jonka SharedPreferences-tallennuksen natiivi liitännäinen voi lukea. ⋮-valikon kohta Raakadata avaa ikkunan, jossa säädetään suodatin ja säilytysaika, ja kohta Loki näyttää kerätyt rivit kartan tilalla. Rakenne, kentät ja perustelut ovat tiedostossa [tietomalli.md](tietomalli.md) osio Raakadata. Mikään tästä ei ole vielä toteutettu, ja toteutus on suunniteltu issuessa 13.
+Päätös 5.12.2026: oma natiivi Capacitor-liitännäinen kerää raakadatan ja omistaa erillisen tiedoston `raakadataSQLite.db`. Keruu ajetaan sovelluksen prosessissa taustasijaintiliitännäisen etualapalvelun varassa. Jos keruu katkeaa näytön sammuessa, siirrytään omaan etualapalveluun. Asetukset tallennetaan liitännäisellä `@capacitor/preferences`, jonka SharedPreferences-tallennuksen natiivi liitännäinen voi lukea. ⋮-valikon kohta Raakadata avaa ikkunan, jossa säädetään suodatin ja säilytysaika. Otsikkorivin valitsin Kartta, Virta ja Viimeisimmät vaihtaa näkymää. Rakenne, kentät ja perustelut ovat tiedostossa [tietomalli.md](tietomalli.md) osio Raakadata. Tämä on toteutettu issuessa 13, ja toteutuksessa tehdyt säännöt ovat tiedostossa tietomalli.md.
 
 ## Laitetestit
 

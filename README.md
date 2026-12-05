@@ -1,18 +1,31 @@
 # Sujuvuusvilkku
 
-Pyöräilyn, kävelyn ja autoilun sujuvuus omista matkoista suoraan puhelimessa paikallisesti. Nopeudet OSM-segmenteittäin. Ei palvelinta, eikä matkan alkua tai loppua tallenneta.
+Sovellus näyttää kävelyn, juoksun, pyöräilyn ja autoilun sujuvuuden tieverkon segmenteittäin omilta matkoilta. Kaikki data pysyy vain puhelimessa.
 
-- Käyttötapaukset ja osuuksien muodostus segmenteistä: [kayttotapaukset.md](kayttotapaukset.md)
-- Tietomalli: [tietomalli.md](tietomalli.md)
-- Käyttäjän polut ja testit: [kayttajapolut.md](kayttajapolut.md)
-- Laitekerros: [laitekerros.md](laitekerros.md)
-- Julkaisu: [julkaisu.md](julkaisu.md)
+## Mitä tallennetaan
+
+- Segmentit, eli tieverkon osan keskinopeus ja kulkutapa risteyksestä seuraavaan.
+- Raakadata 12 taulussa tiedostossa `raakadataSQLite.db`. Oletuksena sitä säilytetään 30 päivää, ja säilytysajan voi muuttaa.
+- Mikään ei lähde puhelimesta. Androidin varmuuskopio on pois päältä.
+
+## Näkymät
+
+- Kartta näyttää omat nopeudet segmenteittäin väreillä ja viivatyyleillä.
+- Virta näyttää raakadatan rivit sitä mukaa kuin ne kerätään.
+- Viimeisimmät näyttää jokaisen lähteen uusimman rivin.
+- Raakadata-ikkuna rajaa kerättävät lähteet ja säilytysajan sekä poistaa raakadatan.
+
+## Testiversioiden asennus
+
+Testiversiot ovat APK-tiedostoina [GitHub Releasesissa](https://github.com/jaakkokorhonen/sujuvuusvilkku/releases). APK on allekirjoitettu repon debug-avaimella, joten uusi versio asentuu edellisen päälle.
 
 ## Rakenne
 
 - `src`: ydin ilman laiteriippuvuuksia. Segmenttien seuranta, jaksot, nopeusraja, sujuvuuskartta, jatkuva tallennus ja muistissa toimiva tietokanta.
 - `test`: yksikkötestit käyttäjän poluittain.
 - `app`: laitekerros. SQLite, taustasijainti, kartta ja käyttöliittymä.
+- `android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataPlugin.java`: natiivi Capacitor-liitännäinen, joka kirjoittaa, lukee ja poistaa raakadatan.
+- `android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataCollector.java`: raakadatan keruu.
 - `scripts/build-network.mjs`: skripti, jolla tieverkkotiedosto rakennettiin.
 - `public/assets/databases/tieverkkoSQLite.db`: sovelluksen mukana tuleva tieverkko.
 - `ios`, `android`: Capacitorin luomat natiiviprojektit.
@@ -24,14 +37,24 @@ npm install
 npm test
 ```
 
-Tieverkko on valmis tiedosto `public/assets/databases/tieverkkoSQLite.db` repossa: Helsinki, Espoo, Vantaa ja Kemiönsaari, OpenStreetMap-data 3.12.2026, 10,2 Mt. Se rakennettiin kerran skriptillä `scripts/build-network.mjs` Geofabrikin Suomi-otteesta osmium-työkalulla, eikä sitä rakenneta käännöksen tai julkaisun yhteydessä. Pohjakartta `public/kartta.pmtiles` on myös valmis tiedosto repossa: Protomapsin kooste 20261203 rajattuna samoille alueille ja tasoille 0–12, 12,3 Mt. Tiedosto `scripts/pohjakartta-alue.geojson` dokumentoi, miten kartta rajattiin. Julkaisutyönkulku ei rakenna sitä, katso [julkaisu.md](julkaisu.md).
-
-Käännös puhelimeen:
+Android-debug-versio rakennetaan tässä järjestyksessä:
 
 ```sh
-npm run sync
-npx cap open ios
-npx cap open android
+npm run build:debug
+npx cap copy android
+cd android && ./gradlew assembleDebug
 ```
 
-iOS vaatii Xcoden ja Android Android Studion.
+Asennuksen `adb install -r` jälkeen sovellus on käynnistettävä uudelleen, koska asennus pysäyttää tallennuksen.
+
+Tieverkko on valmis tiedosto `public/assets/databases/tieverkkoSQLite.db` repossa: Helsinki, Espoo, Vantaa ja Kemiönsaari, OpenStreetMap-data 3.12.2026, 10,2 Mt. Se rakennettiin kerran skriptillä `scripts/build-network.mjs` Geofabrikin Suomi-otteesta osmium-työkalulla, eikä sitä rakenneta käännöksen tai julkaisun yhteydessä. Pohjakartta `public/kartta.pmtiles` on myös valmis tiedosto repossa: Protomapsin kooste 20261203 rajattuna samoille alueille ja tasoille 0–12, 12,3 Mt. Tiedosto `scripts/pohjakartta-alue.geojson` dokumentoi, miten kartta rajattiin. Julkaisutyönkulku ei rakenna sitä, katso [julkaisu.md](julkaisu.md).
+
+iOS vaatii Xcoden ja Android Android Studion. iOS-projektin voi avata komennoilla `npm run sync` ja `npx cap open ios`.
+
+## Dokumentit
+
+- Käyttötapaukset ja osuuksien muodostus segmenteistä: [kayttotapaukset.md](kayttotapaukset.md)
+- Tietomalli: [tietomalli.md](tietomalli.md)
+- Käyttäjän polut ja testit: [kayttajapolut.md](kayttajapolut.md)
+- Laitekerros: [laitekerros.md](laitekerros.md)
+- Julkaisu: [julkaisu.md](julkaisu.md)

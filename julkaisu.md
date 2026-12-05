@@ -66,7 +66,7 @@ Ilman julkaisuavainta APK ja AAB allekirjoitetaan repossa olevalla kiinteällä 
 
 ### 5. Manifesti ja luvat raakadatalle
 
-Raakadatan keruu lisää Androidin manifestiin luvat `ACTIVITY_RECOGNITION`, `BLUETOOTH_SCAN` ilman merkintää `neverForLocation` ja `HIGH_SAMPLING_RATE_SENSORS` sekä asetuksen `android:allowBackup="false"`. Keruun toteuttaa oma natiivi Capacitor-liitännäinen, ja asetukset tallennetaan liitännäisellä `@capacitor/preferences`. Näitä ei ole vielä toteutettu, ja ne on suunniteltu issuessa 13 vaiheissa 1, 5 ja 6. Raakadataa ei liitetä julkaisuun, koska se syntyy vain käyttäjän omassa puhelimessa.
+Raakadatan keruu lisää Androidin manifestiin luvat `ACTIVITY_RECOGNITION`, `BLUETOOTH_SCAN` ilman merkintää `neverForLocation` ja `HIGH_SAMPLING_RATE_SENSORS` sekä asetuksen `android:allowBackup="false"`. Keruun toteuttaa oma natiivi Capacitor-liitännäinen, ja asetukset tallennetaan liitännäisellä `@capacitor/preferences`. Nämä on toteutettu. Raakadataa ei liitetä julkaisuun, koska se syntyy vain käyttäjän omassa puhelimessa.
 
 ## Versiointi
 

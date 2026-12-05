@@ -77,7 +77,7 @@ Missä:
 - Kulku.js:n tyyppi `KulkuFix` tiedostossa [src/kulku/fix.ts](src/kulku/fix.ts).
 - Sovelluksen tyyppi `Fix` tiedostossa [src/types.ts](src/types.ts) eli `lon`, `lat` ja `timestamp` millisekunteina. Se muunnetaan kulku.js:n muotoon funktiolla `toKulkuFix`.
 
-GPS-pisteitä ei vielä tallenneta. Raakadatan tallennus on suunniteltu tiedoston tietomalli.md osiossa Raakadata ja issuessa 13.
+GPS-pisteet tallennetaan raakadatana, katso osio Raakadata.
 
 Avoin: sovelluksen tyypin nimi `Fix` ei tule kulku.js:stä.
 
@@ -157,7 +157,7 @@ Kenttien nimet `speed` ja `count` tulevat maas-serveristä, joka laski saman `AV
 
 ## Raakadata
 
-Lähde: käyttäjän päätökset 5.12.2026, kirjattu tiedoston [kayttotapaukset.md](kayttotapaukset.md) osioon "Päätetyt valinnat": GPS-pisteet tallennetaan raakadatana läpinäkyvyyden vuoksi, ja liikkumistavan ja askelten tunnistukseen käytetään Activity Recognition -rajapintaa sekä askelmittaria ja askeltunnistinta. Kenttien nimet ovat lähderajapintojen omat. Taulut ovat puhelimen omassa raakadatatiedostossa, eikä niitä ole vielä toteutettu. Toteutus on suunniteltu issuessa 13.
+Lähde: käyttäjän päätökset 5.12.2026, kirjattu tiedoston [kayttotapaukset.md](kayttotapaukset.md) osioon "Päätetyt valinnat": GPS-pisteet tallennetaan raakadatana läpinäkyvyyden vuoksi, ja liikkumistavan ja askelten tunnistukseen käytetään Activity Recognition -rajapintaa sekä askelmittaria ja askeltunnistinta. Kenttien nimet ovat lähderajapintojen omat. Taulut ovat puhelimen omassa raakadatatiedostossa, ja ne on toteutettu issuessa 13.
 
 | Taulu | Lähde | Yksi rivi | Kentät |
 |---|---|---|---|
@@ -241,7 +241,7 @@ Asetukset tallennetaan Capacitor-tiimin liitännäisellä `@capacitor/preference
 
 Tiedosto ja keruu: raakadata on omassa SQLite-tiedostossaan, jonka omistaa oma natiivi Capacitor-liitännäinen. Liitännäinen kirjoittaa, lukee ja poistaa raakadatan, ja lokinäkymä hakee rivit sen kyselymetodilla. Taulu `segment` pysyy SQLite-liitännäisen tiedostossa `sujuvuusvilkkuSQLite.db`. Perustelu: jokaista tiedostoa käyttää yksi kirjasto ja yksi yhteys, kun SQLite-liitännäinen avaa oman tiedostonsa SQLCipher-kirjastolla. Keruu ajetaan sovelluksen prosessissa taustasijaintiliitännäisen etualapalvelun varassa, ja se on päällä, kun tallennus on päällä. Käyttäjä 5.12.2026: "C. Erillinen raakadatatiedosto, jonka omistaa oma liitännäinen" ja "kokeillaan B. Keruu sovelluksen prosessissa taustasijainnin palvelun varassa". Raakadatatiedosto on `raakadataSQLite.db` sovelluksen tietokantakansiossa, `getDatabasePath`, samassa muodossa kuin `tieverkkoSQLite.db` ja `sujuvuusvilkkuSQLite.db`. Käyttäjä 5.12.2026: "hyvä, kirjaa nimet ja tyhjennystoiminnot".
 
-Tyhjennys: raakadatalla ja sujuvuussegmenteillä on eri tyhjennystoiminnot. Poista segmentit, joka on nykyisen Poista kaikki -toiminnon uusi nimi, tyhjentää vain taulun `segment`. Raakadatan tyhjennys on oma toimintonsa, Poista raakadata. Nimenmuutos ja Poista raakadata toteutetaan issuessa 13. Käyttäjä 5.12.2026: "poistamisenhan pitäisi tyhjentää tietokannasta nimenomaan sujuvuussegmentit" ja "raakadatalle eri tyhjennystoiminto ja sujuvuussegmenteille eri tyhjennystoiminto". Toiminnot, käyttäjä 5.12.2026: "hyvä, kirjaa nimet ja tyhjennystoiminnot":
+Tyhjennys: raakadatalla ja sujuvuussegmenteillä on eri tyhjennystoiminnot. Poista segmentit, joka on entisen Poista kaikki -toiminnon nimi, tyhjentää vain taulun `segment`. Raakadatan tyhjennys on oma toimintonsa, Poista raakadata. Nimenmuutos ja Poista raakadata on toteutettu. Käyttäjä 5.12.2026: "poistamisenhan pitäisi tyhjentää tietokannasta nimenomaan sujuvuussegmentit" ja "raakadatalle eri tyhjennystoiminto ja sujuvuussegmenteille eri tyhjennystoiminto". Toiminnot, käyttäjä 5.12.2026: "hyvä, kirjaa nimet ja tyhjennystoiminnot":
 
 | Toiminto | Paikka | Vahvistus |
 |---|---|---|
@@ -249,6 +249,20 @@ Tyhjennys: raakadatalla ja sujuvuussegmenteillä on eri tyhjennystoiminnot. Pois
 | Poista raakadata | Raakadata-ikkunan alareuna, Valmis-painikkeen yläpuolella | "Poistetaanko kaikki raakadata? Segmentit ja asetukset säilyvät. Poistoa ei voi perua." |
 
 Säilytys: raakadataa säilytetään oletuksena 30 vuorokautta, ja säilytysaika on asetus sovelluksen asetuksissa. Käyttäjä 5.12.2026: "login säilytysaika voi olla asetus sovelluksen asetuksissa". Asetus on ⋮-valikossa. Käyttäjä 5.12.2026: "asetukset ⋮-valikkoon, valitsin jolla voi valita luvun että kuinka monta päivää". Valitsimen pienin arvo on 1 päivä ja suurin 730 päivää. Käyttäjä 5.12.2026: "pienin 1 päivä, suurin 730 päivää". Kerran vuorokaudessa raakadatataulujen rivit poistetaan, jos niiden `time` on säilytysaikaa vanhempi. Käynnistyksestä mitattua aikaa ei käytetä poistoon, koska se alkaa puhelimen uudelleenkäynnistyksessä alusta. Taulu `segment` jää poiston ulkopuolelle. Poisto ajetaan sovelluksen käynnistyessä ja sen jälkeen 24 tunnin välein sovelluksen prosessissa, samassa paikassa kuin keruu. Jokaisen taulun sarakkeella `time` on indeksi. Käyttäjä 5.12.2026: "no saako niin että säilyttää dataa 30 päivää ja poistaa kerran päivässä vanhimman 31. päivän" ja "vahvistan, kirjaa 30 päivän säilytys".
+
+### Toteutuksessa tehdyt säännöt
+
+Nämä säännöt syntyivät koodia kirjoitettaessa. Jokainen on oma ehdotus toteutuksessa, ei käyttäjän päätös.
+
+- Sama askelmittarin tapahtuma eli sama aikaleima ei tallennu uudelleen, kun lähteet käynnistyvät uudelleen. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
+- Sama liikkumistavan vaihdos ei tallennu uudelleen, kun `elapsedRealTimeNanos` ei ole uudempi kuin jo tallennetun. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
+- Vain suodattimen avaimet käynnistävät keruun uudelleen. Muut asetukset, säilytysaika ja näkymä, eivät käynnistä. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
+- Natiivi rivitapahtuma lähetetään JavaScriptille enintään 100 millisekunnin välein lähdettä kohden, ja se sisältää kumulatiivisen rivimäärän. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
+- Bluetooth-haku käyttää tilaa `SCAN_MODE_LOW_LATENCY` ja asetusta `setLegacy(false)`, ja se käynnistyy uudelleen, kun Bluetooth kytketään päälle. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
+- Activity Recognition -rajapinnan tunnistuspäivitysten väli on 0 millisekuntia. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
+- Taulun `ble_record` kokoelmasarakkeet `serviceUuids`, `serviceSolicitationUuids`, `manufacturerSpecificData` ja `serviceData` tallennetaan JSON-tekstinä, ja tavut ovat base64-muodossa. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
+- Keruu elää sovelluksen prosessissa ja jatkuu, vaikka aktiviteetti tuhoutuu. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
+- Kulkutavan automaattinen vaihto toimii suodattimesta riippumatta. Suodatin ohjaa vain, tallennetaanko taulun `activity_transition` rivit. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
 
 ## Avoimet nimet ja arvot
 

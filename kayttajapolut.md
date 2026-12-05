@@ -1,6 +1,6 @@
 # Käyttäjän polut ja niiden testit
 
-Polut on johdettu vahvistetuista käyttötapauksista ja päätöksistä tiedostossa [kayttotapaukset.md](kayttotapaukset.md). Jokaisesta polusta kerrotaan rooli, tavoite, laukaisija, vaiheet, mahdolliset ongelmat, onnistumisen ehto ja todiste, joka osoittaa onnistumisen. Polun jälkeen on lueteltu testit, joita se tarvitsee. Tämä on testien ainoa määrittely. Polut vastaavat käyttötapauksia Tallennus, Nopeusraja, Oma sujuvuuskartta ja Datan poisto. Jokainen testi tiedostoissa `test/oma-sujuvuus.test.ts`, `test/tieverkko.test.ts` ja `test/datan-poisto.test.ts` vastaa yhtä alla olevaa riviä.
+Polut on johdettu vahvistetuista käyttötapauksista ja päätöksistä tiedostossa [kayttotapaukset.md](kayttotapaukset.md). Jokaisesta polusta kerrotaan rooli, tavoite, laukaisija, vaiheet, mahdolliset ongelmat, onnistumisen ehto ja todiste, joka osoittaa onnistumisen. Polun jälkeen on lueteltu testit, joita se tarvitsee. Tämä on testien ainoa määrittely. Polut vastaavat käyttötapauksia Tallennus, Nopeusraja, Oma sujuvuuskartta, Datan poisto ja Raakadata. Jokainen testi tiedostoissa `test/oma-sujuvuus.test.ts`, `test/tieverkko.test.ts`, `test/datan-poisto.test.ts` ja `test/raakadata-asetukset.test.ts` vastaa yhtä alla olevaa riviä.
 
 Testit ovat ehdotus 5.12.2026 segmenttimallin mukaan, eikä käyttäjä ole vielä vahvistanut niitä. Käyttäjä: "päivitä käyttäjätarinat, mieti testit".
 
@@ -34,7 +34,7 @@ Yksikkötestiä tämä polku ei tarvitse, koska kaikki sen vaiheet ovat laitteen
 
 - **Rooli:** liikkuja kävellen, juosten, pyörällä tai autolla.
 - **Tavoite:** kuljettujen segmenttien nopeudet tallentuvat ilman, että puhelinta tarvitsee käsitellä liikkuessa. Segmentti on tieverkon osa risteyksestä seuraavaan, katso [tietomalli.md](tietomalli.md).
-- **Laukaisija:** käyttäjä valitsee kulkutavan ja kytkee tallennuksen kerran päälle. Puhelimen tunnistus vaihtaa kulkutavan automaattisesti, painikkeen valinta päivittyy mukana ja käyttäjä voi yhä valita itse. Juoksu ja automaattinen vaihto on suunniteltu issuessa 13, eikä niitä ole vielä toteutettu.
+- **Laukaisija:** käyttäjä valitsee kulkutavan ja kytkee tallennuksen kerran päälle. Puhelimen tunnistus vaihtaa kulkutavan automaattisesti, painikkeen valinta päivittyy mukana ja käyttäjä voi yhä valita itse.
 - **Vaiheet:** puhelin lukitaan ja laitetaan taskuun. Sovellus tunnistaa kuljetut segmentit ja kerää peräkkäiset segmentit jaksoksi. Kun segmentin nopeus on eri nopeusluokassa kuin jakso, jakso tallennetaan, jos se kuljettiin vähintään kuudessa sekunnissa. Tallennus pysyy päällä sovelluksen uudelleenkäynnistyksen yli, kunnes käyttäjä kytkee sen pois. Segmenteistä ei muodosteta matkoja, eikä käyttäjä näe luetteloa matkoista.
 - **Ongelmat:** taustasijainti pysähtyy, väärä segmentti valitaan risteyksessä tai rinnakkaisella väylällä, kotiovi tai määränpää tallentuu, kotipiha tallentuu kotona vietetyn ajan pituisena segmenttinä, liikennevalopysähdys estää segmentin tallentumisen, sovellus sulkeutuu kesken jakson, lyhyet segmentit kuten suojatien ylitys antavat epätarkan nopeuden.
 - **Onnistuminen:** tallennetut segmentit vastaavat kuljettua reittiä ilman alku- ja loppupäätä. Alle 3 km/h kuljettuja segmenttejä ja alle kuudessa sekunnissa kuljettuja jaksoja ei ole, ja nopeudet ovat uskottavia.
@@ -80,7 +80,7 @@ Testit:
 
 - **Rooli:** liikkuja, joka haluaa poistaa tallennetut segmentit.
 - **Tavoite:** poistettu data ei vaikuta enää mihinkään.
-- **Laukaisija:** käyttäjä painaa Poista segmentit. Nykyisessä toteutuksessa painikkeen nimi on vielä Poista kaikki, ja nimi vaihtuu issuen 13 vaiheessa 2. Raakadatan poisto on oma toimintonsa Poista raakadata Raakadata-ikkunassa, ja se on suunniteltu issuessa 13.
+- **Laukaisija:** käyttäjä painaa Poista segmentit. Raakadatan poisto on oma toimintonsa Poista raakadata Raakadata-ikkunassa.
 - **Vaiheet:** vahvistusikkuna, poisto, kartan päivitys.
 - **Ongelmat:** poistettujen segmenttien nopeudet jäävät sujuvuuskarttaan.
 - **Onnistuminen:** sujuvuuskartta on tyhjä, kuin mitään segmenttiä ei olisi koskaan tallennettu. Raakadata säilyy.
@@ -91,6 +91,36 @@ Testit:
 | Taso | Testi |
 | --- | --- |
 | Yksikkö | Kaiken datan poisto tyhjentää segmentit ja sujuvuuskartan. |
+
+## Raakadata
+
+- **Rooli:** liikkuja, joka haluaa nähdä, mitä puhelin hänestä kerää.
+- **Tavoite:** kaikki puhelimen anturit ja sijainti tallentuvat raakadatana vain puhelimeen, ja käyttäjä näkee ne ja voi rajata ne.
+- **Laukaisija:** tallennus kytketään päälle, ja käyttäjä avaa Raakadata-ikkunan tai vaihtaa näkymää valitsimella Kartta, Virta ja Viimeisimmät.
+- **Vaiheet:** keruu käynnistyy tallennuksen mukana ja jatkuu näytön sammuessa. Suodatin kytkee lähteitä pois ja päälle. Virta näyttää rivit sitä mukaa kuin ne tulevat, ja Viimeisimmät näyttää jokaisen lähteen uusimman rivin. Puhelimen tunnistama kulkutapa vaihtaa kulkutapapainikkeen valinnan, ja pieni piste painikkeessa näyttää tunnistetun tavan. Näyttö pysyy päällä, kun sovellus on auki.
+- **Ongelmat:** keruu katkeaa näytön sammuessa, lähde ei tuota rivejä, suodatin ei pysäytä lähdettä, kulkutavan automaattinen vaihto ei toimi todellisessa liikkeessa, tietomäärä kasvaa liian suureksi.
+- **Onnistuminen:** kaikki 12 taulua saavat rivejä, suodatin pysäyttää ja jatkaa lähdettä, ja näkymät toimivat.
+- **Todiste:** rivimäärät puhelimen tiedostossa `raakadataSQLite.db` ja näyttökuvat näkymistä.
+
+Testit:
+
+| Taso | Testi | Vartioi |
+| --- | --- | --- |
+| Yksikkö | Suodattimessa on 13 lähdettä viidessä ryhmässä. | Suodatin |
+| Yksikkö | Säilytysaika on oletuksena 30 päivää ja rajattu välille 1–730. | Säilytysaika |
+| Yksikkö | Lähde on oletuksena päällä ja pois vain valinnalla. | Suodatin |
+| Yksikkö | Ryhmän ruutu on merkitty vain, kun kaikki sen lähteet ovat päällä. | Suodatin |
+| Yksikkö | Valittu näkymä palautuu tallennetusta arvosta, oletuksena Kartta. | Näkymän valitsin |
+| Yksikkö | Virran rivit näytetään oikein: BLOB heksoina, aika paikallisena kellonaikana, desimaalit kolmella desimaalilla, taulun nimi ryhmän värillä ja sensor_event anturityypin mukaan. | Virta |
+| Yksikkö | Ikä ja nopeus näkyvät muodossa "0,4 s sitten · 18,0/s", nopeus on viimeisen 10 sekunnin rivimäärä jaettuna kymmenellä, ja yli minuutin ikä näytetään minuutteina tai tunteina. | Viimeisimmät |
+| Yksikkö | Tila on ei kerätä, ei rivejä, tuore tai yli 10 sekuntia vanha, eikä tapahtumista rivejä tuottavien lähteiden ikää näytetä oranssina. | Viimeisimmät |
+| Laite | Kaikki 12 taulua saavat rivejä ja jokainen lähde kerää, kun se on suodattimessa päällä. | Keruu lähteittäin |
+| Laite | Keruu jatkuu näytön ollessa sammutettuna, Bluetoothia lukuun ottamatta. | Taustakeruu |
+| Laite | Suodattimesta pois otettu lähde lakkaa tallentamasta, ja takaisin kytketty jatkaa. | Suodatin |
+| Laite | Valitsin vaihtaa näkymiä Kartta, Virta ja Viimeisimmät, ja valinta säilyy uudelleenkäynnistyksessä. | Näkymän valitsin |
+| Laite | Virta pysähtyy, kun sitä vierittää alaspäin, ja jatkuu palautuspainikkeella. | Virran pysäytys |
+| Laite | Puhelimen tunnistama kulkutapa vaihtaa kulkutapapainikkeen valinnan, ja painikkeen piste näyttää tunnistetun tavan. Todennetaan todellisella liikkeellä. | Automaattinen vaihto |
+| Laite | Näyttö pysyy päällä, kun sovellus on auki. | Näyttö päällä |
 
 ## Poistetut testit
 
@@ -110,4 +140,4 @@ Käyttäjä päätti 4.12.2026 poistaa nämä yhdeksän testiä sanoilla "Poista
 | Kuuden minuutin pysähdys päättää matkan, neljän minuutin pysähdys ei | Pysähdyksen tunnistus poistui. Nopeusraja 3 km/h korvasi sen, ja neljän minuutin liikennevalopysähdyksen testi jäi. |
 | Yhden matkan poiston jälkeen sujuvuuskartta on sama kuin ilman matkaa | Matkoja ei tallenneta, joten yksittäistä matkaa ei voi poistaa. |
 
-Käyttäjä poisti 5.12.2026 keinotekoisia GPS-jälkiä ajavat testit sanoilla "poista mock data testit", koska algoritmi arvioidaan oikealla datalla, issue #6. Niiden vartioimat asiat ovat nyt Laite-tason testejä, jotka todennetaan oikealla datalla. Tiedostoissa `test/oma-sujuvuus.test.ts`, `test/tieverkko.test.ts` ja `test/datan-poisto.test.ts` on nyt 9 yksikkötestiä. Lisäksi kansiossa `test/kulku` on 14 kulku.js-vertailutestiä, jotka eivät kuulu käyttäjän polkuihin.
+Käyttäjä poisti 5.12.2026 keinotekoisia GPS-jälkiä ajavat testit sanoilla "poista mock data testit", koska algoritmi arvioidaan oikealla datalla, issue #6. Niiden vartioimat asiat ovat nyt Laite-tason testejä, jotka todennetaan oikealla datalla. Tiedostoissa `test/oma-sujuvuus.test.ts`, `test/tieverkko.test.ts`, `test/datan-poisto.test.ts` ja `test/raakadata-asetukset.test.ts` on nyt 27 yksikkötestiä. Lisäksi kansiossa `test/kulku` on 14 kulku.js-vertailutestiä, jotka eivät kuulu käyttäjän polkuihin. Yksikkötestejä on yhteensä 41.
