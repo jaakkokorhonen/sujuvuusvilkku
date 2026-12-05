@@ -99,8 +99,14 @@ public class RaakadataPlugin extends Plugin {
     static final int RETENTION_DEFAULT = 30;
     static final long DAY_MS = 24L * 60 * 60 * 1000;
 
-    private SQLiteDatabase db;
-    /** Käynnissä oleva keruu, ActivityReceiverin käyttöön. */
+    /**
+     * Tiedosto ja keruu ovat prosessin laajuisia (päätös B, tietomalli.md "Tiedosto ja keruu"): keruu on päällä
+     * täsmälleen silloin, kun tallennus on, eikä aktiviteetin tuhoutuminen pysäytä sitä prosessin eläessä.
+     * Uudelleen luotu liitännäinen liittyy käynnissä olevaan keruuseen. Kaikki tiedoston käsittely lukitaan DB_LOCK:lla.
+     */
+    private static SQLiteDatabase db;
+    static final Object DB_LOCK = new Object();
+    /** Käynnissä oleva keruu, ActivityReceiverin käyttöön. Vain JS:n start ja stop käynnistävät ja pysäyttävät sen. */
     static volatile RaakadataCollector collector;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable daily = new Runnable() {
@@ -113,7 +119,8 @@ public class RaakadataPlugin extends Plugin {
 
     @Override
     public void load() {
-        db = new SQLiteOpenHelper(getContext(), DB_NAME, null, DB_VERSION) {
+        synchronized (DB_LOCK) {
+        if (db == null) db = new SQLiteOpenHelper(getContext(), DB_NAME, null, DB_VERSION) {
             @Override
             public void onCreate(SQLiteDatabase d) {
                 // Versio 0 voi olla vaiheiden 1–2 skeema ilman SQLiteOpenHelperia ja saraketta time, jolloin
@@ -129,6 +136,9 @@ public class RaakadataPlugin extends Plugin {
                 createTables(d);
             }
         }.getWritableDatabase();
+        }
+        RaakadataCollector c = collector;
+        if (c != null) c.attach(this);
         // Säilytyspoisto sovelluksen käynnistyessä ja sen jälkeen kerran vuorokaudessa.
         // AVOIN: tietomallin mukaan poisto ajetaan taustapalvelussa, joka tehdään vaiheessa 5.
         handler.post(daily);
@@ -137,8 +147,9 @@ public class RaakadataPlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         handler.removeCallbacks(daily);
-        if (collector != null) collector.stop();
-        collector = null;
+        // Keruu jatkuu prosessissa. Rivit kirjoitetaan edelleen, tapahtumat pudotetaan, kunnes uusi liitännäinen liittyy.
+        RaakadataCollector c = collector;
+        if (c != null) c.detach(this);
     }
 
     /**
@@ -153,8 +164,12 @@ public class RaakadataPlugin extends Plugin {
 
     @PermissionCallback
     private void permissionsAnswered(PluginCall call) {
-        if (collector == null) collector = new RaakadataCollector(this, getContext());
-        collector.start();
+        synchronized (RaakadataPlugin.class) {
+            // Idempotentti: uudelleenkäynnistyksen tallennustilan palautus ei käynnistä toista keruuta.
+            if (collector == null) collector = new RaakadataCollector(this, getContext());
+            else collector.attach(this);
+            collector.start();
+        }
         JSObject ret = new JSObject();
         ret.put("activity", getPermissionState("activity") == PermissionState.GRANTED);
         ret.put("bluetooth", getPermissionState("bluetooth") == PermissionState.GRANTED);
@@ -163,19 +178,23 @@ public class RaakadataPlugin extends Plugin {
 
     @PluginMethod
     public void stop(PluginCall call) {
-        if (collector != null) collector.stop();
-        collector = null;
+        synchronized (RaakadataPlugin.class) {
+            if (collector != null) collector.stop();
+            collector = null;
+        }
         call.resolve();
     }
 
     /** Keruun rivit yhdessä transaktiossa. Kutsutaan keruun HandlerThreadista. */
-    synchronized void insertBatch(List<RaakadataCollector.Row> rows) {
+    static void insertBatch(List<RaakadataCollector.Row> rows) {
+        synchronized (DB_LOCK) {
         db.beginTransaction();
         try {
             for (RaakadataCollector.Row r : rows) db.insert(r.table, null, r.values);
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
+        }
         }
     }
 
@@ -190,21 +209,25 @@ public class RaakadataPlugin extends Plugin {
     }
 
     /** Taulun uusimman rivin sarakkeen arvo tai null. Toistuvan tapahtuman tunnistamiseen. */
-    synchronized Long lastValue(String table, String column) {
+    static Long lastValue(String table, String column) {
+        synchronized (DB_LOCK) {
         try (Cursor c = db.rawQuery("SELECT " + column + " FROM " + table + " ORDER BY rowid DESC LIMIT 1", null)) {
             return c.moveToFirst() && !c.isNull(0) ? c.getLong(0) : null;
+        }
         }
     }
 
     /** Lisättyjen rivien kumulatiivinen määrä lähteittäin näkymää Viimeisimmät varten. */
-    private final java.util.Map<String, Long> rowCounts = new java.util.HashMap<>();
+    private static final java.util.Map<String, Long> rowCounts = new java.util.HashMap<>();
 
     /** Kasvattaa lähteen rivilaskuria ja palauttaa uuden summan. */
-    synchronized long countRows(String sourceKey, long n) {
+    static long countRows(String sourceKey, long n) {
+        synchronized (rowCounts) {
         Long c = rowCounts.get(sourceKey);
         long next = (c == null ? 0 : c) + n;
         rowCounts.put(sourceKey, next);
         return next;
+        }
     }
 
     /** Lokinäkymän tapahtuma "row", sama muoto kuin add-metodissa, ja lähteen rivilaskuri count. */
@@ -256,8 +279,9 @@ public class RaakadataPlugin extends Plugin {
      * Poistaa säilytysaikaa vanhemmat rivit sarakkeen time mukaan, joka on kaikissa tauluissa Unix-millisekunteja.
      * Taulu segment on eri tiedostossa, joten se jää poiston ulkopuolelle.
      */
-    synchronized void deleteExpired() {
+    void deleteExpired() {
         long wall = cutoff(System.currentTimeMillis(), retentionDays(), 1);
+        synchronized (DB_LOCK) {
         db.beginTransaction();
         try {
             for (String[] t : TABLES) db.execSQL("DELETE FROM " + t[0] + " WHERE time < ?", new Object[] { wall });
@@ -265,11 +289,12 @@ public class RaakadataPlugin extends Plugin {
         } finally {
             db.endTransaction();
         }
+        }
     }
 
     @PluginMethod
     public void clear(PluginCall call) {
-        synchronized (this) {
+        synchronized (DB_LOCK) {
             db.beginTransaction();
             try {
                 for (String[] t : TABLES) db.execSQL("DELETE FROM " + t[0]);
@@ -316,7 +341,7 @@ public class RaakadataPlugin extends Plugin {
             else values.put(col, v.toString());
             added.put(col, v == null ? JSObject.NULL : v instanceof Boolean ? (((Boolean) v) ? 1 : 0) : v);
         }
-        synchronized (this) {
+        synchronized (DB_LOCK) {
             db.insert(table, null, values);
         }
         // Lokinäkymä virtaa: lisätty rivi tapahtumana "row". BLOB on jo base64-muodossa.
@@ -343,6 +368,7 @@ public class RaakadataPlugin extends Plugin {
             return;
         }
         JSArray rows = new JSArray();
+        synchronized (DB_LOCK) {
         try (Cursor c = db.rawQuery("SELECT * FROM " + table + " ORDER BY time DESC LIMIT ?", new String[] { String.valueOf(limit) })) {
             while (c.moveToNext()) {
                 JSObject row = new JSObject();
@@ -358,6 +384,7 @@ public class RaakadataPlugin extends Plugin {
                 }
                 rows.put(row);
             }
+        }
         }
         JSObject ret = new JSObject();
         ret.put("rows", rows);

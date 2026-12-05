@@ -2,15 +2,18 @@ package fi.sujuvuusvilkku.app;
 
 import android.annotation.SuppressLint;
 import android.app.PendingIntent;
+import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
+import android.content.BroadcastReceiver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -83,12 +86,13 @@ class RaakadataCollector {
         }
     }
 
-    private final RaakadataPlugin plugin;
+    /** Nykyinen liitännäinen tapahtumia varten, null kun aktiviteettia ei ole. */
+    private volatile RaakadataPlugin plugin;
     private final Context context;
     private final ConcurrentLinkedQueue<Row> queue = new ConcurrentLinkedQueue<>();
     private HandlerThread thread;
-    private Handler handler;
-    private boolean running;
+    private volatile Handler handler;
+    private volatile boolean running;
     /** Lähteet, joiden käynnistys epäonnistui, tilarivin tekstiä varten. */
     final List<String> problems = java.util.Collections.synchronizedList(new ArrayList<>());
 
@@ -109,7 +113,8 @@ class RaakadataCollector {
         // Vain suodattimen avaimet käynnistävät lähteet uudelleen. Muut asetukset, kuten säilytysaika ja näkymä, eivät
         // saa katkaista keruuta (tietomalli.md Raakadata: asetusten avaimet ovat taulujen nimet ja anturiruuduissa
         // taulun nimi ja anturityyppi).
-        if (isSourceKey(key) && handler != null) handler.post(this::restartSources);
+        Handler h = handler;
+        if (isSourceKey(key) && h != null) h.post(this::restartSources);
     };
 
     private static boolean isSourceKey(String key) {
@@ -123,7 +128,8 @@ class RaakadataCollector {
         @Override
         public void run() {
             flush();
-            if (handler != null) handler.postDelayed(this, FLUSH_MS);
+            Handler h = handler;
+            if (h != null) h.postDelayed(this, FLUSH_MS);
         }
     };
 
@@ -131,6 +137,15 @@ class RaakadataCollector {
         this.plugin = plugin;
         this.context = context.getApplicationContext();
         this.prefs = this.context.getSharedPreferences(RaakadataPlugin.PREFS_GROUP, Context.MODE_PRIVATE);
+    }
+
+    void attach(RaakadataPlugin p) { plugin = p; }
+
+    void detach(RaakadataPlugin p) { if (plugin == p) plugin = null; }
+
+    private void emitProblems() {
+        RaakadataPlugin p = plugin;
+        if (p != null) p.emitProblems(problems);
     }
 
     boolean enabled(String key) {
@@ -147,12 +162,14 @@ class RaakadataCollector {
         prefs.registerOnSharedPreferenceChangeListener(prefsListener);
         handler.post(this::startSources);
         handler.postDelayed(flusher, FLUSH_MS);
+        context.registerReceiver(btReceiver, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), null, handler);
     }
 
     synchronized void stop() {
         if (!running) return;
         running = false;
         prefs.unregisterOnSharedPreferenceChangeListener(prefsListener);
+        try { context.unregisterReceiver(btReceiver); } catch (IllegalArgumentException ignored) { }
         Handler h = handler;
         HandlerThread t = thread;
         h.post(() -> {
@@ -183,9 +200,13 @@ class RaakadataCollector {
             Long n = added.get(r.sourceKey);
             added.put(r.sourceKey, n == null ? 1 : n + 1);
         }
-        plugin.insertBatch(batch);
+        RaakadataPlugin.insertBatch(batch);
         // Rivilaskuri laskee kaikki lisätyt rivit lähteittäin, myös ne, joita ei lähetetä tapahtumana.
-        for (Row row : latest.values()) plugin.emitRow(row.table, row.values, plugin.countRows(row.sourceKey, added.get(row.sourceKey)));
+        RaakadataPlugin p = plugin;
+        for (Row row : latest.values()) {
+            long count = RaakadataPlugin.countRows(row.sourceKey, added.get(row.sourceKey));
+            if (p != null) p.emitRow(row.table, row.values, count);
+        }
     }
 
     private void restartSources() {
@@ -198,11 +219,12 @@ class RaakadataCollector {
         if (enabled("location")) startLocation();
         if (enabled("gnss_clock") || enabled("gnss_measurement") || enabled("gnss_agc")) startGnss();
         startSensors();
-        if (enabled("activity_transition") || enabled("activity_recognition")) startActivity();
+        // Kulkutavan tunnistus tarvitsee vaihdokset suodattimesta riippumatta, joten startActivity pyytää ne aina.
+        startActivity();
         if (enabled("ble_scan") || enabled("ble_record")) startBle();
         // Activity Recognitionin epäonnistuminen tulee myöhemmin, joten tila lähetetään myös hetken päästä.
-        plugin.emitProblems(problems);
-        handler.postDelayed(() -> plugin.emitProblems(problems), 3000);
+        emitProblems();
+        handler.postDelayed(this::emitProblems, 3000);
     }
 
     private void stopSources() {
@@ -401,7 +423,7 @@ class RaakadataCollector {
         } else if (type == Sensor.TYPE_STEP_COUNTER) {
             // Rekisteröinti toistaa viimeisimmän tapahtuman, joten jokainen lähteiden uudelleenkäynnistys lisäisi
             // saman, tunteja vanhan rivin uudelleen. Sama timestamp on sama tapahtuma.
-            if (lastStepTimestamp == null) lastStepTimestamp = plugin.lastValue("step_counter", "timestamp");
+            if (lastStepTimestamp == null) lastStepTimestamp = RaakadataPlugin.lastValue("step_counter", "timestamp");
             if (lastStepTimestamp != null && lastStepTimestamp == e.timestamp) return;
             lastStepTimestamp = e.timestamp;
             v.put("steps", e.values[0]);
@@ -429,7 +451,7 @@ class RaakadataCollector {
     private void startActivity() {
         ActivityRecognitionClient ar = ActivityRecognition.getClient(context);
         try {
-            if (enabled("activity_transition")) {
+            {
                 List<ActivityTransition> list = new ArrayList<>();
                 for (int a : TRANSITION_ACTIVITIES) {
                     list.add(new ActivityTransition.Builder().setActivityType(a).setActivityTransition(ActivityTransition.ACTIVITY_TRANSITION_ENTER).build());
@@ -452,11 +474,12 @@ class RaakadataCollector {
     /** ActivityReceiver kutsuu, kun Play-palvelut lähettävät tuloksen. */
     void onActivityIntent(Intent intent) {
         if (!running) return;
-        if (ActivityTransitionResult.hasResult(intent) && enabled("activity_transition")) {
+        if (ActivityTransitionResult.hasResult(intent)) {
+            boolean write = enabled("activity_transition");
             ActivityTransitionResult result = ActivityTransitionResult.extractResult(intent);
             // Pyynnön uusiminen toistaa viimeisimmän vaihdoksen. Aiemmin tallennettua aikaa vanhempi tai yhtä vanha
             // vaihdos on toisto. Saman tuloksen vaihdoksilla voi olla sama aika, joten raja otetaan ennen silmukkaa.
-            if (lastTransitionNanos == null) lastTransitionNanos = plugin.lastValue("activity_transition", "elapsedRealTimeNanos");
+            if (lastTransitionNanos == null) lastTransitionNanos = RaakadataPlugin.lastValue("activity_transition", "elapsedRealTimeNanos");
             Long seen = lastTransitionNanos;
             if (result != null) for (ActivityTransitionEvent e : result.getTransitionEvents()) {
                 if (seen != null && e.getElapsedRealTimeNanos() <= seen) continue;
@@ -466,9 +489,11 @@ class RaakadataCollector {
                 v.put("elapsedRealTimeNanos", e.getElapsedRealTimeNanos());
                 v.put("activityType", e.getActivityType());
                 v.put("transitionType", e.getTransitionType());
-                enqueue("activity_transition", "activity_transition", v);
+                // Rivi tauluun vain suodattimen mukaan, tapahtuma kulkutavan tunnistukselle aina.
+                if (write) enqueue("activity_transition", "activity_transition", v);
                 // Vaiheen 9 kulkutavan vaihtoa varten jokainen vaihdos myös heti omana tapahtumanaan.
-                plugin.emitTransition(v);
+                RaakadataPlugin p = plugin;
+                if (p != null) p.emitTransition(v);
             }
         }
         if (ActivityRecognitionResult.hasResult(intent) && enabled("activity_recognition")) {
@@ -486,6 +511,38 @@ class RaakadataCollector {
 
     // ---------------- Bluetooth LE ----------------
 
+    /** Käynnistysten ajat Androidin rajaa varten: enintään viisi skannauksen käynnistystä 30 sekunnissa. */
+    private final java.util.ArrayDeque<Long> bleStarts = new java.util.ArrayDeque<>();
+    static final int BLE_START_LIMIT = 5;
+    static final long BLE_WINDOW_MS = 30_000;
+
+    /** Bluetoothin päälle kytkeytyminen kesken tallennuksen käynnistää skannauksen, pois kytkeytyminen merkitsee sen loppuneeksi. */
+    private final BroadcastReceiver btReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent intent) {
+            if (!running) return;
+            int state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR);
+            if (state == BluetoothAdapter.STATE_ON) {
+                if (!(enabled("ble_scan") || enabled("ble_record"))) return;
+                problems.remove("Bluetooth pois päältä");
+                long now = android.os.SystemClock.elapsedRealtime();
+                while (!bleStarts.isEmpty() && now - bleStarts.peekFirst() >= BLE_WINDOW_MS) bleStarts.pollFirst();
+                if (bleStarts.size() >= BLE_START_LIMIT) {
+                    Handler h = handler;
+                    if (h != null) h.postDelayed(() -> onReceive(c, intent), BLE_WINDOW_MS - (now - bleStarts.peekFirst()));
+                    return;
+                }
+                startBle();
+                emitProblems();
+            } else if (state == BluetoothAdapter.STATE_OFF) {
+                scanCallback = null;
+                bleStarted = false;
+                if (!problems.contains("Bluetooth pois päältä")) problems.add("Bluetooth pois päältä");
+                emitProblems();
+            }
+        }
+    };
+
     @SuppressLint("MissingPermission")
     private void startBle() {
         // Yksi käynnistys tallennusta kohden: Android rajoittaa sovelluksen viiteen skannauksen käynnistykseen
@@ -502,7 +559,7 @@ class RaakadataCollector {
             @Override public void onBatchScanResults(List<ScanResult> results) { for (ScanResult r : results) enqueueBle(r); }
             @Override public void onScanFailed(int errorCode) {
                 problems.add("Bluetooth LE " + errorCode);
-                plugin.emitProblems(problems);
+                emitProblems();
             }
         };
         // setLegacy(false): myös laajennetut mainokset. AVOIN: skannaustila SCAN_MODE_LOW_LATENCY valittu, koska
@@ -511,6 +568,7 @@ class RaakadataCollector {
         try {
             scanner.startScan(null, settings, scanCallback);
             bleStarted = true;
+            bleStarts.addLast(android.os.SystemClock.elapsedRealtime());
         } catch (SecurityException e) {
             scanCallback = null;
             problems.add("Bluetooth LE");
