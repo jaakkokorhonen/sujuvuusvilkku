@@ -2,7 +2,7 @@
 
 Suunnitelma sille, miten Sujuvuusvilkku käännetään ja julkaistaan GitHub-reposta https://github.com/jaakkokorhonen/sujuvuusvilkku. Suunnitelma on katselmoitavaksi tarkoitettu ehdotus. Mitään sen valinnoista käyttäjä ei ole päättänyt.
 
-Työnkulut on kirjoitettu: [.github/workflows/ci.yml](.github/workflows/ci.yml) ja [.github/workflows/release.yml](.github/workflows/release.yml). Kumpaakaan ei ole vielä ajettu GitHubissa.
+Työnkulut on kirjoitettu: [.github/workflows/ci.yml](.github/workflows/ci.yml) ja [.github/workflows/release.yml](.github/workflows/release.yml). Molempia on ajettu GitHubissa, ja testiversiot v0.0.1-testi.1–11 on julkaistu niillä.
 
 ## Periaate
 
@@ -27,7 +27,7 @@ Kun `main`-haaraan lisätään tagi muotoa `v0.1.0`, työnkulku `.github/workflo
 
 | Työ | Ajoympäristö | Tuotos |
 | --- | --- | --- |
-| Android | ubuntu | Allekirjoitettu APK ja AAB. `npx cap sync android` ja Gradlen `assembleRelease` ja `bundleRelease`. |
+| Android | ubuntu | APK ja AAB, testiversiot debug-avaimella ja muut julkaisuavaimella. `npx cap sync android` ja Gradlen `assembleRelease` ja `bundleRelease`. |
 | iOS | macos | Allekirjoitettu IPA. `npx cap sync ios`, `xcodebuild archive` ja `exportArchive`. |
 
 Tieverkko `public/assets/databases/tieverkkoSQLite.db` ja pohjakartta `public/kartta.pmtiles` ovat valmiita tiedostoja repossa, eikä työnkulku rakenna kumpaakaan. Käyttäjä päätti 4.12.2026: "tieverkko on nyt se mikä on, ei sille tule mitään työnkulkua". Pohjakartta on Protomapsin koosteen 20261203 ote, joka rajattiin Helsingin, Espoon, Vantaan ja Kemiönsaaren kuntarajoihin tiedostolla `scripts/pohjakartta-alue.geojson` ja tasoille 0–12, ja vietiin repoon valmiina. Käyttäjä päätti 5.12.2026: "rajaa pohjakartta tasolle 12". Protomapsin [Roads.java](https://github.com/protomaps/basemaps/blob/main/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java) antaa asuinkaduille ja luokittelemattomille teille alimmaksi tasoksi 12. Ylemmät tasot lisäisivät vain huoltoteitä, polkuja, jalkakäytäviä ja yksityisteitä, jotka sovellus näyttää omina nopeusviivoinaan siellä, missä on kuljettu. Kartta suurentuu tason 12 yli, koska MapLibre venyttää tason 12 tiiliä. Käyttäjä hyväksyi 4.12.2026 pohjakartan viennin repoon ja pohjakarttatyön poistamisen julkaisutyönkulusta. Android- ja iOS-työt saavat pohjakartan checkoutista.
@@ -42,7 +42,7 @@ Lopuksi työnkulku luo GitHub Releasen, johon liitetään:
 
 ### 3. Allekirjoitus
 
-Allekirjoitusavaimet ovat repon salaisuuksia, eivät versionhallinnassa. Työnkulku toimii myös ilman niitä, ja Android-paketit jäävät silloin allekirjoittamatta. Allekirjoitettu IPA vaatii Applen jakeluvarmenteen, provisioning profilen ja tiimitunnuksen, ja TestFlight-lataus App Store Connectin API-avaimen.
+Allekirjoitusavaimet ovat repon salaisuuksia, eivät versionhallinnassa. Ilman Android-julkaisuavainta testitagin paketit allekirjoitetaan repon debug-avaimella. Tagi ilman väliviivaa, esimerkiksi `v0.1.0`, keskeytyy ilman julkaisuavainta, koska julkisella debug-avaimella allekirjoitetun paketin voisi kuka tahansa rakentaa ja asentaa päivityksenä. Allekirjoitettu IPA vaatii Applen jakeluvarmenteen, provisioning profilen ja tiimitunnuksen, ja TestFlight-lataus App Store Connectin API-avaimen.
 
 | Salaisuus tai muuttuja | Käyttö |
 | --- | --- |

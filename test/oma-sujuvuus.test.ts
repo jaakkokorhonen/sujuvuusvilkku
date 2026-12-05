@@ -26,6 +26,15 @@ describe('Oman sujuvuuden katselu', () => {
     expect(out[1].entry.count).toBe(2);
   });
 
+  it('saman OSM-tien kaksi segmenttiä saavat omat nopeutensa', () => {
+    // Tie kulkee solmujen 1, 2 ja 3 kautta, ja solmu 2 on risteys.
+    const out = computeFluency([segment('1', '2', 10), segment('2', '3', 30)], 'bicycle');
+    expect(out.map((f) => [f.startNode, f.endNode, kmh(f.entry.speed)])).toEqual([
+      ['1', '2', expect.closeTo(10, 6)],
+      ['2', '3', expect.closeTo(30, 6)],
+    ]);
+  });
+
   it('kävely, pyöräily ja autoilu samalla tiellä kertyvät eri karttoihin', () => {
     const list = [segment('1', '2', 5, 'walk'), segment('1', '2', 18, 'bicycle'), segment('1', '2', 40, 'car')];
     expect(computeFluency(list, 'walk').map((f) => kmh(f.entry.speed))).toEqual([expect.closeTo(5, 6)]);
