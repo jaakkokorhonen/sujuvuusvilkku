@@ -12,21 +12,27 @@
     "segmentitPoistettu": "Segmentit männiit.",
     "raakadataPoistettu": "Raakadata männi.",
     "asetuksiaEiAvattu": "Assetuksii ei suatu auki.",
+    "keruuEiKaynnistynyt": "Raakadatan keruu ei lähteny käöntiin: {{virhe}}",
     "sijaintiaEiSaatu": "Sijaintii ei suatu: {{virhe}}",
     "kaynnistysEpaonnistui": "Käönnistys männiin pieleen: {{virhe}}",
-    "pohjakarttaPuuttuu": "Pohjakarttoo ei oo asennettu"
+    "pohjakarttaPuuttuu": "Pohjakarttoo ei oo asennettu",
+    "lupaEvatty": "Lupoo ei annettu: {{luvat}}.",
+    "mikrofoninLupaEvatty": "Mikrofonin lupoo ei annettu"
   },
   "valikko": {
     "aloita": "Aloteta tallennus",
     "lopeta": "Lopetetaan tallennus",
+    "sijaintiasetukset": "Sijaentiassetukset",
     "poistaSegmentit": "Poesta segmentit",
     "dataVainPuhelimessa": "Kaekki data om vuan tässä puhelimessa."
   },
   "nakyma": {
-    "Kartta": "Kartta"
+    "Kartta": "Kartta",
+    "kartta": "Kartta nopeuksista segmenteittäen"
   },
   "kulkutapa": {
-    "still": "Paekalla",
+    "nimi": "Tallennettava kulukutapa",
+    "still": "Paekallaan",
     "walk": "Kävely",
     "running": "Juoksu",
     "bicycle": "Pyöräily",
@@ -37,12 +43,22 @@
   },
   "vahvistus": {
     "poista": "Poesta",
-    "poistaSegmentit": "Poestetaanko kaekki tallennetut segmentit? Raakadata pysyy. Poestoo ei suaha takasin."
+    "poistaSegmentit": "Poestetaanko kaekki tallennetut segmentit? Raakadata pysyy. Poestoo ei suaha takasin.",
+    "poistaRaakadata": "Poestetaanko kaekki raakadata? Segmentit ja assetukset pysyy. Poestoo ei suaha takasin."
   },
   "raakadata": {
+    "sailytysaika": "Säelytysaeka",
     "paivaa": "päevee",
     "tuntia": "tuntii",
+    "aani": "Äänitallenteen säelytys",
+    "video": "Kojelautakameran säelytys",
     "poista": "Poesta raakadata"
+  },
+  "ryhma": {
+    "Sijainti": "Sijaenti"
+  },
+  "lahde": {
+    "fused": "Yhistetty sijaenti"
   },
   "yleinen": {
     "valmis": "Valamis"
