@@ -65,9 +65,14 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 #tallennus .tallennus-piste{margin-right:8px}
 .loki{position:absolute;inset:0;z-index:1;overflow:auto;padding:8px 12px 220px;background:var(--pinta);font-size:12px}
 .loki[hidden]{display:none}
+.loki-otsake{position:sticky;top:-8px;z-index:1;background:var(--pinta);padding-top:8px;margin-top:-8px}
+.loki-otsake p{margin:0 0 4px}
 .loki-otsake button{padding:2px 8px}
+.loki-uudet{display:block;margin:0 auto 4px}
+.loki-uudet[hidden]{display:none}
 .loki-rivit{list-style:none;margin:0;padding:0}
-.loki-rivit li{padding:0;word-break:break-all}
+.loki-rivit li{padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.loki-rivit li.auki{white-space:normal;word-break:break-all}
 .loki-taulu{font-weight:700}
 .loki-aika{font-family:ui-monospace,Menlo,monospace;color:#B0B0B0}
 .loki-kentta{color:#8A8A8A}

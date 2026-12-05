@@ -4,7 +4,7 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Capacitor } from '@capacitor/core';
 import type { Location } from '@capacitor-community/background-geolocation';
-import { groupState, GROUPS, parseEnabled, parseRetention, RETENTION_KEY, RETENTION_MAX, RETENTION_MIN, formatRow, formatTime, tableColor, sourceKeyOf, SOURCES } from './raakadata-asetukset';
+import { groupState, GROUPS, parseEnabled, parseRetention, RETENTION_KEY, RETENTION_MAX, RETENTION_MIN, formatRow, formatTime, LOG_BUFFER, tableColor, sourceKeyOf, SOURCES } from './raakadata-asetukset';
 
 /** Natiivi liitännäinen tiedostossa android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataPlugin.java. */
 export interface RaakadataPlugin {
@@ -69,25 +69,19 @@ export async function storeFused(location: Location) {
   await Raakadata.add({ table: 'fused', row: { time, latitude, longitude, accuracy, altitude, altitudeAccuracy, speed, bearing, simulated } });
 }
 
-/**
- * Lokinäkymän rivimäärä: niin monta riviä kuin puhelimen näytölle mahtuu.
- * AVOIN: mittaus puhelimessa SM-S938B puuttuu, koska puhelin ei ollut yhteydessä. Siihen asti rivimäärä
- * lasketaan näkymää avattaessa: näkymän korkeus jaettuna yhden rivin korkeudella.
- */
-let LOG_ROWS = 1;
-
-function measureRows(container: HTMLElement, list: HTMLOListElement) {
-  const probe = document.createElement('li');
-  probe.textContent = 'x';
-  list.append(probe);
-  const rowHeight = probe.getBoundingClientRect().height;
-  probe.remove();
-  return rowHeight > 0 ? Math.max(1, Math.floor(container.clientHeight / rowHeight)) : 1;
-}
-
 let logList: HTMLOListElement | null = null;
+let logContainer: HTMLElement | null = null;
 let logEnabled = new Set<string>();
 let listening = false;
+/** Pysäytä-painikkeella pysäytetty. Vierittäminen alas pysäyttää myös, ks. isPaused. */
+let manualPause = false;
+/** Rivit, jotka odottavat seuraavaa sekunnin erää. Uusin viimeisenä. */
+let pending: { table: string; row: Record<string, unknown> }[] = [];
+/** Pysäytettynä lisätyt rivit, joita ei ole vielä nähty. */
+let unseen = 0;
+let batchTimer: ReturnType<typeof setInterval> | null = null;
+let newButton: HTMLButtonElement | null = null;
+let pauseButton: HTMLButtonElement | null = null;
 
 function span(className: string, text: string) {
   const el = document.createElement('span');
@@ -96,56 +90,136 @@ function span(className: string, text: string) {
   return el;
 }
 
-/** Rakentaa rivin DOM-solmuina ja textContentilla, jotta laitteen lähettämä teksti ei voi tuoda mukaan HTML:ää. */
-function logItem(table: string, row: Record<string, unknown>) {
-  const li = document.createElement('li');
+/** Rivin sisältö DOM-solmuina ja textContentilla, jotta laitteen lähettämä teksti ei voi tuoda mukaan HTML:ää. */
+function fillItem(li: HTMLLIElement, table: string, row: Record<string, unknown>, open: boolean) {
   const name = span('loki-taulu', table);
   name.style.color = tableColor(table);
-  li.append(name);
+  li.replaceChildren(name);
   if (row.time != null) li.append(' ', span('loki-aika', formatTime(Number(row.time))));
-  for (const f of formatRow(table, row)) li.append(' ', span('loki-kentta', f.name), ' ', span(f.kind === 'null' ? 'loki-tyhja' : 'loki-arvo', f.text));
+  for (const f of formatRow(table, row, open ? {} : { decimals: 3 }))
+    li.append(' ', span('loki-kentta', f.name), ' ', span(f.kind === 'null' ? 'loki-tyhja' : 'loki-arvo', f.text));
+}
+
+/** Yhden tekstirivin korkuinen rivi. Napautus avaa ja sulkee sen. Tietomalli, Lokinäkymä kohta 4. */
+function logItem(table: string, row: Record<string, unknown>) {
+  const li = document.createElement('li');
+  fillItem(li, table, row, false);
+  li.addEventListener('click', () => fillItem(li, table, row, li.classList.toggle('auki')));
   return li;
 }
 
+/** Virtaus on pysähdyksissä, kun käyttäjä painoi Pysäytä tai on vierittänyt alas. Tietomalli, Lokinäkymä kohta 1. */
+function isPaused() {
+  return manualPause || (logContainer?.scrollTop ?? 0) > 1;
+}
+
+function updateControls() {
+  if (pauseButton) pauseButton.textContent = isPaused() ? 'Jatka' : 'Pysäytä';
+  if (newButton) {
+    newButton.hidden = unseen === 0;
+    newButton.textContent = `↑ ${unseen} uutta riviä`;
+  }
+}
+
+function resume() {
+  manualPause = false;
+  unseen = 0;
+  if (logContainer) logContainer.scrollTop = 0;
+  updateControls();
+}
+
 /**
- * Lokinäkymä: valittujen lähteiden uusimmat rivit, uusin yläreunassa. Uudet rivit virtaavat
- * natiivin liitännäisen "row"-tapahtumasta listan alkuun. Yläreunan rivi "Näytetään: N/13 lähdettä · Muuta"
- * avaa Raakadata-ikkunan. Tietomalli, osio "Raakadata", Käyttöliittymä ja Lokinäkymä.
+ * Kerran sekunnissa lisättävä erä, tietomalli Lokinäkymä kohdat 2, 3 ja 5. Pysäytettynä rivit lisätään
+ * alkuun näkymättömiin ja scrollTop korjataan lisätyn korkeuden verran, koska overflow-anchor ei
+ * pidä paikkaa luotettavasti, kun lisäys on aivan yläreunassa.
+ */
+function applyBatch() {
+  if (!logList?.isConnected || !logContainer || pending.length === 0) return;
+  const items = pending.slice(-LOG_BUFFER).reverse().map(({ table, row }) => logItem(table, row));
+  pending = [];
+  const paused = isPaused();
+  const firstOld = logList.firstElementChild as HTMLElement | null;
+  const scrollBefore = logContainer.scrollTop;
+  logList.prepend(...items);
+  while (logList.children.length > LOG_BUFFER) logList.lastElementChild!.remove();
+  if (paused) {
+    const added = firstOld?.isConnected ? firstOld.getBoundingClientRect().top - items[0].getBoundingClientRect().top : 0;
+    logContainer.scrollTop = scrollBefore + added;
+    unseen = Math.min(LOG_BUFFER, unseen + items.length);
+  } else {
+    logContainer.scrollTop = 0;
+  }
+  updateControls();
+}
+
+function startBatches() {
+  batchTimer ??= setInterval(() => requestAnimationFrame(applyBatch), 1000);
+}
+
+/**
+ * Lokinäkymä: valittujen lähteiden viimeiset 1 000 riviä, uusin yläreunassa. Uudet rivit tulevat
+ * natiivin liitännäisen "row"-tapahtumasta kerran sekunnissa eränä. Ylärivillä "Näytetään: N/13 lähdettä · Muuta"
+ * avaa Raakadata-ikkunan, ja Pysäytä/Jatka pysäyttää virtauksen. Tietomalli, osio "Raakadata", Käyttöliittymä ja Lokinäkymä.
  */
 export async function renderLog(container: HTMLElement) {
   const enabled = [];
   for (const s of SOURCES) if (parseEnabled(await get(s.key))) enabled.push(s);
   logEnabled = new Set(enabled.map((s) => s.key));
-  const head = document.createElement('p');
+  const head = document.createElement('div');
   head.className = 'loki-otsake';
   const change = document.createElement('button');
   change.type = 'button';
   change.textContent = 'Muuta';
   change.addEventListener('click', () => (document.getElementById('raakadata-ikkuna') as HTMLDialogElement).showModal());
-  head.append(`Näytetään: ${enabled.length}/${SOURCES.length} lähdettä · `, change);
+  pauseButton = document.createElement('button');
+  pauseButton.type = 'button';
+  pauseButton.addEventListener('click', () => {
+    if (isPaused()) resume();
+    else {
+      manualPause = true;
+      updateControls();
+    }
+  });
+  const info = document.createElement('p');
+  info.append(`Näytetään: ${enabled.length}/${SOURCES.length} lähdettä · `, change, ' ', pauseButton);
+  newButton = document.createElement('button');
+  newButton.type = 'button';
+  newButton.className = 'loki-uudet';
+  newButton.addEventListener('click', resume);
+  head.append(info, newButton);
   const list = document.createElement('ol');
   list.className = 'loki-rivit';
   container.replaceChildren(head, list);
-  LOG_ROWS = measureRows(container, list);
+  if (logContainer !== container) container.addEventListener('scroll', () => {
+    if (container.scrollTop <= 1 && !manualPause) unseen = 0;
+    updateControls();
+  }, { passive: true });
+  logContainer = container;
+  manualPause = false;
+  unseen = 0;
+  pending = [];
   const rows: { table: string; row: Record<string, unknown> }[] = [];
   if (Capacitor.isNativePlatform()) {
     for (const table of new Set(enabled.map((s) => s.table))) {
-      const res = await Raakadata.query({ table, limit: LOG_ROWS });
+      const res = await Raakadata.query({ table, limit: LOG_BUFFER });
       for (const row of res.rows) if (logEnabled.has(sourceKeyOf(table, row))) rows.push({ table, row });
     }
     if (!listening) {
       listening = true;
       await Raakadata.addListener('row', ({ table, row }) => {
         if (!logList?.isConnected || !logEnabled.has(sourceKeyOf(table, row))) return;
-        logList.prepend(logItem(table, row));
-        while (logList.children.length > LOG_ROWS) logList.lastElementChild!.remove();
+        pending.push({ table, row });
+        if (pending.length > LOG_BUFFER) pending.shift();
       });
     }
   }
   // time on kaikissa tauluissa Unix-millisekunteja, joten taulujen rivit voi järjestää yhteen.
   rows.sort((x, y) => Number(y.row.time) - Number(x.row.time));
-  list.append(...rows.slice(0, LOG_ROWS).map(({ table, row }) => logItem(table, row)));
+  list.append(...rows.slice(0, LOG_BUFFER).map(({ table, row }) => logItem(table, row)));
   logList = list;
+  container.scrollTop = 0;
+  updateControls();
+  startBatches();
 }
 
 /** Rakentaa Raakadata-ikkunan sisällön ja kytkee sen. Muutokset tallentuvat heti. */

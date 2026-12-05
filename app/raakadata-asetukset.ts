@@ -144,13 +144,28 @@ export interface LogField {
   kind: 'value' | 'null';
 }
 
-/** Lokirivin kentät esitysmuodossa. Aika `time` jätetään pois, koska se näytetään rivin alussa. BLOB on heksoina kahden tavun ryhmissä. */
-export function formatRow(table: string, row: Record<string, unknown>): LogField[] {
+/** Lokirivin kentät esitysmuodossa. Aika `time` jätetään pois, koska se näytetään rivin alussa. BLOB on heksoina kahden tavun ryhmissä.
+ * Kun decimals on annettu, desimaaliluvut pyöristetään niin moneen desimaaliin. Suljettu rivi käyttää kolmea, avattu rivi koko arvoa.
+ * Tietomalli, osio "Raakadata", Lokinäkymä kohta 4. */
+export function formatRow(table: string, row: Record<string, unknown>, options: { decimals?: number } = {}): LogField[] {
+  const { decimals } = options;
   return Object.entries(row)
     .filter(([k]) => k !== 'time')
     .map(([k, v]) =>
       v == null
         ? { name: k, text: 'null', kind: 'null' as const }
-        : { name: k, text: BLOB_COLUMNS.has(`${table}.${k}`) && typeof v === 'string' ? groupHex(base64ToHex(v)) : String(v), kind: 'value' as const },
+        : {
+            name: k,
+            text:
+              BLOB_COLUMNS.has(`${table}.${k}`) && typeof v === 'string'
+                ? groupHex(base64ToHex(v))
+                : decimals !== undefined && typeof v === 'number' && !Number.isInteger(v)
+                  ? v.toFixed(decimals)
+                  : String(v),
+            kind: 'value' as const,
+          },
     );
 }
+
+/** Lokinäkymän puskurin koko riveinä. Oma ehdotus ilman muuta lähdettä, tietomalli Lokinäkymä kohta 5. */
+export const LOG_BUFFER = 1000;

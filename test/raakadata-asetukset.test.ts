@@ -40,6 +40,11 @@ describe('lokinäkymän rivit', () => {
   it('jättää ajan pois kentistä ja merkitsee puuttuvan arvon', () => {
     expect(formatRow('fused', { time: 5, speed: null })).toEqual([{ name: 'speed', text: 'null', kind: 'null' }]);
   });
+  it('suljettu rivi näyttää desimaaliluvut kolmella desimaalilla ja avattu rivi koko arvon', () => {
+    const row = { latitude: 60.123456789, satellites: 7, provider: 'gps' };
+    expect(formatRow('location', row, { decimals: 3 }).map((f) => f.text)).toEqual(['60.123', '7', 'gps']);
+    expect(formatRow('location', row).map((f) => f.text)).toEqual(['60.123456789', '7', 'gps']);
+  });
   it('näyttää ajan paikallisena kellonaikana pilkkuerottimella', () => {
     const d = new Date(2026, 11, 5, 9, 8, 7, 6);
     expect(formatTime(d.getTime())).toBe('09.08.07,006');
