@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sujuvuusvilkku</title>
+</head>
+<body>
+<header class="ylapalkki">
+  <div class="otsake">
+    <h1>Sujuvuusvilkku</h1>
+    <p class="tilarivi"><span id="tila" role="status">Käynnistetään…</span> <span id="nakyma"></span></p>
+  </div>
+  <p id="tallennus-tila" class="tallennus-tila" hidden><span class="tallennus-piste" aria-hidden="true"></span>Tallennus päällä</p>
+  <div class="valikko">
+    <button id="valikko-nappi" type="button" aria-label="Valikko" aria-haspopup="true" aria-expanded="false" aria-controls="valikko">⋮</button>
+    <div id="valikko" class="valikko-lista" hidden>
+      <button id="tallennus" type="button"><span class="tallennus-piste" aria-hidden="true"></span>Aloita tallennus</button>
+      <button id="asetukset" type="button">Sijaintiasetukset</button>
+      <button id="poista-kaikki" type="button" class="poista">Poista kaikki</button>
+      <p class="huom">Kaikki data on vain tässä puhelimessa.</p>
+    </div>
+  </div>
+</header>
+<main class="karttanakyma">
+  <div id="kartta" role="img" aria-label="Kartta nopeuksista segmenteittäin"></div>
+  <div class="alaosa">
+    <div id="selite"></div>
+    <div class="ohjaimet">
+      <div id="kulkutapa" class="segmentit" role="group" aria-label="Tallennettava kulkutapa"></div>
+    </div>
+  </div>
+</main>
+<dialog id="vahvistus">
+  <p id="vahvistus-teksti"></p>
+  <form method="dialog" class="rivi">
+    <button value="peru">Peru</button>
+    <button id="vahvistus-kylla" type="button" class="poista">Poista</button>
+  </form>
+</dialog>
+<script type="module" src="/app/main.ts"></script>
+</body>
+</html>

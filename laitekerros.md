@@ -1,0 +1,71 @@
+# Laitekerroksen suunnitelma
+
+Laitekerros yhdistää puhelimen ominaisuudet ytimeen, joka on jo toteutettu ja testattu kansiossa `src`. Käyttäjä hyväksyi 4.12.2026 kaikki ehdotukset sanoin "hyväksyn ehdotukset". Ehdotukset ovat siis nyt päätöksiä. Kirjastojen versiot ja lisenssit on tarkistettu npm:stä 4.12.2026.
+
+## Mitä laitekerros tekee käyttötapauksittain
+
+| Käyttötapaus | Laitekerroksen tehtävä |
+| --- | --- |
+| Tallennus | Sijainti myös lukitulla näytöllä, tallennuksen tila säilyy sovelluksen uudelleenkäynnistyksen yli, segmentit tallennetaan heti |
+| Nopeusraja | Ei omaa tehtävää. Ydin tallentaa vain segmentit, joiden nopeus on vähintään 3 km/h. |
+| Oma sujuvuuskartta | Kartta sujuvuudesta |
+| Datan poisto | Kaiken datan poisto |
+| Osuuksien muodostus segmenteistä | OSM-tieverkko puhelimessa |
+
+## Osat
+
+### 1. Sovelluskehys
+
+Päätös: Capacitor 9 (`@capacitor/core` 9.0.0, MIT), TypeScript ja Vite. Ydin on jo TypeScriptiä, joten se toimii sellaisenaan web-näkymässä.
+
+### 2. Taustasijainti
+
+Päätös: `@capacitor-community/background-geolocation` 1.3.2, MIT. Se ilmoittaa vastaanottavansa sijaintipäivityksiä myös sovelluksen ollessa taustalla. Virallinen `@capacitor/geolocation` ei toimi taustalla.
+
+Vaihtoehto: `@transistorsoft/capacitor-background-geolocation` 9.8.1. Se on laajempi, mutta lisenssi on merkitty `CUSTOM`, eli se ei ole avoin. Ehtoja en tarkistanut.
+
+Alustakohtaiset asetukset:
+
+- **iOS:** `NSLocationWhenInUseUsageDescription` ja `NSLocationAlwaysAndWhenInUseUsageDescription` täytetään selkeällä perustelulla. Wrapperin katselmoinnissa juuri tämä teksti oli tyhjä. `UIBackgroundModes` sisältää arvon `location`.
+- **Android:** `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION` sekä etualapalvelu, jonka ilmoitus näkyy tallennuksen ajan. Ilmoitus kertoo käyttäjälle, että tallennus on käynnissä.
+
+Sijainnin asetukset ovat sujuvuusnavigaattorin mukaiset: tarkka sijainti eikä etäisyyssuodatinta. Sujuvuusnavigaattori käytti asetuksia `watch: true` ja `enableHighAccuracy: true` ilman etäisyyssuodatinta. Käyttäjä: "palauta 1–3 kulku.js:n mukaisiksi".
+
+### 3. Tallennus
+
+Päätös: `@capacitor-community/sqlite` 8.1.1, MIT, vaatii `@capacitor/core` 8.0.0 tai uudemman. Yhteensopivuutta Capacitor 9:n kanssa en ole kokeillut.
+
+Taulu on `segment(start_node, end_node, end_timestamp, average_speed, mode)`, katso [tietomalli.md](tietomalli.md). Matkoja ei tallenneta. GPS-pisteitä ei vielä tallenneta. Raakadatan tallennus on suunniteltu tiedoston tietomalli.md osiossa Raakadata ja issuessa 13. Pisteet käsitellään vain muistissa, ja segmentti tallennetaan, kun se valmistuu. Jos sovellus sulkeutuu, valmistuneet segmentit ovat tallessa ja keskeneräinen jää pois.
+
+### 4. OSM-tieverkko puhelimessa
+
+Segmenttien seuranta tarvitsee tieverkon. Vaihtoehdot ovat:
+
+- **Sovelluksen mukana tuleva alue.** Esimerkiksi pääkaupunkiseudun tiet ja polut esikäsitellään Geofabrikin Suomen OSM-otteesta rakennusvaiheessa ja pakataan sovellukseen. Mitään ei haeta käytön aikana, joten sijainti ei vuoda minnekään. Neljän kunnan tieverkko on 10,2 Mt.
+- **Haku Overpass-rajapinnasta käyttäjän ympäriltä.** Sovellus pysyy pienenä ja toimii missä tahansa. Hinta on, että haettava alue paljastaa ulkopuoliselle palvelulle karkeasti, missä käyttäjä liikkuu.
+
+Päätös: sovelluksen mukana tuleva alue, koska se on ainoa vaihtoehto, joka pitää lupauksen siitä, että mikään ei lähde laitteesta.
+
+Tieverkkotiedostossa ovat taulut `meta`, `node` ja `segment`. Koko tieverkko ladataan kerran sovelluksen käynnistyessä. Ruutuindeksiä ei ole. Seuranta etsii lähimmän risteyksen ja risteyksestä lähtevät segmentit, katso [kayttotapaukset.md](kayttotapaukset.md).
+
+### 5. Kartta
+
+Päätös: `maplibre-gl` 6.21.0, BSD-3-Clause. Sujuvuus piirretään GeoJSON-tasona.
+
+Karttatiilet: päätös on sovelluksen mukana tuleva `pmtiles`-paketti. Aiempi ehdotus oli verkosta haettavat OSM-tiilet. OpenStreetMap Foundationin tiilipalvelimen käyttöehdot kieltävät tiilien lataamisen etukäteen offline-käyttöön ja edellyttävät, että paljon tiiliä käyttävät sovellukset käyttävät omaa tai kolmannen osapuolen palvelinta ([OSMF:n tiilien käyttöehdot](https://operations.osmfoundation.org/policies/tiles/)), joten tiilet tarvitsevat joko kaupallisen tarjoajan tai sovelluksen mukana tulevan `pmtiles`-paketin (`pmtiles` 4.5.0, BSD-3-Clause). Mukana tuleva paketti on johdonmukainen tieverkkoehdotuksen kanssa, koska kartan katselu ei silloin paljasta aluetta tiilitarjoajalle.
+
+## Laitetestit
+
+Testimäärittelyn neljä laitetestiä ajetaan näin:
+
+| Testi | Miten |
+| --- | --- |
+| Tallennus lukitulla näytöllä | iOS-simulaattorin ja Android-emulaattorin reittisimulaatio sekä kerran oikealla puhelimella pyöräillen |
+
+Lukitun näytön testi pitää ajaa oikealla puhelimella, koska simulaattori ei toista käyttöjärjestelmän virransäästöä luotettavasti.
+
+## Avoimet kohdat
+
+- Mukana tulevan tieverkon ja karttatiilten alue.
+- Sujuvuuskartan 6 sekunnin raja ja akunkulutus todetaan oikeassa käytössä. Tieverkko on 10,2 Mt ja pohjakartta tasoilla 0–12 12,3 Mt.
+- SQLite-liitännäisen yhteensopivuus Capacitor 9:n kanssa.

@@ -1,0 +1,58 @@
+diff --git a/node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/WebViewLocalServer.java b/node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/WebViewLocalServer.java
+index 74a463f..5e22e06 100755
+--- a/node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/WebViewLocalServer.java
++++ b/node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/WebViewLocalServer.java
+@@ -446,6 +446,10 @@ public class WebViewLocalServer {
+                     tempResponseHeaders.put("Accept-Ranges", "bytes");
+                     tempResponseHeaders.put("Content-Range", "bytes " + fromRange + "-" + range + "/" + totalRange);
+                     addProxyRouteSecurityHeaders(request.getUrl(), tempResponseHeaders);
++                    // Patch for Capacitor issue #8371: the body must contain only the requested
++                    // byte range, not the whole file. The WebView skips to the start of the range
++                    // itself, so the stream is only cut after the last requested byte.
++                    responseStream = new BoundedInputStream(responseStream, (long) range + 1);
+                 }
+             } catch (IOException e) {
+                 statusCode = 404;
+@@ -862,4 +866,42 @@ public class WebViewLocalServer {
+     public String getBasePath() {
+         return this.basePath;
+     }
++
++    // Patch for Capacitor issue #8371: limits a stream to a fixed number of bytes.
++    private static class BoundedInputStream extends InputStream {
++
++        private final InputStream in;
++        private long remaining;
++
++        BoundedInputStream(InputStream in, long limit) {
++            this.in = in;
++            this.remaining = limit;
++        }
++
++        @Override
++        public int read() throws IOException {
++            if (remaining <= 0) return -1;
++            int b = in.read();
++            if (b >= 0) remaining--;
++            return b;
++        }
++
++        @Override
++        public int read(byte[] b, int off, int len) throws IOException {
++            if (remaining <= 0) return -1;
++            int n = in.read(b, off, (int) Math.min(len, remaining));
++            if (n > 0) remaining -= n;
++            return n;
++        }
++
++        @Override
++        public int available() throws IOException {
++            return (int) Math.min(in.available(), remaining);
++        }
++
++        @Override
++        public void close() throws IOException {
++            in.close();
++        }
++    }
+ }

@@ -1,0 +1,113 @@
+# Käyttäjän polut ja niiden testit
+
+Polut on johdettu vahvistetuista käyttötapauksista ja päätöksistä tiedostossa [kayttotapaukset.md](kayttotapaukset.md). Jokaisesta polusta kerrotaan rooli, tavoite, laukaisija, vaiheet, mahdolliset ongelmat, onnistumisen ehto ja todiste, joka osoittaa onnistumisen. Polun jälkeen on lueteltu testit, joita se tarvitsee. Tämä on testien ainoa määrittely. Polut vastaavat käyttötapauksia Tallennus, Nopeusraja, Oma sujuvuuskartta ja Datan poisto. Jokainen testi tiedostoissa `test/oma-sujuvuus.test.ts`, `test/tieverkko.test.ts` ja `test/datan-poisto.test.ts` vastaa yhtä alla olevaa riviä.
+
+Testit ovat ehdotus 5.12.2026 segmenttimallin mukaan, eikä käyttäjä ole vielä vahvistanut niitä. Käyttäjä: "päivitä käyttäjätarinat, mieti testit".
+
+Segmenttien tunnistus todennetaan oikealla datalla, issue #6, eikä keinotekoisilla GPS-jäljillä.
+
+Testejä on kahdenlaisia:
+
+- **Yksikkötesti** ajetaan koneella käsin tehdyillä segmenttiriveillä. Se vartioi ytimen laskentaa.
+- **Laitetesti** ajetaan puhelimessa. Se on ainoa tapa todentaa sijainti, tallennus ja kartta.
+
+## Käyttöönotto
+
+- **Rooli:** liikkuja, jolla on Android-puhelin.
+- **Tavoite:** saada sovellus tallentamaan omia segmenttejä.
+- **Laukaisija:** käyttäjä lataa APK:n GitHub Releasesta.
+- **Vaiheet:** APK:n asennus, sovelluksen avaus, tieverkon lataus käynnistyksessä, sijainti- ja ilmoitusluvan anto ensimmäisellä tallennuksella.
+- **Ongelmat:** asennus estyy tuntemattomasta lähteestä, sijaintilupa evätään, tieverkon kopiointi epäonnistuu tai on hidas.
+- **Onnistuminen:** sovellus näyttää tilan "Valmis", ja tallennuksen voi aloittaa.
+- **Todiste:** näyttökuva puhelimesta.
+
+Testit:
+
+| Taso | Testi |
+| --- | --- |
+| Laite | APK asentuu, sovellus käynnistyy ja näyttää tilan "Valmis". |
+| Laite | Kun sijaintilupa on evätty, Sijaintiasetukset-painike avaa sovelluksen asetussivun. |
+
+Yksikkötestiä tämä polku ei tarvitse, koska kaikki sen vaiheet ovat laitteen toimintaa.
+
+## Tallennus
+
+- **Rooli:** liikkuja kävellen, pyörällä tai autolla.
+- **Tavoite:** kuljettujen segmenttien nopeudet tallentuvat ilman, että puhelinta tarvitsee käsitellä liikkuessa. Segmentti on tieverkon osa risteyksestä seuraavaan, katso [tietomalli.md](tietomalli.md).
+- **Laukaisija:** käyttäjä valitsee kulkutavan ja kytkee tallennuksen kerran päälle.
+- **Vaiheet:** puhelin lukitaan ja laitetaan taskuun. Sovellus tunnistaa kuljetut segmentit ja kerää peräkkäiset segmentit jaksoksi. Kun segmentin nopeus on eri nopeusluokassa kuin jakso, jakso tallennetaan, jos se kuljettiin vähintään kuudessa sekunnissa. Tallennus pysyy päällä sovelluksen uudelleenkäynnistyksen yli, kunnes käyttäjä kytkee sen pois. Segmenteistä ei muodosteta matkoja, eikä käyttäjä näe luetteloa matkoista.
+- **Ongelmat:** taustasijainti pysähtyy, väärä segmentti valitaan risteyksessä tai rinnakkaisella väylällä, kotiovi tai määränpää tallentuu, kotipiha tallentuu kotona vietetyn ajan pituisena segmenttinä, liikennevalopysähdys estää segmentin tallentumisen, sovellus sulkeutuu kesken jakson, lyhyet segmentit kuten suojatien ylitys antavat epätarkan nopeuden.
+- **Onnistuminen:** tallennetut segmentit vastaavat kuljettua reittiä ilman alku- ja loppupäätä. Alle 3 km/h kuljettuja segmenttejä ja alle kuudessa sekunnissa kuljettuja jaksoja ei ole, ja nopeudet ovat uskottavia.
+- **Todiste:** oikealla reitillä kerätyt segmentit verrattuna kuljettuun reittiin.
+
+Testit:
+
+| Taso | Testi | Vartioi |
+| --- | --- | --- |
+| Yksikkö | Alle kuudessa sekunnissa kuljettu jakso ei tallennu, ja lyhyt segmentti tallentuu osana vähintään kuuden sekunnin jaksoa. | Lyhyet segmentit |
+| Laite | Tallennus jatkuu lukitulla näytöllä 10 minuuttia ilman aukkoja. | Taustasijainti |
+| Laite | Risteyksessä valitaan segmentti, jota pitkin jatkettiin. Todennetaan oikealla datalla. | Oikea segmentti |
+| Laite | Ajoradan vieressä kulkeva pyörätie valitaan, kun jälki seuraa pyörätietä, ja auto kirjautuu ajoradalle eikä viereiselle jalkakäytävälle. Todennetaan oikealla datalla. | Rinnakkaiset väylät |
+| Laite | Aloitusristeystä edeltävästä matkasta ja viimeistä risteystä seuraavasta segmentistä ei tallennu mitään, eikä kotona käynti tallenna kotipihaa. Todennetaan oikealla datalla. | Kotiovi, määränpää ja kotipiha |
+| Laite | Liikennevalopysähdys ei estä segmentin tallentumista. Todennetaan oikealla datalla. | Liikennevalopysähdys |
+| Laite | Nopeudet ja ohitusajat ovat uskottavia kuljettuun reittiin verrattuna. Todennetaan oikealla datalla. | Uskottavat nopeudet |
+| Laite | Jakso säilyy, vaikka sovellus sulkeutuu kesken tallennuksen. Todennetaan oikealla datalla. | Sulkeutuminen |
+| Laite | Alle 3 km/h kuljettu segmentti ei tallennu, ja yli 3 km/h kuljettu tallentuu. Todennetaan oikealla datalla. | Nopeusraja |
+
+## Oman sujuvuuden katselu
+
+- **Rooli:** liikkuja, jolla on tallennettuja segmenttejä.
+- **Tavoite:** nähdä, missä oma liikkuminen on sujuvaa ja missä hidasta, kaikilla kulkutavoilla.
+- **Laukaisija:** käyttäjä avaa sovelluksen tai painaa Näytä oma sujuvuus.
+- **Vaiheet:** kartta näyttää kaikkien kulkutapojen keskinopeudet segmenteittäin yhteisellä väriasteikolla, ja viivatyyli kertoo kulkutavan. Segmentin kaksi kulkusuuntaa saavat omat nopeutensa, ja viimeksi kuljettu suunta piirtyy päällimmäiseksi.
+- **Ongelmat:** kulkutapojen nopeudet sekoittuvat, suuntien nopeudet sekoittuvat, renkaan tai silmukan puoliskot sekoittuvat, kulkutavat eivät erotu.
+- **Onnistuminen:** saman tien kävely-, pyöräily- ja autoilunopeus näkyvät erikseen oikeilla väreillä.
+- **Todiste:** näyttökuva kartasta, jolla on tunnettuja matkoja.
+
+Testit:
+
+| Taso | Testi | Vartioi |
+| --- | --- | --- |
+| Yksikkö | Saman tien keskinopeus ja kertojen määrä lasketaan usealta matkalta. | Keskinopeus |
+| Yksikkö | Kävely, pyöräily ja autoilu samalla tiellä kertyvät eri karttoihin. | Kulkutavat eivät sekoitu |
+| Yksikkö | Saman OSM-tien kaksi segmenttiä saavat omat nopeutensa. | Sujuvuus segmenteittäin |
+| Yksikkö | Segmentin kaksi kulkusuuntaa kertyvät erikseen, ja viimeksi kuljettu suunta piirtyy päällimmäiseksi. | Kaksi suuntaa |
+| Yksikkö | Tieverkon rakennuksen jälkeen jokainen segmentti yksilöityy alku- ja loppusolmullaan, paitsi samojen solmujen väliset suorat. | Renkaat ja silmukat |
+| Laite | Kartta näyttää kaikki kulkutavat oikeilla väreillä ja viivatyyleillä. | Väriasteikko ja viivatyylit |
+| Laite | Jalkakäytävälle ja ajoradalle kertyvät eri nopeudet. Todennetaan oikealla datalla. | Jalkakäytävä omana segmenttinään |
+
+## Datan poisto
+
+- **Rooli:** liikkuja, joka haluaa poistaa kaiken tallennetun datan.
+- **Tavoite:** poistettu data ei vaikuta enää mihinkään.
+- **Laukaisija:** käyttäjä painaa Poista kaikki.
+- **Vaiheet:** vahvistusikkuna, poisto, kartan päivitys.
+- **Ongelmat:** poistettujen segmenttien nopeudet jäävät sujuvuuskarttaan.
+- **Onnistuminen:** sujuvuuskartta on tyhjä, kuin mitään ei olisi koskaan tallennettu.
+- **Todiste:** yksikkötesti ja näyttökuva.
+
+Testit:
+
+| Taso | Testi |
+| --- | --- |
+| Yksikkö | Kaiken datan poisto tyhjentää segmentit ja sujuvuuskartan. |
+
+## Poistetut testit
+
+Käyttäjä päätti 4.12.2026 poistaa nämä yhdeksän testiä sanoilla "Poista ne". Taulukon kaksi viimeistä testiä poistui samana päivänä, kun pysähdyksen tunnistus ja matkojen tallennus poistuivat.
+
+| Poistettu testi | Miksi ei tarvittu |
+| --- | --- |
+| Pysähdys 6 minuutiksi 50 metrin säteelle päättää matkan | Yhdistyy samaan testiin neljän minuutin pysähdyksen kanssa. |
+| Hidas 150 metrin liike kuudessa minuutissa ei päätä matkaa | Ei vastaa mitään polun ongelmaa. |
+| Umpikujaan ajo ja pysähdys ei kaada käsittelyä | Regressiotesti kulku.js:n bugille. Tässä koodissa bugia ei ole ollut. |
+| 20 ja 8 km/h nopeudet ±1 km/h | Yhdistyy samaan testiin ohitusaikojen kanssa. |
+| Peräkkäiset pisteet samalla aikaleimalla | kulku.js:n bugi, ei tämän koodin. |
+| 3 minuutin pysähdys risteyksessä | Liikennevalopysähdys on jo matkan päättymisen testissä. |
+| Puiston polku valitaan kuten katu | Polku on tieosuus siinä missä katukin. Ei erillistä polun ongelmaa. |
+| Matka kerrallaan päivitetty kartta on sama kuin alusta laskettu | Toteutuksen yksityiskohta, ei käyttäjälle näkyvä asia. |
+| Kävelymatka ei vaikuta pyöräilyn sujuvuuteen | Sama asia kuin testissä, jossa kolme kulkutapaa kertyy eri karttoihin. |
+| Kuuden minuutin pysähdys päättää matkan, neljän minuutin pysähdys ei | Pysähdyksen tunnistus poistui. Nopeusraja 3 km/h korvasi sen, ja neljän minuutin liikennevalopysähdyksen testi jäi. |
+| Yhden matkan poiston jälkeen sujuvuuskartta on sama kuin ilman matkaa | Matkoja ei tallenneta, joten yksittäistä matkaa ei voi poistaa. |
+
+Käyttäjä poisti 5.12.2026 keinotekoisia GPS-jälkiä ajavat testit sanoilla "poista mock data testit", koska algoritmi arvioidaan oikealla datalla, issue #6. Niiden vartioimat asiat ovat nyt Laite-tason testejä, jotka todennetaan oikealla datalla. Yksikkötestejä on nyt 6.

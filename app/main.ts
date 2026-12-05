@@ -1,0 +1,273 @@
+// Sujuvuusvilkku: käyttöliittymä, joka yhdistää ytimen ja laitekerroksen.
+//
+// Tallennetaan vain tunnistetut segmentit, ei matkoja. Käyttäjä kytkee
+// tallennuksen kerran päälle, ja se pysyy päällä, myös sovelluksen
+// uudelleenkäynnistyksen yli, kunnes käyttäjä kytkee sen pois.
+import { Capacitor } from '@capacitor/core';
+import {
+  computeFluency,
+  createStore,
+  startRecorder,
+  type CompactNetwork,
+  type Mode,
+  type Recorder,
+  type Store,
+} from '../src/index';
+import { watchLocation, openLocationSettings, updateNotification } from './location';
+import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
+import { loadNetwork } from './network';
+import { createSqliteStore } from './sqlite-store';
+import './style.css';
+
+const MODES: { mode: Mode; label: string }[] = [
+  { mode: 'walk', label: 'Kävely' },
+  { mode: 'bicycle', label: 'Pyöräily' },
+  { mode: 'car', label: 'Autoilu' },
+];
+/** Tallennuksen tila säilyy sovelluksen uudelleenkäynnistyksen yli. */
+const RECORDING_KEY = 'tallennus';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const kmh = (mps: number) => Math.round(mps * 36) / 10;
+
+let store: Store;
+let network: CompactNetwork;
+let selectedMode: Mode = 'walk';
+let recorder: Recorder | null = null;
+let stopWatching: (() => Promise<void>) | null = null;
+let map: Awaited<ReturnType<typeof createMap>>;
+
+function status(text: string, isError = false) {
+  const el = $('tila');
+  el.textContent = text;
+  el.classList.toggle('virhe', isError);
+}
+
+function saveRecordingState(on: boolean) {
+  try {
+    if (on) localStorage.setItem(RECORDING_KEY, selectedMode);
+    else localStorage.removeItem(RECORDING_KEY);
+  } catch {
+    // Tila jää muistamatta, mutta tallennus toimii.
+  }
+}
+
+function savedRecordingMode(): Mode | null {
+  try {
+    const m = localStorage.getItem(RECORDING_KEY);
+    return MODES.some((x) => x.mode === m) ? (m as Mode) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Sijaintipisteet ja kulkutavan vaihto käsitellään yhdessä jonossa, jotta ne tapahtuvat järjestyksessä. */
+let queue: Promise<unknown> = Promise.resolve();
+
+async function startRecording() {
+  recorder = startRecorder(store, network, selectedMode);
+  saveRecordingState(true);
+  setRecordingUi(true);
+  // Tallennuksen tila näkyy otsikkorivin punaisena pisteenä ja kulkutapa alareunassa.
+  status('');
+  try {
+    stopWatching = await watchLocation(
+      (fix) => {
+        // Pisteet käsitellään järjestyksessä, koska tallennus on asynkronista.
+        queue = queue.then(() => recorder?.push(fix)).catch((e) => status((e as Error).message, true));
+      },
+      (message) => status(message, true),
+    );
+    await refreshNotification();
+  } catch (e) {
+    status(`Sijaintia ei saatu: ${(e as Error).message}`, true);
+    await stopRecording();
+  }
+}
+
+async function stopRecording() {
+  if (stopWatching) await stopWatching();
+  stopWatching = null;
+  // Odotetaan jonossa olevat pisteet ennen tallennuksen lopettamista.
+  await queue;
+  await recorder?.stop();
+  recorder = null;
+  saveRecordingState(false);
+  setRecordingUi(false);
+  status('Tallennus pois päältä.');
+  await showFluency();
+}
+
+/** Valikon tallennuskohta ja yläpalkin punainen piste "Tallennus päällä". */
+function setRecordingUi(on: boolean) {
+  // Sama punainen pallo kuin otsikkorivin tallennuksen tilassa.
+  const dot = document.createElement('span');
+  dot.className = 'tallennus-piste';
+  dot.setAttribute('aria-hidden', 'true');
+  $('tallennus').replaceChildren(dot, on ? 'Lopeta tallennus' : 'Aloita tallennus');
+  $('tallennus-tila').hidden = !on;
+}
+
+let setMenuOpen: (open: boolean, focusFirst?: boolean) => void = () => {};
+
+/** Kun tallennus ei ole päällä, valikko avautuu sovellusta avattaessa ja siihen palattaessa. */
+function openMenuIfIdle() {
+  if (!recorder) setMenuOpen(true, true);
+}
+
+function renderModes() {
+  $('kulkutapa').replaceChildren(
+    ...MODES.map(({ mode, label }) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.setAttribute('aria-pressed', String(mode === selectedMode));
+      b.addEventListener('click', () => {
+        if (mode === selectedMode) return;
+        selectedMode = mode;
+        renderModes();
+        // Kulkutavan vaihto tallennuksen aikana: uusi tallennus uudella kulkutavalla.
+        // Vanha tallennus tallentaa keskeneräisen jaksonsa vanhalla kulkutavalla.
+        if (recorder) {
+          const old = recorder;
+          queue = queue
+            .then(async () => {
+              await old.stop();
+              recorder = startRecorder(store, network, selectedMode);
+              saveRecordingState(true);
+              status('');
+            })
+            .catch((e) => status((e as Error).message, true));
+        }
+      });
+      return b;
+    }),
+  );
+}
+
+async function fluencyLines() {
+  const segments = await store.getAll();
+  return MODES.flatMap(({ mode }) =>
+    computeFluency(segments, mode).map(({ startNode, endNode, entry }) => ({ startNode, endNode, mode, speedKmh: kmh(entry.speed), count: entry.count })),
+  );
+}
+
+// Esimerkiksi "Kävely 0, Pyöräily 0, Autoilu 0 segmenttiä".
+function countsText(lines: Awaited<ReturnType<typeof fluencyLines>>) {
+  return `${MODES.map(({ mode, label }) => `${label} ${lines.filter((l) => l.mode === mode).length}`).join(', ')} segmenttiä`;
+}
+
+// Tallennuksen ilmoitus näyttää samat segmenttimäärät kuin näkymä.
+async function refreshNotification(lines?: Awaited<ReturnType<typeof fluencyLines>>) {
+  if (!stopWatching && !recorder) return;
+  await updateNotification(countsText(lines ?? (await fluencyLines()))).catch(() => undefined);
+}
+
+async function showFluency() {
+  // Kaikki kulkutavat samalla kartalla. Käyttäjän päätös 4.12.2026:
+  // "ei vaan näytetään itsellä oleva data kaikista liikkumistavoista".
+  const lines = await fluencyLines();
+  map.show(lines, network);
+  $('nakyma').textContent = countsText(lines);
+  await refreshNotification(lines);
+}
+
+function confirmAction(question: string, action: () => Promise<void>) {
+  const dlg = $<HTMLDialogElement>('vahvistus');
+  $('vahvistus-teksti').textContent = question;
+  const yes = $('vahvistus-kylla');
+  const handler = async () => {
+    yes.removeEventListener('click', handler);
+    dlg.close();
+    await action();
+  };
+  yes.addEventListener('click', handler);
+  dlg.addEventListener('close', () => yes.removeEventListener('click', handler), { once: true });
+  dlg.showModal();
+}
+
+function renderLegend() {
+  const gradient = SPEED_SCALE.map((s) => `${s.color} ${scalePosition(s.kmh).toFixed(1)}%`).join(', ');
+  const ticks = SPEED_SCALE.map(
+    (s, i) => `<span class="merkki${i % 2 ? ' ala' : ''}" style="left:${scalePosition(s.kmh).toFixed(1)}%">${s.kmh}</span>`,
+  ).join('');
+  const modes = MODES.map(({ mode }) => {
+    const style = MODE_STYLE[mode];
+    const line = mode === 'walk' ? 'dotted' : style.dash ? 'dashed' : 'solid';
+    return `<span><span class="viiva" style="border-top-style:${line}"></span>${style.label}</span>`;
+  }).join('');
+  $('selite').innerHTML =
+    `<div class="asteikko-otsikko">Nopeus, km/h</div>` +
+    `<div class="asteikko" style="background:linear-gradient(to right, ${gradient})"></div>` +
+    `<div class="merkit">${ticks}</div>` +
+    `<div class="kulkutavat">${modes}</div>`;
+}
+
+/** Yläpalkin valikko (⋮): avautuu painikkeesta, sulkeutuu valinnasta, Escistä tai ohi napautuksesta. */
+function setupMenu() {
+  const btn = $('valikko-nappi');
+  const list = $('valikko');
+  const setOpen = (open: boolean, focusFirst = false) => {
+    list.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    if (open && focusFirst) list.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  };
+  setMenuOpen = setOpen;
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setOpen(list.hidden === true);
+  });
+  list.addEventListener('click', () => setOpen(false));
+  document.addEventListener('click', (e) => {
+    if (!list.hidden && !list.contains(e.target as Node)) setOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !list.hidden) {
+      setOpen(false);
+      btn.focus();
+    }
+  });
+}
+
+async function main() {
+  renderLegend();
+  const saved = savedRecordingMode();
+  if (saved) selectedMode = saved;
+  renderModes();
+  // Valikon tallennuskohta on pois käytöstä, kunnes tieverkko on ladattu.
+  const button = $<HTMLButtonElement>('tallennus');
+  button.disabled = true;
+  status('Ladataan tieverkkoa…');
+  const net = await loadNetwork((text) => status(text));
+  if (!net) {
+    status('Tieverkkoa ei löytynyt.', true);
+    $<HTMLButtonElement>('tallennus').disabled = true;
+    return;
+  }
+  network = net;
+  store = Capacitor.isNativePlatform() ? await createSqliteStore(() => refreshNotification()) : createStore();
+  map = await createMap($('kartta'));
+  if (!map.hasBase) $('nakyma').textContent = 'Pohjakarttaa ei ole asennettu';
+
+  button.disabled = false;
+  button.addEventListener('click', () => (recorder ? stopRecording() : startRecording()));
+  setupMenu();
+  $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status('Asetuksia ei voitu avata.', true)));
+  $('poista-kaikki').addEventListener('click', () =>
+    confirmAction('Poistetaanko kaikki tallennetut segmentit? Poistoa ei voi perua.', async () => {
+      await store.clear();
+      await showFluency();
+      status('Kaikki data poistettu.');
+    }),
+  );
+  await showFluency();
+  // Tallennus jatkuu, jos se oli päällä, kun sovellus viimeksi suljettiin.
+  if (saved) await startRecording();
+  else status('Valmis.');
+  openMenuIfIdle();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') openMenuIfIdle();
+  });
+}
+
+main().catch((e) => status(`Käynnistys epäonnistui: ${(e as Error).message}`, true));

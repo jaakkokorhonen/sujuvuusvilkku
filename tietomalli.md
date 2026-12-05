@@ -1,0 +1,230 @@
+# Tietomalli
+
+Tämä dokumentti kuvaa Sujuvuusvilkun kaikki tietomallit käsite kerrallaan. Jokainen käsite määritellään vain tässä, ja muut dokumentit linkittävät tänne. Nimet otetaan sellaisinaan OSM:stä, kulku.js:stä tai vanhasta toteutuksesta. Nimi, jota mikään lähde ei anna, on merkitty avoimeksi.
+
+Mallin päätökset ja käyttäjän sanat ovat tiedostossa [kayttotapaukset.md](kayttotapaukset.md), osiossa "Osuuksien muodostus segmenteistä".
+
+```mermaid
+classDiagram
+  class node["solmu, OSM"] {
+    id
+  }
+  class tieverkon_segmentti["segmentti tieverkossa"] {
+    start_node
+    end_node
+    geometry
+  }
+  class segment["kuljettu segmentti, taulu segment"] {
+    start_node
+    end_node
+    end_timestamp
+    average_speed
+    mode
+  }
+  tieverkon_segmentti --> node : start_node, end_node
+  segment --> tieverkon_segmentti : start_node, end_node
+```
+
+## Solmu
+
+Lähde: OSM `node`.
+
+| Kenttä | Tyyppi | Yksikkö | Lähde |
+|---|---|---|---|
+| `id` | kokonaisluku | | OSM |
+| `lon` | luku | astetta | OSM |
+| `lat` | luku | astetta | OSM |
+
+Sovelluksen tieverkkotiedostossa ei ole solmutaulua. Solmun tunniste esiintyy vain segmentin päätesolmuna sarakkeissa `start_node` ja `end_node`, ja solmun koordinaatit ovat segmentin geometriassa. Päätesolmut pidetään OSM-tunnisteina, koska puhelimeen tallennetut kuljetut segmentit viittaavat niihin, tunniste pysyy samana tieverkon uudelleenrakennuksessa ja risteys tunnistetaan segmenttien yhteisestä tunnisteesta. Välisolmujen tunnisteita ei tallenneta, koska niitä tarvittiin vain piirtämiseen.
+
+Missä:
+
+- Tieverkon rakennus `scripts/build-network.mjs` lukee solmut OSM-otteesta.
+- Muistissa `CompactNetwork`-rakenteen päätesolmujen taulukot `nodeIds`, `lon` ja `lat` tiedostossa [src/network.ts](src/network.ts). Koordinaatit otetaan segmentin ensimmäisestä tai viimeisestä pisteestä.
+
+## Tie
+
+Lähde: OSM `way`. Tie kulkee solmujensa kautta järjestyksessä.
+
+| Kenttä | Tyyppi | Lähde |
+|---|---|---|
+| `id` | kokonaisluku | OSM |
+| `tags` | JSON-olio | OSM, esimerkiksi `highway`, `name` ja `oneway` |
+| solmut | järjestetty lista solmujen tunnisteita | OSM |
+
+Missä:
+
+- Tieverkon rakennus `scripts/build-network.mjs` lukee tiet OSM-otteesta ja pilkkoo ne segmenteiksi. Sovelluksen tieverkkotiedostossa teitä ei ole.
+- Testeissä tyypit `Graph` ja `Way` tiedostossa [src/types.ts](src/types.ts).
+
+Sovelluksen tieverkkotiedostoon ei tallenneta OSM:n tageja.
+
+## Risteys
+
+Lähde: johdettu OSM:stä. Risteys on solmu, joka esiintyy useamman tien solmulistassa. Risteyksellä ei ole omaa taulua eikä tyyppiä.
+
+## GPS-piste
+
+Lähde: kulku.js `fix`.
+
+| Kenttä | Tyyppi | Lähde |
+|---|---|---|
+| `geometry.coordinates` | `[lon, lat]` | GeoJSON |
+| `properties.timestamp` | `Date` | kulku.js |
+
+Missä:
+
+- Kulku.js:n tyyppi `KulkuFix` tiedostossa [src/kulku/fix.ts](src/kulku/fix.ts).
+- Sovelluksen tyyppi `Fix` tiedostossa [src/types.ts](src/types.ts) eli `lon`, `lat` ja `timestamp` millisekunteina. Se muunnetaan kulku.js:n muotoon funktiolla `toKulkuFix`.
+
+GPS-pisteitä ei vielä tallenneta. Raakadatan tallennus on suunniteltu tiedoston tietomalli.md osiossa Raakadata ja issuessa 13.
+
+Avoin: sovelluksen tyypin nimi `Fix` ei tule kulku.js:stä.
+
+## Segment
+
+Lähde: kulku.js `segment`. Segmentti on tieverkon osa risteyssolmusta seuraavaan risteyssolmuun tai tien päähän. Se ei perustu OSM-tiehen, koska tie voi jatkua risteyksen yli, vaan se määräytyy alku- ja loppusolmustaan. Esimerkiksi Mechelininkadun 116 tietä muodostavat 202 segmenttiä. Speksissä segmentistä käytetään myös sanaa tienpätkä.
+
+Segmentti esiintyy kahdessa osassa samalla nimellä ja samalla avaimella `start_node` ja `end_node`.
+
+### Segmentti tieverkossa
+
+Tämä on tieverkon rakennuksen tulos.
+
+| Kenttä | Sisältö |
+|---|---|
+| `start_node` | risteyssolmu, josta segmentti alkaa |
+| `end_node` | risteyssolmu tai tien pää, johon segmentti päättyy |
+| `geometry` | segmentin koordinaatit järjestyksessä alusta loppuun |
+
+Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy useammassa tiessä, eli risteyksessä, sekä tien päässä. Renkaat ja silmukat: segmentti, jolla on samat päätesolmut kuin toisella segmentillä, katkaistaan välisolmusta, joka on lähimpänä segmentin pituuden puoliväliä. Silmukka eli segmentti, joka alkaa ja päättyy samaan solmuun, katkaistaan kahdesta välisolmusta, jotka ovat lähimpänä pituuden kolmannesta ja kahta kolmannesta, kolmeksi osaksi. Suorat kahden solmun segmentit jäävät ennalleen, koska samojen solmujen välinen suora on sama viiva. Käyttäjä 5.12.2026: "katkaise renkaat ja silmukat tieverkon rakennuksessa renkaan tai silmukan puoliväliä lähimpänä olevasta nodesta". Käyttäjä 5.12.2026: "Katkaistaanko silmukat kahdesta kohdasta?" "jep".
+
+`start_node` ja `end_node` ovat OSM-solmujen tunnisteita. `geometry` on BLOB, jossa jokainen piste on kaksi little-endian Int32-lukua järjestyksessä pituusaste ja leveysaste, kiintopisteenä 1e-7 astetta. Ensimmäinen piste on alkusolmu ja viimeinen loppusolmu. Tarkkuus on sama, jolla OSM tallentaa solmun koordinaatit, katso [OSM Wiki, Node, Structure](https://wiki.openstreetmap.org/wiki/Node#Structure). Lähde on OSM-otteen solmujen koordinaatit. Käyttäjä 5.12.2026: "tee tiivistys ja päivitä tietomalli".
+
+Kulku.js saa reitiksi vain alku- ja loppusolmun. Kenttää `geometry` tarvitaan kartan piirtämiseen ja lähimmän segmentin valintaan, koska OSM:n tie kulkee muotopisteidensä kautta ja 42 prosentissa segmenteistä on välisolmuja. Järjestys on geometriassa, joten erillistä järjestyssaraketta ei tarvita.
+
+Missä: tieverkkotiedoston taulu `segment` ja muistissa `CompactNetwork`-rakenteen taulukot `segmentStart`, `segmentEnd`, `segmentOffsets` ja `coords` tiedostossa [src/network.ts](src/network.ts).
+
+### Kuljettu segmentti
+
+Kulku.js:n segment analyst antaa kuljetusta segmentistä muistissa seuraavat tiedot, kun sille annetaan reitiksi segmentin alku- ja loppusolmu:
+
+| Kenttä | Tyyppi | Yksikkö |
+|---|---|---|
+| `start.node` | tieverkkotiedoston solmu | |
+| `start.timestamp` | `Date` | |
+| `end.node` | tieverkkotiedoston solmu | |
+| `end.timestamp` | `Date` | |
+| `averageSpeed` | luku | m/s |
+
+Puhelimen tietokantaan tallennetaan taulu `segment`, jossa yksi rivi on yksi kuljettu segmentti. Rivi viittaa tieverkon segmenttiin sarakkeiden `start_node` ja `end_node` kautta, ja kulkusuunta näkyy siitä, kumpi päätesolmu on alussa.
+
+| Sarake | Tyyppi | Yksikkö | Lähde |
+|---|---|---|---|
+| `start_node` | tunniste | | kulku.js `start.node` |
+| `end_node` | tunniste | | kulku.js `end.node` |
+| `end_timestamp` | aikaleima | | kulku.js `end.timestamp` |
+| `average_speed` | luku | m/s | kulku.js `averageSpeed` |
+| `mode` | `walk`, `bicycle`, `car` tai `running` | | OpenTripPlannerin kulkutavat pienillä kirjaimilla. Juoksu on neljäs kulkutapa, käyttäjä 5.12.2026: "running voi olla neljäs liikkumismuoto". OpenTripPlannerissa ei ole juoksua, joten `running` on Activity Recognitionin tyypin `RUNNING` nimi pienillä kirjaimilla, käyttäjä 5.12.2026: "running". |
+
+## Jakso
+
+Lähde: speksin päätös. Jakso on joukko peräkkäisiä segmenttejä, jotka kerätään yhteen siihen asti, kunnes segmentin nopeus on eri nopeusluokassa kuin jakso. Jakso tallennetaan, jos se kuljettiin vähintään kuudessa sekunnissa. Jaksoa ei tallenneta omana tietonaan, vaan sen segmentit tallennetaan yksitellen.
+
+| Tieto | Arvo | Lähde |
+|---|---|---|
+| nopeusluokat | 3–6, 6–8, 8–12, 12–15, 15–18, 18–25, 25–30, 30–40, 40–50, 50–60, 60–70, 70–80, 80–100, 100–120, 120–140 ja yli 140 km/h | väriasteikon askeleet |
+| pienin kesto | 6 s | käyttäjän päätös |
+| pienin nopeus | 3 km/h | käyttäjän päätös |
+
+Missä: tiedosto [src/jakso.ts](src/jakso.ts).
+
+Kartan väriasteikko tiedostossa [app/map.ts](app/map.ts) käyttää samoja askeleita.
+
+## Sujuvuus
+
+Lähde: speksin päätös. Sujuvuus on saman segmentin ja kulkutavan `average_speed`-arvojen keskiarvo ja kulkukertojen määrä. Kartta piirtää sen segmentin alku- ja loppusolmun väliin. Segmentin kaksi kulkusuuntaa piirretään samalle viivalle, ja kartta piirtää ne siinä järjestyksessä, jossa niitä on viimeksi kuljettu, jolloin viimeksi kuljettu suunta on päällä. Järjestys tulee rivien aikajärjestyksestä, eikä sitä tallenneta kenttään. Käyttäjä 5.12.2026: "oletuksena kartalle piirretään viimeisin reitti päälle" ja "kirjoita, toteuta".
+
+| Kenttä | Tyyppi | Yksikkö |
+|---|---|---|
+| avain | `start_node`, `end_node` ja `mode` | |
+| `speed` | luku | m/s |
+| `count` | kokonaisluku | |
+
+Missä: tyyppi `FluencyEntry` tiedostossa [src/types.ts](src/types.ts) ja laskenta tiedostossa [src/fluency.ts](src/fluency.ts).
+
+Kenttien nimet `speed` ja `count` tulevat maas-serveristä, joka laski saman `AVG(speed)` ja `COUNT(*)` taulusta `route`. Avoin: tyypin nimi `FluencyEntry` ei tule mistään lähteestä.
+
+## Raakadata
+
+Lähde: käyttäjän päätökset 5.12.2026, kirjattu tiedoston [kayttotapaukset.md](kayttotapaukset.md) osioon "Päätetyt valinnat": GPS-pisteet tallennetaan raakadatana läpinäkyvyyden vuoksi, ja liikkumistavan ja askelten tunnistukseen käytetään Activity Recognition -rajapintaa sekä askelmittaria ja askeltunnistinta. Kenttien nimet ovat lähderajapintojen omat. Taulut ovat puhelimen tietokannassa, eikä niitä ole vielä toteutettu.
+
+| Taulu | Lähde | Yksi rivi | Kentät |
+|---|---|---|---|
+| `fused` | taustasijaintiliitännäisen `Location`, Fused Location Provider | sijaintipiste | `time, latitude, longitude, accuracy, altitude, altitudeAccuracy, speed, bearing, simulated` |
+| `location` | Androidin `LocationManager`, luokka `Location` | sijaintipiste lähteittäin | `provider, time, elapsedRealtimeNanos, elapsedRealtimeUncertaintyNanos, latitude, longitude, accuracy, altitude, verticalAccuracyMeters, mslAltitudeMeters, mslAltitudeAccuracyMeters, speed, speedAccuracyMetersPerSecond, bearing, bearingAccuracyDegrees, isMock` |
+| `gnss_clock` | `GnssClock` | mittauskerta | `timeNanos, hardwareClockDiscontinuityCount, elapsedRealtimeNanos, elapsedRealtimeUncertaintyNanos, timeUncertaintyNanos, leapSecond, fullBiasNanos, biasNanos, biasUncertaintyNanos, driftNanosPerSecond, driftUncertaintyNanosPerSecond, referenceConstellationTypeForIsb, referenceCarrierFrequencyHzForIsb, referenceCodeTypeForIsb` |
+| `gnss_measurement` | `GnssMeasurement` | satelliitti mittauskerralla | `timeNanos, svid, constellationType, state, timeOffsetNanos, receivedSvTimeNanos, receivedSvTimeUncertaintyNanos, cn0DbHz, basebandCn0DbHz, snrInDb, pseudorangeRateMetersPerSecond, pseudorangeRateUncertaintyMetersPerSecond, accumulatedDeltaRangeState, accumulatedDeltaRangeMeters, accumulatedDeltaRangeUncertaintyMeters, multipathIndicator, carrierFrequencyHz, codeType, fullInterSignalBiasNanos, fullInterSignalBiasUncertaintyNanos, satelliteInterSignalBiasNanos, satelliteInterSignalBiasUncertaintyNanos` |
+| `gnss_agc` | `GnssAutomaticGainControl` | signaalikaista mittauskerralla | `timeNanos, constellationType, carrierFrequencyHz, levelDb` |
+| `ble_scan` | Bluetooth LE `ScanResult` | vastaanotettu mainos | `timestampNanos, address, rssi, txPower, isLegacy, isConnectable, dataStatus, primaryPhy, secondaryPhy, advertisingSid, periodicAdvertisingInterval` |
+| `ble_record` | Bluetooth LE `ScanRecord` | mainoksen sisältö | `timestampNanos, address, advertiseFlags, deviceName, txPowerLevel, serviceUuids, serviceSolicitationUuids, manufacturerSpecificData, serviceData, bytes` |
+| `sensor_event` | `SensorEvent` | kiihtyvyys- tai gyroskooppimittaus | `timestamp, sensorType, x, y, z, accuracy, firstEventAfterDiscontinuity` |
+| `step_detector` | askeltunnistin, `TYPE_STEP_DETECTOR` | askel | `timestamp` |
+| `step_counter` | askelmittari, `TYPE_STEP_COUNTER` | askelmäärän muutos | `timestamp, steps` |
+| `activity_transition` | Activity Recognition, `ActivityTransitionEvent` | liikkumistavan vaihdos | `elapsedRealTimeNanos, activityType, transitionType` |
+| `activity_recognition` | Activity Recognition, `ActivityRecognitionResult` ja `DetectedActivity` | todennäköinen liikkumistapa | `time, elapsedRealtimeMillis, type, confidence` |
+
+Liitokset ja arvot:
+
+- `timeNanos` yhdistää GNSS-mittaukset ja vahvistuksensäädön saman mittauskerran kellotietoihin. Kentät `timeNanos` taulussa `gnss_agc` ja `address` taulussa `ble_record` ovat liitoksia, eivät lähdeluokan kenttiä.
+- `gnss_measurement`-taulusta on jätetty pois vanhentuneet kentät `carrierCycles`, `carrierPhase`, `carrierPhaseUncertainty` ja `automaticGainControlLevelDb` sekä vain järjestelmäsovelluksille tarkoitetut `satellitePvt` ja `correlationVectors`.
+- `step_detector`-anturin arvo on aina 1.0, joten sitä ei tallenneta. `steps` on askelmäärä puhelimen käynnistyksestä, ja se nollautuu vain uudelleenkäynnistyksessä.
+- `transitionType` on 0 (`ENTER`) tai 1 (`EXIT`). Vaihdoksina tunnistetaan `IN_VEHICLE` (0), `ON_BICYCLE` (1), `STILL` (3), `WALKING` (7) ja `RUNNING` (8). Arvioissa ovat lisäksi `ON_FOOT` (2), `UNKNOWN` (4) ja `TILTING` (5). `confidence` on 0–100.
+- Satelliittijärjestelmien koodit `constellationType`: 1 GPS, 3 GLONASS, 4 QZSS, 5 BeiDou, 6 Galileo. Koodien vastaavuus on tarkistamatta lähteestä.
+
+Puhelimesta luettu, Samsung SM-S938B, Android 17:
+
+- GNSS-piiri on Qualcommin, ja se tukee raakamittauksia (`MEASUREMENTS`) kaksitaajuisina (L1 ja L5) järjestelmistä GPS, Galileo, BeiDou ja QZSS sekä L1:llä järjestelmästä GLONASS.
+- Liikeanturit: kiihtyvyysanturi ja gyroskooppi STMicro LSM6DSV, 1–480 Hz. Askeltunnistin, askelmittari ja merkittävän liikkeen tunnistin Samsungilta.
+- Askelanturit vaativat luvan `android.permission.ACTIVITY_RECOGNITION`. Bluetooth LE -skannaus vaatii luvan `BLUETOOTH_SCAN`, eikä merkintää `neverForLocation` voi käyttää, koska skannauksesta päätellään sijaintia.
+
+Lähteet: Androidin lähdekoodi [GnssMeasurement.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/location/java/android/location/GnssMeasurement.java), [GnssAutomaticGainControl.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/location/java/android/location/GnssAutomaticGainControl.java), [SensorEvent.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/hardware/SensorEvent.java), [ScanResult.java](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/framework/java/android/bluetooth/le/ScanResult.java) ja [ScanRecord.java](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/framework/java/android/bluetooth/le/ScanRecord.java) sekä dokumentaatio [Location](https://developer.android.com/reference/android/location/Location), [GnssClock](https://developer.android.com/reference/android/location/GnssClock), [Sensor](https://developer.android.com/reference/android/hardware/Sensor), [Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions), [ActivityTransitionEvent](https://developers.google.com/android/reference/com/google/android/gms/location/ActivityTransitionEvent), [DetectedActivity](https://developers.google.com/android/reference/com/google/android/gms/location/DetectedActivity), [ActivityRecognitionResult](https://developers.google.com/android/reference/com/google/android/gms/location/ActivityRecognitionResult) ja [Activity transitions](https://developer.android.com/develop/sensors-and-location/location/transitions).
+
+Suodatin: sama suodatin päättää, mitä raakadataa kerätään ja mitä lokinäkymä näyttää. Käyttäjä 5.12.2026: "filtteri voisi samalla kontrolloida mitä dataa kerätään". Jokaisella raakadatataululla on oma valintaruutunsa, mutta `sensor_event` jakautuu anturityypin mukaan kahdeksi ruuduksi, kiihtyvyysanturiksi ja gyroskoopiksi, joten ruutuja on 13. Merkittyä lähdettä kerätään ja se näkyy lokissa. Merkitsemätöntä ei kerätä. Oletuksena kaikki ovat päällä. Käyttäjä 5.12.2026: "raakadatana aluksi kaikki mitä sieltä tulee sellaisenaan". Suodatin ohjaa vain raakadatan tallennusta. Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta. Ryhmät:
+
+| Ryhmä | Lähteet |
+|---|---|
+| Sijainti | `fused`, `location` |
+| GNSS | `gnss_clock`, `gnss_measurement`, `gnss_agc` |
+| Bluetooth | `ble_scan`, `ble_record` |
+| Anturit | `sensor_event` kiihtyvyysanturi, `sensor_event` gyroskooppi, `step_detector`, `step_counter` |
+| Liikkumisen tunnistus | `activity_transition`, `activity_recognition` |
+
+Käyttöliittymä: ⋮-valikossa on kohta "Raakadata" kohtien "Sijaintiasetukset" ja "Poista kaikki" välissä. Se avaa koko näytön `<dialog>`-ikkunan, jossa on numerokenttä säilytysajalle, 1–730 päivää, jokaiselle ryhmälle `<fieldset>`, jonka otsikon valintaruutu kytkee koko ryhmän, lähteiden valintaruudut suomenkielisellä nimellä ja taulun nimellä, huomautus "Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta." ja painike "Valmis". Muutokset tulevat voimaan heti. Lokinäkymän yläreunan rivi "Näytetään: N/13 lähdettä · Muuta" avaa saman ikkunan. Käyttäjä 5.12.2026: "kirjaa suodatin ja käyttöliittymä issueen ja tietomalliin". Asetukset tallennetaan Capacitor-tiimin liitännäisellä `@capacitor/preferences`, joka käyttää Androidissa SharedPreferencesiä. Perustelu: natiivi keruuliitännäinen lukee suodattimen ja säilytysajan taustapalvelussa silloinkin, kun WebView ei ole käynnissä, eikä `localStorage` näy natiiville koodille. Asetukset eivät ole SQLitessä, joten Poista kaikki ei koske niitä. Käyttäjä 5.12.2026: "kirjaa preferences tietomalliin".
+
+Säilytys: raakadataa säilytetään oletuksena 30 vuorokautta, ja säilytysaika on asetus sovelluksen asetuksissa. Käyttäjä 5.12.2026: "login säilytysaika voi olla asetus sovelluksen asetuksissa". Asetus on ⋮-valikossa. Käyttäjä 5.12.2026: "asetukset ⋮-valikkoon, valitsin jolla voi valita luvun että kuinka monta päivää". Valitsimen pienin arvo on 1 päivä ja suurin 730 päivää. Käyttäjä 5.12.2026: "pienin 1 päivä, suurin 730 päivää". Kerran vuorokaudessa raakadatataulujen rivit poistetaan, jos niiden aikaleima on säilytysaikaa vanhempi. Taulu `segment` jää poiston ulkopuolelle. Poisto ajetaan raakadataa keräävässä taustapalvelussa ja, kun tallennus ei ole päällä, sovelluksen käynnistyessä. Jokaisen taulun aikaleimalla on indeksi. Käyttäjä 5.12.2026: "no saako niin että säilyttää dataa 30 päivää ja poistaa kerran päivässä vanhimman 31. päivän" ja "vahvistan, kirjaa 30 päivän säilytys".
+
+Avoimet:
+
+- Käytössäolo: ovatko raakadatalokit päällä aina tallennuksen aikana vai vain kytkettyinä.
+- Anturien mittaustiheys.
+- Tallennetaanko Bluetooth-mainosten sisältö ja muiden laitteiden nimet.
+- Liitännäisen tekotapa: oma natiivi liitännäinen vai laajennus taustasijaintiliitännäiseen patch-package-paikalla.
+
+## Avoimet nimet ja arvot
+
+Näille nimille ja arvoille ei ole lähdettä eikä käyttäjän päätöstä. Ne ovat avustajan valintoja, joita ei ole katselmoitu.
+
+| Nimi tai arvo | Missä |
+|---|---|
+| tyypin nimi `KulkuSegment` | [src/kulku/way_traverser.ts](src/kulku/way_traverser.ts) rivi 40 |
+| tyypin nimi `Fix` | [src/types.ts](src/types.ts) rivi 2 |
+| tyypin `Fix` kentän nimi `timestamp` millisekunteina | [src/types.ts](src/types.ts) rivi 5 |
+| tyypin nimi `Store` | [src/types.ts](src/types.ts) rivi 60 |
+| tyypin nimi `Recorder` | [src/session.ts](src/session.ts) rivi 17 |
+| tyypin nimi `FluencyEntry` | [src/types.ts](src/types.ts) rivi 48 |
+| kartan `maxZoom: 16` funktiossa `fitBounds` | [app/map.ts](app/map.ts) rivi 84 |
+| kartan alareunan tyhjä tila `bottom: 260` pikseliä funktiossa `fitBounds` | [app/map.ts](app/map.ts) rivi 84 |
+| `GeolocateControl`-painikkeen asetukset `enableHighAccuracy: true` ja `trackUserLocation: true` | [app/map.ts](app/map.ts) rivi 107 |
+| tieverkosta pois jätetyt `highway`-arvot `construction\|proposed\|abandoned\|razed\|bus_guideway\|raceway\|elevator\|platform\|corridor\|escape\|emergency_bay\|rest_area\|services` | [scripts/build-network.mjs](scripts/build-network.mjs) rivi 45 |
+| pääsysuodatin `["access"!~"^(private\|no)$"]` | [scripts/build-network.mjs](scripts/build-network.mjs) rivit 79 ja 127 |
