@@ -20,7 +20,7 @@ import { createSqliteStore } from './sqlite-store';
 import { Preferences } from '@capacitor/preferences';
 import { renderLaheisyys } from './laheisyys';
 import { parseView, VIEW_KEY, VIEWS, type View } from './raakadata-asetukset';
-import { Raakadata, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection } from './raakadata';
+import { Raakadata, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection, storeModeSwitch } from './raakadata';
 import './style.css';
 
 const MODES: { mode: Mode; label: string }[] = [
@@ -147,7 +147,7 @@ function renderModes() {
         b.setAttribute('aria-description', 'tunnistettu');
       }
       b.addEventListener('click', () => {
-        if (mode !== selectedMode) switchMode(mode);
+        if (mode !== selectedMode) switchMode(mode, 'user');
       });
       return b;
     }),
@@ -159,7 +159,9 @@ function renderModes() {
  * Vanha tallennus tallentaa keskeneräisen jaksonsa vanhalla kulkutavalla.
  * Sama kulkutapa tallentaa keskeneräisen jakson ja jatkaa samalla kulkutavalla.
  */
-function switchMode(mode: Mode) {
+function switchMode(mode: Mode, source?: 'user' | 'activity_recognition') {
+  // Issue 20: kulkutavan vaihdot tallennetaan tekijän kanssa. Saman kulkutavan uudelleenkäynnistys ei ole vaihto.
+  if (source && mode !== selectedMode) void storeModeSwitch(mode, source).catch(() => undefined);
   selectedMode = mode;
   renderModes();
   if (recorder) {
@@ -203,7 +205,7 @@ function onActivityTransition(e: { activityType: number; transitionType: number 
     recognized = mode;
     if ($('tila').textContent === STILL_TEXT) status('');
     // Saman kulkutavan ENTER ei tee mitään, kuten saman painikkeen painallus.
-    if (mode !== selectedMode) switchMode(mode);
+    if (mode !== selectedMode) switchMode(mode, 'activity_recognition');
     else renderModes();
   } else if (e.transitionType === EXIT && mode === selectedMode) {
     switchMode(selectedMode);

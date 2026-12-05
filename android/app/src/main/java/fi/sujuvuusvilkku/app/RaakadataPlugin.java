@@ -64,6 +64,11 @@ public class RaakadataPlugin extends Plugin {
         { "audio_classifier", "time INTEGER, timestampMs INTEGER, headIndex INTEGER, headName TEXT, \"index\" INTEGER, score REAL, categoryName TEXT, displayName TEXT" },
         // Issue 19: yksi rivi on yksi kymmenen minuutin FLAC-tiedosto. Kentät AudioTimestamp-oliosta ja AudioRecordista.
         { "audio_record", "time INTEGER, framePosition INTEGER, nanoTime INTEGER, audioSource INTEGER, sampleRate INTEGER, file TEXT" },
+        // Issue 20: osamatka on yhden kulkutavan aikaväli, merkintä jatkuvasti kerättyyn dataan. start_timestamp ja
+        // end_timestamp samalla kirjoitusasulla kuin taulun segment aikasarakkeet.
+        { "leg", "time INTEGER, elapsedRealTimeNanos INTEGER, activityType INTEGER, start_timestamp INTEGER, end_timestamp INTEGER" },
+        // Issue 20: kaikki kulkutavan vaihdot, sekä käyttäjän että puhelimen tekemät. mode on app/main.ts:n Mode.
+        { "mode_switch", "time INTEGER, mode TEXT, source TEXT" },
     };
 
     /**

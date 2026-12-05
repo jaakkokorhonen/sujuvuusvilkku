@@ -175,6 +175,8 @@ Lähde: käyttäjän päätökset 5.12.2026, kirjattu tiedoston [kayttotapaukset
 | `activity_recognition` | Activity Recognition, `ActivityRecognitionResult` ja `DetectedActivity` | todennäköinen liikkumistapa | `time, elapsedRealtimeMillis, type, confidence` |
 | `audio_classifier` | MediaPipe Audio Classifier, `AudioClassifierResult`, `ClassificationResult`, `Classifications` ja `Category`, issue [18](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/18) | luokka yhdessä 0,975 sekunnin ikkunassa | `time, timestampMs, headIndex, headName, index, score, categoryName, displayName` |
 | `audio_record` | Androidin `AudioRecord` ja `AudioTimestamp`, issue [19](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/19) | kymmenen minuutin FLAC-tiedosto | `time, framePosition, nanoTime, audioSource, sampleRate, file` |
+| `leg` | osamatka `activity_transition`-rivin ENTER-vaihdoksesta, issue [20](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/20) | yhden kulkutavan aikaväli | `time, elapsedRealTimeNanos, activityType, start_timestamp, end_timestamp` |
+| `mode_switch` | kulkutavan vaihto sovelluksessa, issue [20](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/20) | vaihto | `time, mode, source` |
 
 Liitokset ja arvot:
 
@@ -193,7 +195,7 @@ Puhelimesta luettu, Samsung SM-S938B, Android 17:
 
 Lähteet: Androidin lähdekoodi [GnssMeasurement.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/location/java/android/location/GnssMeasurement.java), [GnssAutomaticGainControl.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/location/java/android/location/GnssAutomaticGainControl.java), [SensorEvent.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/hardware/SensorEvent.java), [ScanResult.java](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/framework/java/android/bluetooth/le/ScanResult.java) ja [ScanRecord.java](https://android.googlesource.com/platform/packages/modules/Bluetooth/+/refs/heads/main/framework/java/android/bluetooth/le/ScanRecord.java) sekä dokumentaatio [Location](https://developer.android.com/reference/android/location/Location), [GnssClock](https://developer.android.com/reference/android/location/GnssClock), [Sensor](https://developer.android.com/reference/android/hardware/Sensor), [Bluetooth permissions](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions), [ActivityTransitionEvent](https://developers.google.com/android/reference/com/google/android/gms/location/ActivityTransitionEvent), [DetectedActivity](https://developers.google.com/android/reference/com/google/android/gms/location/DetectedActivity), [ActivityRecognitionResult](https://developers.google.com/android/reference/com/google/android/gms/location/ActivityRecognitionResult) ja [Activity transitions](https://developer.android.com/develop/sensors-and-location/location/transitions).
 
-Suodatin: sama suodatin päättää, mitä raakadataa kerätään ja mitä lokinäkymä näyttää. Käyttäjä 5.12.2026: "filtteri voisi samalla kontrolloida mitä dataa kerätään". Jokaisella raakadatataululla on oma valintaruutunsa, mutta `sensor_event` jakautuu anturityypin mukaan kahdeksi ruuduksi, kiihtyvyysanturiksi ja gyroskoopiksi, joten ruutuja on 15. Merkittyä lähdettä kerätään ja se näkyy lokissa. Merkitsemätöntä ei kerätä, ja sen jo kerätyt rivit jäävät, kunnes säilytysaika poistaa ne. Käyttäjä 5.12.2026 kysymykseen, poistaako ruudun poisto lähteen jo kerätyt rivit: "ei". Oletuksena kaikki ovat päällä. Käyttäjä 5.12.2026: "raakadatana aluksi kaikki mitä sieltä tulee sellaisenaan". Suodatin ohjaa vain raakadatan tallennusta. Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta. Ryhmät:
+Suodatin: sama suodatin päättää, mitä raakadataa kerätään ja mitä lokinäkymä näyttää. Käyttäjä 5.12.2026: "filtteri voisi samalla kontrolloida mitä dataa kerätään". Jokaisella raakadatataululla on oma valintaruutunsa, mutta `sensor_event` jakautuu anturityypin mukaan kahdeksi ruuduksi, kiihtyvyysanturiksi ja gyroskoopiksi, joten ruutuja on 17. Merkittyä lähdettä kerätään ja se näkyy lokissa. Merkitsemätöntä ei kerätä, ja sen jo kerätyt rivit jäävät, kunnes säilytysaika poistaa ne. Käyttäjä 5.12.2026 kysymykseen, poistaako ruudun poisto lähteen jo kerätyt rivit: "ei". Oletuksena kaikki ovat päällä. Käyttäjä 5.12.2026: "raakadatana aluksi kaikki mitä sieltä tulee sellaisenaan". Suodatin ohjaa vain raakadatan tallennusta. Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta. Ryhmät:
 
 | Ryhmä | Lähteet |
 |---|---|
@@ -201,10 +203,10 @@ Suodatin: sama suodatin päättää, mitä raakadataa kerätään ja mitä lokin
 | GNSS | `gnss_clock`, `gnss_measurement`, `gnss_agc` |
 | Bluetooth | `ble_scan`, `ble_record` |
 | Anturit | `sensor_event` kiihtyvyysanturi, `sensor_event` gyroskooppi, `step_detector`, `step_counter` |
-| Liikkumisen tunnistus | `activity_transition`, `activity_recognition` |
+| Liikkumisen tunnistus | `activity_transition`, `activity_recognition`, `leg`, `mode_switch` |
 | Ääni | `audio_classifier`, `audio_record` |
 
-Käyttöliittymä: ⋮-valikossa on kohta "Raakadata" kohtien "Sijaintiasetukset" ja "Poista segmentit" välissä. Se avaa koko näytön `<dialog>`-ikkunan, jossa on numerokenttä säilytysajalle, 1–730 päivää, jokaiselle ryhmälle `<fieldset>`, jonka otsikon valintaruutu kytkee koko ryhmän, lähteiden valintaruudut suomenkielisellä nimellä ja taulun nimellä, huomautus "Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta." ja painike "Valmis". Muutokset tulevat voimaan heti. Lokinäkymän yläreunan rivi "Näytetään: N/15 lähdettä · Muuta" avaa saman ikkunan. Käyttäjä 5.12.2026: "kirjaa suodatin ja käyttöliittymä issueen ja tietomalliin". Ruutujen nimet, käyttäjä 5.12.2026: "kirjaa nämä ja toteuta":
+Käyttöliittymä: ⋮-valikossa on kohta "Raakadata" kohtien "Sijaintiasetukset" ja "Poista segmentit" välissä. Se avaa koko näytön `<dialog>`-ikkunan, jossa on numerokenttä säilytysajalle, 1–730 päivää, jokaiselle ryhmälle `<fieldset>`, jonka otsikon valintaruutu kytkee koko ryhmän, lähteiden valintaruudut suomenkielisellä nimellä ja taulun nimellä, huomautus "Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta." ja painike "Valmis". Muutokset tulevat voimaan heti. Lokinäkymän yläreunan rivi "Näytetään: N/17 lähdettä · Muuta" avaa saman ikkunan. Käyttäjä 5.12.2026: "kirjaa suodatin ja käyttöliittymä issueen ja tietomalliin". Ruutujen nimet, käyttäjä 5.12.2026: "kirjaa nämä ja toteuta":
 
 | Ryhmä | Ruudut |
 |---|---|
@@ -212,7 +214,7 @@ Käyttöliittymä: ⋮-valikossa on kohta "Raakadata" kohtien "Sijaintiasetukset
 | GNSS | Kellotiedot `gnss_clock`, Satelliittimittaukset `gnss_measurement`, Vahvistuksensäätö `gnss_agc` |
 | Bluetooth | Vastaanotetut mainokset `ble_scan`, Mainosten sisältö `ble_record` |
 | Anturit | Kiihtyvyysanturi, Gyroskooppi, Askeltunnistin, Askelmittari |
-| Liikkumisen tunnistus | Vaihdokset `activity_transition`, Arviot `activity_recognition` |
+| Liikkumisen tunnistus | Vaihdokset `activity_transition`, Arviot `activity_recognition`, Osamatkat `leg`, Kulkutavan vaihdot `mode_switch` |
 | Ääni | Äänen luokittelu `audio_classifier`, Äänitallenne `audio_record` |
 
 Asetusten avaimet ovat taulujen nimet, anturiruuduissa taulun nimi ja Androidin anturityyppi, esimerkiksi `sensor_event TYPE_ACCELEROMETER`, ja säilytysajan avain on `sailytysaika`. Sarakkeiden SQL-tyypit tulevat rajapinnan getterin Java-tyypistä: `long`, `int` ja `boolean` ovat `INTEGER`, `double` ja `float` `REAL`, `String` `TEXT` ja `byte[]` `BLOB`.
@@ -228,7 +230,7 @@ Lokinäkymä: suodattimen mukaiset rivit virtaavat näkymään sitä mukaa kuin 
 
 Näkymät: otsikkorivin alla on kolmiosainen valitsin "Kartta | Virta | Viimeisimmät", samaa tyyliä kuin kulkutapapainikkeet mutta matalampi. ⋮-valikossa ei ole kohtaa "Loki". Valittu näkymä säilyy sovelluksen uudelleenkäynnistyksen yli, ja kulkutapapainikkeet näkyvät kaikissa näkymissä. Virta on yllä kuvattu loki. Käyttäjä 5.12.2026: "ehkä voisi olla parempi tapa vaihtaa Kartta | Virta | Viimeisimmät välillä" ja "A, kirjaa ja toteuta".
 
-Viimeisimmät: jokaisella 15 suodatinlähteellä on yksi kiinteä, kahden tekstirivin korkuinen rivi Raakadata-ikkunan järjestyksessä. Ensimmäisellä rivillä on lähteen nimi ryhmän värillä ja oikealla ikä ja nopeus, esimerkiksi "0,4 s sitten · 18,0/s". Toisella rivillä ovat viimeisimmän rivin kentät lokin väreillä kolmella desimaalilla, katkaistuna kolmeen pisteeseen. Tilat: "ei kerätä", kun ruutu on pois, himmeänä; "ei rivejä", kun keruu on päällä mutta rivejä ei ole tullut; ikä oranssina, kun se on yli 10 sekuntia. Raja 10 sekuntia on oma ehdotus. Askeltunnistin, askelmittari, vaihdokset ja arviot tuottavat rivejä vain tapahtumista, joten niiden ikää ei näytetä oranssina. Yli minuutin ikä näytetään tunteina ja minuutteina, esimerkiksi "6 h 33 min sitten". Käyttäjä 5.12.2026: "Korjaa ne". Arvot ja ikä päivittyvät paikallaan kerran sekunnissa. Nopeus on viimeisen 10 sekunnin rivimäärä jaettuna kymmenellä liitännäisen rivilaskurista, joka lisätään rivitapahtumaan. Avattaessa näkymä hakee jokaisesta taulusta uusimman rivin. Napautus avaa rivin kaikki kentät täysinä arvoina. Käyttäjä 5.12.2026: "A, kirjaa ja toteuta".
+Viimeisimmät: jokaisella 17 suodatinlähteellä on yksi kiinteä, kahden tekstirivin korkuinen rivi Raakadata-ikkunan järjestyksessä. Ensimmäisellä rivillä on lähteen nimi ryhmän värillä ja oikealla ikä ja nopeus, esimerkiksi "0,4 s sitten · 18,0/s". Toisella rivillä ovat viimeisimmän rivin kentät lokin väreillä kolmella desimaalilla, katkaistuna kolmeen pisteeseen. Tilat: "ei kerätä", kun ruutu on pois, himmeänä; "ei rivejä", kun keruu on päällä mutta rivejä ei ole tullut; ikä oranssina, kun se on yli 10 sekuntia. Raja 10 sekuntia on oma ehdotus. Askeltunnistin, askelmittari, vaihdokset ja arviot tuottavat rivejä vain tapahtumista, joten niiden ikää ei näytetä oranssina. Yli minuutin ikä näytetään tunteina ja minuutteina, esimerkiksi "6 h 33 min sitten". Käyttäjä 5.12.2026: "Korjaa ne". Arvot ja ikä päivittyvät paikallaan kerran sekunnissa. Nopeus on viimeisen 10 sekunnin rivimäärä jaettuna kymmenellä liitännäisen rivilaskurista, joka lisätään rivitapahtumaan. Avattaessa näkymä hakee jokaisesta taulusta uusimman rivin. Napautus avaa rivin kaikki kentät täysinä arvoina. Käyttäjä 5.12.2026: "A, kirjaa ja toteuta".
 
 Lokinäkymän värit tummalla taustalla, Okabe–Ito-paletin ryhmävärit, käyttäjä 5.12.2026: "kirjaa värit ja toteuta":
 
@@ -305,6 +307,19 @@ Toteutuksessa tehdyt ehdotukset, ei käyttäjän päätöksiä:
 - Viimeisimmät ei näytä äänitallenteen ikää oranssina, kuten ei tapahtumalähteidenkään, koska rivi tulee vain kymmenen minuutin välein.
 - Puhelimen FLAC-kooderi ei antanut loppumerkkiä, joten sen odotus tiedostoa suljettaessa on rajattu kahteen sekuntiin.
 - Jos 16 kHz ei toimi puhelimessa, palvelu ilmoittaa tilarivillä "Mikrofoni", eikä 44,1 kHz:n varavaihtoehtoa ole vielä toteutettu.
+
+### Osamatkat ja kulkutavan vaihdot
+
+Lähde: issue [Osamatka: tunnin raakadata liikkumismuodon vaihtuessa](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/20). Käyttäjä 5.12.2026: "suunnittele tunnin raakadatan tallentaminen liikkumismuodon vaihtuessa. tällä voidaan testata että tunnistettiinko oikea liikkumismuoto", "10 minuuttia ennen, 60 jälkeen.", "pitää splitata siltä varalta että jotain tapahtuu, ettei data häviä.", "14.10–15.00 data tallentuu vain ensimmäiseen jaksoon tai muuten täytetään tietokanta.", "A, kirjaa issueen" vaihtoehtoon, jossa osamatka on merkintä jatkuvasti kerättyyn dataan, "kaikki vaihdot tallennetaan metadatana, niin käyttäjän kuin puhelimen tunnistamat." ja nimestä "osamatka käy, kirjaa issueen".
+
+Osamatka on yhden kulkutavan aikaväli. Natiivi keruu lisää tauluun `leg` rivin jokaisesta Activity Recognitionin ENTER-vaihdoksesta: `time` on vaihdoksen aika, `start_timestamp` 10 minuuttia ennen ja `end_timestamp` 60 minuuttia jälkeen. Jos alku osuu edellisen osamatkan sisään, alku siirretään edellisen loppuun, jolloin päällekkäinen aika kuuluu vain ensimmäiseen. Esimerkki: ENTER IN_VEHICLE kello 14.00 antaa osamatkan 13.50–15.00, ja ENTER WALKING kello 14.20 antaa osamatkan 15.00–15.20. Dataa ei kopioida, ja osamatka säilyy raakadatan päiväsäilytyksen mukaan.
+
+Taulu `mode_switch` tallentaa kaikki kulkutavan vaihdot sovelluksessa: `mode` on sovelluksen kulkutapa `walk`, `running`, `bicycle` tai `car`, ja `source` on `user` painikkeesta tai `activity_recognition` puhelimen tunnistuksesta. Sovellus vaihtaa painikkeen automaattisesti tunnistuksen mukaan, joten käyttäjän korjaukset erottuvat vain sarakkeesta `source`.
+
+Toteutuksessa tehdyt ehdotukset, ei käyttäjän päätöksiä:
+- Kaikki ENTER-vaihdokset, myös STILL, tuottavat osamatkan, ja taulun nimet `start_timestamp` ja `end_timestamp` ovat taulun `segment` kirjoitusasun mukaiset.
+- Molemmilla tauluilla on suodatinruutu ryhmässä Liikkumisen tunnistus, oletuksena päällä.
+- Vaihtoja tallennetaan vain sovelluksen ollessa käynnissä, koska kulkutavan vaihto tehdään sovelluksen koodissa.
 
 ### Toteutuksessa tehdyt säännöt
 

@@ -1,4 +1,4 @@
-// Raakadatan asetukset: säilytysajat ja suodattimen 15 lähdettä kuudessa ryhmässä.
+// Raakadatan asetukset: säilytysajat ja suodattimen 17 lähdettä kuudessa ryhmässä.
 // Lähde: tietomalli.md, osio "Raakadata", kohdat "Suodatin", "Käyttöliittymä" ja "Säilytys".
 // Tässä tiedostossa on vain puhdas logiikka, jotta se voidaan testata ilman laitetta.
 
@@ -80,6 +80,9 @@ export const GROUPS: Group[] = [
     sources: [
       { key: 'activity_transition', table: 'activity_transition', label: 'Vaihdokset' },
       { key: 'activity_recognition', table: 'activity_recognition', label: 'Arviot' },
+      // Issue 20: osamatkat ja kulkutavan vaihdot tekijöineen.
+      { key: 'leg', table: 'leg', label: 'Osamatkat' },
+      { key: 'mode_switch', table: 'mode_switch', label: 'Kulkutavan vaihdot' },
     ],
   },
   {
@@ -267,7 +270,7 @@ export function rateText(perSecond: number): string {
 }
 
 /** Lähteet, jotka tuottavat rivejä vain tapahtumista, joten niiden ikää ei näytetä oranssina. Tietomalli, Viimeisimmät. */
-export const EVENT_SOURCES = new Set(['step_detector', 'step_counter', 'activity_transition', 'activity_recognition', 'audio_record']);
+export const EVENT_SOURCES = new Set(['step_detector', 'step_counter', 'activity_transition', 'activity_recognition', 'audio_record', 'leg', 'mode_switch']);
 
 export type LatestState = 'off' | 'empty' | 'fresh' | 'stale';
 

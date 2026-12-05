@@ -78,6 +78,16 @@ export async function storeFused(location: Location) {
   await Raakadata.add({ table: 'fused', row: { time, latitude, longitude, accuracy, altitude, altitudeAccuracy, speed, bearing, simulated } });
 }
 
+/**
+ * Tallentaa kulkutavan vaihdon tauluun mode_switch, issue 20. Käyttäjä 5.12.2026: "kaikki vaihdot tallennetaan
+ * metadatana, niin käyttäjän kuin puhelimen tunnistamat." source on 'user' painikkeesta ja 'activity_recognition'
+ * puhelimen tunnistuksesta.
+ */
+export async function storeModeSwitch(mode: string, source: 'user' | 'activity_recognition') {
+  if (!Capacitor.isNativePlatform() || !parseEnabled(await get('mode_switch'), 'mode_switch')) return;
+  await Raakadata.add({ table: 'mode_switch', row: { time: Date.now(), mode, source } });
+}
+
 let logList: HTMLOListElement | null = null;
 let logContainer: HTMLElement | null = null;
 let logEnabled = new Set<string>();
@@ -162,7 +172,7 @@ function startBatches() {
 
 /**
  * Lokinäkymä: valittujen lähteiden viimeiset 1 000 riviä, uusin yläreunassa. Uudet rivit tulevat
- * natiivin liitännäisen "row"-tapahtumasta kerran sekunnissa eränä. Ylärivillä "Näytetään: N/15 lähdettä · Muuta"
+ * natiivin liitännäisen "row"-tapahtumasta kerran sekunnissa eränä. Ylärivillä "Näytetään: N/17 lähdettä · Muuta"
  * avaa Raakadata-ikkunan, ja alas vieritys pysäyttää virtauksen. Tietomalli, osio "Raakadata", Käyttöliittymä ja Lokinäkymä.
  */
 export async function renderLog(container: HTMLElement) {
@@ -237,7 +247,7 @@ async function listenRows() {
 let latestTimer: ReturnType<typeof setInterval> | null = null;
 
 /**
- * Viimeisimmät: 15 kiinteää riviä Raakadata-ikkunan järjestyksessä. Ylärivillä lähteen nimi ryhmän värillä
+ * Viimeisimmät: 17 kiinteää riviä Raakadata-ikkunan järjestyksessä. Ylärivillä lähteen nimi ryhmän värillä
  * ja ikä ja nopeus, alarivillä uusimman rivin kentät. Rivit päivittyvät paikallaan kerran sekunnissa.
  * Tietomalli, osio "Raakadata", Viimeisimmät.
  */

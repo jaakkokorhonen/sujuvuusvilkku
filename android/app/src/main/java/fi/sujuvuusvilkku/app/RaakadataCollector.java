@@ -106,6 +106,33 @@ class RaakadataCollector {
     /** Viimeksi tallennetun askelmittari- ja vaihdostapahtuman oma aika, toistojen ohittamiseen. */
     private Long lastStepTimestamp;
     private Long lastTransitionNanos;
+    /** Edellisen osamatkan loppu, jotta päällekkäinen aika kuuluu vain ensimmäiseen osamatkaan (issue 20). */
+    private Long lastLegEnd;
+
+    /** Osamatka 10 minuuttia ennen ja 60 minuuttia jälkeen. Käyttäjä 5.12.2026: "10 minuuttia ennen, 60 jälkeen." */
+    static final long LEG_BEFORE_MS = 10 * 60 * 1000L;
+    static final long LEG_AFTER_MS = 60 * 60 * 1000L;
+
+    /**
+     * Osamatka ENTER-vaihdoksesta, issue 20. Päällekkäinen aika kuuluu vain ensimmäiseen osamatkaan. Käyttäjä 5.12.2026:
+     * "14.10–15.00 data tallentuu vain ensimmäiseen jaksoon tai muuten täytetään tietokanta."
+     */
+    private void leg(ContentValues transition) {
+        if (!enabled("leg")) return;
+        long time = transition.getAsLong("time");
+        if (lastLegEnd == null) lastLegEnd = RaakadataPlugin.lastValue("leg", "end_timestamp");
+        long start = time - LEG_BEFORE_MS;
+        long end = time + LEG_AFTER_MS;
+        if (lastLegEnd != null && start < lastLegEnd) start = Math.min(lastLegEnd, end);
+        ContentValues v = new ContentValues();
+        v.put("time", time);
+        v.put("elapsedRealTimeNanos", transition.getAsLong("elapsedRealTimeNanos"));
+        v.put("activityType", transition.getAsInteger("activityType"));
+        v.put("start_timestamp", start);
+        v.put("end_timestamp", end);
+        lastLegEnd = end;
+        enqueue("leg", "leg", v);
+    }
 
     private final SharedPreferences prefs;
     /** Suodattimen muutos käynnistää lähteet uudelleen. Vahva viite, koska SharedPreferences pitää kuuntelijan heikkona. */
@@ -516,6 +543,7 @@ class RaakadataCollector {
                 v.put("transitionType", e.getTransitionType());
                 // Rivi tauluun vain suodattimen mukaan, tapahtuma kulkutavan tunnistukselle aina.
                 if (write) enqueue("activity_transition", "activity_transition", v);
+                if (e.getTransitionType() == ActivityTransition.ACTIVITY_TRANSITION_ENTER) leg(v);
                 // Vaiheen 9 kulkutavan vaihtoa varten jokainen vaihdos myös heti omana tapahtumanaan.
                 RaakadataPlugin p = plugin;
                 if (p != null) p.emitTransition(v);
