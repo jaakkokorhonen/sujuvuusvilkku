@@ -32,9 +32,9 @@ Yksikkötestiä tämä polku ei tarvitse, koska kaikki sen vaiheet ovat laitteen
 
 ## Tallennus
 
-- **Rooli:** liikkuja kävellen, pyörällä tai autolla.
+- **Rooli:** liikkuja kävellen, juosten, pyörällä tai autolla.
 - **Tavoite:** kuljettujen segmenttien nopeudet tallentuvat ilman, että puhelinta tarvitsee käsitellä liikkuessa. Segmentti on tieverkon osa risteyksestä seuraavaan, katso [tietomalli.md](tietomalli.md).
-- **Laukaisija:** käyttäjä valitsee kulkutavan ja kytkee tallennuksen kerran päälle.
+- **Laukaisija:** käyttäjä valitsee kulkutavan ja kytkee tallennuksen kerran päälle. Puhelimen tunnistus vaihtaa kulkutavan automaattisesti, painikkeen valinta päivittyy mukana ja käyttäjä voi yhä valita itse. Juoksu ja automaattinen vaihto on suunniteltu issuessa 13, eikä niitä ole vielä toteutettu.
 - **Vaiheet:** puhelin lukitaan ja laitetaan taskuun. Sovellus tunnistaa kuljetut segmentit ja kerää peräkkäiset segmentit jaksoksi. Kun segmentin nopeus on eri nopeusluokassa kuin jakso, jakso tallennetaan, jos se kuljettiin vähintään kuudessa sekunnissa. Tallennus pysyy päällä sovelluksen uudelleenkäynnistyksen yli, kunnes käyttäjä kytkee sen pois. Segmenteistä ei muodosteta matkoja, eikä käyttäjä näe luetteloa matkoista.
 - **Ongelmat:** taustasijainti pysähtyy, väärä segmentti valitaan risteyksessä tai rinnakkaisella väylällä, kotiovi tai määränpää tallentuu, kotipiha tallentuu kotona vietetyn ajan pituisena segmenttinä, liikennevalopysähdys estää segmentin tallentumisen, sovellus sulkeutuu kesken jakson, lyhyet segmentit kuten suojatien ylitys antavat epätarkan nopeuden.
 - **Onnistuminen:** tallennetut segmentit vastaavat kuljettua reittiä ilman alku- ja loppupäätä. Alle 3 km/h kuljettuja segmenttejä ja alle kuudessa sekunnissa kuljettuja jaksoja ei ole, ja nopeudet ovat uskottavia.
@@ -59,9 +59,9 @@ Testit:
 - **Rooli:** liikkuja, jolla on tallennettuja segmenttejä.
 - **Tavoite:** nähdä, missä oma liikkuminen on sujuvaa ja missä hidasta, kaikilla kulkutavoilla.
 - **Laukaisija:** käyttäjä avaa sovelluksen tai painaa Näytä oma sujuvuus.
-- **Vaiheet:** kartta näyttää kaikkien kulkutapojen keskinopeudet segmenteittäin yhteisellä väriasteikolla, ja viivatyyli kertoo kulkutavan. Segmentin kaksi kulkusuuntaa saavat omat nopeutensa, ja viimeksi kuljettu suunta piirtyy päällimmäiseksi.
+- **Vaiheet:** kartta näyttää kaikkien kulkutapojen keskinopeudet segmenteittäin yhteisellä väriasteikolla, ja viivatyyli kertoo kulkutavan. Juoksu piirretään viiva-pisteenä, kun se on toteutettu issuen 13 vaiheessa 8. Segmentin kaksi kulkusuuntaa saavat omat nopeutensa, ja viimeksi kuljettu suunta piirtyy päällimmäiseksi.
 - **Ongelmat:** kulkutapojen nopeudet sekoittuvat, suuntien nopeudet sekoittuvat, renkaan tai silmukan puoliskot sekoittuvat, kulkutavat eivät erotu.
-- **Onnistuminen:** saman tien kävely-, pyöräily- ja autoilunopeus näkyvät erikseen oikeilla väreillä.
+- **Onnistuminen:** saman tien kävely-, juoksu-, pyöräily- ja autoilunopeus näkyvät erikseen oikeilla väreillä.
 - **Todiste:** näyttökuva kartasta, jolla on tunnettuja matkoja.
 
 Testit:
@@ -78,12 +78,12 @@ Testit:
 
 ## Datan poisto
 
-- **Rooli:** liikkuja, joka haluaa poistaa kaiken tallennetun datan.
+- **Rooli:** liikkuja, joka haluaa poistaa tallennetut segmentit.
 - **Tavoite:** poistettu data ei vaikuta enää mihinkään.
-- **Laukaisija:** käyttäjä painaa Poista kaikki.
+- **Laukaisija:** käyttäjä painaa Poista segmentit. Nykyisessä toteutuksessa painikkeen nimi on vielä Poista kaikki, ja nimi vaihtuu issuen 13 vaiheessa 2. Raakadatan poisto on oma toimintonsa Poista raakadata Raakadata-ikkunassa, ja se on suunniteltu issuessa 13.
 - **Vaiheet:** vahvistusikkuna, poisto, kartan päivitys.
 - **Ongelmat:** poistettujen segmenttien nopeudet jäävät sujuvuuskarttaan.
-- **Onnistuminen:** sujuvuuskartta on tyhjä, kuin mitään ei olisi koskaan tallennettu.
+- **Onnistuminen:** sujuvuuskartta on tyhjä, kuin mitään segmenttiä ei olisi koskaan tallennettu. Raakadata säilyy.
 - **Todiste:** yksikkötesti ja näyttökuva.
 
 Testit:
@@ -110,4 +110,4 @@ Käyttäjä päätti 4.12.2026 poistaa nämä yhdeksän testiä sanoilla "Poista
 | Kuuden minuutin pysähdys päättää matkan, neljän minuutin pysähdys ei | Pysähdyksen tunnistus poistui. Nopeusraja 3 km/h korvasi sen, ja neljän minuutin liikennevalopysähdyksen testi jäi. |
 | Yhden matkan poiston jälkeen sujuvuuskartta on sama kuin ilman matkaa | Matkoja ei tallenneta, joten yksittäistä matkaa ei voi poistaa. |
 
-Käyttäjä poisti 5.12.2026 keinotekoisia GPS-jälkiä ajavat testit sanoilla "poista mock data testit", koska algoritmi arvioidaan oikealla datalla, issue #6. Niiden vartioimat asiat ovat nyt Laite-tason testejä, jotka todennetaan oikealla datalla. Yksikkötestejä on nyt 6.
+Käyttäjä poisti 5.12.2026 keinotekoisia GPS-jälkiä ajavat testit sanoilla "poista mock data testit", koska algoritmi arvioidaan oikealla datalla, issue #6. Niiden vartioimat asiat ovat nyt Laite-tason testejä, jotka todennetaan oikealla datalla. Tiedostoissa `test/oma-sujuvuus.test.ts`, `test/tieverkko.test.ts` ja `test/datan-poisto.test.ts` on nyt 9 yksikkötestiä. Lisäksi kansiossa `test/kulku` on 14 kulku.js-vertailutestiä, jotka eivät kuulu käyttäjän polkuihin.

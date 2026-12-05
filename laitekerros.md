@@ -9,7 +9,8 @@ Laitekerros yhdistää puhelimen ominaisuudet ytimeen, joka on jo toteutettu ja 
 | Tallennus | Sijainti myös lukitulla näytöllä, tallennuksen tila säilyy sovelluksen uudelleenkäynnistyksen yli, segmentit tallennetaan heti |
 | Nopeusraja | Ei omaa tehtävää. Ydin tallentaa vain segmentit, joiden nopeus on vähintään 3 km/h. |
 | Oma sujuvuuskartta | Kartta sujuvuudesta |
-| Datan poisto | Kaiken datan poisto |
+| Datan poisto | Segmenttien poisto, Poista segmentit. Raakadatan poisto on oma toimintonsa, Poista raakadata. |
+| Raakadata | Oma natiivi liitännäinen kerää, tallentaa ja poistaa raakadatan omaan tiedostoonsa. Raakadata-ikkuna ja lokinäkymä. Suunniteltu issuessa 13, ei vielä toteutettu. |
 | Osuuksien muodostus segmenteistä | OSM-tieverkko puhelimessa |
 
 ## Osat
@@ -27,7 +28,7 @@ Vaihtoehto: `@transistorsoft/capacitor-background-geolocation` 9.8.1. Se on laaj
 Alustakohtaiset asetukset:
 
 - **iOS:** `NSLocationWhenInUseUsageDescription` ja `NSLocationAlwaysAndWhenInUseUsageDescription` täytetään selkeällä perustelulla. Wrapperin katselmoinnissa juuri tämä teksti oli tyhjä. `UIBackgroundModes` sisältää arvon `location`.
-- **Android:** `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION` sekä etualapalvelu, jonka ilmoitus näkyy tallennuksen ajan. Ilmoitus kertoo käyttäjälle, että tallennus on käynnissä.
+- **Android:** `ACCESS_FINE_LOCATION`, `ACCESS_BACKGROUND_LOCATION` sekä etualapalvelu, jonka ilmoitus näkyy tallennuksen ajan. Ilmoitus kertoo käyttäjälle, että tallennus on käynnissä. Raakadatan keruuta varten manifestiin tulevat lisäksi `ACTIVITY_RECOGNITION`, `BLUETOOTH_SCAN` ilman merkintää `neverForLocation` ja `HIGH_SAMPLING_RATE_SENSORS`, sekä `android:allowBackup="false"`. Nämä lisätään issuen 13 vaiheessa 6, eikä niitä ole vielä manifestissa.
 
 Sijainnin asetukset ovat sujuvuusnavigaattorin mukaiset: tarkka sijainti eikä etäisyyssuodatinta. Sujuvuusnavigaattori käytti asetuksia `watch: true` ja `enableHighAccuracy: true` ilman etäisyyssuodatinta. Käyttäjä: "palauta 1–3 kulku.js:n mukaisiksi".
 
@@ -46,7 +47,7 @@ Segmenttien seuranta tarvitsee tieverkon. Vaihtoehdot ovat:
 
 Päätös: sovelluksen mukana tuleva alue, koska se on ainoa vaihtoehto, joka pitää lupauksen siitä, että mikään ei lähde laitteesta.
 
-Tieverkkotiedostossa ovat taulut `meta`, `node` ja `segment`. Koko tieverkko ladataan kerran sovelluksen käynnistyessä. Ruutuindeksiä ei ole. Seuranta etsii lähimmän risteyksen ja risteyksestä lähtevät segmentit, katso [kayttotapaukset.md](kayttotapaukset.md).
+Tieverkkotiedostossa ovat taulut `meta` ja `segment`. Koko tieverkko ladataan kerran sovelluksen käynnistyessä. Ruutuindeksiä ei ole. Seuranta etsii lähimmän risteyksen ja risteyksestä lähtevät segmentit, katso [kayttotapaukset.md](kayttotapaukset.md).
 
 ### 5. Kartta
 
@@ -54,9 +55,13 @@ Päätös: `maplibre-gl` 6.21.0, BSD-3-Clause. Sujuvuus piirretään GeoJSON-tas
 
 Karttatiilet: päätös on sovelluksen mukana tuleva `pmtiles`-paketti. Aiempi ehdotus oli verkosta haettavat OSM-tiilet. OpenStreetMap Foundationin tiilipalvelimen käyttöehdot kieltävät tiilien lataamisen etukäteen offline-käyttöön ja edellyttävät, että paljon tiiliä käyttävät sovellukset käyttävät omaa tai kolmannen osapuolen palvelinta ([OSMF:n tiilien käyttöehdot](https://operations.osmfoundation.org/policies/tiles/)), joten tiilet tarvitsevat joko kaupallisen tarjoajan tai sovelluksen mukana tulevan `pmtiles`-paketin (`pmtiles` 4.5.0, BSD-3-Clause). Mukana tuleva paketti on johdonmukainen tieverkkoehdotuksen kanssa, koska kartan katselu ei silloin paljasta aluetta tiilitarjoajalle.
 
+### 6. Raakadata
+
+Päätös 5.12.2026: oma natiivi Capacitor-liitännäinen kerää raakadatan ja omistaa erillisen tiedoston `raakadataSQLite.db`. Keruu ajetaan sovelluksen prosessissa taustasijaintiliitännäisen etualapalvelun varassa. Jos keruu katkeaa näytön sammuessa, siirrytään omaan etualapalveluun. Asetukset tallennetaan liitännäisellä `@capacitor/preferences`, jonka SharedPreferences-tallennuksen natiivi liitännäinen voi lukea. ⋮-valikon kohta Raakadata avaa ikkunan, jossa säädetään suodatin ja säilytysaika, ja kohta Loki näyttää kerätyt rivit kartan tilalla. Rakenne, kentät ja perustelut ovat tiedostossa [tietomalli.md](tietomalli.md) osio Raakadata. Mikään tästä ei ole vielä toteutettu, ja toteutus on suunniteltu issuessa 13.
+
 ## Laitetestit
 
-Testimäärittelyn neljä laitetestiä ajetaan näin:
+Testimäärittelyn 12 laitetestiä on lueteltu tiedostossa [kayttajapolut.md](kayttajapolut.md), ja ne ajetaan puhelimessa käsin. Tallennus lukitulla näytöllä ajetaan näin:
 
 | Testi | Miten |
 | --- | --- |
