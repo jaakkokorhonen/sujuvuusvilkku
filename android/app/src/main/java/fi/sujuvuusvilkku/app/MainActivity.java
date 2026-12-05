@@ -13,7 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RaakadataPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
-        // Näyttö pysyy päällä, kun sovellus on auki. Käyttäjän päätös 5.12.2026, kayttotapaukset.md Päätetyt valinnat.
+        // Näyttö pysyy päällä, kun sovellus on auki. Päätös 5.12.2026, kayttotapaukset.md, osio Päätetyt valinnat.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 

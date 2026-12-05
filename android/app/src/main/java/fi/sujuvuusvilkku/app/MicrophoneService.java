@@ -32,8 +32,8 @@ import java.util.List;
  *
  * Yksi AudioRecord, äänilähde MIC, mono, 16-bittinen, 16 kHz, syöttää molempia. Android ei lupaa kahdelle
  * kaappaajalle muuta kuin että "the other gets silence" (developer.android.com, sharing-audio-input). 16 kHz on
- * YAMNetin syöte, joten luokittelu saa saman datan ilman muunnosta. Käyttäjä 5.12.2026: "eikö defaultata 16 kHz mitä
- * MediaPipe Audio Classifier käyttää?" ja äänilähteestä "testataan MIC kun se kerran on yhtä hyvä".
+ * YAMNetin syöte, joten luokittelu saa saman datan ilman muunnosta. Äänilähde on MIC. Päätös 5.12.2026,
+ * tietomalli.md, osio Äänitallenne.
  *
  * Etualapalvelun tyyppi on microphone. Android ei salli sen luomista taustalla: "you cannot create a `microphone`
  * foreground service while your app is in the background" (developer.android.com, fgs/restrictions-bg-start).

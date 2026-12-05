@@ -6,17 +6,16 @@
     "tallennusPois": "Inspelningen är avstängd.",
     "paikallaan": "Stillastående",
     "ladataanTieverkkoa": "Läser in vägnätet…",
-    "tieverkkoaEiLoytynyt": "Vägnätet hittades inte.",
-    "rajataanTieverkkoa": "Avgränsar vägnätet…",
-    "tieverkkoRajattu": "Vägnätet avgränsat: {{numerot}}",
-    "kokoTieverkko": "Hela vägnätet används.",
+    "latausEpaonnistui": "Nedladdningen av områdena {{numerot}} misslyckades. Den görs om när valet sparas.",
+    "ladataanAluetta": "Laddar ner område {{numero}}…",
+    "alueetLadattu": "Områden i bruk: {{numerot}}",
+    "valitseAlueet": "Välj postnummerområden i menyn.",
     "segmentitPoistettu": "Segmenten raderade.",
     "raakadataPoistettu": "Rådata raderad.",
     "asetuksiaEiAvattu": "Inställningarna kunde inte öppnas.",
     "keruuEiKaynnistynyt": "Insamlingen av rådata startade inte: {{virhe}}",
     "sijaintiaEiSaatu": "Platsen kunde inte hämtas: {{virhe}}",
     "kaynnistysEpaonnistui": "Starten misslyckades: {{virhe}}",
-    "pohjakarttaPuuttuu": "Baskartan är inte installerad",
     "raakadataaEiKerata": "Rådata samlas inte in: {{lahteet}}.",
     "lupaEvatty": "Behörighet nekad: {{luvat}}.",
     "mikrofoninLupaEvatty": "Mikrofonbehörighet nekad"
@@ -120,7 +119,7 @@
   "postinumero": {
     "otsikko": "Postnummerområden",
     "kentta": "Postnummer",
-    "huom": "Vägnätet avgränsas till de valda områdena. Med tomt fält används hela vägnätet.",
+    "huom": "Baskartan och vägnätet för de valda områdena laddas ner från GitHub till telefonen. Nedladdningen visar postnumret för servern.",
     "tuntematon": "Okänt postnummer: {{numerot}}"
   },
   "yleinen": {

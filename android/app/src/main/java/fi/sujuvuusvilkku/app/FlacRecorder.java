@@ -25,7 +25,7 @@ import java.nio.ByteOrder;
  */
 class FlacRecorder {
 
-    /** Kymmenen minuutin tiedostot. Käyttäjä 5.12.2026: "tiedostot 10 min pätkissä". */
+    /** Kymmenen minuutin tiedostot. Päätös 5.12.2026, issue 19. */
     static final long FILE_MS = 10 * 60 * 1000L;
     /** Kooderin oletustaso 5 (C2SoftFlacEnc.h FLAC_COMPRESSION_LEVEL_DEFAULT), issue 19. */
     static final int COMPRESSION_LEVEL = 5;

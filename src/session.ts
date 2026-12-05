@@ -8,7 +8,7 @@ import type { CompactNetwork } from './network';
 import type { Fix, Mode, Store } from './types';
 
 /** Sovelluksen GPS-piste kulku.js:n fix-muotoon. */
-export const toKulkuFix = (fix: Fix): KulkuFix => ({
+const toKulkuFix = (fix: Fix): KulkuFix => ({
   type: 'Feature',
   geometry: { type: 'Point', coordinates: [fix.lon, fix.lat] },
   properties: { timestamp: new Date(fix.timestamp) },
@@ -58,8 +58,8 @@ export function startRecorder(
     },
     // Keskeneräisen jakson valmistuneet segmentit tallennetaan, kun tallennus
     // lopetetaan tai kulkutapa vaihdetaan. Kesken oleva segmentti ei tallennu.
-    // Käyttäjä 5.12.2026: "hylkäystilanteessa voisi ajaa edellisen jakson
-    // tallentamisen toiminnallisuuden" ja "hyvä. tehdään näin".
+    // Hylkäystilanteessa ajetaan edellisen jakson tallentamisen toiminnallisuus. Päätös 5.12.2026,
+    // kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Loppu.
     async stop() {
       if (stopped) return;
       stopped = true;

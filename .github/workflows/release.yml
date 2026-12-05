@@ -1,7 +1,7 @@
 # Julkaisu versiotagista. Suunnitelma: julkaisu.md.
 #
-# Tieverkko public/assets/databases/tieverkkoSQLite.db ja pohjakartta
-# public/kartta.pmtiles ovat valmiita tiedostoja repossa, eikä työnkulku rakenna niitä.
+# Pohjakartta ja tieverkko eivät ole sovelluksessa: puhelin lataa ne postinumeroalueittain
+# erillisistä GitHub Releaseista pohjakartat-<päiväys> ja tieverkot-<päiväys>, issue 29. Työnkulku ei rakenna niitä.
 #
 # Tagi vX.Y.Z käynnistää koko julkaisun ja luo GitHub Releasen. Käsin
 # käynnistettynä (workflow_dispatch) työnkulku rakentaa kaiken mutta ei julkaise.
@@ -185,11 +185,8 @@ jobs:
           VERSION_CODE: ${{ needs.versio.outputs.code }}
           VERSION_NAME: ${{ needs.versio.outputs.name }}
         run: |
-          osm=$(sqlite3 public/assets/databases/tieverkkoSQLite.db "SELECT value FROM meta WHERE key = 'osm_base'")
           cat > notes.md <<NOTES
-          Alue: Helsinki, Espoo, Vantaa ja Kemiönsaari.
-          Tieverkko: OpenStreetMap-data ajalta $osm.
-          Pohjakartta: Protomapsin kooste 20261203.
+          Pohjakartta ja tieverkko ladataan postinumeroalueittain julkaisuista pohjakartat-20261206 ja tieverkot-20261206.
 
           Kartta- ja tieverkkodata © OpenStreetMapin tekijät, ODbL.
           NOTES
@@ -197,7 +194,7 @@ jobs:
           apk=$(ls artefaktit/android/*.apk)
           printf '{"versionCode":%s,"versionName":"%s","apk":"%s","sha256":"%s"}\n' \
             "$VERSION_CODE" "$VERSION_NAME" "$(basename "$apk")" "$(sha256sum "$apk" | cut -d' ' -f1)" > versio.json
-          files=(artefaktit/android/* versio.json public/assets/databases/tieverkkoSQLite.db public/kartta.pmtiles)
+          files=(artefaktit/android/* versio.json)
           if [[ -d artefaktit/ios ]]; then files+=(artefaktit/ios/*); fi
           # Väliviivallinen tagi, kuten v0.0.1-testi.1, on esijulkaisu.
           pre=(); if [[ "$GITHUB_REF_NAME" == *-* ]]; then pre=(--prerelease); fi

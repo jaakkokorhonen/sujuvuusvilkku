@@ -1,7 +1,7 @@
 // Nopeusrajoitusnäyttö lukitusnäytön päällä autoilun ajan, issue 25. Näkymä on
 // natiivi NopeusActivity; tämä moduuli kertoo sille, milloin autoilu on päällä,
 // ajonopeuden ja juuri päättyneen segmentin nopeusrajoituksen.
-// Käyttäjä 5.12.2026: "Näytetään juuri päättyneen segmentin rajoitus".
+// Näytetään juuri päättyneen segmentin rajoitus. Päätös 5.12.2026, issue 25.
 // Parhaillaan seurattavan segmentin rajoitus on issuessa 35.
 import { Capacitor } from '@capacitor/core';
 import initSqlJs from 'sql.js';
@@ -9,16 +9,26 @@ import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 import type { KulkuSegment } from '../src/kulku';
 import { Raakadata } from './raakadata';
 
-const NETWORK_URL = 'assets/databases/tieverkkoSQLite.db';
 
 /** Autoilun segmenttien nopeusrajoitus avaimella "start_node end_node". */
 let limits: Promise<Map<string, number>> | null = null;
+/** Ladattujen postinumeroalueiden tieverkkotiedostot, issue 29. */
+let files: Uint8Array[] = [];
+
+/** Uudet alueiden tieverkkotiedostot. Rajoitukset luetaan uudelleen seuraavan autoilun alkaessa. */
+export function setNopeusrajoitukset(dbs: Uint8Array[]) {
+  files = dbs;
+  limits = null;
+}
 
 async function loadLimits(): Promise<Map<string, number>> {
   const SQL = await initSqlJs({ locateFile: () => wasmUrl });
-  const res = await fetch(NETWORK_URL);
-  const db = new SQL.Database(new Uint8Array(await res.arrayBuffer()));
   const m = new Map<string, number>();
+  for (const bytes of files) await readLimits(new SQL.Database(bytes), m);
+  return m;
+}
+
+async function readLimits(db: import('sql.js').Database, m: Map<string, number>) {
   try {
     // Tagit ovat lista, esimerkiksi tertiary,car,walk,running. Tietomalli.md, Segmentti tieverkossa.
     const st = db.prepare('SELECT start_node, end_node, tags, nopeusrajoitus FROM segment WHERE nopeusrajoitus IS NOT NULL');
@@ -30,12 +40,11 @@ async function loadLimits(): Promise<Map<string, number>> {
   } finally {
     db.close();
   }
-  return m;
 }
 
 let on = false;
 
-/** Autoilu alkoi tai päättyi. Vain autoilussa, käyttäjä 5.12.2026: "vain autoilu". */
+/** Autoilu alkoi tai päättyi. Vain autoilussa, päätös 5.12.2026, issue 25. */
 export function setNopeusnaytto(value: boolean) {
   if (!Capacitor.isNativePlatform() || value === on) return;
   on = value;

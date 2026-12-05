@@ -1,4 +1,4 @@
-// Taustasijainti. Käyttäjä valitsi yhteisön MIT-lisensoidun liitännäisen 4.12.2026.
+// Taustasijainti. Yhteisön MIT-lisensoitu liitännäinen, päätös 4.12.2026, laitekerros.md, osio Taustasijainti.
 import { t } from './kieli';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -27,16 +27,6 @@ export async function watchLocation(onFix: (fix: Fix, location: Location) => voi
         return;
       }
       if (!location) return;
-      // GPS-raakadataloki vain debug-käännöksessä: jokainen piste omalle rivilleen
-      // järjestelmälokiin muodossa GPS,aika,lat,lon,tarkkuus,nopeus. Julkaisukäännös ei kirjaa
-      // pisteitä, koska GPS-pisteitä ei vielä tallenneta. Raakadatan tallennus on suunniteltu tiedoston
-      // tietomalli.md osiossa Raakadata ja issuessa 13. Käyttäjä 5.12.2026: "tee gps raakadata logi
-      // jossa jokainen piste on uusi rivi".
-      // MODE eikä DEV, koska vite build asettaa NODE_ENV=production myös tilassa
-      // development, jolloin DEV on false (Vite: Env Variables and Modes).
-      if (import.meta.env.MODE === 'development') {
-        console.log(`GPS,${new Date(location.time ?? Date.now()).toISOString()},${location.latitude},${location.longitude},${location.accuracy},${location.speed ?? ''}`);
-      }
       naytaNopeus(location.speed);
       onFix({ lon: location.longitude, lat: location.latitude, timestamp: location.time ?? Date.now() }, location);
     },

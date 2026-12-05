@@ -1,6 +1,6 @@
 // Store-rajapinta SQLitellä. Tallentaa vain jaksojen kuljetut segmentit, ei
-// matkoja. GPS-pisteitä ei vielä tallenneta, raakadatan tallennus on suunniteltu
-// tiedoston tietomalli.md osiossa Raakadata ja issuessa 13. Taulu segment on kuvattu tiedostossa
+// matkoja. GPS-pisteet tallentuvat raakadatana omaan tiedostoonsa, katso
+// tietomalli.md osio Raakadata. Taulu segment on kuvattu tiedostossa
 // tietomalli.md, "Kuljettu segmentti". Käyttäytyy kuten src/store.ts:n
 // muistitoteutus, jota yksikkötestit vartioivat.
 import { CapacitorSQLite, SQLiteConnection, type SQLiteDBConnection } from '@capacitor-community/sqlite';

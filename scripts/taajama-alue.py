@@ -7,8 +7,8 @@
 Tieliikennelaki 729/2018 9 §: taajamassa 50 km/h ja taajaman ulkopuolella 80 km/h, jos
 liikennemerkillä ei ole osoitettu muuta. Digiroadissa taajama on vain liikennemerkkeinä
 E22 ja E23, joten alue muodostetaan teistä, joiden nopeusrajoitus on enintään 50 km/h.
-Käyttäjä 5.12.2026: "näyttää hyvältä. piirrä geojsonit ja tallenna ne käytettäväksi
-segmentti tieverkossa nopeusrajoituksien populoimiseksi".
+Aluerajat piirretään geojsoneiksi ja tallennetaan käytettäväksi segmentti tieverkossa nopeusrajoituksien
+populoimiseksi. Päätös 5.12.2026, tietomalli.md, osio Segmentti tieverkossa.
 
 Ajo: uv run scripts/taajama-alue.py <Digiroad R -kansio>
 Kansio on Digiroad 2/2026 R -irrotuksen maakuntapaketit UUSIMAA.zip ja VARSINAIS-SUOMI.zip
@@ -23,7 +23,7 @@ from shapely import transform as stransform, orient_polygons
 from pyproj import Transformer
 
 KUNNAT = {91: "Helsinki", 49: "Espoo", 92: "Vantaa", 322: "Kemiönsaari"}
-PUSKURI_M = 50  # oletus ilman lähdettä, käyttäjä hyväksyi tuloksen 5.12.2026
+PUSKURI_M = 50  # oletus ilman lähdettä, tulos hyväksytty 5.12.2026
 YKSINKERTAISTUS_M = 5  # oletus ilman lähdettä, pienentää tiedostoa
 OUT = "scripts/taajama-alue.geojson"
 

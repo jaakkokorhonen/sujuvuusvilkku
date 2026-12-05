@@ -14,8 +14,7 @@ import java.io.File;
 
 /**
  * Kojelautakamera, issue 24. Kamera käynnistyy, kun kulkutavaksi vaihtuu autoilu, ja pysähtyy, kun autoilu päättyy.
- * Vain kehitysversiossa (BuildConfig.TEST_BUILD). Käyttäjä 5.12.2026: "video äänen kanssa. talletusaika 1-730 tuntia.
- * kehitysversioon."
+ * Vain kehitysversiossa (BuildConfig.TEST_BUILD). Videossa on ääni. Talletusaika 1–730 tuntia. Päätös 5.12.2026, issue 24.
  *
  * camera-etualapalvelua ei voi luoda taustalta (developer.android.com, fgs/restrictions-bg-start). Kun sovellus ei ole
  * edessä, käynnistys kulkee koko näytön ilmoituksen kautta: se avaa näkymän lukitusnäytön päälle, ja näkymä käynnistää
@@ -26,7 +25,7 @@ final class Kojelautakamera {
     static final String TAG = "Kojelautakamera";
     /** Preferences-avain, sama kuin raakadata-asetukset.ts VIDEO_RETENTION_KEY. Oma ehdotus. */
     static final String RETENTION_KEY = "videon_sailytysaika";
-    /** Käyttäjä 5.12.2026: "käyttäjä valitsee talletusajan 1–730 tuntia asetuksesta" ja "oletus 72". */
+    /** Talletusaika 1–730 tuntia asetuksesta, oletus 72. Päätös 5.12.2026, issue 24. */
     static final int RETENTION_MIN = 1;
     static final int RETENTION_MAX = 730;
     static final int RETENTION_DEFAULT = 72;

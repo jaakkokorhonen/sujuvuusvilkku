@@ -114,8 +114,8 @@ public class RaakadataPlugin extends Plugin {
     static final int RETENTION_DEFAULT = 30;
     static final long DAY_MS = 24L * 60 * 60 * 1000;
     /**
-     * Äänitallenteen säilytys tunteina, issue 19. Käyttäjä 5.12.2026: "eli 1-720 tuntia. käyttäjä asettaa" ja
-     * "oletuskierto 72 tuntia". Avain on sama kuin app/raakadata-asetukset.ts AUDIO_RETENTION_KEY.
+     * Äänitallenteen säilytys tunteina, issue 19. Säilytys on 1–720 tuntia, oletus 72, ja käyttäjä asettaa sen.
+     * Päätös 5.12.2026, tietomalli.md, osio Äänitallenne. Avain on sama kuin app/raakadata-asetukset.ts AUDIO_RETENTION_KEY.
      */
     static final String AUDIO_RETENTION_KEY = "aanen_sailytysaika";
     static final int AUDIO_RETENTION_MIN = 1;
@@ -446,12 +446,6 @@ public class RaakadataPlugin extends Plugin {
     @PluginMethod
     public void nopeus(PluginCall call) {
         NopeusActivity.update(call.getInt("rajoitus"), call.getInt("kmh"));
-        call.resolve();
-    }
-
-    @PluginMethod
-    public void deleteOlderThan(PluginCall call) {
-        deleteExpired(getContext());
         call.resolve();
     }
 

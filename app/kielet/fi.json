@@ -6,17 +6,16 @@
     "tallennusPois": "Tallennus pois päältä.",
     "paikallaan": "Paikallaan",
     "ladataanTieverkkoa": "Ladataan tieverkkoa…",
-    "tieverkkoaEiLoytynyt": "Tieverkkoa ei löytynyt.",
-    "rajataanTieverkkoa": "Rajataan tieverkkoa…",
-    "tieverkkoRajattu": "Tieverkko rajattu: {{numerot}}",
-    "kokoTieverkko": "Koko tieverkko käytössä.",
+    "latausEpaonnistui": "Alueiden {{numerot}} lataus epäonnistui. Lataus yritetään uudelleen, kun valinta tallennetaan.",
+    "ladataanAluetta": "Ladataan aluetta {{numero}}…",
+    "alueetLadattu": "Alueet käytössä: {{numerot}}",
+    "valitseAlueet": "Valitse postinumeroalueet valikosta.",
     "segmentitPoistettu": "Segmentit poistettu.",
     "raakadataPoistettu": "Raakadata poistettu.",
     "asetuksiaEiAvattu": "Asetuksia ei voitu avata.",
     "keruuEiKaynnistynyt": "Raakadatan keruu ei käynnistynyt: {{virhe}}",
     "sijaintiaEiSaatu": "Sijaintia ei saatu: {{virhe}}",
     "kaynnistysEpaonnistui": "Käynnistys epäonnistui: {{virhe}}",
-    "pohjakarttaPuuttuu": "Pohjakarttaa ei ole asennettu",
     "raakadataaEiKerata": "Raakadataa ei kerätä: {{lahteet}}.",
     "lupaEvatty": "Lupa evätty: {{luvat}}.",
     "mikrofoninLupaEvatty": "Mikrofonin lupa evätty"
@@ -120,7 +119,7 @@
   "postinumero": {
     "otsikko": "Postinumeroalueet",
     "kentta": "Postinumerot",
-    "huom": "Tieverkko rajataan valittuihin alueisiin. Tyhjällä kentällä käytetään koko tieverkkoa.",
+    "huom": "Valittujen alueiden pohjakartta ja tieverkko ladataan GitHubista puhelimeen. Lataus kertoo palvelimelle postinumeron.",
     "tuntematon": "Tuntematon postinumero: {{numerot}}"
   },
   "yleinen": {

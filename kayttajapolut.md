@@ -2,7 +2,7 @@
 
 Polut on johdettu vahvistetuista käyttötapauksista ja päätöksistä tiedostossa [kayttotapaukset.md](kayttotapaukset.md). Jokaisesta polusta kerrotaan rooli, tavoite, laukaisija, vaiheet, mahdolliset ongelmat, onnistumisen ehto ja todiste, joka osoittaa onnistumisen. Polun jälkeen on lueteltu testit, joita se tarvitsee. Tämä on testien ainoa määrittely. Polut vastaavat käyttötapauksia Tallennus, Nopeusraja, Oma sujuvuuskartta, Datan poisto ja Raakadata. Jokainen testi tiedostoissa `test/oma-sujuvuus.test.ts`, `test/tieverkko.test.ts`, `test/datan-poisto.test.ts` ja `test/raakadata-asetukset.test.ts` vastaa yhtä alla olevaa riviä.
 
-Testit ovat ehdotus 5.12.2026 segmenttimallin mukaan, eikä käyttäjä ole vielä vahvistanut niitä. Käyttäjä: "päivitä käyttäjätarinat, mieti testit".
+Testit ovat ehdotus 5.12.2026 segmenttimallin mukaan, eikä käyttäjä ole vielä vahvistanut niitä.
 
 Segmenttien tunnistus todennetaan oikealla datalla, issue #6, eikä keinotekoisilla GPS-jäljillä.
 
@@ -124,7 +124,7 @@ Testit:
 
 ## Poistetut testit
 
-Käyttäjä päätti 4.12.2026 poistaa nämä yhdeksän testiä sanoilla "Poista ne". Taulukon kaksi viimeistä testiä poistui samana päivänä, kun pysähdyksen tunnistus ja matkojen tallennus poistuivat.
+**Päätös 4.12.2026.** Nämä yhdeksän testiä poistetaan. Taulukon kaksi viimeistä testiä poistui samana päivänä, kun pysähdyksen tunnistus ja matkojen tallennus poistuivat.
 
 | Poistettu testi | Miksi ei tarvittu |
 | --- | --- |
@@ -140,4 +140,4 @@ Käyttäjä päätti 4.12.2026 poistaa nämä yhdeksän testiä sanoilla "Poista
 | Kuuden minuutin pysähdys päättää matkan, neljän minuutin pysähdys ei | Pysähdyksen tunnistus poistui. Nopeusraja 3 km/h korvasi sen, ja neljän minuutin liikennevalopysähdyksen testi jäi. |
 | Yhden matkan poiston jälkeen sujuvuuskartta on sama kuin ilman matkaa | Matkoja ei tallenneta, joten yksittäistä matkaa ei voi poistaa. |
 
-Käyttäjä poisti 5.12.2026 keinotekoisia GPS-jälkiä ajavat testit sanoilla "poista mock data testit", koska algoritmi arvioidaan oikealla datalla, issue #6. Niiden vartioimat asiat ovat nyt Laite-tason testejä, jotka todennetaan oikealla datalla. Tiedostoissa `test/oma-sujuvuus.test.ts`, `test/tieverkko.test.ts`, `test/datan-poisto.test.ts` ja `test/raakadata-asetukset.test.ts` on nyt 27 yksikkötestiä. Lisäksi kansiossa `test/kulku` on 14 kulku.js-vertailutestiä, jotka eivät kuulu käyttäjän polkuihin. Yksikkötestejä on yhteensä 41.
+**Päätös 5.12.2026.** Keinotekoisia GPS-jälkiä ajavat testit poistetaan. **Peruste.** Algoritmi arvioidaan oikealla datalla, issue #6. Niiden vartioimat asiat ovat nyt Laite-tason testejä, jotka todennetaan oikealla datalla. Tiedostoissa `test/oma-sujuvuus.test.ts`, `test/tieverkko.test.ts`, `test/datan-poisto.test.ts` ja `test/raakadata-asetukset.test.ts` on nyt 27 yksikkötestiä. Lisäksi kansiossa `test/kulku` on 14 kulku.js-vertailutestiä, jotka eivät kuulu käyttäjän polkuihin. Yksikkötestejä on yhteensä 41.

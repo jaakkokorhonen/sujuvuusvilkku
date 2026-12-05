@@ -34,8 +34,6 @@ import type { Mode } from '../types';
 /** Pisteitä, jotka odotetaan pään ylityksen jälkeen ennen tallennusta. Kohta 5. */
 const FIXES_AFTER_END = 3;
 
-/** Hakupisteet ennen ehdokkaan valintaa hylkäyksen jälkeen. Oletus ilman lähdettä: sama kuin kohdan 5 odotus. */
-const SEARCH_FIXES = FIXES_AFTER_END;
 
 /**
  * Jatkojen pituus pään jälkeen: kulku.js:n ohitusarvion FAR_ENOUGH_IN_METERS
@@ -86,7 +84,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   // segmentin pää. Tien pää, jota mikään muu tie ei käytä, on yhden segmentin pää.
   // Suljetun tien, jota mikään muu tie ei käytä, alku- ja loppusolmu on
   // saman segmentin molemmat päät, joten se lasketaan tässä risteykseksi.
-  // Umpikuja palauttaa näin saman segmentin. Käyttäjän päätös 5.12.2026: ei ongelma.
+  // Umpikuja palauttaa näin saman segmentin. Ei ongelma, päätös 5.12.2026.
   const ends = new Int32Array(net.nodeCount);
   for (let s = 0; s < net.segmentCount; s++) {
     ends[segmentStart[s]]++;
@@ -178,12 +176,6 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   let followed: Followed | null = null;
   let endPassed: Date | null = null;
   let fixesAfterEnd = 0;
-  /**
-   * Kulku.js:n itinerary watcher sanoi, ettei seurattava segmentti kelpaa.
-   * Käyttäjän päätös 5.12.2026: "joo jos kulku js ei kerro että se kelpasi,
-   * sitten se ei kelvannut".
-   */
-  let offItinerary = false;
   /** Edellisen palautetun segmentin loppuohitus, ms. Nollataan hylkäyksessä. */
   let lastEnd: number | null = null;
 
@@ -217,8 +209,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       if (f.outsideEnd) f.reachedEnd = true;
     }
     const passed = f.estimatePassingTime(f.smooth(distance, fix.properties.timestamp));
-    // Käyttäjän päätös 5.12.2026: "joo jos kulku js ei kerro että se kelpasi,
-    // sitten se ei kelvannut".
+    // Kelpaa vain, jos kulku.js kertoo sen kelvanneen. Päätös 5.12.2026,
+    // kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Kelpaaminen kulku.js:n kertomana.
     return f.nearEnd ? passed : null;
   };
 
@@ -227,8 +219,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     let best: number | null = followed?.o ?? null;
     let bestCount = best === null ? 0 : (counts.get(best) ?? 0);
     // Tasatilanteessa seurattava pysyy, ja ilman seurattavaa valitaan ensimmäinen.
-    // Käyttäjän päätös 5.12.2026: "ei ole realistinen tilanne että olisi
-    // tilastollisesti merkittävä", joten nykyinen toiminta pidetään.
+    // Päätös 5.12.2026: tilastollisesti merkittävä tasatilanne ei ole realistinen,
+    // joten nykyinen toiminta pidetään.
     for (const [o, c] of counts) {
       if (c > bestCount) {
         best = o;
@@ -248,7 +240,6 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     };
     followed = f;
     endPassed = null;
-    offItinerary = false;
     // Vain risteyksen ohituksen jälkeiset pisteet. Ohitusta edeltävillä
     // pisteillä ohitusarvio löysi saman ohituksen uudelleen, ja syntyi
     // edestakainen silmukka 0 sekunnin segmenttejä (havaittu puhelimen datalla).
@@ -272,8 +263,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
         // Kulku.js kertoo kuljetun segmentin ohitusajoilla. Jos alkuohitus on
         // ennen edellisen kuljetun segmentin loppuohitusta tai loppu ei ole
         // alun jälkeen, analyst löysi vanhan ohituksen uudelleen, eikä tämä
-        // kulku kelvannut. Käyttäjän päätös 5.12.2026: "joo jos kulku js ei
-        // kerro että se kelpasi, sitten se ei kelvannut".
+        // kulku kelvannut. Päätös 5.12.2026,
+        // kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Kelpaaminen kulku.js:n kertomana.
         const startMs = s.start.timestamp.getTime();
         const endMs = s.end.timestamp.getTime();
         if ((lastEnd !== null && startMs < lastEnd) || endMs <= startMs) return [];
@@ -303,73 +294,17 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     chooseFollowed();
   };
 
-  /**
-   * Seurattava segmentti ei kelvannut, joten siitä ei palauteta mitään ja
-   * aloitetaan alusta kohdasta 1 tällä pisteellä.
-   */
-  /**
-   * Haku hylkäyksen jälkeen. Ehdotus, ei käyttäjän päätös: ehdokkaina ovat
-   * sallitut segmentit, joiden viiva on kulku.js:n itinerary watcherin säteellä
-   * ensimmäisestä pisteestä. Jokaisella on oma watcher, ja ehdokas putoaa, kun
-   * watcher sanoo, ettei se kelpaa. Kun SEARCH_FIXES pistettä on kulunut,
-   * valitaan jäljellä olevista se, jonka loppusolmua kohti on edetty eniten,
-   * ja aloitetaan sen alkusolmusta kuten kohdassa 1.
-   */
-  let search: { o: number; isOnItinerary: (fix: KulkuFix) => boolean; startDistance: number }[] | null = null;
-  let searchFixes = 0;
-  const endDistance = (o: number, fix: KulkuFix) => calculateDistanceInMeters(nodePoint(endNodeOf(o)), fix);
-
+  /** Hylkäyksen jälkeen aloitetaan alusta kohdan 1 mukaan: pistettä lähin risteys. */
   const restart = (fix: KulkuFix) => {
-    junction = -1;
     lastEnd = null;
-    followed = null;
-    endPassed = null;
-    offItinerary = false;
     memory = [fix];
-    searchFixes = 1;
-    search = [];
-    for (const list of outgoing.values()) {
-      for (const o of list) {
-        if (calculateDistanceInMeters(fix, pointOnLine(lineOf(o), fix)) > DEFAULT_OFF_ITINERARY_DISTANCE_IN_METERS) continue;
-        const isOnItinerary = createItineraryWatcher(lineOf(o));
-        isOnItinerary(fix);
-        search.push({ o, isOnItinerary, startDistance: endDistance(o, fix) });
-      }
-    }
-  };
-
-  const continueSearch = (fix: KulkuFix) => {
-    search = search!.filter((c) => c.isOnItinerary(fix));
-    searchFixes++;
-    if (search.length === 0) {
-      restart(fix);
-      return;
-    }
-    if (searchFixes < SEARCH_FIXES) return;
-    let best = search[0];
-    let bestProgress = -Infinity;
-    for (const c of search) {
-      const progress = c.startDistance - endDistance(c.o, fix);
-      if (progress > bestProgress) {
-        bestProgress = progress;
-        best = c;
-      }
-    }
-    search = null;
-    startAtJunction(startNodeOf(best.o), null);
+    const n = nearestJunction(fix);
+    if (n >= 0) startAtJunction(n, null);
   };
 
   /** Ottaa yhden pisteen ja palauttaa sillä valmistuneen kuljetun segmentin. */
   const traverseWays = (fix: KulkuFix): KulkuSegment[] => {
     memory.push(fix);
-    if (search) {
-      continueSearch(fix);
-      return [];
-    }
-    if (offItinerary) {
-      restart(fix);
-      return [];
-    }
     if (junction < 0) {
       const n = nearestJunction(fix);
       if (n < 0) return [];

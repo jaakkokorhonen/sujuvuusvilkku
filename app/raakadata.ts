@@ -13,8 +13,6 @@ export interface RaakadataPlugin {
   clear(): Promise<void>;
   /** Issue 27: paikallaan natiivi keruu ei kirjoita taulua location. */
   paikalla(options: { paikalla: boolean }): Promise<void>;
-  /** Poistaa säilytysaikaa vanhemmat rivit. Säilytysaika luetaan SharedPreferencesistä. */
-  deleteOlderThan(): Promise<void>;
   /** Lisää rivin tauluun. Taulun sarakkeet, joita rivissä ei ole, jäävät NULLiksi. */
   add(options: { table: string; row: Record<string, unknown> }): Promise<void>;
   /** Läheisyys-näkymän data ajalta [from, to), issue 15. */
@@ -79,7 +77,7 @@ export async function startCollection(onProblem: (text: string) => void) {
   if (denied.length > 0) onProblem(t('tila.lupaEvatty', { luvat: denied.join(', ') }));
 }
 
-/** Kojelautakamera käynnissä autoilun ajan, issue 24. Käyttäjä 5.12.2026: "tallennetaan niin kauan kun autoilu liikkumistapa on päällä. tallennus pysähtyy kun autoilu pysähtyy." */
+/** Kojelautakamera tallentaa niin kauan kuin autoilu on päällä ja pysähtyy, kun autoilu pysähtyy, issue 24. Päätös 5.12.2026. */
 let dashcamOn = false;
 export function setDashcam(on: boolean) {
   if (!Capacitor.isNativePlatform() || on === dashcamOn) return;
@@ -106,8 +104,8 @@ export async function storeFused(location: Location) {
 }
 
 /**
- * Tallentaa kulkutavan vaihdon tauluun mode_switch, issue 20. Käyttäjä 5.12.2026: "kaikki vaihdot tallennetaan
- * metadatana, niin käyttäjän kuin puhelimen tunnistamat." source on 'user' painikkeesta ja 'activity_recognition'
+ * Tallentaa kulkutavan vaihdon tauluun mode_switch, issue 20. Kaikki vaihdot tallennetaan metadatana, niin käyttäjän
+ * kuin puhelimen tunnistamat. Päätös 5.12.2026, tietomalli.md, osio Osamatkat ja kulkutavan vaihdot. source on 'user' painikkeesta ja 'activity_recognition'
  * puhelimen tunnistuksesta.
  */
 export async function storeModeSwitch(mode: string, source: 'user' | 'activity_recognition') {

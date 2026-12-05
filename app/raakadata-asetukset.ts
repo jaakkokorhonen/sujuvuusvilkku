@@ -3,10 +3,10 @@
 // Tässä tiedostossa on vain puhdas logiikka, jotta se voidaan testata ilman laitetta.
 import { intlKieli, t } from './kieli';
 
-/** Säilytysajan rajat ja oletus päivinä. Käyttäjä 5.12.2026: "pienin 1 päivä, suurin 730 päivää", oletus 30. */
+/** Säilytysajan rajat ja oletus päivinä. Rajat 1–730 päivää, oletus 30. Päätös 5.12.2026, tietomalli.md, osio Raakadata. */
 export const RETENTION_MIN = 1;
 export const RETENTION_MAX = 730;
-export const RETENTION_DEFAULT = 30;
+const RETENTION_DEFAULT = 30;
 
 /**
  * Preferences-avain säilytysajalle. Natiivi liitännäinen Raakadata lukee saman avaimen
@@ -15,10 +15,10 @@ export const RETENTION_DEFAULT = 30;
  */
 export const RETENTION_KEY = 'sailytysaika';
 
-/** Äänitallenteen säilytys tunteina, issue 19. Käyttäjä 5.12.2026: "eli 1-720 tuntia. käyttäjä asettaa" ja "oletuskierto 72 tuntia". */
+/** Äänitallenteen säilytys tunteina, issue 19. Rajat 1–720 tuntia, oletus 72. Päätös 5.12.2026, tietomalli.md, osio Äänitallenne. */
 export const AUDIO_RETENTION_MIN = 1;
 export const AUDIO_RETENTION_MAX = 720;
-export const AUDIO_RETENTION_DEFAULT = 72;
+const AUDIO_RETENTION_DEFAULT = 72;
 /** Preferences-avain, sama kuin RaakadataPlugin.AUDIO_RETENTION_KEY. Oma ehdotus. */
 export const AUDIO_RETENTION_KEY = 'aanen_sailytysaika';
 
@@ -29,10 +29,10 @@ export function parseAudioRetention(value: string | null): number {
   return Math.min(AUDIO_RETENTION_MAX, Math.max(AUDIO_RETENTION_MIN, Math.round(n)));
 }
 
-/** Kojelautakameran videon säilytys tunteina, issue 24. Käyttäjä 5.12.2026: "käyttäjä valitsee talletusajan 1–730 tuntia asetuksesta" ja "oletus 72". */
+/** Kojelautakameran videon säilytys tunteina, issue 24. Rajat 1–730 tuntia, oletus 72. Päätös 5.12.2026. */
 export const VIDEO_RETENTION_MIN = 1;
 export const VIDEO_RETENTION_MAX = 730;
-export const VIDEO_RETENTION_DEFAULT = 72;
+const VIDEO_RETENTION_DEFAULT = 72;
 /** Preferences-avain, sama kuin Kojelautakamera.RETENTION_KEY. Oma ehdotus. */
 export const VIDEO_RETENTION_KEY = 'videon_sailytysaika';
 
@@ -43,7 +43,7 @@ export function parseVideoRetention(value: string | null): number {
   return Math.min(VIDEO_RETENTION_MAX, Math.max(VIDEO_RETENTION_MIN, Math.round(n)));
 }
 
-export interface Source {
+interface Source {
   /** Preferences-avain. Taulun nimi, ja sensor_event-ruuduissa lisäksi Androidin anturityypin vakio. */
   key: string;
   /** Raakadatataulu. */
@@ -52,7 +52,7 @@ export interface Source {
   label: string;
 }
 
-export interface Group {
+interface Group {
   label: string;
   sources: Source[];
 }
@@ -123,7 +123,7 @@ export function parseRetention(value: string | null): number {
 }
 
 /** Lähteet, jotka ovat oletuksena pois päältä. Issue 18 äänen luokittelu ja issue 19 äänitallenne. */
-export const DEFAULT_OFF = new Set(['audio_classifier', 'audio_record']);
+const DEFAULT_OFF = new Set(['audio_classifier', 'audio_record']);
 
 /** Lähteen valinta. Oletuksena päällä, joten vain "false" kytkee pois. Oletuksena pois oleva lähde kytkeytyy vain arvolla "true". */
 export function parseEnabled(value: string | null, key = ''): boolean {
@@ -143,10 +143,10 @@ export function sourceKeyOf(table: string, row: Record<string, unknown>): string
 }
 
 /** BLOB-sarakkeet, jotka tulevat sillan yli base64-muodossa. Tietomallissa ainoa byte[]-getteri on ScanRecord.getBytes. */
-export const BLOB_COLUMNS = new Set(['ble_record.bytes']);
+const BLOB_COLUMNS = new Set(['ble_record.bytes']);
 
 /** base64 heksoiksi lokinäkymää varten. */
-export function base64ToHex(b64: string): string {
+function base64ToHex(b64: string): string {
   const bin = atob(b64);
   let out = '';
   for (let i = 0; i < bin.length; i++) out += bin.charCodeAt(i).toString(16).padStart(2, '0');
@@ -154,7 +154,7 @@ export function base64ToHex(b64: string): string {
 }
 
 /** Ryhmien värit lokinäkymässä, Okabe–Ito-paletti. Tietomalli, osio "Raakadata", Lokinäkymän värit. */
-export const GROUP_COLORS: Record<string, string> = {
+const GROUP_COLORS: Record<string, string> = {
   Sijainti: '#56B4E9',
   GNSS: '#E69F00',
   Bluetooth: '#CC79A7',
@@ -177,11 +177,11 @@ export function formatTime(ms: number): string {
 }
 
 /** Heksamerkkijono kahden tavun ryhmiin, ryhmät välilyönnillä. */
-export function groupHex(hex: string): string {
+function groupHex(hex: string): string {
   return (hex.match(/.{1,4}/g) ?? []).join(' ');
 }
 
-export interface LogField {
+interface LogField {
   name: string;
   /** Näytettävä arvo. Tyhjä, kun kind on null. */
   text: string;
@@ -226,9 +226,9 @@ export function parseView(value: string | null): View {
 }
 
 /** Ikä, jonka ylittyessä ikä näytetään oranssina. Oma ehdotus, tietomalli Viimeisimmät. */
-export const STALE_MS = 10_000;
+const STALE_MS = 10_000;
 /** Nopeuden ikkuna. Tietomalli Viimeisimmät: viimeisen 10 sekunnin rivimäärä jaettuna kymmenellä. */
-export const RATE_WINDOW_MS = 10_000;
+const RATE_WINDOW_MS = 10_000;
 
 /** Luku suomalaisittain yhdellä desimaalilla, esimerkiksi 0,4. */
 function fi1(n: number) {
@@ -285,9 +285,9 @@ export function rateText(perSecond: number): string {
 }
 
 /** Lähteet, jotka tuottavat rivejä vain tapahtumista, joten niiden ikää ei näytetä oranssina. Tietomalli, Viimeisimmät. */
-export const EVENT_SOURCES = new Set(['step_detector', 'step_counter', 'activity_transition', 'activity_recognition', 'audio_record', 'leg', 'mode_switch']);
+const EVENT_SOURCES = new Set(['step_detector', 'step_counter', 'activity_transition', 'activity_recognition', 'audio_record', 'leg', 'mode_switch']);
 
-export type LatestState = 'off' | 'empty' | 'fresh' | 'stale';
+type LatestState = 'off' | 'empty' | 'fresh' | 'stale';
 
 /** Viimeisimmät-rivin tila: ei kerätä, ei rivejä, tuore tai yli 10 sekuntia vanha. Tapahtumalähde ei ole koskaan vanha. */
 export function latestState(enabled: boolean, rowMs: number | null, nowMs: number, key = ''): LatestState {

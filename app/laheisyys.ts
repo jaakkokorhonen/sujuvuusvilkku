@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Raakadata } from './raakadata';
 
-export interface LaheisyysData {
+interface LaheisyysData {
   w0: number;
   nW: number;
   devices: { id: string; n: string; c: number; m: number; obs: [number, number, number][] }[];

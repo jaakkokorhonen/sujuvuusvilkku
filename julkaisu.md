@@ -30,14 +30,13 @@ Kun `main`-haaraan lisätään tagi muotoa `v0.1.0`, työnkulku `.github/workflo
 | Android | ubuntu | APK ja AAB, testiversiot debug-avaimella ja muut julkaisuavaimella. `npx cap sync android` ja Gradlen `assembleRelease` ja `bundleRelease`. |
 | iOS | macos | Allekirjoitettu IPA. `npx cap sync ios`, `xcodebuild archive` ja `exportArchive`. |
 
-Tieverkko `public/assets/databases/tieverkkoSQLite.db` ja pohjakartta `public/kartta.pmtiles` ovat valmiita tiedostoja repossa, eikä työnkulku rakenna kumpaakaan. Käyttäjä päätti 4.12.2026: "tieverkko on nyt se mikä on, ei sille tule mitään työnkulkua". Pohjakartta on Protomapsin koosteen 20261203 ote, joka rajattiin ensin Helsingin, Espoon, Vantaan ja Kemiönsaaren kuntarajoihin tiedostolla `scripts/pohjakartta-alue.geojson` ja 5.12.2026 kehitysversiota varten postinumeroalueisiin 00430, 00100 ja 25900 tiedostolla `scripts/kehitys-alue.geojson`, tasoille 0–12, ja vietiin repoon valmiina. Komento: `pmtiles extract https://build.protomaps.com/20261203.pmtiles public/kartta.pmtiles --region=scripts/kehitys-alue.geojson --maxzoom=12`. Käyttäjä päätti 5.12.2026: "rajaa pohjakartta tasolle 12". Protomapsin [Roads.java](https://github.com/protomaps/basemaps/blob/main/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java) antaa asuinkaduille ja luokittelemattomille teille alimmaksi tasoksi 12. Ylemmät tasot lisäisivät vain huoltoteitä, polkuja, jalkakäytäviä ja yksityisteitä, jotka sovellus näyttää omina nopeusviivoinaan siellä, missä on kuljettu. Kartta suurentuu tason 12 yli, koska MapLibre venyttää tason 12 tiiliä. Käyttäjä hyväksyi 4.12.2026 pohjakartan viennin repoon ja pohjakarttatyön poistamisen julkaisutyönkulusta. Android- ja iOS-työt saavat pohjakartan checkoutista. Tieverkko rakennetaan skripteillä `scripts/hae-lahteet.py` ja `scripts/build-network.py`, ja repossa oleva tiedosto on rajattu samaan kehitysalueeseen `scripts/kehitys-alue.geojson` parametrilla `--polygon`, koska neljän kunnan tieverkko on 116 Mt ja ylittää GitHubin 100 Mt:n tiedostorajan, issue 29.
+Pohjakartta ja tieverkko eivät ole sovelluksessa, eikä työnkulku rakenna niitä. Puhelin lataa ne postinumeroalueittain kahdesta erillisestä GitHub Releasesta, issue 29: `pohjakartat-20261206`, jonka liitteinä ovat tiedostot `<postinumero>.pmtiles`, ja `tieverkot-20261206`, jonka liitteinä ovat tiedostot `<postinumero>.db`. Aluetiedostot ovat tuotetta, joten ne julkaistaan GitHubissa. **Päätös 6.12.2026.** Aluetiedostot julkaistaan GitHubissa. **Peruste.** Ne ovat tuotetta. Kahteen releaseen jaetaan, koska yhteen releaseen mahtuu enintään 1000 liitettä, [GitHubin ohje](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), ja tiedostoja on 1 160. Rakennusaineisto ja välitiedostot ovat Gitean sessiorepossa. Tiedostot rakentaa `scripts/rakenna-alueet.sh`, katso README. Pohjakartta on Protomapsin koosteen 20261203 ote tasoille 0–12. **Päätös 5.12.2026.** Pohjakartta rajataan tasolle 12. **Peruste.** Protomapsin [Roads.java](https://github.com/protomaps/basemaps/blob/main/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java) antaa asuinkaduille ja luokittelemattomille teille alimmaksi tasoksi 12. Kartta suurentuu tason 12 yli, koska MapLibre venyttää tason 12 tiiliä. **Päätös 4.12.2026.** Tieverkolle ei tule työnkulkua.
 
 Lopuksi työnkulku luo GitHub Releasen, johon liitetään:
 
 - APK suoraan asennettavaksi Android-puhelimeen
 - AAB Google Playta varten
 - IPA TestFlightia tai App Storea varten
-- tieverkko ja pohjakartta erillisinä liitteinä repon tiedostoista, jotta ne voi tarkistaa. Julkaisun kuvauksessa pohjakartan päiväys 20261203 on kiinteä teksti.
 - muutosloki edellisestä tagista
 
 ### 3. Allekirjoitus
@@ -57,7 +56,7 @@ Keystore luodaan kerran ja säilytetään myös repon ulkopuolella. Jos se katoa
 
 ### Testiversioiden allekirjoitus
 
-Ilman julkaisuavainta APK ja AAB allekirjoitetaan repossa olevalla kiinteällä debug-avaimella `android/app/debug.keystore`, jotta testiversiot asentuvat toistensa päälle. Käyttäjä päätti 4.12.2026: "debug" ja "Kiinteä debug-avain repossa on ok".
+Ilman julkaisuavainta APK ja AAB allekirjoitetaan repossa olevalla kiinteällä debug-avaimella `android/app/debug.keystore`, jotta testiversiot asentuvat toistensa päälle. **Päätös 4.12.2026.** Kiinteä debug-avain repossa on hyväksytty.
 
 ### 4. Jakelu
 
@@ -77,8 +76,8 @@ Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun k
 ## Avoimet kohdat
 
 1. **Jakelukanavat.** Pelkkä GitHub Release, vai myös Google Play ja TestFlight tai App Store.
-2. **Tilit.** Kauppajakelu vaatii Apple Developer -jäsenyyden ja Google Play Console -tilin. Sovelluksen tunniste on `fi.sujuvuusvilkku.app`. Käyttäjä päätti 4.12.2026: "fi.sujuvuusvilkku.app on ihan hyvä."
+2. **Tilit.** Kauppajakelu vaatii Apple Developer -jäsenyyden ja Google Play Console -tilin. **Päätös 4.12.2026.** Sovelluksen tunniste on `fi.sujuvuusvilkku.app`.
 3. **Lisenssi ja App Store.** Repon lisenssi on AGPL-3.0. Free Software Foundation katsoi vuonna 2010, että App Storen käyttöehtojen rajoitukset eivät sovi yhteen GPL:n kanssa, ja VLC poistettiin App Storesta GPL-valituksen jälkeen vuonna 2011 ([VideoLAN-kehittäjien lista, FSF:n kanta](https://mailman.videolan.org/pipermail/vlc-devel/2010-November/077044.html), [Computerworld](https://www.computerworld.com/article/1347653/gplv2-blocks-vlc-from-apple-s-app-store.html)). AGPL:stä ja App Storen nykyisistä ehdoista ei löytynyt lähdettä. Tämä on juridinen kysymys, joka pitää selvittää ennen App Store -jakelua.
 4. **OSM-datan lisenssi.** Tieverkko ja pohjakartta ovat ODbL-lisensoitua OSM-dataa. Sovelluksessa ja julkaisussa pitää näkyä lähdemaininta, ja jos tieverkkotiedostoa jaetaan erikseen, ODbL:n jakoehdot koskevat sitä.
-5. **Tiedostojen koko.** Kehitysalueen pohjakartta on 4,9 Mt ja tieverkko 6,1 Mt. Tieverkon kehitysalue laajennettiin 5.12.2026 postinumeroalueilla 00630, 00660, 00670, 00680 ja 00690. Käyttäjä 5.12.2026: "joo lisätään ne kehitysalueeseen". Alue muodostetaan Paavo-alueiden yhdisteenä, shapelyn unary_union.
+5. **Tiedostojen koko.** Uudenmaan ja Varsinais-Suomen 580 alueen pohjakartat ovat yhteensä 1,0 Gt ja tieverkot 278 Mt, mitattu 6.12.2026. Alueen 00430 pohjakartta on 2,4 Mt ja tieverkko 1,0 Mt. Releaset `pohjakartat-20261206` ja `tieverkot-20261206` ovat vielä tekemättä.
 6. **Avoin: iOS-julkaisu.** Työnkulku ajaa iOS-käännöksen vain, jos muuttuja `IOS_RELEASE` on `true`. Tätä ei ole sovittu käyttäjän kanssa.

@@ -10,7 +10,7 @@ export { isLineString } from './linestring';
 export { createLineStringTraverser, type PassedNode } from './linestring_traverser';
 export { createNodePassingEstimator } from './node_passing';
 export { padToSymmetry } from './padder';
-export { createSegmentAnalyst, type SegmentAnalysis } from './segment_analyst';
+export { createSegmentAnalyst } from './segment_analyst';
 export { createSmoother } from './smoother';
 export {
   calculateDistanceInMeters,
