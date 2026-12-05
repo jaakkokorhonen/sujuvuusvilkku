@@ -8,6 +8,7 @@
 // 2026, geo.stat.fi postialue:pno, CC BY 4.0. Rajat tulevat sovelluksen mukana.
 import { Preferences } from '@capacitor/preferences';
 import type * as GeoJSON from 'geojson';
+import { pointToPolygonDistance } from '@turf/point-to-polygon-distance';
 
 const URL = 'postinumerot.geojson';
 const KEY = 'postinumerot';
@@ -64,4 +65,20 @@ export async function savedPostinumerot(): Promise<string[]> {
 export async function savePostinumerot(numerot: string[]): Promise<void> {
   if (numerot.length) await Preferences.set({ key: KEY, value: numerot.join(', ') });
   else await Preferences.remove({ key: KEY });
+}
+
+/**
+ * Postinumerot, joiden alueella piste on tai joiden rajasta se on enintään km kilometrin päässä.
+ * Suorakulmio rajaa ehdokkaat, ja etäisyyden laskee Turfin pointToPolygonDistance.
+ */
+export function lahialueet(lon: number, lat: number, alueet: Iterable<Alue>, km: number): string[] {
+  const dLat = km / 111;
+  const dLon = km / (111 * Math.cos((lat * Math.PI) / 180));
+  const out: string[] = [];
+  for (const a of alueet) {
+    const [x0, y0, x1, y1] = a.bbox;
+    if (lon < x0 - dLon || lon > x1 + dLon || lat < y0 - dLat || lat > y1 + dLat) continue;
+    if (pointToPolygonDistance([lon, lat], a.feature as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>, { units: 'kilometers' }) <= km) out.push(a.postiAlue);
+  }
+  return out;
 }

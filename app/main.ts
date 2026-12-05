@@ -16,7 +16,7 @@ import {
 import { watchLocation, openLocationSettings, updateNotification } from './location';
 import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
 import { loadNetwork } from './network';
-import { alueRivi, loadAlueet, parsePostinumerot, savePostinumerot, savedPostinumerot, type Alue } from './postinumerot';
+import { alueRivi, lahialueet, loadAlueet, parsePostinumerot, savePostinumerot, savedPostinumerot, type Alue } from './postinumerot';
 import { synkronoi, tiedosto } from './alueet';
 import { createSqliteStore } from './sqlite-store';
 import { Preferences } from '@capacitor/preferences';
@@ -89,6 +89,7 @@ async function startRecording() {
   try {
     stopWatching = await watchLocation(
       (fix, location) => {
+        void lataaLahialueet(location.longitude, location.latitude).catch((e) => status((e as Error).message, true));
         // Issue 27: paikallaan GPS-pisteitä ei kirjoiteta eikä anneta tallentimelle.
         if (selectedMode === 'still') return;
         // Raakadata: piste tauluun fused, jos lähde on valittu. Segmenttien tallennus ei riipu tästä.
@@ -329,7 +330,62 @@ async function loadSelectedAreas(alueet: Alue[]) {
   }
   const net = await loadNetwork(dbs, (text) => status(text));
   setNopeusrajoitukset(dbs);
+  ladatut = new Set(pohjakartat.map((p) => p.postinumero));
   return { net, pohjakartat, virheet };
+}
+
+/** Alueet, joiden tiedostot ovat puhelimessa. */
+let ladatut = new Set<string>();
+let kaikkiAlueet: Map<string, Alue>;
+
+/**
+ * Tallentaa valinnan, lataa alueet ja ottaa uuden tieverkon käyttöön, issue 29.
+ * Käynnissä oleva tallennus jatkuu uudella tieverkolla kuten kulkutavan vaihdossa.
+ */
+async function applySelection(numerot: string[]) {
+  await savePostinumerot(numerot);
+  const alueet = numerot.map((n) => kaikkiAlueet.get(n)!);
+  const { net, pohjakartat, virheet } = await loadSelectedAreas(alueet);
+  network = net;
+  map.showPohjakartat(pohjakartat);
+  if (recorder) {
+    const old = recorder;
+    queue = queue
+      .then(async () => {
+        await old.stop();
+        recorder = newRecorder(selectedMode);
+      })
+      .catch((e) => status((e as Error).message, true));
+    await queue;
+  }
+  await showFluency();
+  showAlueet(alueet);
+  if (virheet.length) status(t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
+  else status(alueet.length ? t('tila.alueetLadattu', { numerot: numerot.join(', ') }) : t('tila.valitseAlueet'));
+}
+
+let lahiLataus = false;
+
+/**
+ * Lataa alueen, jonka rajasta sijainti on alle 1 km, issue 29. Käyttäjä 6.12.2026:
+ * "aina kun käyttäjä on kilometrin päässä postinumeroalueen rajasta, softa alkaa
+ * lataamaan sitä postinumeroaluetta" ja "joo vahvistan, toteuta". Ladattu alue lisätään
+ * valintaan. Epäonnistunut lataus yritetään uudelleen seuraavan sijainnin kohdalla.
+ */
+async function lataaLahialueet(lon: number, lat: number) {
+  if (lahiLataus || !kaikkiAlueet) return;
+  const uudet = lahialueet(lon, lat, kaikkiAlueet.values(), 1).filter((n) => !ladatut.has(n));
+  if (!uudet.length) return;
+  lahiLataus = true;
+  try {
+    const valitut = await savedPostinumerot();
+    const virheet = await synkronoi([...valitut, ...uudet], (n) => status(t('tila.ladataanAluetta', { numero: n })));
+    const onnistuneet = uudet.filter((n) => !virheet.includes(n));
+    if (!onnistuneet.length) return status(t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
+    await applySelection([...new Set([...valitut, ...onnistuneet])]);
+  } finally {
+    lahiLataus = false;
+  }
 }
 
 function showAlueet(alueet: Alue[]) {
@@ -368,26 +424,7 @@ async function setupPostinumeroDialog() {
     const { numerot, ok } = check();
     if (!ok) return;
     dlg.close();
-    await savePostinumerot(numerot);
-    const alueet = numerot.map((n) => all.get(n)!);
-    const { net, pohjakartat, virheet } = await loadSelectedAreas(alueet);
-    network = net;
-    map.showPohjakartat(pohjakartat);
-    // Käynnissä oleva tallennus jatkuu uudella tieverkolla kuten kulkutavan vaihdossa.
-    if (recorder) {
-      const old = recorder;
-      queue = queue
-        .then(async () => {
-          await old.stop();
-          recorder = newRecorder(selectedMode);
-        })
-        .catch((e) => status((e as Error).message, true));
-      await queue;
-    }
-    await showFluency();
-    showAlueet(alueet);
-    if (virheet.length) status(t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
-    else status(alueet.length ? t('tila.alueetLadattu', { numerot: numerot.join(', ') }) : t('tila.valitseAlueet'));
+    await applySelection(numerot);
   });
 }
 
@@ -480,6 +517,7 @@ async function main() {
   button.disabled = true;
   status(t('tila.ladataanTieverkkoa'));
   const kaikki = await loadAlueet();
+  kaikkiAlueet = kaikki;
   const valitut = (await savedPostinumerot()).flatMap((n) => kaikki.get(n) ?? []);
   const { net, pohjakartat, virheet } = await loadSelectedAreas(valitut);
   network = net;
