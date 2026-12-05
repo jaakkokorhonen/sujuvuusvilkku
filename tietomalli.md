@@ -159,6 +159,8 @@ Lähteet:
 
 Lähde: käyttäjän päätökset 5.12.2026, issue 25. Käyttäjä: "miksi nopeusrajoitus ei olisi segmentin parametri?", "miksi segmentit ei vastaisi nopeusrajoituksia, nehän on kirjattu digiroadiin?" ja "öö onhan meidän ajoteillä suunta". Käyttäjä: "ni miksi se ei ole: segmentti tieverkossa start_node end_node geometry, nopeusrajoitus". Käyttäjä 5.12.2026: "miksi tarvitset digiroadille oman taulun? kun neuvoin että nopeusrajoitus segmentti tieverkossa parametriksi." Nopeusrajoitus on segmentin kenttä `nopeusrajoitus`, ja se liitetään segmenttiin tieverkon rakennuksessa Digiroadin kentästä `ARVO`. Puhelimeen ei tuoda Digiroadin linkkejä.
 
+Oletusrajoitus: jos Digiroadissa ei ole segmentille rajoitusta, ajoneuvotien segmentti saa arvon 50 taajama-alueella ja 80 sen ulkopuolella. Lähde: tieliikennelaki 729/2018 9 §, "Taajamassa ajoneuvon ja raitiovaunun suurin sallittu nopeus on 50 kilometriä tunnissa, jos liikennemerkillä ei ole osoitettu noudatettavaksi muuta nopeusrajoitusta", ja taajaman ulkopuolella 80 km/h. Digiroadissa taajama on vain liikennemerkkeinä E22 Taajama ja E23 Taajama päättyy, joten taajama-alue muodostetaan Digiroadin nopeusrajoituksista: tiet, joiden `ARVO` on enintään 50, puskuroituna 50 m ja aukot täytettyinä. Puskuri on oletus ilman lähdettä. Alue on tiedostossa `scripts/taajama-alue.geojson`, ja sen tekee `scripts/taajama-alue.py`. Käyttäjä 5.12.2026: "näyttää hyvältä. piirrä geojsonit ja tallenna ne käytettäväksi segmentti tieverkossa nopeusrajoituksien populoimiseksi".
+
 Digiroadin lähde: Digitraffic Road Network, julkaisu 2/2026, [Tietolajien kuvaus 2/2026](https://tie.digitraffic.fi/roadnetwork/digiroad/2026_02/Julkaisudokumentit/FI_Tietolajien_kuvaus_2_2026.pdf), luku 4.4.1 Nopeusrajoitus ja liite 1. Lisenssi CC BY 4.0, lähdemerkintä "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY". Digiroadin nopeusrajoituksen kentät:
 
 | Kenttä | Tyyppi | Sisältö |
@@ -193,6 +195,28 @@ Puhelimen tietokantaan tallennetaan taulu `segment`, jossa yksi rivi on yksi kul
 | `end_timestamp` | aikaleima | | kulku.js `end.timestamp` |
 | `average_speed` | luku | m/s | kulku.js `averageSpeed` |
 | `mode` | `walk`, `bicycle`, `car` tai `running` | | OpenTripPlannerin kulkutavat pienillä kirjaimilla. Juoksu on neljäs kulkutapa, käyttäjä 5.12.2026: "running voi olla neljäs liikkumismuoto". OpenTripPlannerissa ei ole juoksua, joten `running` on Activity Recognitionin tyypin `RUNNING` nimi pienillä kirjaimilla, käyttäjä 5.12.2026: "running". |
+
+## Rakennuksen lähdetietokanta
+
+Lähde: käyttäjän päätös 5.12.2026, issue 26. Käyttäjä: "tarvitset tietokannan missä on teiden leveydet, missä saa mennä pyörällä, suuntaisuus, jalkakäytävät, pientareet..." ja "kirjaa tietokanta tietomalliin ja issueen 26". Tieverkon rakennus lukee lähteet yhteen rakennusaikaiseen tietokantaan ja päättelee siitä jokaiselle segmentille tieverkossa kentät `tags`, `geometry` ja `nopeusrajoitus`. Tietokanta on vain rakennuksessa, eikä se kulje puhelimeen. Puhelimeen menee vain tieverkkotiedosto.
+
+| Tieto | Lähde | Kenttä lähteessä |
+|---|---|---|
+| ajoradan leveys | Digiroad, Leveys, Tietolajien kuvaus 2/2026 s. 47 ja 85 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, `ARVO` cm |
+| kaistojen määrä suunnittain | Digiroad, Kaistojen lukumäärä, s. 52 ja 92 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, `VAIK_SUUNT`, `ARVO` |
+| liikennevirran suunta | Digiroad, tielinkki, s. 17 ja 59, sekä OSM | `AJOSUUNTA`, OSM `oneway` |
+| päällystetty tie, eli onko piennarta | Digiroad, Päällystetty tie, s. 47 | `LINK_ID`, `ALKU_M`, `LOPPU_M`, päällysteen luokka |
+| nopeusrajoitus | Digiroad, Nopeusrajoitus, s. 45 ja 77, sekä taajama-alue | `ARVO`, `VAIK_SUUNT`, tiedosto `scripts/taajama-alue.geojson` |
+| tielinkin geometria liitosta varten | Digiroad, tielinkki, s. 59 | `LINK_ID`, geometria ETRS-TM35FIN |
+| jalkakäytävät ja pyörätiet omina viivoinaan | OSM | `highway=footway`, `highway=cycleway` |
+| jalkakäytävä tien ominaisuutena | OSM | `sidewalk` |
+| missä saa pyöräillä | OSM | `bicycle`, `cycleway=lane`, `oneway:bicycle` |
+| yhdistetty jalkakäytävä ja pyörätie | OSM | `foot=designated` pyörätiellä |
+| kadunvarsien jalkakäytävät Helsingissä | Helsingin avoin WFS, taso `avoindata:Liikennevaylat`, CC BY 4.0 | väylän tyyppi |
+
+Digiroad: julkaisu 2/2026, R-irrotus, maakuntapaketit `UUSIMAA.zip` ja `VARSINAIS-SUOMI.zip`, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/. Lisenssi CC BY 4.0, lähdemerkintä "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY". OSM: © OpenStreetMapin tekijät, ODbL.
+
+Liitos: Digiroadin tielinkit ovat Maastotietokannan geometriaa ja segmentit OSM:n, joten Digiroadin tieto liitetään segmenttiin geometrian perusteella. Liitostapa on ensimmäisessä vedoksessa, ja se katselmoidaan datan perusteella.
 
 ## Jakso
 
