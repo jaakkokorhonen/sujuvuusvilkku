@@ -538,5 +538,27 @@ Näille nimille ja arvoille ei ole lähdettä eikä käyttäjän päätöstä. N
 | kartan `maxZoom: 16` funktiossa `fitBounds` | [app/map.ts](app/map.ts) rivi 84 |
 | kartan alareunan tyhjä tila `bottom: 260` pikseliä funktiossa `fitBounds` | [app/map.ts](app/map.ts) rivi 84 |
 | `GeolocateControl`-painikkeen asetukset `enableHighAccuracy: true` ja `trackUserLocation: true` | [app/map.ts](app/map.ts) rivi 107 |
-| tieverkosta pois jätetyt `highway`-arvot `construction\|proposed\|abandoned\|razed\|bus_guideway\|raceway\|elevator\|platform\|corridor\|escape\|emergency_bay\|rest_area\|services` | [scripts/hae-lahteet.py](scripts/hae-lahteet.py), `EXCLUDE` |
-| pääsysuodatin `["access"!~"^(private\|no)$"]` | [scripts/hae-lahteet.py](scripts/hae-lahteet.py), `F` |
+
+### Tieverkon sallitut tiet ja pääsysuodatin
+
+Käyttäjä 5.12.2026: "Hyväksyn kaikki kolme, tee yksi verkko." Päätökset:
+
+1. Tieverkkoon otetaan vain kulkutavan sallituissa `highway`-arvoissa olevat tiet. Lista korvaa aiemman poissulkuluettelon.
+2. Pyöräilyssä sallitaan myös `footway`, `pedestrian` ja `steps`.
+3. Tehdään yksi verkko, jossa jokaiselle tielle merkitään sallitut kulkutavat.
+
+Sallitut `highway`-arvot ja pääsysuodatin tulevat OSRM-profiileista [foot.lua](https://github.com/Project-OSRM/osrm-backend/blob/master/profiles/foot.lua), [bicycle.lua](https://github.com/Project-OSRM/osrm-backend/blob/master/profiles/bicycle.lua) ja [car.lua](https://github.com/Project-OSRM/osrm-backend/blob/master/profiles/car.lua).
+
+| Kulkutapa | Sallitut `highway`-arvot |
+|---|---|
+| kävely | `primary`, `primary_link`, `secondary`, `secondary_link`, `tertiary`, `tertiary_link`, `unclassified`, `residential`, `living_street`, `service`, `track`, `path`, `steps`, `pedestrian`, `platform`, `footway` |
+| pyöräily | `cycleway`, `primary`, `primary_link`, `secondary`, `secondary_link`, `tertiary`, `tertiary_link`, `residential`, `unclassified`, `living_street`, `service`, `track`, `path`, `footway`, `pedestrian`, `steps` |
+| autoilu | `motorway`, `motorway_link`, `trunk`, `trunk_link`, `primary`, `primary_link`, `secondary`, `secondary_link`, `tertiary`, `tertiary_link`, `unclassified`, `residential`, `living_street`, `service`, `winter_road`, `ice_road` |
+
+| Kulkutapa | Luettava tagi, ensimmäinen osuma voittaa | Estävät arvot |
+|---|---|---|
+| kävely | `foot`, `access` | `no`, `private`, `agricultural`, `forestry`, `delivery`, `use_sidepath` |
+| pyöräily | `bicycle`, `vehicle`, `access` | sama kuin kävelyllä |
+| autoilu | OSRM:n `access_tags`-hierarkia, [car.lua](https://github.com/Project-OSRM/osrm-backend/blob/master/profiles/car.lua) | `no`, `agricultural`, `forestry`, `emergency`, `psv`, `taxi`, `bus`, `foot`, `restricted`, `military`, `official`, `customers`, `private`, `delivery`, `destination`, `permit`, `residents` ja muut samassa tiedostossa |
+
+Tämä on lähtökohta, jota tarkistetaan toteumadatalla, ks. [issue 36](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/36). Verkon rakennuksen muutos tehdään erikseen.
