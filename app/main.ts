@@ -439,6 +439,8 @@ function setupMenu() {
 
 async function main() {
   await alustaKieli();
+  // Tilarivi ei ole kaannaDomin listalla, koska sen viesti vaihtuu. Käynnistysteksti käännetään tässä kerran.
+  status(t('tila.kaynnistetaan'));
   setupKieli();
   renderLegend();
   void showVersion();
