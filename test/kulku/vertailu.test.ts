@@ -23,6 +23,17 @@ import {
 import { bezier, linestring, point, pointOnLine, type Position } from '../../src/kulku/turf';
 import ref from './vertailu.json';
 
+// Odotetut arvot on laskettu alkuperäisellä kulku.js:llä arm64-Macilla. V8:n
+// matematiikkafunktiot voivat antaa x64-koneella, kuten GitHubin CI:ssä, viimeisen
+// bitin verran eri tuloksen, joten liukuluvut verrataan suhteellisella 1e-12
+// toleranssilla. Kokonaisluvut ja muut arvot verrataan tarkasti.
+expect.addEqualityTesters([
+  (a: unknown, b: unknown) =>
+    typeof a === 'number' && typeof b === 'number' && !(Number.isInteger(a) && Number.isInteger(b))
+      ? Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(a), Math.abs(b))
+      : undefined,
+]);
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const R = ref as unknown as Record<string, any>;
 
