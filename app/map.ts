@@ -3,6 +3,7 @@
 // suodatetaan pois, joten kirjasimia ei tarvita. Jos pakettia ei ole, näytetään pelkkä tausta.
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
+import type * as GeoJSON from 'geojson';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { layers, namedFlavor } from '@protomaps/basemaps';
@@ -131,8 +132,24 @@ export async function createMap(container: HTMLElement) {
     });
   }
 
+  // Valittujen postinumeroalueiden reunat, issue 29. Valitsematonta aluetta ei merkitä. Käyttäjä 5.12.2026: "N3".
+  map.addSource('postinumeroalueet', {
+    type: 'geojson',
+    data: { type: 'FeatureCollection', features: [] },
+    attribution: 'Postinumeroalueet © Tilastokeskus, CC BY 4.0',
+  });
+  map.addLayer(
+    { id: 'postinumeroalueet', type: 'line', source: 'postinumeroalueet', paint: { 'line-color': '#ffffff', 'line-width': 1.5, 'line-opacity': 0.7 } },
+    'nopeudet-walk',
+  );
+
   return {
     hasBase,
+    /** Piirtää valittujen alueiden reunat ja kohdistaa kartan niihin. */
+    showAlueet(features: GeoJSON.Feature[], bbox: [number, number, number, number] | null) {
+      (map.getSource('postinumeroalueet') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
+      if (bbox) map.fitBounds(bbox, { padding: { top: 40, left: 40, right: 40, bottom: 260 }, duration: 0 });
+    },
     center(): [number, number] {
       const c = map.getCenter();
       return [c.lng, c.lat];

@@ -102,3 +102,6 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .laheisyys-info{top:8px}
 .laheisyys-tieto{top:28px;background:#222;padding:6px;word-break:break-all}
 .laheisyys-tieto[hidden]{display:none}
+.alueet{list-style:none;margin:0 0 10px;padding:0;color:var(--mute);font-size:14px;line-height:1.6}
+#postinumero-virhe{color:#ff6b6b;margin:0 0 10px}
+#postinumerot{flex:1;min-width:0;font-size:16px}

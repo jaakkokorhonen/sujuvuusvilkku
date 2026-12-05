@@ -17,6 +17,7 @@
     <div id="valikko" class="valikko-lista" hidden>
       <button id="tallennus" type="button"><span class="tallennus-piste" aria-hidden="true"></span>Aloita tallennus</button>
       <button id="asetukset" type="button">Sijaintiasetukset</button>
+      <button id="postinumerot-nappi" type="button">Postinumeroalueet</button>
       <button id="raakadata" type="button">Raakadata</button>
       <button id="poista-segmentit" type="button" class="poista">Poista segmentit</button>
       <p id="versio" class="huom"></p>
@@ -55,6 +56,17 @@
   <form method="dialog" class="sarake">
     <button id="poista-raakadata" type="button" class="poista">Poista raakadata</button>
     <button value="valmis">Valmis</button>
+  </form>
+</dialog>
+<dialog id="postinumero-ikkuna" class="koko">
+  <h2>Postinumeroalueet</h2>
+  <label class="sailytys">Postinumerot <input id="postinumerot" type="text" autocomplete="off" placeholder="00430, 00100, 25900"></label>
+  <ul id="postinumero-alueet" class="alueet"></ul>
+  <p id="postinumero-virhe" class="virhe" hidden></p>
+  <p class="huom">Tieverkko rajataan valittuihin alueisiin. Tyhjällä kentällä käytetään koko tieverkkoa.</p>
+  <form method="dialog" class="sarake">
+    <button id="postinumero-valmis" type="button">Valmis</button>
+    <button value="peru">Peru</button>
   </form>
 </dialog>
 <script type="module" src="/app/main.ts"></script>

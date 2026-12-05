@@ -16,6 +16,7 @@ import {
 import { watchLocation, openLocationSettings, updateNotification } from './location';
 import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
 import { loadNetwork } from './network';
+import { alueRivi, loadAlueet, parsePostinumerot, savePostinumerot, savedPostinumerot, segmentInAlueet, type Alue } from './postinumerot';
 import { createSqliteStore } from './sqlite-store';
 import { Preferences } from '@capacitor/preferences';
 import { renderLaheisyys } from './laheisyys';
@@ -282,6 +283,70 @@ async function showVersion() {
   $('versio').textContent = status ? `Versio ${versionName} · ${status}` : `Versio ${versionName}`;
 }
 
+/** Lukee tieverkon valituilta postinumeroalueilta, tai kokonaan, jos alueita ei ole valittu. Issue 29. */
+async function loadSelectedNetwork(alueet: Alue[]) {
+  return loadNetwork((text) => status(text), alueet.length ? (c) => segmentInAlueet(c, alueet) : undefined);
+}
+
+function showAlueet(alueet: Alue[]) {
+  if (!alueet.length) return map.showAlueet([], null);
+  const b = alueet.reduce<[number, number, number, number]>(
+    (acc, a) => [Math.min(acc[0], a.bbox[0]), Math.min(acc[1], a.bbox[1]), Math.max(acc[2], a.bbox[2]), Math.max(acc[3], a.bbox[3])],
+    [Infinity, Infinity, -Infinity, -Infinity],
+  );
+  map.showAlueet(alueet.map((a) => a.feature), b);
+}
+
+/** Postinumeroalueet-ikkuna: kentän alle tulevat alueiden nimet, ja tuntematon numero saa virheilmoituksen. */
+async function setupPostinumeroDialog() {
+  const all = await loadAlueet();
+  const dlg = $<HTMLDialogElement>('postinumero-ikkuna');
+  const input = $<HTMLInputElement>('postinumerot');
+  const list = $('postinumero-alueet');
+  const error = $('postinumero-virhe');
+  const check = () => {
+    const numerot = parsePostinumerot(input.value);
+    const tuntemattomat = numerot.filter((n) => !all.has(n));
+    list.replaceChildren(
+      ...numerot.filter((n) => all.has(n)).map((n) => Object.assign(document.createElement('li'), { textContent: alueRivi(all.get(n)!) })),
+    );
+    error.hidden = !tuntemattomat.length;
+    error.textContent = tuntemattomat.length ? `Tuntematon postinumero: ${tuntemattomat.join(', ')}` : '';
+    return { numerot, ok: !tuntemattomat.length };
+  };
+  input.addEventListener('input', check);
+  $('postinumerot-nappi').addEventListener('click', async () => {
+    input.value = (await savedPostinumerot()).join(', ');
+    check();
+    dlg.showModal();
+  });
+  $('postinumero-valmis').addEventListener('click', async () => {
+    const { numerot, ok } = check();
+    if (!ok) return;
+    dlg.close();
+    await savePostinumerot(numerot);
+    const alueet = numerot.map((n) => all.get(n)!);
+    status('Rajataan tieverkkoa…');
+    const net = await loadSelectedNetwork(alueet);
+    if (!net) return status('Tieverkkoa ei löytynyt.', true);
+    network = net;
+    // Käynnissä oleva tallennus jatkuu uudella tieverkolla kuten kulkutavan vaihdossa.
+    if (recorder) {
+      const old = recorder;
+      queue = queue
+        .then(async () => {
+          await old.stop();
+          recorder = startRecorder(store, network, selectedMode);
+        })
+        .catch((e) => status((e as Error).message, true));
+      await queue;
+    }
+    await showFluency();
+    showAlueet(alueet);
+    status(alueet.length ? `Tieverkko rajattu: ${numerot.join(', ')}` : 'Koko tieverkko käytössä.');
+  });
+}
+
 /** Yläpalkin valikko (⋮): avautuu painikkeesta, sulkeutuu valinnasta, Escistä tai ohi napautuksesta. */
 function setupMenu() {
   const btn = $('valikko-nappi');
@@ -331,7 +396,9 @@ async function main() {
   const button = $<HTMLButtonElement>('tallennus');
   button.disabled = true;
   status('Ladataan tieverkkoa…');
-  const net = await loadNetwork((text) => status(text));
+  const kaikki = await loadAlueet();
+  const valitut = (await savedPostinumerot()).flatMap((n) => kaikki.get(n) ?? []);
+  const net = await loadSelectedNetwork(valitut);
   if (!net) {
     status('Tieverkkoa ei löytynyt.', true);
     $<HTMLButtonElement>('tallennus').disabled = true;
@@ -345,6 +412,7 @@ async function main() {
   button.disabled = false;
   button.addEventListener('click', () => (recorder ? stopRecording() : startRecording()));
   setupMenu();
+  await setupPostinumeroDialog();
   $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status('Asetuksia ei voitu avata.', true)));
   // Poista segmentit tyhjentää vain taulun segment. Raakadata ja asetukset säilyvät.
   $('poista-segmentit').addEventListener('click', () =>
@@ -403,6 +471,7 @@ async function main() {
   // Suodattimen muutos näkyy, kun Raakadata-ikkuna suljetaan.
   $('raakadata-ikkuna').addEventListener('close', () => void refreshView());
   await showFluency();
+  showAlueet(valitut);
   // Tallennus jatkuu, jos se oli päällä, kun sovellus viimeksi suljettiin.
   if (saved) await startRecording();
   else status('Valmis.');
