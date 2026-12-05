@@ -256,6 +256,8 @@ Kävelyn ja pyöräilyn segmentin siirto oikealle on OSM:n `width` jaettuna nelj
 
 Poistettu virheellinen data: OSM-tie 8034120 Minervankatu, `sidewalk=both`, on kahden lyhyen palan katu risteyksen keskellä, ja sen rakennetut jalkakäytävät kulkivat risteävän ajoradan yli ja saivat pareittain saman avaimen. Käyttäjä 5.12.2026: "niin tuo on nyt joku kirjoitusvirhe pudotetaan tämä data vaan aineistosta, neljä viivaa ei vaikuta meihin". Tieltä ei rakenneta jalkakäytäviä.
 
+Alueet, `area=yes`: aukio tai muu alue rakennetaan kuten OpenTripPlanner asetuksella `areaVisibility`. Alueen reuna on segmentteinä, ja lisäksi segmentit rakennetaan kumpaankin suuntaan kaikkien niiden reunasolmujen välille, jotka ovat yhteisiä muiden teiden kanssa, kun suora viiva niiden välillä pysyy alueen sisällä. Lähde: [OTP Build Configuration, areaVisibility](https://github.com/opentripplanner/OpenTripPlanner/blob/dev-2.x/doc/user/BuildConfiguration.md): "OTP attempts to calculate a path straight through an OSM area using the shortest way rather than around the edge of it". Käyttäjä 5.12.2026: "no niin eli noudatetaan tätä best practicea. kirjataan speksiin." Esimerkki: Lepakonaukio OSM 24693404, 34 reunasolmua, joista 11 on yhteisiä, eli enintään 55 yhteyttä. Alue, jolla on yli 200 solmua, jää ilman poikittaisia segmenttejä; 200 on OTP:n `maxAreaNodes`-oletusarvo ja tässä oletus, jota kalibroidaan myöhemmin.
+
 ### Liikkumismuodot tageista
 
 | Ehto OSM-tiellä | Liikkumismuodot | Lähde |
@@ -282,6 +284,7 @@ Käyttäjä 5.12.2026: "kirjaa oletukset ja mainitse että niitä kalibroidaan m
 | rinnakkaisen jalkakäytävän etäisyys | 8 m ja 12 m |
 | rinnakkaisen jalkakäytävän suuntaero | 20° |
 | rinnakkaisen jalkakäytävän osuus pituudesta | 60 % |
+| alueen poikittaisten segmenttien solmuraja | 200, OTP `maxAreaNodes` |
 | kävelyn ja pyöräilyn siirto oikealle ilman `width`-tagia | 1 m |
 
 Taajaman ulkopuolella oletusrajoitus on aina 80. Käyttäjä 5.12.2026: "kyllä taajaman ulkopuolella oletus pitäisi olla aina 80. etsi lakireferenssi". Lähde tieliikennelaki 729/2018 9 § 1 momentti ja 2 § 19 kohta, jonka mukaan taajama on "liikennemerkein osoitettua taajaan rakennettua aluetta". Taajama-alue on Digiroadin Taajama-alueet, osio Nopeusrajoitus.
