@@ -1,0 +1,55 @@
+{
+  "tila": {
+    "kaynnistetaan": "Käynnistellään…",
+    "valmis": "Valamis.",
+    "tallennusPaalla": "Tallennus pyörii",
+    "tallennusPois": "Tallennus om pois päältä.",
+    "paikallaan": "Ollaan paekallaan",
+    "ladataanTieverkkoa": "Laajataan tieverkkoo…",
+    "tieverkkoaEiLoytynyt": "Tieverkkoo ei löötyny.",
+    "rajataanTieverkkoa": "Rajataan tieverkkoo…",
+    "kokoTieverkko": "Koko tieverkko om käötössä.",
+    "segmentitPoistettu": "Segmentit männiit.",
+    "raakadataPoistettu": "Raakadata männi.",
+    "asetuksiaEiAvattu": "Assetuksii ei suatu auki.",
+    "sijaintiaEiSaatu": "Sijaintii ei suatu: {{virhe}}",
+    "kaynnistysEpaonnistui": "Käönnistys männiin pieleen: {{virhe}}",
+    "pohjakarttaPuuttuu": "Pohjakarttoo ei oo asennettu"
+  },
+  "valikko": {
+    "aloita": "Aloteta tallennus",
+    "lopeta": "Lopetetaan tallennus",
+    "poistaSegmentit": "Poesta segmentit",
+    "dataVainPuhelimessa": "Kaekki data om vuan tässä puhelimessa."
+  },
+  "nakyma": {
+    "Kartta": "Kartta"
+  },
+  "kulkutapa": {
+    "still": "Paekalla",
+    "walk": "Kävely",
+    "running": "Juoksu",
+    "bicycle": "Pyöräily",
+    "car": "Autoilu"
+  },
+  "kartta": {
+    "omatSegmentit": "Näötä omat segmentit"
+  },
+  "vahvistus": {
+    "poista": "Poesta",
+    "poistaSegmentit": "Poestetaanko kaekki tallennetut segmentit? Raakadata pysyy. Poestoo ei suaha takasin."
+  },
+  "raakadata": {
+    "paivaa": "päevee",
+    "tuntia": "tuntii",
+    "poista": "Poesta raakadata"
+  },
+  "yleinen": {
+    "valmis": "Valamis"
+  },
+  "ilmoitus": {
+    "tallennusOtsikko": "Sujuvuusvilkku tallentaa reissuu",
+    "tallennusTeksti": "Sijainti tallentuu vuan tähän puhelimeen.",
+    "sijaintilupaPuuttuu": "Sijaintilupoo ei oo. Salli sijainti assetuksista."
+  }
+}

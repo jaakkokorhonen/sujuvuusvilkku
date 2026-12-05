@@ -1,6 +1,7 @@
 // Kartta. Pohjakartta tulee sovelluksen mukana olevasta PMTiles-paketista
 // public/kartta.pmtiles, joten kartta ei hae mitään verkosta. Tekstitasot
 // suodatetaan pois, joten kirjasimia ei tarvita. Jos pakettia ei ole, näytetään pelkkä tausta.
+import { t } from './kieli';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
 import type * as GeoJSON from 'geojson';
@@ -37,16 +38,16 @@ const LOG_MAX = Math.log(SPEED_SCALE[SPEED_SCALE.length - 1].kmh);
 export const scalePosition = (kmh: number) => ((Math.log(kmh) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 100;
 
 /** Kulkutavan viivatyyli: kävely pisteinä, juoksu katkoviivana, pyöräily viiva-pisteenä, autoilu yhtenäisenä. */
-export const MODE_STYLE: Record<Mode, { label: string; dash?: number[]; round?: boolean }> = {
+export const MODE_STYLE: Record<Mode, { dash?: number[]; round?: boolean }> = {
   // Kävely: pyöreät pisteet, joiden väli on yhtä pitkä kuin pisteen halkaisija.
   // Nollan pituinen viiva pyöreällä päällä piirtyy viivan levyiseksi pisteeksi,
   // joten jakso 2 viivan leveyttä jättää pisteiden väliin yhden leveyden.
-  walk: { label: 'Kävely', dash: [0, 2], round: true },
+  walk: { dash: [0, 2], round: true },
   // Juoksu: katkoviiva tasapäisellä päällä.
-  running: { label: 'Juoksu', dash: [2, 1.2] },
+  running: { dash: [2, 1.2] },
   // Pyöräily: viiva-piste. Nollan pituinen viiva pyöreällä päällä piirtyy pisteeksi.
-  bicycle: { label: 'Pyöräily', dash: [3, 1.5, 0, 1.5], round: true },
-  car: { label: 'Autoilu' },
+  bicycle: { dash: [3, 1.5, 0, 1.5], round: true },
+  car: {},
 };
 
 /** Tarkistaa PMTiles-tiedoston tunnisteen, koska kehityspalvelin palauttaa puuttuvan tiedoston tilalle sivun. */
@@ -96,8 +97,9 @@ export async function createMap(container: HTMLElement) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'keskita';
-        b.setAttribute('aria-label', 'Näytä omat segmentit');
-        b.title = 'Näytä omat segmentit';
+        b.setAttribute('aria-label', t('kartta.omatSegmentit'));
+        b.title = t('kartta.omatSegmentit');
+        b.dataset.i18nAria = b.dataset.i18nTitle = 'kartta.omatSegmentit';
         b.textContent = '⌖';
         b.addEventListener('click', fit);
         div.append(b);

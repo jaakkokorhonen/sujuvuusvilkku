@@ -1,0 +1,146 @@
+{
+  "tila": {
+    "kaynnistetaan": "Iniciando…",
+    "valmis": "Listo.",
+    "tallennusPaalla": "Grabación activa",
+    "tallennusPois": "Grabación desactivada.",
+    "paikallaan": "Parado",
+    "ladataanTieverkkoa": "Cargando la red viaria…",
+    "tieverkkoaEiLoytynyt": "No se encontró la red viaria.",
+    "rajataanTieverkkoa": "Limitando la red viaria…",
+    "tieverkkoRajattu": "Red viaria limitada a: {{numerot}}",
+    "kokoTieverkko": "Se usa toda la red viaria.",
+    "segmentitPoistettu": "Segmentos eliminados.",
+    "raakadataPoistettu": "Datos sin procesar eliminados.",
+    "asetuksiaEiAvattu": "No se pudieron abrir los ajustes.",
+    "keruuEiKaynnistynyt": "La recogida de datos sin procesar no se inició: {{virhe}}",
+    "sijaintiaEiSaatu": "No se pudo obtener la ubicación: {{virhe}}",
+    "kaynnistysEpaonnistui": "Error al iniciar: {{virhe}}",
+    "pohjakarttaPuuttuu": "El mapa base no está instalado",
+    "raakadataaEiKerata": "No se recogen datos sin procesar: {{lahteet}}.",
+    "lupaEvatty": "Permiso denegado: {{luvat}}.",
+    "mikrofoninLupaEvatty": "Permiso de micrófono denegado"
+  },
+  "lupa": {
+    "liikkuminen": "reconocimiento de actividad",
+    "bluetooth": "búsqueda Bluetooth"
+  },
+  "valikko": {
+    "nimi": "Menú",
+    "aloita": "Iniciar grabación",
+    "lopeta": "Detener grabación",
+    "sijaintiasetukset": "Ajustes de ubicación",
+    "postinumerot": "Zonas de código postal",
+    "raakadata": "Datos sin procesar",
+    "poistaSegmentit": "Eliminar segmentos",
+    "kieli": "Idioma",
+    "dataVainPuhelimessa": "Todos los datos se quedan en este teléfono.",
+    "versio": "Versión {{versio}}"
+  },
+  "nakyma": {
+    "nimi": "Vista",
+    "Kartta": "Mapa",
+    "Virta": "Flujo",
+    "Viimeisimmät": "Recientes",
+    "Läheisyys": "Proximidad",
+    "kartta": "Mapa de velocidades por segmento",
+    "loki": "Registro de datos sin procesar",
+    "viimeisimmat": "Últimas filas por fuente",
+    "laheisyys": "Proximidad de dispositivos Bluetooth"
+  },
+  "kulkutapa": {
+    "nimi": "Modo de transporte a grabar",
+    "still": "Parado",
+    "walk": "A pie",
+    "running": "Correr",
+    "bicycle": "Bicicleta",
+    "car": "Coche",
+    "tunnistettu": "detectado"
+  },
+  "segmentit": {
+    "maarat": "{{maarat}} segmentos"
+  },
+  "selite": {
+    "nopeus": "Velocidad, km/h"
+  },
+  "kartta": {
+    "omatSegmentit": "Mostrar mis segmentos"
+  },
+  "vahvistus": {
+    "peru": "Cancelar",
+    "poista": "Eliminar",
+    "poistaSegmentit": "¿Eliminar todos los segmentos guardados? Los datos sin procesar se conservan. No se puede deshacer.",
+    "poistaRaakadata": "¿Eliminar todos los datos sin procesar? Los segmentos y los ajustes se conservan. No se puede deshacer."
+  },
+  "raakadata": {
+    "otsikko": "Datos sin procesar",
+    "sailytysaika": "Conservación",
+    "paivaa": "días",
+    "tuntia": "horas",
+    "aani": "Conservación de grabaciones de audio",
+    "video": "Conservación de la cámara del salpicadero",
+    "huom": "La creación de segmentos y la detección del modo de transporte funcionan sin importar estas opciones.",
+    "poista": "Eliminar datos sin procesar",
+    "muuta": "Cambiar",
+    "naytetaan": "Mostrando: {{n}}/{{kaikki}} fuentes · ",
+    "uudetRivit": "↑ {{n}} filas nuevas",
+    "eiKerata": "no se recoge",
+    "eiRiveja": "sin filas",
+    "sekuntiaSitten": "hace {{s}} s",
+    "minuuttiaSitten": "hace {{min}} min",
+    "tuntiaSitten": "hace {{h}} h {{min}} min"
+  },
+  "ryhma": {
+    "Sijainti": "Ubicación",
+    "GNSS": "GNSS",
+    "Bluetooth": "Bluetooth",
+    "Anturit": "Sensores",
+    "Liikkumisen tunnistus": "Reconocimiento de actividad",
+    "Ääni": "Audio"
+  },
+  "lahde": {
+    "fused": "Ubicación combinada",
+    "location": "Ubicaciones por fuente",
+    "gnss_clock": "Datos de reloj",
+    "gnss_measurement": "Mediciones de satélite",
+    "gnss_agc": "Control de ganancia",
+    "ble_scan": "Anuncios recibidos",
+    "ble_record": "Contenido de los anuncios",
+    "sensor_event TYPE_ACCELEROMETER": "Acelerómetro",
+    "sensor_event TYPE_GYROSCOPE": "Giroscopio",
+    "step_detector": "Detector de pasos",
+    "step_counter": "Contador de pasos",
+    "activity_transition": "Transiciones",
+    "activity_recognition": "Estimaciones",
+    "leg": "Tramos",
+    "mode_switch": "Cambios de modo de transporte",
+    "audio_classifier": "Clasificación de audio",
+    "audio_record": "Grabación de audio"
+  },
+  "postinumero": {
+    "otsikko": "Zonas de código postal",
+    "kentta": "Códigos postales",
+    "huom": "La red viaria se limita a las zonas seleccionadas. Con el campo vacío se usa toda la red.",
+    "tuntematon": "Código postal desconocido: {{numerot}}"
+  },
+  "yleinen": {
+    "valmis": "Listo",
+    "peru": "Cancelar"
+  },
+  "kieli": {
+    "otsikko": "Idioma"
+  },
+  "ilmoitus": {
+    "tallennusOtsikko": "Sujuvuusvilkku está grabando el trayecto",
+    "tallennusTeksti": "La ubicación solo se guarda en este teléfono.",
+    "sijaintilupaPuuttuu": "Falta el permiso de ubicación. Permite la ubicación en los ajustes."
+  },
+  "laheisyys": {
+    "info": "{{n}} dispositivos · contigo {{mukana}} · en grupos {{klustereissa}} · 60 min",
+    "tyhja": "No hay observaciones Bluetooth en los últimos 60 minutos.",
+    "eiKlusteria": "sin grupo",
+    "mukanaKulkeneet": "llevados contigo",
+    "klusteri": "grupo {{c}}",
+    "tieto": "{{klusteri}} · a las {{aika}} · {{havaintoja}} observaciones · {{dbm}} dBm · visto {{min}} min · contigo {{m}} m"
+  }
+}

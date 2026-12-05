@@ -1,6 +1,7 @@
 // Raakadatan asetukset: säilytysajat ja suodattimen 17 lähdettä kuudessa ryhmässä.
 // Lähde: tietomalli.md, osio "Raakadata", kohdat "Suodatin", "Käyttöliittymä" ja "Säilytys".
 // Tässä tiedostossa on vain puhdas logiikka, jotta se voidaan testata ilman laitetta.
+import { intlKieli, t } from './kieli';
 
 /** Säilytysajan rajat ja oletus päivinä. Käyttäjä 5.12.2026: "pienin 1 päivä, suurin 730 päivää", oletus 30. */
 export const RETENTION_MIN = 1;
@@ -231,7 +232,7 @@ export const RATE_WINDOW_MS = 10_000;
 
 /** Luku suomalaisittain yhdellä desimaalilla, esimerkiksi 0,4. */
 function fi1(n: number) {
-  return n.toFixed(1).replace('.', ',');
+  return new Intl.NumberFormat(intlKieli(), { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }).format(n);
 }
 
 /**
@@ -241,10 +242,10 @@ function fi1(n: number) {
  */
 export function ageText(nowMs: number, rowMs: number): string {
   const ms = Math.max(0, nowMs - rowMs);
-  if (ms < 60_000) return `${fi1(ms / 1000)} s sitten`;
+  if (ms < 60_000) return t('raakadata.sekuntiaSitten', { s: fi1(ms / 1000) });
   const min = Math.floor(ms / 60_000);
-  if (min < 60) return `${min} min sitten`;
-  return `${Math.floor(min / 60)} h ${min % 60} min sitten`;
+  if (min < 60) return t('raakadata.minuuttiaSitten', { min });
+  return t('raakadata.tuntiaSitten', { h: Math.floor(min / 60), min: min % 60 });
 }
 
 export interface CounterSample {

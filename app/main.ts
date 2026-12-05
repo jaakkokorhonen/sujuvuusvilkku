@@ -23,17 +23,13 @@ import { renderLaheisyys } from './laheisyys';
 import { parseView, VIEW_KEY, VIEWS, type View } from './raakadata-asetukset';
 import { Raakadata, setDashcam, storeFused, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection, storeModeSwitch } from './raakadata';
 import { naytaSegmentti, setNopeusnaytto } from './nopeusnaytto';
+import { alustaKieli, kieliMuuttui, KIELET, nykyinenKieli, t, valitseKieli } from './kieli';
 import './style.css';
 
-const MODES: { mode: Mode; label: string }[] = [
-  { mode: 'walk', label: 'Kävely' },
-  { mode: 'running', label: 'Juoksu' },
-  { mode: 'bicycle', label: 'Pyöräily' },
-  { mode: 'car', label: 'Autoilu' },
-];
+const MODES: { mode: Mode }[] = [{ mode: 'walk' }, { mode: 'running' }, { mode: 'bicycle' }, { mode: 'car' }];
 /** Paikallaan-tila, issue 27: viides painike ensimmäisenä vasemmalla. Ei kulkutapa, joten segmenttejä ei tallennu. */
 type Choice = Mode | 'still';
-const BUTTONS: { mode: Choice; label: string }[] = [{ mode: 'still', label: 'Paikalla' }, ...MODES];
+const BUTTONS: { mode: Choice }[] = [{ mode: 'still' }, ...MODES];
 /** Tallennuksen tila säilyy sovelluksen uudelleenkäynnistyksen yli. */
 const RECORDING_KEY = 'tallennus';
 
@@ -110,10 +106,10 @@ async function startRecording() {
       setDashcam(selectedMode === 'car');
       setNopeusnaytto(selectedMode === 'car');
     } catch (e) {
-      status(`Raakadatan keruu ei käynnistynyt: ${(e as Error).message}`, true);
+      status(t('tila.keruuEiKaynnistynyt', { virhe: (e as Error).message }), true);
     }
   } catch (e) {
-    status(`Sijaintia ei saatu: ${(e as Error).message}`, true);
+    status(t('tila.sijaintiaEiSaatu', { virhe: (e as Error).message }), true);
     await stopRecording();
   }
 }
@@ -124,7 +120,7 @@ async function stopRecording() {
   await transitionListener?.remove();
   transitionListener = null;
   recognized = null;
-  if ($('tila').textContent === STILL_TEXT) status('');
+  if ($('tila').textContent === t(STILL_TEXT)) status('');
   renderModes();
   setDashcam(false);
   setNopeusnaytto(false);
@@ -136,7 +132,7 @@ async function stopRecording() {
   recording = false;
   saveRecordingState(false);
   setRecordingUi(false);
-  status('Tallennus pois päältä.');
+  status(t('tila.tallennusPois'));
   await showFluency();
 }
 
@@ -146,7 +142,7 @@ function setRecordingUi(on: boolean) {
   const dot = document.createElement('span');
   dot.className = 'tallennus-piste';
   dot.setAttribute('aria-hidden', 'true');
-  $('tallennus').replaceChildren(dot, on ? 'Lopeta tallennus' : 'Aloita tallennus');
+  $('tallennus').replaceChildren(dot, t(on ? 'valikko.lopeta' : 'valikko.aloita'));
   $('tallennus-tila').hidden = !on;
 }
 
@@ -159,14 +155,14 @@ function openMenuIfIdle() {
 
 function renderModes() {
   $('kulkutapa').replaceChildren(
-    ...BUTTONS.map(({ mode, label }) => {
+    ...BUTTONS.map(({ mode }) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = label;
+      b.textContent = t(`kulkutapa.${mode}`);
       b.setAttribute('aria-pressed', String(mode === selectedMode));
       if (mode === recognized) {
         b.classList.add('tunnistettu');
-        b.setAttribute('aria-description', 'tunnistettu');
+        b.setAttribute('aria-description', t('kulkutapa.tunnistettu'));
       }
       b.addEventListener('click', () => {
         if (mode !== selectedMode) switchMode(mode, 'user');
@@ -215,7 +211,7 @@ const ENTER = 0;
 const EXIT = 1;
 /** Puhelimen tunnistama kulkutapa. Pieni piste painikkeen alareunassa, paikallaan ei pistettä. */
 let recognized: Mode | null = null;
-const STILL_TEXT = 'Paikallaan';
+const STILL_TEXT = 'tila.paikallaan';
 let transitionListener: PluginListenerHandle | null = null;
 
 /** Puhelimen tunnistus vaihtaa kulkutavan kuten painike. EXIT tai STILL tallentaa keskeneräisen jakson. */
@@ -229,13 +225,13 @@ function onActivityTransition(e: { activityType: number; transitionType: number 
       if (selectedMode !== 'still') switchMode('still', 'activity_recognition');
       // switchMode tyhjentää tilarivin jonossa, joten teksti asetetaan sen jälkeen.
       queue = queue.then(() => {
-        if (recognized === null) status(STILL_TEXT);
+        if (recognized === null) status(t(STILL_TEXT));
       });
       return;
     }
     if (!mode) return;
     recognized = mode;
-    if ($('tila').textContent === STILL_TEXT) status('');
+    if ($('tila').textContent === t(STILL_TEXT)) status('');
     // Saman kulkutavan ENTER ei tee mitään, kuten saman painikkeen painallus.
     if (mode !== selectedMode) switchMode(mode, 'activity_recognition');
     else renderModes();
@@ -253,7 +249,7 @@ async function fluencyLines() {
 
 // Esimerkiksi "Kävely 0, Pyöräily 0, Autoilu 0 segmenttiä".
 function countsText(lines: Awaited<ReturnType<typeof fluencyLines>>) {
-  return `${MODES.map(({ mode, label }) => `${label} ${lines.filter((l) => l.mode === mode).length}`).join(', ')} segmenttiä`;
+  return t('segmentit.maarat', { maarat: MODES.map(({ mode }) => `${t(`kulkutapa.${mode}`)} ${lines.filter((l) => l.mode === mode).length}`).join(', ') });
 }
 
 // Tallennuksen ilmoitus näyttää samat segmenttimäärät kuin näkymä.
@@ -295,13 +291,13 @@ function renderLegend() {
     if (style.dash?.includes(0) && style.round && style.dash.length > 2) {
       // CSS-reunaviivalla ei saa viiva-pistettä, joten viiva-pisteen selitemerkki on SVG samalla dasharraylla (leveys 3 px).
       const dash = style.dash!.map((d) => d * 3).join(' ');
-      return `<span><svg class="viiva-kuva" width="24" height="6" aria-hidden="true"><line x1="1.5" y1="3" x2="22.5" y2="3" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="${dash}"/></svg>${style.label}</span>`;
+      return `<span><svg class="viiva-kuva" width="24" height="6" aria-hidden="true"><line x1="1.5" y1="3" x2="22.5" y2="3" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="${dash}"/></svg>${t(`kulkutapa.${mode}`)}</span>`;
     }
     const line = mode === 'walk' ? 'dotted' : style.dash ? 'dashed' : 'solid';
-    return `<span><span class="viiva" style="border-top-style:${line}"></span>${style.label}</span>`;
+    return `<span><span class="viiva" style="border-top-style:${line}"></span>${t(`kulkutapa.${mode}`)}</span>`;
   }).join('');
   $('selite').innerHTML =
-    `<div class="asteikko-otsikko">Nopeus, km/h</div>` +
+    `<div class="asteikko-otsikko">${t('selite.nopeus')}</div>` +
     `<div class="asteikko" style="background:linear-gradient(to right, ${gradient})"></div>` +
     `<div class="merkit">${ticks}</div>` +
     `<div class="kulkutavat">${modes}</div>`;
@@ -311,7 +307,8 @@ function renderLegend() {
 async function showVersion() {
   if (!Capacitor.isNativePlatform()) return;
   const { versionName, status } = await Raakadata.paivitys();
-  $('versio').textContent = status ? `Versio ${versionName} · ${status}` : `Versio ${versionName}`;
+  const versio = t('valikko.versio', { versio: versionName });
+  $('versio').textContent = status ? `${versio} · ${status}` : versio;
 }
 
 /** Lukee tieverkon valituilta postinumeroalueilta, tai kokonaan, jos alueita ei ole valittu. Issue 29. */
@@ -342,7 +339,7 @@ async function setupPostinumeroDialog() {
       ...numerot.filter((n) => all.has(n)).map((n) => Object.assign(document.createElement('li'), { textContent: alueRivi(all.get(n)!) })),
     );
     error.hidden = !tuntemattomat.length;
-    error.textContent = tuntemattomat.length ? `Tuntematon postinumero: ${tuntemattomat.join(', ')}` : '';
+    error.textContent = tuntemattomat.length ? t('postinumero.tuntematon', { numerot: tuntemattomat.join(', ') }) : '';
     return { numerot, ok: !tuntemattomat.length };
   };
   input.addEventListener('input', check);
@@ -357,9 +354,9 @@ async function setupPostinumeroDialog() {
     dlg.close();
     await savePostinumerot(numerot);
     const alueet = numerot.map((n) => all.get(n)!);
-    status('Rajataan tieverkkoa…');
+    status(t('tila.rajataanTieverkkoa'));
     const net = await loadSelectedNetwork(alueet);
-    if (!net) return status('Tieverkkoa ei löytynyt.', true);
+    if (!net) return status(t('tila.tieverkkoaEiLoytynyt'), true);
     network = net;
     // Käynnissä oleva tallennus jatkuu uudella tieverkolla kuten kulkutavan vaihdossa.
     if (recorder) {
@@ -374,7 +371,42 @@ async function setupPostinumeroDialog() {
     }
     await showFluency();
     showAlueet(alueet);
-    status(alueet.length ? `Tieverkko rajattu: ${numerot.join(', ')}` : 'Koko tieverkko käytössä.');
+    status(alueet.length ? t('tila.tieverkkoRajattu', { numerot: numerot.join(', ') }) : t('tila.kokoTieverkko'));
+  });
+}
+
+/**
+ * Kielivalinta valikosta, issue 12. Kielen nimi näkyy kielellä itsellään, ja valinta vaihtaa tekstit heti.
+ * Koodissa rakennetut tekstit piirretään uudelleen. Tilarivin viimeisin viesti jää vanhalle kielelle seuraavaan viestiin asti.
+ */
+function setupKieli() {
+  const dlg = $<HTMLDialogElement>('kieli-ikkuna');
+  const form = $('kielet');
+  const render = () =>
+    form.replaceChildren(
+      ...KIELET.map(({ koodi, nimi }) => {
+        const b = document.createElement('button');
+        b.value = koodi;
+        b.lang = koodi;
+        b.textContent = nimi;
+        b.setAttribute('aria-pressed', String(koodi === nykyinenKieli()));
+        return b;
+      }),
+    );
+  $('kieli-nappi').addEventListener('click', () => {
+    render();
+    dlg.showModal();
+  });
+  dlg.addEventListener('close', () => {
+    const valinta = KIELET.find((k) => k.koodi === dlg.returnValue);
+    if (valinta && valinta.koodi !== nykyinenKieli()) void valitseKieli(valinta.koodi);
+  });
+  kieliMuuttui(() => {
+    renderModes();
+    renderLegend();
+    setRecordingUi(recording);
+    void showVersion();
+    if (map) void showFluency();
   });
 }
 
@@ -406,12 +438,14 @@ function setupMenu() {
 }
 
 async function main() {
+  await alustaKieli();
+  setupKieli();
   renderLegend();
   void showVersion();
   // Automaattipäivityksen asennus sovelluksen avautuessa näkyy tilarivillä, esim. "Päivitetään versioon 0.0.1-testi.14…".
   if (Capacitor.isNativePlatform()) {
-    void Raakadata.addListener('paivitys', ({ status: text }) => {
-      if (text.startsWith('Päivitetään')) {
+    void Raakadata.addListener('paivitys', ({ status: text, asennetaan }) => {
+      if (asennetaan) {
         updateStatus = text;
         status(text);
       } else if (updateStatus) {
@@ -426,37 +460,37 @@ async function main() {
   // Valikon tallennuskohta on pois käytöstä, kunnes tieverkko on ladattu.
   const button = $<HTMLButtonElement>('tallennus');
   button.disabled = true;
-  status('Ladataan tieverkkoa…');
+  status(t('tila.ladataanTieverkkoa'));
   const kaikki = await loadAlueet();
   const valitut = (await savedPostinumerot()).flatMap((n) => kaikki.get(n) ?? []);
   const net = await loadSelectedNetwork(valitut);
   if (!net) {
-    status('Tieverkkoa ei löytynyt.', true);
+    status(t('tila.tieverkkoaEiLoytynyt'), true);
     $<HTMLButtonElement>('tallennus').disabled = true;
     return;
   }
   network = net;
   store = Capacitor.isNativePlatform() ? await createSqliteStore(() => refreshNotification()) : createStore();
   map = await createMap($('kartta'));
-  if (!map.hasBase) $('nakyma').textContent = 'Pohjakarttaa ei ole asennettu';
+  if (!map.hasBase) $('nakyma').textContent = t('tila.pohjakarttaPuuttuu');
 
   button.disabled = false;
   button.addEventListener('click', () => (recording ? stopRecording() : startRecording()));
   setupMenu();
   await setupPostinumeroDialog();
-  $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status('Asetuksia ei voitu avata.', true)));
+  $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status(t('tila.asetuksiaEiAvattu'), true)));
   // Poista segmentit tyhjentää vain taulun segment. Raakadata ja asetukset säilyvät.
   $('poista-segmentit').addEventListener('click', () =>
-    confirmAction('Poistetaanko kaikki tallennetut segmentit? Raakadata säilyy. Poistoa ei voi perua.', async () => {
+    confirmAction(t('vahvistus.poistaSegmentit'), async () => {
       await store.clear();
       await showFluency();
-      status('Segmentit poistettu.');
+      status(t('tila.segmentitPoistettu'));
     }),
   );
   await setupRaakadataDialog(() =>
-    confirmAction('Poistetaanko kaikki raakadata? Segmentit ja asetukset säilyvät. Poistoa ei voi perua.', async () => {
+    confirmAction(t('vahvistus.poistaRaakadata'), async () => {
       if (Capacitor.isNativePlatform()) await Raakadata.clear();
-      status('Raakadata poistettu.');
+      status(t('tila.raakadataPoistettu'));
     }),
     (text) => status(text, true),
   );
@@ -467,11 +501,12 @@ async function main() {
   const viewButtons = VIEWS.map((v) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = v;
+    b.textContent = t(`nakyma.${v}`);
     b.addEventListener('click', () => void showView(v, true));
     return b;
   });
   $('nakymavalitsin').replaceChildren(...viewButtons);
+  kieliMuuttui(() => VIEWS.forEach((v, i) => (viewButtons[i].textContent = t(`nakyma.${v}`))));
   // Näkyvyys johdetaan aina muuttujasta view, ja jokainen asynkroninen vaihe tarkistaa sen uudelleen, joten
   // myöhässä valmistuva vanhan valinnan tallennus tai haku ei voi näyttää tai piilottaa väärää osiota.
   const applyView = () => {
@@ -505,11 +540,11 @@ async function main() {
   showAlueet(valitut);
   // Tallennus jatkuu, jos se oli päällä, kun sovellus viimeksi suljettiin.
   if (saved) await startRecording();
-  else status('Valmis.');
+  else status(t('tila.valmis'));
   openMenuIfIdle();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') openMenuIfIdle();
   });
 }
 
-main().catch((e) => status(`Käynnistys epäonnistui: ${(e as Error).message}`, true));
+main().catch((e) => status(t('tila.kaynnistysEpaonnistui', { virhe: (e as Error).message }), true));

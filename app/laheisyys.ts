@@ -1,6 +1,7 @@
 // Läheisyys, issue 15 ja tietomalli.md osio "Bluetooth-läheisyys ja Jaccard-luku". X on aika minuutteina,
 // Y RSSI:n mediaani ja Z laite klustereittain. Mukana kulkeneet ovat valkoisia ja edessä, Jaccard-klusterit
 // värillisiä ja klusterittomat harmaita. Puhelimen liike on vihreä viiva. Piirto vain kosketuksesta ja haettaessa.
+import { intlKieli, t } from './kieli';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Raakadata } from './raakadata';
@@ -32,13 +33,13 @@ function draw(container: HTMLElement, D: LaheisyysData) {
   info.className = 'laheisyys-info';
   const clustered = D.devices.filter((d) => d.c > 0).length;
   const carried = D.devices.filter((d) => d.c === 0).length;
-  info.textContent = `${D.devices.length} laitetta · mukana ${carried} · klustereissa ${clustered} · 60 min`;
+  info.textContent = t('laheisyys.info', { n: D.devices.length, mukana: carried, klustereissa: clustered });
   const tip = document.createElement('p');
   tip.className = 'laheisyys-tieto';
   tip.hidden = true;
   container.append(info, tip);
   if (!D.devices.length) {
-    info.textContent = 'Ei Bluetooth-havaintoja viimeisen 60 minuutin ajalta.';
+    info.textContent = t('laheisyys.tyhja');
     return;
   }
   const w = container.clientWidth, h = container.clientHeight;
@@ -93,9 +94,9 @@ function draw(container: HTMLElement, D: LaheisyysData) {
       return;
     }
     const { d, o: ob } = ref[hit.instanceId];
-    const klusteri = d.c < 0 ? 'ei klusteria' : d.c === 0 ? 'mukana kulkeneet' : `klusteri ${d.c}`;
-    const time = new Date(D.w0 + ob[0] * 60_000).toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' });
-    tip.textContent = `${d.id}${d.n ? ' · ' + d.n : ''} · ${klusteri} · klo ${time} · ${ob[1]} havaintoa · ${ob[2]} dBm · nähty ${d.obs.length} min · mukana ${d.m} m`;
+    const klusteri = d.c < 0 ? t('laheisyys.eiKlusteria') : d.c === 0 ? t('laheisyys.mukanaKulkeneet') : t('laheisyys.klusteri', { c: d.c });
+    const time = new Date(D.w0 + ob[0] * 60_000).toLocaleTimeString(intlKieli(), { hour: '2-digit', minute: '2-digit' });
+    tip.textContent = `${d.id}${d.n ? ' · ' + d.n : ''} · ${t('laheisyys.tieto', { klusteri, aika: time, havaintoja: ob[1], dbm: ob[2], min: d.obs.length, m: d.m })}`;
     tip.hidden = false;
   });
   render();

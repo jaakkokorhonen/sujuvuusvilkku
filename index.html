@@ -9,66 +9,71 @@
 <header class="ylapalkki">
   <div class="otsake">
     <h1>Sujuvuusvilkku</h1>
-    <p class="tilarivi"><span id="tila" role="status">Käynnistetään…</span> <span id="nakyma"></span></p>
+    <p class="tilarivi"><span id="tila" role="status" data-i18n="tila.kaynnistetaan">Käynnistetään…</span> <span id="nakyma"></span></p>
   </div>
-  <p id="tallennus-tila" class="tallennus-tila" hidden><span class="tallennus-piste" aria-hidden="true"></span>Tallennus päällä</p>
+  <p id="tallennus-tila" class="tallennus-tila" data-i18n="tila.tallennusPaalla" hidden><span class="tallennus-piste" aria-hidden="true"></span>Tallennus päällä</p>
   <div class="valikko">
-    <button id="valikko-nappi" type="button" aria-label="Valikko" aria-haspopup="true" aria-expanded="false" aria-controls="valikko">⋮</button>
+    <button id="valikko-nappi" type="button" data-i18n-aria="valikko.nimi" aria-label="Valikko" aria-haspopup="true" aria-expanded="false" aria-controls="valikko">⋮</button>
     <div id="valikko" class="valikko-lista" hidden>
       <button id="tallennus" type="button"><span class="tallennus-piste" aria-hidden="true"></span>Aloita tallennus</button>
-      <button id="asetukset" type="button">Sijaintiasetukset</button>
-      <button id="postinumerot-nappi" type="button">Postinumeroalueet</button>
-      <button id="raakadata" type="button">Raakadata</button>
-      <button id="poista-segmentit" type="button" class="poista">Poista segmentit</button>
+      <button id="asetukset" type="button" data-i18n="valikko.sijaintiasetukset">Sijaintiasetukset</button>
+      <button id="postinumerot-nappi" type="button" data-i18n="valikko.postinumerot">Postinumeroalueet</button>
+      <button id="raakadata" type="button" data-i18n="valikko.raakadata">Raakadata</button>
+      <button id="poista-segmentit" type="button" class="poista" data-i18n="valikko.poistaSegmentit">Poista segmentit</button>
+      <button id="kieli-nappi" type="button" data-i18n="valikko.kieli">Kieli</button>
       <p id="versio" class="huom"></p>
-      <p class="huom">Kaikki data on vain tässä puhelimessa.</p>
+      <p class="huom" data-i18n="valikko.dataVainPuhelimessa">Kaikki data on vain tässä puhelimessa.</p>
     </div>
   </div>
 </header>
 <div class="nakymarivi">
-  <div id="nakymavalitsin" class="segmentit matala" role="group" aria-label="Näkymä"></div>
+  <div id="nakymavalitsin" class="segmentit matala" role="group" data-i18n-aria="nakyma.nimi" aria-label="Näkymä"></div>
 </div>
 <main class="karttanakyma">
-  <div id="kartta" role="img" aria-label="Kartta nopeuksista segmenteittäin"></div>
-  <section id="lokinakyma" class="loki" aria-label="Raakadataloki" hidden></section>
-  <section id="viimeisimmat" class="loki" aria-label="Viimeisimmät rivit lähteittäin" hidden></section>
-  <section id="laheisyys" class="laheisyys" aria-label="Bluetooth-laitteiden läheisyys" hidden></section>
+  <div id="kartta" role="img" data-i18n-aria="nakyma.kartta" aria-label="Kartta nopeuksista segmenteittäin"></div>
+  <section id="lokinakyma" class="loki" data-i18n-aria="nakyma.loki" aria-label="Raakadataloki" hidden></section>
+  <section id="viimeisimmat" class="loki" data-i18n-aria="nakyma.viimeisimmat" aria-label="Viimeisimmät rivit lähteittäin" hidden></section>
+  <section id="laheisyys" class="laheisyys" data-i18n-aria="nakyma.laheisyys" aria-label="Bluetooth-laitteiden läheisyys" hidden></section>
   <div class="alaosa">
     <div id="selite"></div>
     <div class="ohjaimet">
-      <div id="kulkutapa" class="segmentit" role="group" aria-label="Tallennettava kulkutapa"></div>
+      <div id="kulkutapa" class="segmentit" role="group" data-i18n-aria="kulkutapa.nimi" aria-label="Tallennettava kulkutapa"></div>
     </div>
   </div>
 </main>
 <dialog id="vahvistus">
   <p id="vahvistus-teksti"></p>
   <form method="dialog" class="rivi">
-    <button value="peru">Peru</button>
-    <button id="vahvistus-kylla" type="button" class="poista">Poista</button>
+    <button value="peru" data-i18n="vahvistus.peru">Peru</button>
+    <button id="vahvistus-kylla" type="button" class="poista" data-i18n="vahvistus.poista">Poista</button>
   </form>
 </dialog>
 <dialog id="raakadata-ikkuna" class="koko">
-  <h2>Raakadata</h2>
-  <label class="sailytys">Säilytysaika <input id="sailytysaika" type="number" min="1" max="730" value="30" inputmode="numeric"> päivää</label>
-  <label class="sailytys">Äänitallenteen säilytys <input id="aanen-sailytysaika" type="number" min="1" max="720" value="72" inputmode="numeric"> tuntia</label>
-  <label class="sailytys" id="videon-sailytys">Kojelautakameran säilytys <input id="videon-sailytysaika" type="number" min="1" max="730" value="72" inputmode="numeric"> tuntia</label>
+  <h2 data-i18n="raakadata.otsikko">Raakadata</h2>
+  <label class="sailytys"><span data-i18n="raakadata.sailytysaika">Säilytysaika</span> <input id="sailytysaika" type="number" min="1" max="730" value="30" inputmode="numeric"> <span data-i18n="raakadata.paivaa">päivää</span></label>
+  <label class="sailytys"><span data-i18n="raakadata.aani">Äänitallenteen säilytys</span> <input id="aanen-sailytysaika" type="number" min="1" max="720" value="72" inputmode="numeric"> <span data-i18n="raakadata.tuntia">tuntia</span></label>
+  <label class="sailytys" id="videon-sailytys"><span data-i18n="raakadata.video">Kojelautakameran säilytys</span> <input id="videon-sailytysaika" type="number" min="1" max="730" value="72" inputmode="numeric"> <span data-i18n="raakadata.tuntia">tuntia</span></label>
   <div id="raakadata-ryhmat"></div>
-  <p class="huom">Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta.</p>
+  <p class="huom" data-i18n="raakadata.huom">Segmenttien muodostus ja kulkutavan tunnistus toimivat valinnoista riippumatta.</p>
   <form method="dialog" class="sarake">
-    <button id="poista-raakadata" type="button" class="poista">Poista raakadata</button>
-    <button value="valmis">Valmis</button>
+    <button id="poista-raakadata" type="button" class="poista" data-i18n="raakadata.poista">Poista raakadata</button>
+    <button value="valmis" data-i18n="yleinen.valmis">Valmis</button>
   </form>
 </dialog>
 <dialog id="postinumero-ikkuna" class="koko">
-  <h2>Postinumeroalueet</h2>
-  <label class="sailytys">Postinumerot <input id="postinumerot" type="text" autocomplete="off" placeholder="00430, 00100, 25900"></label>
+  <h2 data-i18n="postinumero.otsikko">Postinumeroalueet</h2>
+  <label class="sailytys"><span data-i18n="postinumero.kentta">Postinumerot</span> <input id="postinumerot" type="text" autocomplete="off" placeholder="00430, 00100, 25900"></label>
   <ul id="postinumero-alueet" class="alueet"></ul>
   <p id="postinumero-virhe" class="virhe" hidden></p>
-  <p class="huom">Tieverkko rajataan valittuihin alueisiin. Tyhjällä kentällä käytetään koko tieverkkoa.</p>
+  <p class="huom" data-i18n="postinumero.huom">Tieverkko rajataan valittuihin alueisiin. Tyhjällä kentällä käytetään koko tieverkkoa.</p>
   <form method="dialog" class="sarake">
-    <button id="postinumero-valmis" type="button">Valmis</button>
-    <button value="peru">Peru</button>
+    <button id="postinumero-valmis" type="button" data-i18n="yleinen.valmis">Valmis</button>
+    <button value="peru" data-i18n="yleinen.peru">Peru</button>
   </form>
+</dialog>
+<dialog id="kieli-ikkuna">
+  <h2 data-i18n="kieli.otsikko">Kieli</h2>
+  <form method="dialog" id="kielet" class="sarake"></form>
 </dialog>
 <script type="module" src="/app/main.ts"></script>
 </body>

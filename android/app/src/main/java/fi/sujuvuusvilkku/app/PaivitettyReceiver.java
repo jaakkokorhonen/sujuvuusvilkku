@@ -18,13 +18,13 @@ public class PaivitettyReceiver extends BroadcastReceiver {
         if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) return;
         new File(context.getFilesDir(), Paivitys.APK_FILE).delete();
         if (!BuildConfig.TEST_BUILD) return;
-        Paivitys.setStatus(context, "päivitetty");
+        Paivitys.setStatus(context, Kieli.s(context, R.string.paivitys_paivitetty));
         // AVOIN: kokeilu tallennuksen käynnistämisestä suoraan tästä viestistä jäi tekemättä. Tallennuksen palvelu on
         // taustasijaintiliitännäisen, ja sen käynnistys kulkee WebViewn kautta. Kirjataan vain, ettei sitä yritetty.
         Log.i(Paivitys.TAG, "päivitetty, tallennusta ei käynnistetty suoraan viestistä");
         Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = PendingIntent.getActivity(context, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        Paivitys.notify(context, Paivitys.NOTIF_UPDATED, "Sujuvuusvilkku päivitetty", "Sujuvuusvilkku päivitetty, napauta jatkaaksesi tallennusta", pi);
+        Paivitys.notify(context, Paivitys.NOTIF_UPDATED, Kieli.s(context, R.string.paivitetty_otsikko), Kieli.s(context, R.string.paivitetty_teksti), pi);
         // Tunnin tarkistus jatkuu vain, jos tallennus oli päällä.
         if (Paivitys.recording(context)) Paivitys.enqueuePeriodic(context.getApplicationContext());
     }

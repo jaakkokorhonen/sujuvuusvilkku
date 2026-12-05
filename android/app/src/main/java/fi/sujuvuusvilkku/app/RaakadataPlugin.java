@@ -251,9 +251,10 @@ public class RaakadataPlugin extends Plugin {
     }
 
     /** Automaattipäivityksen tilan muutos tapahtumana paivitys. */
-    void paivitysStatus(String status) {
+    void paivitysStatus(String status, boolean asennetaan) {
         JSObject event = new JSObject();
         event.put("status", status);
+        event.put("asennetaan", asennetaan);
         notifyListeners("paivitys", event);
     }
 

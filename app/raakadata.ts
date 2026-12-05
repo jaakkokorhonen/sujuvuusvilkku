@@ -1,5 +1,6 @@
 // Raakadata: asetusten tallennus Preferencesillä ja natiivin Raakadata-liitännäisen TypeScript-kääre.
 // Lähde: tietomalli.md, osio "Raakadata", ja issue 13 vaiheet 1 ja 2.
+import { t } from './kieli';
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Capacitor } from '@capacitor/core';
@@ -45,7 +46,7 @@ export interface RaakadataPlugin {
     listener: (e: { time: number; elapsedRealTimeNanos: number; activityType: number; transitionType: number }) => void,
   ): Promise<PluginListenerHandle>;
   /** Automaattipäivityksen tilan muutos, esim. "Päivitetään versioon N…". */
-  addListener(event: 'paivitys', listener: (e: { status: string }) => void): Promise<PluginListenerHandle>;
+  addListener(event: 'paivitys', listener: (e: { status: string; asennetaan: boolean }) => void): Promise<PluginListenerHandle>;
   /** Lähteet, joiden keruu ei käynnistynyt. */
   addListener(event: 'sourceProblems', listener: (e: { sources: string[] }) => void): Promise<PluginListenerHandle>;
 }
@@ -61,13 +62,13 @@ let problemsListener: PluginListenerHandle | null = null;
 export async function startCollection(onProblem: (text: string) => void) {
   if (!Capacitor.isNativePlatform()) return;
   problemsListener ??= await Raakadata.addListener('sourceProblems', ({ sources }) => {
-    if (sources.length > 0) onProblem(`Raakadataa ei kerätä: ${sources.join(', ')}.`);
+    if (sources.length > 0) onProblem(t('tila.raakadataaEiKerata', { lahteet: sources.join(', ') }));
   });
   const granted = await Raakadata.start();
   const denied = [];
-  if (!granted.activity) denied.push('liikkumisen tunnistus');
-  if (!granted.bluetooth) denied.push('Bluetooth-skannaus');
-  if (denied.length > 0) onProblem(`Lupa evätty: ${denied.join(', ')}.`);
+  if (!granted.activity) denied.push(t('lupa.liikkuminen'));
+  if (!granted.bluetooth) denied.push(t('lupa.bluetooth'));
+  if (denied.length > 0) onProblem(t('tila.lupaEvatty', { luvat: denied.join(', ') }));
 }
 
 /** Kojelautakamera käynnissä autoilun ajan, issue 24. Käyttäjä 5.12.2026: "tallennetaan niin kauan kun autoilu liikkumistapa on päällä. tallennus pysähtyy kun autoilu pysähtyy." */
@@ -150,7 +151,7 @@ function isPaused() {
 function updateControls() {
   if (newButton) {
     newButton.hidden = unseen === 0;
-    newButton.textContent = `↑ ${unseen} uutta riviä`;
+    newButton.textContent = t('raakadata.uudetRivit', { n: unseen });
   }
 }
 
@@ -201,10 +202,10 @@ export async function renderLog(container: HTMLElement) {
   head.className = 'loki-otsake';
   const change = document.createElement('button');
   change.type = 'button';
-  change.textContent = 'Muuta';
+  change.textContent = t('raakadata.muuta');
   change.addEventListener('click', () => (document.getElementById('raakadata-ikkuna') as HTMLDialogElement).showModal());
   const info = document.createElement('p');
-  info.append(`Näytetään: ${enabled.length}/${SOURCES.length} lähdettä · `, change);
+  info.append(t('raakadata.naytetaan', { n: enabled.length, kaikki: SOURCES.length }), change);
   newButton = document.createElement('button');
   newButton.type = 'button';
   newButton.className = 'loki-uudet';
@@ -287,7 +288,7 @@ export async function renderLatest(container: HTMLElement) {
   list.className = 'viimeisimmat-rivit';
   const items = SOURCES.map((source) => {
     const li = document.createElement('li');
-    const name = span('v-nimi', source.label);
+    const name = span('v-nimi', t(`lahde.${source.key}`));
     name.style.color = tableColor(source.table);
     const info = span('v-tila', '');
     const top = document.createElement('div');
@@ -306,9 +307,9 @@ export async function renderLatest(container: HTMLElement) {
       info.classList.toggle('vanha', state === 'stale');
       info.textContent =
         state === 'off'
-          ? 'ei kerätä'
+          ? t('raakadata.eiKerata')
           : state === 'empty'
-            ? 'ei rivejä'
+            ? t('raakadata.eiRiveja')
             : `${ageText(now, Number(entry!.row.time))} · ${rateText(rateFromSamples(counterSamples.get(source.key) ?? [], now))}`;
       const row = state === 'off' ? null : (entry?.row ?? null);
       if (row === shown && !force) return;
@@ -353,7 +354,7 @@ export async function setupRaakadataDialog(onClear: () => void, onStatus: (text:
       await Preferences.set({ key: t.key, value: 'false' });
     }
     sync();
-    onStatus('Mikrofonin lupa evätty');
+    onStatus(t('tila.mikrofoninLupaEvatty'));
   };
 
   const retention = document.getElementById('sailytysaika') as HTMLInputElement;
@@ -400,7 +401,7 @@ export async function setupRaakadataDialog(onClear: () => void, onStatus: (text:
     const groupBox = document.createElement('input');
     groupBox.type = 'checkbox';
     const legendLabel = document.createElement('label');
-    legendLabel.append(groupBox, ` ${group.label}`);
+    legendLabel.append(groupBox, ' ', Object.assign(document.createElement('span'), { textContent: t(`ryhma.${group.label}`), dataset: { i18n: `ryhma.${group.label}` } }));
     legend.append(legendLabel);
     fs.append(legend);
     const boxes: HTMLInputElement[] = [];
@@ -411,7 +412,7 @@ export async function setupRaakadataDialog(onClear: () => void, onStatus: (text:
       const label = document.createElement('label');
       const code = document.createElement('code');
       code.textContent = source.table;
-      label.append(box, ` ${source.label} `, code);
+      label.append(box, ' ', Object.assign(document.createElement('span'), { textContent: t(`lahde.${source.key}`), dataset: { i18n: `lahde.${source.key}` } }), ' ', code);
       fs.append(label);
       boxes.push(box);
       box.addEventListener('change', () => {

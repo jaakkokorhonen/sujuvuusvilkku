@@ -1,4 +1,5 @@
 // Taustasijainti. Käyttäjä valitsi yhteisön MIT-lisensoidun liitännäisen 4.12.2026.
+import { t } from './kieli';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { BackgroundGeolocationPlugin, Location } from '@capacitor-community/background-geolocation';
@@ -15,14 +16,14 @@ export async function watchLocation(onFix: (fix: Fix, location: Location) => voi
   }
   const id = await BackgroundGeolocation.addWatcher(
     {
-      backgroundTitle: 'Sujuvuusvilkku tallentaa matkaa',
-      backgroundMessage: 'Sijainti tallentuu vain tähän puhelimeen.',
+      backgroundTitle: t('ilmoitus.tallennusOtsikko'),
+      backgroundMessage: t('ilmoitus.tallennusTeksti'),
       requestPermissions: true,
       stale: false,
     },
     (location, error) => {
       if (error) {
-        onError(error.code === 'NOT_AUTHORIZED' ? 'Sijaintilupa puuttuu. Salli sijainti asetuksista.' : error.message);
+        onError(error.code === 'NOT_AUTHORIZED' ? t('ilmoitus.sijaintilupaPuuttuu') : error.message);
         return;
       }
       if (!location) return;

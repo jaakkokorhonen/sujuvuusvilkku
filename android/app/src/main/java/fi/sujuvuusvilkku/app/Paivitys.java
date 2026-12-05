@@ -69,14 +69,19 @@ final class Paivitys {
     }
 
     static void setStatus(Context c, String status) {
+        setStatus(c, status, false);
+    }
+
+    /** asennetaan kertoo verkkonäkymälle, että tilarivin päivitysteksti voittaa muut viestit, koska teksti on käännetty. */
+    static void setStatus(Context c, String status, boolean asennetaan) {
         Log.i(TAG, "tila: " + status);
         prefs(c).edit().putString("status", status).apply();
         RaakadataPlugin plugin = RaakadataPlugin.instance;
-        if (plugin != null) plugin.paivitysStatus(status);
+        if (plugin != null) plugin.paivitysStatus(status, asennetaan);
     }
 
     static String status(Context c) {
-        return prefs(c).getString("status", "ei tarkistettu");
+        return prefs(c).getString("status", Kieli.s(c, R.string.paivitys_ei_tarkistettu));
     }
 
     static long installedVersionCode(Context c) {
@@ -168,7 +173,7 @@ final class Paivitys {
 
     private static boolean checkLocked(Context c, boolean appOpen) {
         try {
-            setStatus(c, "tarkistetaan");
+            setStatus(c, Kieli.s(c, R.string.paivitys_tarkistetaan));
             JSONArray releases = new JSONArray(get(RELEASES_URL));
             String versioUrl = null;
             JSONArray assets = null;
@@ -184,19 +189,19 @@ final class Paivitys {
                     }
                 }
             }
-            if (versioUrl == null) { setStatus(c, "ei julkaisua"); return true; }
+            if (versioUrl == null) { setStatus(c, Kieli.s(c, R.string.paivitys_ei_julkaisua)); return true; }
             JSONObject versio = new JSONObject(get(versioUrl));
             long remote = versio.getLong("versionCode");
             String remoteName = versio.getString("versionName");
             long installed = installedVersionCode(c);
             Log.i(TAG, "asennettu " + installed + ", julkaisu " + remote + " " + remoteName);
-            if (remote <= installed) { clearDownload(c); setStatus(c, "ajan tasalla"); return true; }
+            if (remote <= installed) { clearDownload(c); setStatus(c, Kieli.s(c, R.string.paivitys_ajan_tasalla)); return true; }
 
             String sha = versio.getString("sha256").toLowerCase(java.util.Locale.ROOT);
             File apk = new File(c.getFilesDir(), APK_FILE);
             SharedPreferences p = prefs(c);
             if (apk.exists() && sha.equals(p.getString("sha256", null)) && sha.equals(sha256(apk))) {
-                setStatus(c, "päivitys ladattu " + remoteName);
+                setStatus(c, Kieli.s(c, R.string.paivitys_ladattu, remoteName));
                 tryInstall(c, appOpen);
                 return true;
             }
@@ -204,25 +209,25 @@ final class Paivitys {
             for (int j = 0; j < assets.length(); j++) {
                 if (versio.getString("apk").equals(assets.getJSONObject(j).getString("name"))) apkUrl = assets.getJSONObject(j).getString("browser_download_url");
             }
-            if (apkUrl == null) { setStatus(c, "APK puuttuu julkaisusta"); return true; }
-            setStatus(c, "ladataan " + remoteName);
+            if (apkUrl == null) { setStatus(c, Kieli.s(c, R.string.paivitys_apk_puuttuu)); return true; }
+            setStatus(c, Kieli.s(c, R.string.paivitys_ladataan, remoteName));
             File tmp = new File(c.getFilesDir(), APK_FILE + ".osa");
             download(apkUrl, tmp);
             String got = sha256(tmp);
             if (!sha.equals(got)) {
                 tmp.delete();
                 Log.w(TAG, "SHA-256 ei täsmää: " + got);
-                setStatus(c, "tiiviste ei täsmää");
+                setStatus(c, Kieli.s(c, R.string.paivitys_tiiviste));
                 return true;
             }
             if (!tmp.renameTo(apk)) throw new java.io.IOException("rename");
             p.edit().putString("sha256", sha).putString("versionName", remoteName).putLong("versionCode", remote).apply();
-            setStatus(c, "päivitys ladattu " + remoteName);
+            setStatus(c, Kieli.s(c, R.string.paivitys_ladattu, remoteName));
             tryInstall(c, appOpen);
             return true;
         } catch (Exception e) {
             Log.w(TAG, "tarkistus epäonnistui", e);
-            setStatus(c, "tarkistus epäonnistui");
+            setStatus(c, Kieli.s(c, R.string.paivitys_tarkistus_epaonnistui));
             // Ei nopeaa uusintaa: tunnistamaton raja on 60 pyyntöä tunnissa, ja seuraava tunnin ajo yrittää uudelleen.
             return true;
         }
@@ -299,7 +304,7 @@ final class Paivitys {
         if (!recording(c)) {
             if (!appOpen) return;
             installing = true;
-            setStatus(c, "Päivitetään versioon " + p.getString("versionName", "") + "…");
+            setStatus(c, Kieli.s(c, R.string.paivitys_paivitetaan, p.getString("versionName", "")), true);
             new Thread(() -> install(c, apk, true), "paivitys-asennus").start();
             return;
         }
@@ -317,7 +322,7 @@ final class Paivitys {
     private static void install(Context c, File apk, boolean openInstall) {
         try {
             String sha = prefs(c).getString("sha256", "");
-            if (!sha.equals(sha256(apk))) { apk.delete(); setStatus(c, "tiiviste ei täsmää"); return; }
+            if (!sha.equals(sha256(apk))) { apk.delete(); setStatus(c, Kieli.s(c, R.string.paivitys_tiiviste)); return; }
             PackageInstaller pi = c.getPackageManager().getPackageInstaller();
             // Vahvistusta odottava istunto pidetään, muut omat istunnot hylätään, jotta jokainen näytön sammuminen
             // ei luo uutta istuntoa.
@@ -350,17 +355,17 @@ final class Paivitys {
                     // Käyttäjä aloitti tallennuksen latauksen aikana. Ei commitia, APK jää odottamaan STILL-tilaa ja näytön sammumista.
                     s.abandon();
                     Log.i(TAG, "tallennus alkoi ennen commitia, asennus odottaa STILL-tilaa ja sammutettua näyttöä");
-                    setStatus(c, "asennus odottaa tallennuksen aikaista ehtoa");
+                    setStatus(c, Kieli.s(c, R.string.paivitys_odottaa_ehtoa));
                     installing = false;
                     return;
                 }
-                if (!recording(c)) setStatus(c, "Päivitetään versioon " + prefs(c).getString("versionName", "") + "…");
-                else setStatus(c, "asennetaan " + prefs(c).getString("versionName", ""));
+                if (!recording(c)) setStatus(c, Kieli.s(c, R.string.paivitys_paivitetaan, prefs(c).getString("versionName", "")), true);
+                else setStatus(c, Kieli.s(c, R.string.paivitys_asennetaan, prefs(c).getString("versionName", "")));
                 s.commit(pending.getIntentSender());
             }
         } catch (Exception e) {
             Log.w(TAG, "asennus epäonnistui", e);
-            setStatus(c, "asennus epäonnistui");
+            setStatus(c, Kieli.s(c, R.string.paivitys_asennus_epaonnistui));
             installing = false;
         }
     }
@@ -379,12 +384,12 @@ final class Paivitys {
             if (confirm != null) {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 PendingIntent pi = PendingIntent.getActivity(c, 1, confirm, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                notify(c, NOTIF_CONFIRM, "Sujuvuusvilkun päivitys valmis", "Napauta asentaaksesi päivityksen", pi);
+                notify(c, NOTIF_CONFIRM, Kieli.s(c, R.string.paivitys_valmis_otsikko), Kieli.s(c, R.string.paivitys_valmis_teksti), pi);
             }
-            setStatus(c, "odottaa vahvistusta");
+            setStatus(c, Kieli.s(c, R.string.paivitys_odottaa_vahvistusta));
         } else {
             if (sessionId == prefs(c).getInt("odottavaIstunto", -1)) prefs(c).edit().remove("odottavaIstunto").apply();
-            if (st != PackageInstaller.STATUS_SUCCESS) setStatus(c, "asennus epäonnistui");
+            if (st != PackageInstaller.STATUS_SUCCESS) setStatus(c, Kieli.s(c, R.string.paivitys_asennus_epaonnistui));
         }
         // Onnistuessa prosessi päättyy ja PaivitettyReceiver hoitaa loput.
         installing = false;
@@ -397,7 +402,7 @@ final class Paivitys {
     }
 
     static void createChannel(Context c) {
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "Päivitykset", NotificationManager.IMPORTANCE_HIGH);
+        NotificationChannel ch = new NotificationChannel(CHANNEL, Kieli.s(c, R.string.paivitys_kanava), NotificationManager.IMPORTANCE_HIGH);
         c.getSystemService(NotificationManager.class).createNotificationChannel(ch);
     }
 

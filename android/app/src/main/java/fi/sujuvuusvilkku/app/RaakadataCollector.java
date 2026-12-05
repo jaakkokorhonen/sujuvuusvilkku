@@ -340,7 +340,7 @@ class RaakadataCollector {
         try {
             MicrophoneService.start(context);
         } catch (RuntimeException e) {
-            problems.add("Mikrofoni käynnistyy, kun sovellus on näkyvissä");
+            problems.add(Kieli.s(context, R.string.ongelma_mikrofoni));
         }
     }
 
@@ -626,7 +626,7 @@ class RaakadataCollector {
             int state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR);
             if (state == BluetoothAdapter.STATE_ON) {
                 if (!(enabled("ble_scan") || enabled("ble_record"))) return;
-                problems.remove("Bluetooth pois päältä");
+                problems.remove(Kieli.s(context, R.string.ongelma_bluetooth_pois));
                 long now = android.os.SystemClock.elapsedRealtime();
                 while (!bleStarts.isEmpty() && now - bleStarts.peekFirst() >= BLE_WINDOW_MS) bleStarts.pollFirst();
                 if (bleStarts.size() >= BLE_START_LIMIT) {
@@ -639,7 +639,7 @@ class RaakadataCollector {
             } else if (state == BluetoothAdapter.STATE_OFF) {
                 scanCallback = null;
                 bleStarted = false;
-                if (!problems.contains("Bluetooth pois päältä")) problems.add("Bluetooth pois päältä");
+                if (!problems.contains(Kieli.s(context, R.string.ongelma_bluetooth_pois))) problems.add(Kieli.s(context, R.string.ongelma_bluetooth_pois));
                 emitProblems();
             }
         }
@@ -653,7 +653,7 @@ class RaakadataCollector {
         BluetoothManager bm = context.getSystemService(BluetoothManager.class);
         BluetoothLeScanner scanner = bm == null || bm.getAdapter() == null ? null : bm.getAdapter().getBluetoothLeScanner();
         if (scanner == null) {
-            problems.add("Bluetooth pois päältä");
+            problems.add(Kieli.s(context, R.string.ongelma_bluetooth_pois));
             return;
         }
         scanCallback = new ScanCallback() {

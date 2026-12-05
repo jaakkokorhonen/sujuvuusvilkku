@@ -51,13 +51,13 @@ final class Kojelautakamera {
                 return;
             }
             NotificationManager nm = context.getSystemService(NotificationManager.class);
-            nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Kojelautakameran käynnistys", NotificationManager.IMPORTANCE_HIGH));
+            nm.createNotificationChannel(new NotificationChannel(CHANNEL, Kieli.s(context, R.string.kamera_kanava), NotificationManager.IMPORTANCE_HIGH));
             PendingIntent pi = PendingIntent.getActivity(context, START_NOTIFICATION_ID,
                     new Intent(context, KojelautakameraActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification n = new Notification.Builder(context, CHANNEL)
                     .setSmallIcon(android.R.drawable.ic_menu_camera)
-                    .setContentTitle("Kojelautakamera käynnistyy")
+                    .setContentTitle(Kieli.s(context, R.string.kamera_kaynnistyy))
                     .setContentIntent(pi)
                     .setFullScreenIntent(pi, true)
                     .setAutoCancel(true)
