@@ -59,3 +59,47 @@ describe('lokinäkymän rivit', () => {
     expect(sourceKeyOf('fused', {})).toBe('fused');
   });
 });
+
+import { ageText, latestState, parseView, pruneSamples, rateFromSamples, rateText } from '../app/raakadata-asetukset';
+
+describe('Näkymät ja Viimeisimmät', () => {
+  it('valittu näkymä palautuu tallennetusta arvosta, oletuksena Kartta', () => {
+    expect(parseView('Viimeisimmät')).toBe('Viimeisimmät');
+    expect(parseView('Virta')).toBe('Virta');
+    expect(parseView(null)).toBe('Kartta');
+    expect(parseView('Loki')).toBe('Kartta');
+  });
+
+  it('ikä ja nopeus näkyvät muodossa "0,4 s sitten · 18,0/s"', () => {
+    expect(`${ageText(10_400, 10_000)} · ${rateText(18)}`).toBe('0,4 s sitten · 18,0/s');
+  });
+
+  it('nopeus on viimeisen 10 sekunnin rivimäärä jaettuna kymmenellä', () => {
+    const samples = [
+      { at: 0, count: 100 },
+      { at: 5_000, count: 150 },
+      { at: 12_000, count: 280 },
+    ];
+    // Lähtötaso on uusin näyte hetkellä 2 000 tai ennen: count 100.
+    expect(rateFromSamples(samples, 12_000)).toBe(18);
+    expect(rateFromSamples([], 0)).toBe(0);
+    // Ilman uusia rivejä 10 sekuntiin nopeus on nolla.
+    expect(rateFromSamples([{ at: 0, count: 50 }], 20_000)).toBe(0);
+  });
+
+  it('vanhat näytteet karsitaan, mutta lähtötaso säilyy', () => {
+    const samples = [
+      { at: 0, count: 1 },
+      { at: 1_000, count: 2 },
+      { at: 9_000, count: 3 },
+    ];
+    expect(pruneSamples(samples, 12_000)).toEqual(samples.slice(1));
+  });
+
+  it('tila on ei kerätä, ei rivejä, tuore tai yli 10 sekuntia vanha', () => {
+    expect(latestState(false, 0, 0)).toBe('off');
+    expect(latestState(true, null, 0)).toBe('empty');
+    expect(latestState(true, 0, 10_000)).toBe('fresh');
+    expect(latestState(true, 0, 10_001)).toBe('stale');
+  });
+});

@@ -169,3 +169,74 @@ export function formatRow(table: string, row: Record<string, unknown>, options: 
 
 /** Lokinäkymän puskurin koko riveinä. Oma ehdotus ilman muuta lähdettä, tietomalli Lokinäkymä kohta 5. */
 export const LOG_BUFFER = 1000;
+
+/** Näkymät otsikkorivin valitsimessa. Tietomalli, osio "Raakadata", Näkymät. */
+export const VIEWS = ['Kartta', 'Virta', 'Viimeisimmät'] as const;
+export type View = (typeof VIEWS)[number];
+/** Preferences-avain valitulle näkymälle. AVOIN: avaimen nimeä ei ole määritelty tietomallissa. */
+export const VIEW_KEY = 'nakyma';
+
+/** Tallennettu näkymä. Puuttuva tai tuntematon arvo antaa Kartan. */
+export function parseView(value: string | null): View {
+  return (VIEWS as readonly string[]).includes(value ?? '') ? (value as View) : 'Kartta';
+}
+
+/** Ikä, jonka ylittyessä ikä näytetään oranssina. Oma ehdotus, tietomalli Viimeisimmät. */
+export const STALE_MS = 10_000;
+/** Nopeuden ikkuna. Tietomalli Viimeisimmät: viimeisen 10 sekunnin rivimäärä jaettuna kymmenellä. */
+export const RATE_WINDOW_MS = 10_000;
+
+/** Luku suomalaisittain yhdellä desimaalilla, esimerkiksi 0,4. */
+function fi1(n: number) {
+  return n.toFixed(1).replace('.', ',');
+}
+
+/** Ikä tekstinä, esimerkiksi "0,4 s sitten". */
+export function ageText(nowMs: number, rowMs: number): string {
+  return `${fi1(Math.max(0, nowMs - rowMs) / 1000)} s sitten`;
+}
+
+export interface CounterSample {
+  /** Näytteen aika millisekunteina. */
+  at: number;
+  /** Liitännäisen kumulatiivinen rivilaskuri. */
+  count: number;
+}
+
+/**
+ * Rivejä sekunnissa laskurinäytteistä: viimeisen 10 sekunnin lisäys jaettuna kymmenellä.
+ * Lähtötasona on uusin ikkunaa vanhempi näyte, tai ikkunan vanhin, jos vanhempaa ei ole.
+ * Ilman näytteitä nopeus on 0.
+ */
+export function rateFromSamples(samples: CounterSample[], nowMs: number): number {
+  const latest = samples.at(-1);
+  if (!latest) return 0;
+  const from = nowMs - RATE_WINDOW_MS;
+  let base: CounterSample | undefined;
+  for (const s of samples) if (s.at <= from) base = s;
+  base ??= samples[0];
+  const added = latest.count - base.count;
+  return Math.max(0, added) / (RATE_WINDOW_MS / 1000);
+}
+
+/** Säilyttää näytteet, joita nopeus vielä tarvitsee: ikkunan näytteet ja yhden sitä vanhemman. */
+export function pruneSamples(samples: CounterSample[], nowMs: number): CounterSample[] {
+  const from = nowMs - RATE_WINDOW_MS;
+  let i = 0;
+  while (i + 1 < samples.length && samples[i + 1].at <= from) i++;
+  return samples.slice(i);
+}
+
+/** Nopeus tekstinä, esimerkiksi "18,0/s". */
+export function rateText(perSecond: number): string {
+  return `${fi1(perSecond)}/s`;
+}
+
+export type LatestState = 'off' | 'empty' | 'fresh' | 'stale';
+
+/** Viimeisimmät-rivin tila: ei kerätä, ei rivejä, tuore tai yli 10 sekuntia vanha. */
+export function latestState(enabled: boolean, rowMs: number | null, nowMs: number): LatestState {
+  if (!enabled) return 'off';
+  if (rowMs == null) return 'empty';
+  return nowMs - rowMs > STALE_MS ? 'stale' : 'fresh';
+}

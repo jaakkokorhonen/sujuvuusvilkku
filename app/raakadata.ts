@@ -4,7 +4,7 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Capacitor } from '@capacitor/core';
 import type { Location } from '@capacitor-community/background-geolocation';
-import { groupState, GROUPS, parseEnabled, parseRetention, RETENTION_KEY, RETENTION_MAX, RETENTION_MIN, formatRow, formatTime, LOG_BUFFER, tableColor, sourceKeyOf, SOURCES } from './raakadata-asetukset';
+import { ageText, latestState, pruneSamples, rateFromSamples, rateText, type CounterSample, groupState, GROUPS, parseEnabled, parseRetention, RETENTION_KEY, RETENTION_MAX, RETENTION_MIN, formatRow, formatTime, LOG_BUFFER, tableColor, sourceKeyOf, SOURCES } from './raakadata-asetukset';
 
 /** Natiivi liitännäinen tiedostossa android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataPlugin.java. */
 export interface RaakadataPlugin {
@@ -21,7 +21,10 @@ export interface RaakadataPlugin {
   /** Lopettaa keruun. */
   stop(): Promise<void>;
   /** Lisätty rivi tapahtumana lokinäkymän virtaa varten. BLOB-arvot ovat base64-muodossa. */
-  addListener(event: 'row', listener: (e: { table: string; row: Record<string, unknown> }) => void): Promise<PluginListenerHandle>;
+  addListener(
+    event: 'row',
+    listener: (e: { table: string; row: Record<string, unknown>; count: number }) => void,
+  ): Promise<PluginListenerHandle>;
   /** Jokainen Activity Recognition -vaihdos, taulun activity_transition rivi. Vaihe 9 käyttää. */
   addListener(
     event: 'activity_transition',
@@ -189,14 +192,7 @@ export async function renderLog(container: HTMLElement) {
       const res = await Raakadata.query({ table, limit: LOG_BUFFER });
       for (const row of res.rows) if (logEnabled.has(sourceKeyOf(table, row))) rows.push({ table, row });
     }
-    if (!listening) {
-      listening = true;
-      await Raakadata.addListener('row', ({ table, row }) => {
-        if (!logList?.isConnected || !logEnabled.has(sourceKeyOf(table, row))) return;
-        pending.push({ table, row });
-        if (pending.length > LOG_BUFFER) pending.shift();
-      });
-    }
+    await listenRows();
   }
   // time on kaikissa tauluissa Unix-millisekunteja, joten taulujen rivit voi järjestää yhteen.
   rows.sort((x, y) => Number(y.row.time) - Number(x.row.time));
@@ -205,6 +201,105 @@ export async function renderLog(container: HTMLElement) {
   container.scrollTop = 0;
   updateControls();
   startBatches();
+}
+
+/** Lähteen uusin rivi ja rivilaskurin näytteet näkymää Viimeisimmät varten. Avain on lähteen avain. */
+const latest = new Map<string, { table: string; row: Record<string, unknown> }>();
+const counterSamples = new Map<string, CounterSample[]>();
+
+/** Yksi "row"-kuuntelija palvelee sekä Virtaa että Viimeisimpiä. */
+async function listenRows() {
+  if (listening) return;
+  listening = true;
+  await Raakadata.addListener('row', ({ table, row, count }) => {
+    const key = sourceKeyOf(table, row);
+    latest.set(key, { table, row });
+    if (typeof count === 'number') {
+      const now = Date.now();
+      const samples = counterSamples.get(key) ?? [];
+      samples.push({ at: now, count });
+      counterSamples.set(key, pruneSamples(samples, now));
+    }
+    if (!logList?.isConnected || !logEnabled.has(key)) return;
+    pending.push({ table, row });
+    if (pending.length > LOG_BUFFER) pending.shift();
+  });
+}
+
+let latestTimer: ReturnType<typeof setInterval> | null = null;
+
+/**
+ * Viimeisimmät: 13 kiinteää riviä Raakadata-ikkunan järjestyksessä. Ylärivillä lähteen nimi ryhmän värillä
+ * ja ikä ja nopeus, alarivillä uusimman rivin kentät. Rivit päivittyvät paikallaan kerran sekunnissa.
+ * Tietomalli, osio "Raakadata", Viimeisimmät.
+ */
+export async function renderLatest(container: HTMLElement) {
+  const enabled = new Map<string, boolean>();
+  for (const s of SOURCES) enabled.set(s.key, parseEnabled(await get(s.key)));
+  if (Capacitor.isNativePlatform()) {
+    for (const table of new Set(SOURCES.map((s) => s.table))) {
+      const res = await Raakadata.query({ table, limit: 1 });
+      for (const row of res.rows) {
+        const key = sourceKeyOf(table, row);
+        const known = latest.get(key);
+        if (!known || Number(known.row.time) < Number(row.time)) latest.set(key, { table, row });
+      }
+    }
+    await listenRows();
+  }
+  const list = document.createElement('ol');
+  list.className = 'viimeisimmat-rivit';
+  const items = SOURCES.map((source) => {
+    const li = document.createElement('li');
+    const name = span('v-nimi', source.label);
+    name.style.color = tableColor(source.table);
+    const info = span('v-tila', '');
+    const top = document.createElement('div');
+    top.className = 'v-yla';
+    top.append(name, info);
+    const fields = document.createElement('div');
+    fields.className = 'v-kentat';
+    li.append(top, fields);
+    let shown: Record<string, unknown> | null = null;
+    const fill = (force = false) => {
+      const entry = latest.get(source.key);
+      const on = enabled.get(source.key) ?? true;
+      const now = Date.now();
+      const state = latestState(on, entry ? Number(entry.row.time) : null, now);
+      li.classList.toggle('pois', state === 'off');
+      info.classList.toggle('vanha', state === 'stale');
+      info.textContent =
+        state === 'off'
+          ? 'ei kerätä'
+          : state === 'empty'
+            ? 'ei rivejä'
+            : `${ageText(now, Number(entry!.row.time))} · ${rateText(rateFromSamples(counterSamples.get(source.key) ?? [], now))}`;
+      const row = state === 'off' ? null : (entry?.row ?? null);
+      if (row === shown && !force) return;
+      shown = row;
+      const open = li.classList.contains('auki');
+      const parts: (Node | string)[] = [];
+      if (row) {
+        if (row.time != null) parts.push(span('loki-aika', formatTime(Number(row.time))));
+        for (const f of formatRow(source.table, row, open ? {} : { decimals: 3 }))
+          parts.push(' ', span('loki-kentta', f.name), ' ', span(f.kind === 'null' ? 'loki-tyhja' : 'loki-arvo', f.text));
+      }
+      fields.replaceChildren(...parts);
+    };
+    li.addEventListener('click', () => {
+      li.classList.toggle('auki');
+      fill(true);
+    });
+    fill(true);
+    list.append(li);
+    return fill;
+  });
+  container.replaceChildren(list);
+  if (latestTimer) clearInterval(latestTimer);
+  latestTimer = setInterval(() => {
+    if (!list.isConnected || container.hidden) return;
+    for (const fill of items) fill();
+  }, 1000);
 }
 
 /** Rakentaa Raakadata-ikkunan sisällön ja kytkee sen. Muutokset tallentuvat heti. */

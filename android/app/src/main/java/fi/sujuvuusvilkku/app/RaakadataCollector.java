@@ -161,14 +161,18 @@ class RaakadataCollector {
     void flush() {
         if (queue.isEmpty()) return;
         Map<String, Row> latest = new LinkedHashMap<>();
+        Map<String, Long> added = new LinkedHashMap<>();
         List<Row> batch = new ArrayList<>();
         Row r;
         while ((r = queue.poll()) != null) {
             batch.add(r);
             latest.put(r.sourceKey, r);
+            Long n = added.get(r.sourceKey);
+            added.put(r.sourceKey, n == null ? 1 : n + 1);
         }
         plugin.insertBatch(batch);
-        for (Row row : latest.values()) plugin.emitRow(row.table, row.values);
+        // Rivilaskuri laskee kaikki lisätyt rivit lähteittäin, myös ne, joita ei lähetetä tapahtumana.
+        for (Row row : latest.values()) plugin.emitRow(row.table, row.values, plugin.countRows(row.sourceKey, added.get(row.sourceKey)));
     }
 
     private void restartSources() {

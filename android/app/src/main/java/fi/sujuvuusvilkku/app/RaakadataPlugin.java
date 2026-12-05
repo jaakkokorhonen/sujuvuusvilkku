@@ -189,11 +189,23 @@ public class RaakadataPlugin extends Plugin {
         return row;
     }
 
-    /** Lokinäkymän tapahtuma "row", sama muoto kuin add-metodissa. */
-    void emitRow(String table, android.content.ContentValues values) {
+    /** Lisättyjen rivien kumulatiivinen määrä lähteittäin näkymää Viimeisimmät varten. */
+    private final java.util.Map<String, Long> rowCounts = new java.util.HashMap<>();
+
+    /** Kasvattaa lähteen rivilaskuria ja palauttaa uuden summan. */
+    synchronized long countRows(String sourceKey, long n) {
+        Long c = rowCounts.get(sourceKey);
+        long next = (c == null ? 0 : c) + n;
+        rowCounts.put(sourceKey, next);
+        return next;
+    }
+
+    /** Lokinäkymän tapahtuma "row", sama muoto kuin add-metodissa, ja lähteen rivilaskuri count. */
+    void emitRow(String table, android.content.ContentValues values, long count) {
         JSObject event = new JSObject();
         event.put("table", table);
         event.put("row", toJs(values));
+        event.put("count", count);
         notifyListeners("row", event);
     }
 
@@ -304,6 +316,7 @@ public class RaakadataPlugin extends Plugin {
         JSObject event = new JSObject();
         event.put("table", table);
         event.put("row", added);
+        event.put("count", countRows(table, 1));
         notifyListeners("row", event);
         call.resolve();
     }

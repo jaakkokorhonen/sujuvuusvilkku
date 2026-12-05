@@ -17,7 +17,9 @@ import { watchLocation, openLocationSettings, updateNotification } from './locat
 import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
 import { loadNetwork } from './network';
 import { createSqliteStore } from './sqlite-store';
-import { Raakadata, renderLog, setupRaakadataDialog, startCollection, stopCollection } from './raakadata';
+import { Preferences } from '@capacitor/preferences';
+import { parseView, VIEW_KEY, VIEWS, type View } from './raakadata-asetukset';
+import { Raakadata, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection } from './raakadata';
 import './style.css';
 
 const MODES: { mode: Mode; label: string }[] = [
@@ -331,19 +333,35 @@ async function main() {
       status('Raakadata poistettu.');
     }),
   );
-  // Loki vaihtaa karttanäkymän lokinäkymäksi ja takaisin. Muut ohjaimet pysyvät käytössä.
-  const log = $('lokinakyma');
-  const logButton = $('loki');
-  const refreshLog = () => (log.hidden ? Promise.resolve() : renderLog(log).catch((e) => status((e as Error).message, true)));
-  logButton.addEventListener('click', () => {
-    log.hidden = !log.hidden;
-    logButton.setAttribute('aria-pressed', String(!log.hidden));
-    // Kartan selitteet ja ohjaimet piilotetaan lokinäkymässä CSS:llä.
-    log.parentElement?.classList.toggle('lokissa', !log.hidden);
-    void refreshLog();
+  // Näkymävalitsin Kartta | Virta | Viimeisimmät. Valinta säilyy uudelleenkäynnistyksen yli, ja kulkutapapainikkeet
+  // näkyvät kaikissa näkymissä. Tietomalli, osio "Raakadata", Näkymät.
+  const panes: Record<View, HTMLElement | null> = { Kartta: null, Virta: $('lokinakyma'), Viimeisimmät: $('viimeisimmat') };
+  let view: View = parseView((await Preferences.get({ key: VIEW_KEY })).value);
+  const viewButtons = VIEWS.map((v) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = v;
+    b.addEventListener('click', () => void showView(v, true));
+    return b;
   });
-  // Suodattimen muutos näkyy lokissa, kun Raakadata-ikkuna suljetaan.
-  $('raakadata-ikkuna').addEventListener('close', () => void refreshLog());
+  $('nakymavalitsin').replaceChildren(...viewButtons);
+  const refreshView = () => {
+    const pane = panes[view];
+    if (!pane) return Promise.resolve();
+    return (view === 'Virta' ? renderLog(pane) : renderLatest(pane)).catch((e) => status((e as Error).message, true));
+  };
+  const showView = async (v: View, save: boolean) => {
+    view = v;
+    VIEWS.forEach((name, i) => viewButtons[i].setAttribute('aria-pressed', String(name === v)));
+    for (const name of VIEWS) if (panes[name]) panes[name]!.hidden = name !== v;
+    // Kartan selitteet ja ohjaimet piilotetaan muissa näkymissä CSS:llä.
+    $('kartta').parentElement?.classList.toggle('lokissa', v !== 'Kartta');
+    if (save) await Preferences.set({ key: VIEW_KEY, value: v });
+    await refreshView();
+  };
+  await showView(view, false);
+  // Suodattimen muutos näkyy, kun Raakadata-ikkuna suljetaan.
+  $('raakadata-ikkuna').addEventListener('close', () => void refreshView());
   await showFluency();
   // Tallennus jatkuu, jos se oli päällä, kun sovellus viimeksi suljettiin.
   if (saved) await startRecording();

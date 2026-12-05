@@ -82,3 +82,16 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .segmentit button{position:relative}
 .segmentit button.tunnistettu::after{content:"";position:absolute;left:50%;bottom:3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:currentColor}
 .lokissa #selite,.lokissa .maplibregl-control-container{display:none}
+/* Näkymävalitsin otsikkorivin alla, kulkutapapainikkeiden tyyliin mutta matalampi. Tietomalli, Näkymät. */
+.nakymarivi{background:var(--bg);border-bottom:1px solid var(--line);padding:4px calc(var(--sr) + 12px) 4px calc(var(--sl) + 12px);position:relative;z-index:3}
+.segmentit.matala button{min-height:32px;padding:4px}
+/* Viimeisimmät: 13 kiinteää kahden tekstirivin riviä. */
+.viimeisimmat-rivit{list-style:none;margin:0;padding:0}
+.viimeisimmat-rivit li{padding:3px 0;border-bottom:1px solid #1e1e1e;cursor:pointer}
+.viimeisimmat-rivit .v-yla{display:flex;gap:8px}
+.viimeisimmat-rivit .v-nimi{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viimeisimmat-rivit .v-tila{color:#B0B0B0;white-space:nowrap}
+.viimeisimmat-rivit .v-tila.vanha{color:#E69F00}
+.viimeisimmat-rivit .v-kentat{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.4em}
+.viimeisimmat-rivit li.auki .v-kentat{white-space:normal;word-break:break-all}
+.viimeisimmat-rivit li.pois{opacity:.4}
