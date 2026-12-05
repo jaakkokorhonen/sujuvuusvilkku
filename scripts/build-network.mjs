@@ -170,12 +170,15 @@ for (const ids of wayNodes) {
 
 /**
  * Renkaat ja silmukat: segmentti, jolla on samat päätesolmut kuin toisella
- * segmentillä, tai joka alkaa ja päättyy samaan solmuun, katkaistaan välisolmusta,
- * joka on lähimpänä segmentin pituuden puoliväliä. Näin jokainen segmentti
+ * segmentillä, katkaistaan välisolmusta, joka on lähimpänä segmentin pituuden
+ * puoliväliä. Silmukka eli segmentti, joka alkaa ja päättyy samaan solmuun,
+ * katkaistaan kahdesta välisolmusta, jotka ovat lähimpänä pituuden kolmannesta
+ * ja kahta kolmannesta, kolmeksi osaksi. Näin jokainen segmentti
  * yksilöityy alku- ja loppusolmullaan. Suorat kahden solmun segmentit jäävät
  * ennalleen, koska samojen solmujen välinen suora on sama viiva. Käyttäjä
  * 5.12.2026: "katkaise renkaat ja silmukat tieverkon rakennuksessa renkaan tai
- * silmukan puoliväliä lähimpänä olevasta nodesta".
+ * silmukan puoliväliä lähimpänä olevasta nodesta". Käyttäjä 5.12.2026:
+ * "Katkaistaanko silmukat kahdesta kohdasta?" "jep".
  */
 const meters = (a, b) => {
   const [lon1, lat1] = nodes.get(a);
@@ -197,10 +200,22 @@ for (let i = segments.length - 1; i >= 0; i--) {
   if (seg.length < 3 || !(loop || pairCount.get(pairKey(seg)) > 1)) continue;
   const cum = [0];
   for (let k = 1; k < seg.length; k++) cum.push(cum[k - 1] + meters(seg[k - 1], seg[k]));
-  const half = cum[cum.length - 1] / 2;
-  let best = 1;
-  for (let k = 2; k < seg.length - 1; k++) if (Math.abs(cum[k] - half) < Math.abs(cum[best] - half)) best = k;
-  segments.splice(i, 1, seg.slice(0, best + 1), seg.slice(best));
+  const total = cum[cum.length - 1];
+  const nearest = (target, from, to) => {
+    let best = from;
+    for (let k = from + 1; k <= to; k++) if (Math.abs(cum[k] - target) < Math.abs(cum[best] - target)) best = k;
+    return best;
+  };
+  if (loop && seg.length >= 4) {
+    // Kaksi eri välisolmua: ensimmäiselle jätetään tilaa toiselle.
+    const b1 = nearest(total / 3, 1, seg.length - 3);
+    const b2 = nearest((2 * total) / 3, b1 + 1, seg.length - 2);
+    segments.splice(i, 1, seg.slice(0, b1 + 1), seg.slice(b1, b2 + 1), seg.slice(b2));
+  } else {
+    // AVOIN: kolmen solmun silmukassa on vain yksi välisolmu, joten se katkaistaan puolivälistä kahdeksi suoraksi.
+    const best = nearest(total / 2, 1, seg.length - 2);
+    segments.splice(i, 1, seg.slice(0, best + 1), seg.slice(best));
+  }
   splitCount++;
 }
 console.error(`Renkaita ja silmukoita katkaistu: ${splitCount}`);

@@ -97,7 +97,7 @@ Tämä on tieverkon rakennuksen tulos.
 | `end_node` | risteyssolmu tai tien pää, johon segmentti päättyy |
 | `nodes` | segmentin solmut järjestyksessä alusta loppuun yhtenä listana, esimerkiksi `[25542890, 25542891, 25542895]` |
 
-Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy useammassa tiessä, eli risteyksessä, sekä tien päässä. Renkaat ja silmukat: segmentti, jolla on samat päätesolmut kuin toisella segmentillä, tai joka alkaa ja päättyy samaan solmuun, katkaistaan välisolmusta, joka on lähimpänä segmentin pituuden puoliväliä. Suorat kahden solmun segmentit jäävät ennalleen, koska samojen solmujen välinen suora on sama viiva. Käyttäjä 5.12.2026: "katkaise renkaat ja silmukat tieverkon rakennuksessa renkaan tai silmukan puoliväliä lähimpänä olevasta nodesta".
+Pilkkomissääntö: tie katkaistaan jokaisessa solmussa, joka esiintyy useammassa tiessä, eli risteyksessä, sekä tien päässä. Renkaat ja silmukat: segmentti, jolla on samat päätesolmut kuin toisella segmentillä, katkaistaan välisolmusta, joka on lähimpänä segmentin pituuden puoliväliä. Silmukka eli segmentti, joka alkaa ja päättyy samaan solmuun, katkaistaan kahdesta välisolmusta, jotka ovat lähimpänä pituuden kolmannesta ja kahta kolmannesta, kolmeksi osaksi. Suorat kahden solmun segmentit jäävät ennalleen, koska samojen solmujen välinen suora on sama viiva. Käyttäjä 5.12.2026: "katkaise renkaat ja silmukat tieverkon rakennuksessa renkaan tai silmukan puoliväliä lähimpänä olevasta nodesta". Käyttäjä 5.12.2026: "Katkaistaanko silmukat kahdesta kohdasta?" "jep".
 
 Kulku.js saa reitiksi vain alku- ja loppusolmun. Kenttää `nodes` tarvitaan kartan piirtämiseen, koska OSM:n tie kulkee muotopisteidensä kautta ja 42 prosentissa segmenteistä on välisolmuja. Järjestys on listassa, joten erillistä järjestyssaraketta ei tarvita.
 
@@ -139,13 +139,14 @@ Kartan väriasteikko tiedostossa [app/map.ts](app/map.ts) käyttää samoja aske
 
 ## Sujuvuus
 
-Lähde: speksin päätös. Sujuvuus on saman segmentin ja kulkutavan `average_speed`-arvojen keskiarvo ja kulkukertojen määrä. Kartta piirtää sen segmentin alku- ja loppusolmun väliin.
+Lähde: speksin päätös. Sujuvuus on saman segmentin ja kulkutavan `average_speed`-arvojen keskiarvo ja kulkukertojen määrä. Kartta piirtää sen segmentin alku- ja loppusolmun väliin. Segmentin kaksi kulkusuuntaa piirretään samalle viivalle, ja kartta piirtää ne viimeisimmän `end_timestamp`-arvon mukaan järjestettynä, jolloin viimeksi kuljettu suunta on päällä. Käyttäjä 5.12.2026: "oletuksena kartalle piirretään viimeisin reitti päälle" ja "kirjoita, toteuta".
 
 | Kenttä | Tyyppi | Yksikkö |
 |---|---|---|
 | avain | `start_node`, `end_node` ja `mode` | |
 | `speed` | luku | m/s |
 | `count` | kokonaisluku | |
+| `endTimestamp` | rivien viimeisin `end_timestamp` | ms |
 
 Missä: tyyppi `FluencyEntry` tiedostossa [src/types.ts](src/types.ts) ja laskenta tiedostossa [src/fluency.ts](src/fluency.ts).
 

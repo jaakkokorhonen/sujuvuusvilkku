@@ -19,6 +19,13 @@ describe('Oman sujuvuuden katselu', () => {
     expect(kmh(map.get('2', '1')!.speed)).toBeCloseTo(20, 6);
   });
 
+  it('viimeksi kuljettu suunta on listassa viimeisenä, jolloin kartta piirtää sen päälle', () => {
+    const list = [segment('2', '1', 20, 'bicycle', 300_000), segment('1', '2', 12, 'bicycle', 100_000), segment('1', '2', 12, 'bicycle', 500_000)];
+    const out = computeFluency(list, 'bicycle');
+    expect(out.map((f) => [f.startNode, f.endNode])).toEqual([['2', '1'], ['1', '2']]);
+    expect(out[1].entry.endTimestamp).toBe(500_000);
+  });
+
   it('kävely, pyöräily ja autoilu samalla tiellä kertyvät eri karttoihin', () => {
     const list = [segment('1', '2', 5, 'walk'), segment('1', '2', 18, 'bicycle'), segment('1', '2', 40, 'car')];
     expect(computeFluency(list, 'walk').map((f) => kmh(f.entry.speed))).toEqual([expect.closeTo(5, 6)]);
