@@ -276,7 +276,7 @@ Laskenta tehdään natiivisti minuutin välein. Taulun `ble_scan` rivit kootaan 
 
 ### Äänen luokittelu
 
-Lähde: issue [Äänen luokittelu MediaPipe Audio Classifierilla](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/18), jonka viisi ehdotusta käyttäjä hyväksyi 5.12.2026: "hyväksyn ehdotukset". Taulu on `audio_classifier`, kaikki luokat tallennetaan, `maxResults` -1, puheluokkia ei rajata pois, riippuvuus on `com.google.mediapipe:tasks-audio:1.3.0` ja ikkunat eivät limity. Salakuuntelusta käyttäjä 5.12.2026: "Lakitekstiä ei tarvitse tarkistaa, kotitalousperuste".
+Lähde: issue [Äänen luokittelu MediaPipe Audio Classifierilla](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/18), jonka viisi ehdotusta käyttäjä hyväksyi 5.12.2026: "hyväksyn ehdotukset". Taulu on `audio_classifier`, kaikki luokat tallennetaan, `maxResults` -1, mikä toteutetaan jättämällä `maxResults` asettamatta, koska kirjaston versio 1.3.0 hylkää arvon -1 ja ilman arvoa kaikki luokat palautetaan, puheluokkia ei rajata pois, riippuvuus on `com.google.mediapipe:tasks-audio:1.3.0` ja ikkunat eivät limity. Salakuuntelusta käyttäjä 5.12.2026: "Lakitekstiä ei tarvitse tarkistaa, kotitalousperuste".
 
 Mikrofonin näytteet luetaan `AudioRecord`ista 16 kHz:n 16-bittisinä näytteinä 15 600 näytteen ikkunoissa, luokitellaan YAMNet-mallilla `yamnet.tflite` tilassa `AUDIO_STREAM` ja hävitetään. Malli on sovelluksen assets-kansiossa, ladattu Googlen osoitteesta `storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite`, 4 126 810 tavua. Yksi ikkuna tuottaa 521 riviä, yhden jokaisesta YAMNetin luokasta. `classifyAsync`-kutsun aikaleima on ikkunan alku `SystemClock.elapsedRealtime()`-aikana, ja `time` lasketaan siitä samalla kaavalla kuin muissa tauluissa.
 
@@ -320,6 +320,14 @@ Toteutuksessa tehdyt ehdotukset, ei käyttäjän päätöksiä:
 - Kaikki ENTER-vaihdokset, myös STILL, tuottavat osamatkan, ja taulun nimet `start_timestamp` ja `end_timestamp` ovat taulun `segment` kirjoitusasun mukaiset.
 - Molemmilla tauluilla on suodatinruutu ryhmässä Liikkumisen tunnistus, oletuksena päällä.
 - Vaihtoja tallennetaan vain sovelluksen ollessa käynnissä, koska kulkutavan vaihto tehdään sovelluksen koodissa.
+
+### Katselmoinnin korjaukset 5.12.2026
+
+Käyttäjä 5.12.2026: "kirjaa ja toteuta".
+
+- Äänitiedostojen tuntipoisto ja raakadatan päivittäinen säilytyspoisto ajetaan keruun säikeessä, joten ne jatkuvat, vaikka sovellus suljetaan takaisin-painikkeella.
+- Osamatkan toistetun vaihdoksen tunnistus perustuu taulun `leg` viimeisimpään riviin, ei tauluun `activity_transition`, joten tunnistus ei riipu suodattimesta.
+- Mikrofonin lupa kysytään, kun äänen ruutu kytketään päälle Raakadata-ikkunassa. Kun lupa on annettu, mikrofonipalvelu käynnistyy heti, jos tallennus on päällä. Jos lupa evätään, ruutu palaa pois päältä ja tilarivillä lukee "Mikrofonin lupa evätty".
 
 ### Toteutuksessa tehdyt säännöt
 
