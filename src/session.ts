@@ -16,7 +16,8 @@ export const toKulkuFix = (fix: Fix): KulkuFix => ({
 
 export interface Recorder {
   push(fix: Fix): Promise<void>;
-  stop(): void;
+  /** Lopettaa tallennuksen ja tallentaa keskeneräisen jakson valmistuneet segmentit. */
+  stop(): Promise<void>;
 }
 
 export function startRecorder(store: Store, network: CompactNetwork, mode: Mode): Recorder {
@@ -27,11 +28,8 @@ export function startRecorder(store: Store, network: CompactNetwork, mode: Mode)
     (s) => s.end.timestamp.getTime(),
   );
   let stopped = false;
-  return {
-    async push(fix) {
-      if (stopped) return;
-      const done = traverseWays(toKulkuFix(fix)).flatMap((s) => jakso.add(s));
-      if (done.length) {
+  const save = async (done: KulkuSegment[]) => {
+    if (done.length) {
         await store.add(
           done.map((s) => ({
             start: { node: s.start.node },
@@ -41,11 +39,20 @@ export function startRecorder(store: Store, network: CompactNetwork, mode: Mode)
           })),
         );
       }
+  };
+  return {
+    async push(fix) {
+      if (stopped) return;
+      await save(traverseWays(toKulkuFix(fix)).flatMap((s) => jakso.add(s)));
     },
-    // Kesken oleva jakso hylätään pysäytettäessä, koska tunnistusta ei enää
-    // jatketa. Käyttäjän päätös 5.12.2026: "jep. tarkoituksella".
-    stop() {
+    // Keskeneräisen jakson valmistuneet segmentit tallennetaan, kun tallennus
+    // lopetetaan tai kulkutapa vaihdetaan. Kesken oleva segmentti ei tallennu.
+    // Käyttäjä 5.12.2026: "hylkäystilanteessa voisi ajaa edellisen jakson
+    // tallentamisen toiminnallisuuden" ja "hyvä. tehdään näin".
+    async stop() {
+      if (stopped) return;
       stopped = true;
+      await save(jakso.finish());
     },
   };
 }

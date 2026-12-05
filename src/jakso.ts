@@ -61,5 +61,7 @@ export function createJakso<T>(speedOf: (row: T) => number, startOf: (row: T) =>
       rows.push(row);
       return out;
     },
+    /** Päättää keskeneräisen jakson, esimerkiksi tallennuksen loppuessa. */
+    finish,
   };
 }

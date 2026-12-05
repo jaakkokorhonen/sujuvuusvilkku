@@ -44,4 +44,12 @@ describe('Oman sujuvuuden katselu', () => {
     // Nopeusluokka vaihtuu: 7 sekunnin jakso tallentuu kokonaan.
     expect(jakso.add([20, 12, 20])).toEqual([[10, 5, 9], [10, 9, 12]]);
   });
+
+  it('keskeneräinen jakso tallentuu, kun tallennus lopetetaan tai kulkutapa vaihdetaan', () => {
+    const jakso = createJakso<[number, number, number]>((r) => r[0] / 3.6, (r) => r[1] * 1000, (r) => r[2] * 1000);
+    jakso.add([5, 0, 20]);
+    jakso.add([5, 20, 45]);
+    expect(jakso.finish()).toEqual([[5, 0, 20], [5, 20, 45]]);
+    expect(jakso.finish()).toEqual([]);
+  });
 });

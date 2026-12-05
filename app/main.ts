@@ -86,7 +86,7 @@ async function startRecording() {
 async function stopRecording() {
   if (stopWatching) await stopWatching();
   stopWatching = null;
-  recorder?.stop();
+  await recorder?.stop();
   recorder = null;
   saveRecordingState(false);
   setRecordingUi(false);
@@ -123,13 +123,12 @@ function renderModes() {
         selectedMode = mode;
         renderModes();
         // Kulkutavan vaihto tallennuksen aikana: uusi tallennus uudella kulkutavalla.
-        // Kesken oleva jakso jää pois, koska siinä voi olla kahden kulkutavan nopeuksia.
+        // Vanha tallennus tallentaa keskeneräisen jaksonsa vanhalla kulkutavalla.
         if (recorder) {
-          recorder.stop();
+          void recorder.stop();
           recorder = startRecorder(store, network, selectedMode);
           saveRecordingState(true);
-          // Tallennuksen tila näkyy otsikkorivin punaisena pisteenä ja kulkutapa alareunassa.
-  status('');
+          status('');
         }
       });
       return b;
