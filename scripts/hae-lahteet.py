@@ -1,6 +1,6 @@
 """Tieverkon rakennuksen lähteet kansioon LAHDE_KANSIO, katso scripts/build-network.py.
 Ajo: python3 -I scripts/hae-lahteet.py LAHDE_KANSIO [kunta ...]
-- osm/<kunta>.json: Overpass, kunnan relaatioiden alueelta, sama tiesuodatin kuin aiemmin build-network.mjs.
+- osm/<kunta>.json: Overpass, kunnan relaatioiden alueelta, tiet, joiden highway on jonkin kulkutavan sallituissa arvoissa.
 - taajama.json: Digiroad WFS, taso digiroad:dr_taajama_alueet, CC BY 4.0.
 - helsinki-kevytliikenne.json: Helsingin avoin WFS, taso avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue, CC BY 4.0.
 Digiroad haetaan käsin: https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/, R-irrotus, maakuntapaketit
@@ -12,8 +12,10 @@ from pathlib import Path
 
 OUT = Path(sys.argv[1])
 REL = {'Helsinki': [34914], 'Espoo': [36097], 'Vantaa': [34920], 'Kemionsaari': [20579739, 20579740, 20579742, 20579743]}
-EXCLUDE = 'construction|proposed|abandoned|razed|bus_guideway|raceway|elevator|platform|corridor|escape|emergency_bay|rest_area|services'
-F = f'["highway"]["highway"!~"^({EXCLUDE})$"]["access"!~"^(private|no)$"]'
+# Kaikkien kulkutapojen sallitut highway-arvot, tietomalli.md Tieverkon sallitut tiet ja
+# pääsysuodatin. Pääsysuodatin tehdään rakennuksessa kulkutavoittain.
+HIGHWAY = 'motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street|service|track|path|steps|pedestrian|platform|footway|cycleway|bridleway|winter_road|ice_road'
+F = f'["highway"~"^({HIGHWAY})$"]'
 EP = 'https://overpass-api.de/api/interpreter'
 UA = {'User-Agent': 'sujuvuusvilkku-tieverkko'}
 

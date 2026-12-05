@@ -33,10 +33,10 @@ MUNIS = os.environ.get('MUNIS', 'Helsinki,Espoo,Vantaa,Kemionsaari').split(',')
 # Oletuksia, kalibroidaan myohemmin. Kayttaja 5.12.2026: "no niin, eli nailla", "kirjaa oletukset ja mainitse etta niita kalibroidaan myohemmin."
 # Perustelut: side-session-notes katselmointi-liitos-ja-pientareet.md
 TOL_M = 8.0
-FOOT_DIST_M = 8.0  # residential, unclassified ja muut
-FOOT_DIST_BIG_M = 12.0  # primary, secondary, tertiary
+FOOT_DIST_M = 8.0  # residential ja unclassified
+FOOT_DIST_BIG_M = 12.0  # muut ajoneuvotiet, tietomalli.md
 FOOT_BEARING = 20.0
-KEEP_RIGHT_DEFAULT_M = 1.0
+# Sivusiirto vain, kun leveys tunnetaan datasta. Käyttäjä 5.12.2026: "ei siirretä viivoja sattumanvaraisesti."
 FOOT_SHARE = 0.6
 BEARING_DEG = 30.0
 
@@ -45,7 +45,38 @@ inv = Transformer.from_crs(3067, 4326, always_xy=True)
 
 TAGS = set('motorway trunk primary secondary tertiary unclassified residential living_street pedestrian footway cycleway road path shoulder private service track steps bridleway busway via_ferrata motorway_link trunk_link primary_link secondary_link tertiary_link cycle_lane crossing'.split())
 VEHICLE = set('motorway trunk primary secondary tertiary unclassified residential road service living_street motorway_link trunk_link primary_link secondary_link tertiary_link'.split())
-NONMOTOR = set('footway cycleway path pedestrian steps track bridleway crossing'.split())
+NONMOTOR = set('footway cycleway path pedestrian steps track bridleway crossing platform'.split())
+VEHICLE |= {'winter_road', 'ice_road'}
+# Tieverkon sallitut tiet ja pääsysuodatin, tietomalli.md. OSRM-profiilit foot.lua,
+# bicycle.lua ja car.lua. Käyttäjä 5.12.2026: "Hyväksyn kaikki kolme, tee yksi verkko."
+ALLOWED_HIGHWAY = {
+    'walk': set('primary primary_link secondary secondary_link tertiary tertiary_link unclassified residential living_street service track path steps pedestrian platform footway'.split()),
+    'bicycle': set('cycleway primary primary_link secondary secondary_link tertiary tertiary_link residential unclassified living_street service track path footway pedestrian steps'.split()),
+    'car': set('motorway motorway_link trunk trunk_link primary primary_link secondary secondary_link tertiary tertiary_link unclassified residential living_street service winter_road ice_road'.split()),
+}
+ACCESS_TAGS = {'walk': ('foot', 'access'), 'bicycle': ('bicycle', 'vehicle', 'access'), 'car': ('motorcar', 'motor_vehicle', 'vehicle', 'access')}
+_BLOCK_FOOT = {'no', 'private', 'agricultural', 'forestry', 'delivery', 'use_sidepath'}
+# car.lua access_tag_blacklist
+_BLOCK_CAR = {'no', 'agricultural', 'forestry', 'emergency', 'psv', 'taxi', 'share_taxi', 'minibus', 'bus', 'foot', 'emergency_vehicle', 'restricted', 'military', 'official', 'customers', 'private', 'delivery', 'destination', 'permit', 'residents'}
+BLOCK = {'walk': _BLOCK_FOOT, 'bicycle': _BLOCK_FOOT, 'car': _BLOCK_CAR}
+def allowed_modes(t):
+    h = t.get('highway', ''); out = set()
+    # Ristiriidassa osio Liikkumismuodot tageista voittaa. Käyttäjä 5.12.2026:
+    # "noudatetaan liikkumismuotojen sääntöä". Pyörätie tageilla foot=yes tai
+    # designated sallii kävelyn, ja ratsastustie kävelyn sekä pyöräilyn tageilla
+    # bicycle=yes tai designated, vaikka ne puuttuvat OSRM:n listoista.
+    extra = set()
+    if h == 'cycleway' and t.get('foot') in ('yes', 'designated'): extra.add('walk')
+    if h == 'bridleway':
+        extra.add('walk')
+        if t.get('bicycle') in ('yes', 'designated'): extra.add('bicycle')
+    for m in ('walk', 'bicycle', 'car'):
+        if h not in ALLOWED_HIGHWAY[m] and m not in extra: continue
+        v = next((t[k] for k in ACCESS_TAGS[m] if k in t), None)  # ensimmäinen osuma voittaa
+        if v in BLOCK[m]: continue
+        out.add(m)
+    if 'walk' in out: out.add('running')
+    return out
 PEDESTRIAN = re.compile(r'^(footway|pedestrian|path|steps)$')
 
 def oneway(t):  # sama kuin aiempi build-network.mjs ja src/network.ts fromGraph
@@ -309,6 +340,7 @@ for _pi, (w, ids) in enumerate(pieces):
     if _pi % 50000 == 0: log('pala', _pi, '/', len(pieces))
     MUNI = way_muni[w['id']]
     t = w.get('tags', {}); tag = tag_of(t); h = t.get('highway', '')
+    ALLOWED = allowed_modes(t)
     if tag not in TAGS: stats[f'tag ei taulukossa: {tag}'] += 1
     g = LineString([nodes[n] for n in ids])
     mt = MATCHES[_pi]
@@ -320,6 +352,8 @@ for _pi, (w, ids) in enumerate(pieces):
         if lv: width = lv[0][2]
     def emit(direction, kind, offset_frac, rakennettu=None, modes=(), keep_right=0.0):
         # direction 1 = OSM-järjestys, -1 = vastaan
+        modes = [m for m in modes if m in ALLOWED]
+        if not modes: stats['ei sallittua kulkutapaa, ei segmenttiä'] += 1; return
         seq = ids if direction == 1 else ids[::-1]
         line = LineString([nodes[n] for n in seq])
         if offset_frac and width:
@@ -369,7 +403,13 @@ for _pi, (w, ids) in enumerate(pieces):
         # jalkakäytävät
         walk_elsewhere = False
         built_sides = []
-        for side in ('right', 'left'):
+        # sidewalk=yes ilman puolitageja: puoli ei ole tiedossa (OSM wiki Key:sidewalk,
+        # "Either both sides or one side"), joten yksi kaksisuuntainen kävelysegmentti
+        # ilman sivusiirtoa. Käyttäjä 5.12.2026: "ei siirretä viivoja sattumanvaraisesti."
+        sidewalk_unknown_side = (t.get('sidewalk') == 'yes' and not any(k.startswith('sidewalk:') for k in t)
+                                 and not no_foot and w['id'] not in NO_SIDEWALK_WAYS)
+        if sidewalk_unknown_side: walk_elsewhere = True
+        for side in (() if sidewalk_unknown_side else ('right', 'left')):
             sw = t.get(f'sidewalk:{side}') or t.get('sidewalk:both') or t.get('sidewalk', '')
             if w['id'] in NO_SIDEWALK_WAYS: break
             if sw in ('both', 'yes', side) or t.get('sidewalk', '') in ('both', side):
@@ -390,7 +430,7 @@ for _pi, (w, ids) in enumerate(pieces):
                     if sl.geom_type != 'LineString': sl = max(sl.geoms, key=lambda q: q.length)
                     test_line = sl if side == 'right' else LineString(sl.coords[::-1])
                     test_centre = cl if side == 'right' else LineString(cl.coords[::-1])
-                    if parallel_footway(test_centre, test_line, FOOT_DIST_BIG_M if h in ('primary', 'secondary', 'tertiary') else FOOT_DIST_M):
+                    if parallel_footway(test_centre, test_line, FOOT_DIST_M if h in ('residential', 'unclassified') else FOOT_DIST_BIG_M):
                         walk_elsewhere = True; stats['rinnakkainen piirretty footway, ei rakenneta'] += 1
         # käyttäjä: "poista bicycle autosegmentiltä kun vieressä on pyöräkaista"
         lane_dirs_all = set()
@@ -417,11 +457,14 @@ for _pi, (w, ids) in enumerate(pieces):
                 right_of_travel = (side == 'right') == (dv == 1)
                 stats[f'rakennettu {ktag} ({v}) tiella {tag}'] += 1
                 emit(dv, ktag, 0.5 if right_of_travel else -0.5, rakennettu=f'cycleway:{side}={v}', modes=['bicycle'])
+        if sidewalk_unknown_side:
+            stats[f'rakennettu jalkakaytava, puoli tuntematon: {tag}'] += 2
+            for dv in (1, -1): emit(dv, 'footway', 0, rakennettu='sidewalk', modes=['walk', 'running'])
         for side in built_sides:
             stats[f'rakennettu jalkakaytava: {tag}'] += 2
             for dv in (1, -1):
                 right_of_travel = (side == 'right') == (dv == 1)
-                emit(dv, 'footway', 0.5 if right_of_travel else -0.5, rakennettu='sidewalk', modes=['walk', 'running'], keep_right=KEEP_RIGHT_DEFAULT_M)
+                emit(dv, 'footway', 0.5 if right_of_travel else -0.5, rakennettu='sidewalk', modes=['walk', 'running'])
     elif h in NONMOTOR or tag in NONMOTOR:
         # Liikkumismuodot tageista, tietomalli.md
         bike_no = t.get('bicycle') in ('no', 'use_sidepath')
@@ -439,12 +482,12 @@ for _pi, (w, ids) in enumerate(pieces):
             modes = (['bicycle'] if t.get('bicycle') in ('yes', 'designated') else []) + ['walk', 'running']
         else:
             modes = ['walk', 'running']
-        kr = KEEP_RIGHT_DEFAULT_M
+        kr = 0.0  # ei siirtoa ilman tunnettua leveyttä
         try: kr = float(t['width'].replace(',', '.').split()[0]) / 4
         except (KeyError, ValueError, IndexError):
             hw = hki_width(g) if g.length > 0 else None
             if hw: kr = hw / 4
-        stats['oikealle siirto OSM width/4' if 'width' in t else ('oikealle siirto Helsinki osan_leveys/4' if kr != KEEP_RIGHT_DEFAULT_M else 'oikealle siirto oletus 1 m')] += 2
+        stats['oikealle siirto OSM width/4' if 'width' in t else ('oikealle siirto Helsinki osan_leveys/4' if kr else 'leveys tuntematon, ei siirtoa')] += 2
         bow = 0
         if h == 'cycleway':
             if re.match(r'^(yes|1|true)$', t.get('oneway', '')) or t.get('oneway:bicycle') == 'yes': bow = 1
@@ -483,6 +526,8 @@ for w in ways:
     elif h == 'footway': modes = (['bicycle'] if t.get('bicycle') in ('yes', 'designated') else []) + ['walk', 'running']
     elif h == 'cycleway': modes = ['bicycle'] + (['walk', 'running'] if t.get('foot') in ('designated', 'yes') else [])
     else: modes = ['walk', 'running']
+    modes = [m for m in modes if m in allowed_modes(t)]
+    if not modes: continue
     shared = list(dict.fromkeys(n for n in ring[:-1] if uses[n] > 1))
     for i, a_ in enumerate(shared):
         for b_ in shared[i + 1:]:
