@@ -47,9 +47,8 @@ export function createJakso<T>(speedOf: (row: T) => number, startOf: (row: T) =>
     const done = rows;
     rows = [];
     if (!done.length) return [];
-    // AVOIN: speksi ei kerro, miten alle 3 km/h segmentti ja jakso kohdellaan.
-    // Tässä alle 3 km/h on oma luokkansa, joka päättää jakson, eikä sen jaksoa
-    // tallenneta (MIN_SPEED_KMH).
+    // Alle 3 km/h on oma luokkansa, joka päättää jakson, eikä sen jaksoa
+    // tallenneta (MIN_SPEED_KMH). Käyttäjän päätös 5.12.2026: "niin, tarkoituksella".
     if (cls < 0) return [];
     const seconds = (endOf(done[done.length - 1]) - startOf(done[0])) / 1000;
     return seconds >= MIN_FLUENCY_DURATION_S ? done : [];

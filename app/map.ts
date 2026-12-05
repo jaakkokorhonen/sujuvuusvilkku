@@ -1,6 +1,6 @@
 // Kartta. Pohjakartta tulee sovelluksen mukana olevasta PMTiles-paketista
-// public/kartta.pmtiles ja kirjasimet kansiosta public/fonts, joten kartta ei
-// hae mitään verkosta. Jos pakettia ei ole, näytetään pelkkä tausta.
+// public/kartta.pmtiles, joten kartta ei hae mitään verkosta. Tekstitasot
+// suodatetaan pois, joten kirjasimia ei tarvita. Jos pakettia ei ole, näytetään pelkkä tausta.
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -70,7 +70,6 @@ export async function createMap(container: HTMLElement) {
         version: 8,
         center: CENTER,
         zoom: ZOOM,
-        glyphs: 'fonts/{fontstack}/{range}.pbf',
         sources: { protomaps: { type: 'vector', url: `pmtiles://${location.origin}/kartta.pmtiles`, attribution: '© OpenStreetMap' } },
         layers: layers('protomaps', namedFlavor('light'), { lang: 'fi' }).filter((l) => l.type !== 'symbol'),
       }

@@ -42,8 +42,8 @@ export function startRecorder(store: Store, network: CompactNetwork, mode: Mode)
         );
       }
     },
-    // AVOIN: speksi ei kerro kesken olevasta jaksosta. Kohdan 6 hengessä se
-    // hylätään, koska tunnistusta ei enää jatketa.
+    // Kesken oleva jakso hylätään pysäytettäessä, koska tunnistusta ei enää
+    // jatketa. Käyttäjän päätös 5.12.2026: "jep. tarkoituksella".
     stop() {
       stopped = true;
     },

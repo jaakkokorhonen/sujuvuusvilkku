@@ -54,8 +54,9 @@ export const createWayTraverser = (net: CompactNetwork) => {
   const { segmentOffsets, segmentNodes, segmentStart, segmentEnd } = net;
   // Risteys on segmenttien päätesolmu, johon päättyy useampi kuin yksi
   // segmentin pää. Tien pää, jota mikään muu tie ei käytä, on yhden segmentin pää.
-  // AVOIN: suljetun tien, jota mikään muu tie ei käytä, alku- ja loppusolmu on
+  // Suljetun tien, jota mikään muu tie ei käytä, alku- ja loppusolmu on
   // saman segmentin molemmat päät, joten se lasketaan tässä risteykseksi.
+  // Umpikuja palauttaa näin saman segmentin. Käyttäjän päätös 5.12.2026: ei ongelma.
   const ends = new Int32Array(net.nodeCount);
   for (let s = 0; s < net.segmentCount; s++) {
     ends[segmentStart[s]]++;
@@ -153,8 +154,9 @@ export const createWayTraverser = (net: CompactNetwork) => {
   const chooseFollowed = () => {
     let best: number | null = followed?.o ?? null;
     let bestCount = best === null ? 0 : (counts.get(best) ?? 0);
-    // AVOIN: speksi ei kerro, mitä tehdään tasatilanteessa. Tässä seurattava
-    // pysyy, ja ilman seurattavaa valitaan ensimmäinen.
+    // Tasatilanteessa seurattava pysyy, ja ilman seurattavaa valitaan ensimmäinen.
+    // Käyttäjän päätös 5.12.2026: "ei ole realistinen tilanne että olisi
+    // tilastollisesti merkittävä", joten nykyinen toiminta pidetään.
     for (const [o, c] of counts) {
       if (c > bestCount) {
         best = o;
