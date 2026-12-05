@@ -51,7 +51,7 @@ cd android && ./gradlew assembleDebug
 
 Asennuksen `adb install -r` jälkeen sovellus on käynnistettävä uudelleen, koska asennus pysäyttää tallennuksen.
 
-Tieverkko on valmis tiedosto `public/assets/databases/tieverkkoSQLite.db` repossa: Helsinki, Espoo, Vantaa ja Kemiönsaari, OpenStreetMap-data 3.12.2026, 10,2 Mt. Se rakennettiin kerran skriptillä `scripts/build-network.mjs` Geofabrikin Suomi-otteesta osmium-työkalulla, eikä sitä rakenneta käännöksen tai julkaisun yhteydessä. Pohjakartta `public/kartta.pmtiles` on myös valmis tiedosto repossa: Protomapsin kooste 20261203 rajattuna samoille alueille ja tasoille 0–12, 12,3 Mt. Tiedosto `scripts/pohjakartta-alue.geojson` dokumentoi, miten kartta rajattiin. Julkaisutyönkulku ei rakenna sitä, katso [julkaisu.md](julkaisu.md).
+Tieverkko on valmis tiedosto `public/assets/databases/tieverkkoSQLite.db` repossa: Helsinki, Espoo, Vantaa ja Kemiönsaari, OpenStreetMap-data 3.12.2026, 30,7 Mt, 650 939 segmenttiä. Se rakennettiin kerran skriptillä `scripts/build-network.mjs` Geofabrikin Suomi-otteesta osmium-työkalulla, eikä sitä rakenneta käännöksen tai julkaisun yhteydessä. Pohjakartta `public/kartta.pmtiles` on myös valmis tiedosto repossa: Protomapsin kooste 20261203 rajattuna samoille alueille ja tasoille 0–12, 12,3 Mt. Tiedosto `scripts/pohjakartta-alue.geojson` dokumentoi, miten kartta rajattiin. Julkaisutyönkulku ei rakenna sitä, katso [julkaisu.md](julkaisu.md).
 
 iOS vaatii Xcoden ja Android Android Studion. iOS-projektin voi avata komennoilla `npm run sync` ja `npx cap open ios`.
 

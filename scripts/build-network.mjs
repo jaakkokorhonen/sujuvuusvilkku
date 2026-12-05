@@ -109,8 +109,24 @@ async function readPbf(file) {
   const relations = opt('--relations')?.split(',').map(Number) ?? Object.values(DEFAULT_RELATIONS).flat();
   console.error(`Rajataan alue relaatioiden ${relations.join(', ')} mukaan osmiumilla…`);
   run('getid', '-r', '-O', '-o', join(dir, 'raja.osm.pbf'), file, ...relations.map((r) => `r${r}`));
+  // getid -r hakee rekursiivisesti myös jäsenrelaatiot, kuten kuntien
+  // kaupunginosat (subarea). Ne ovat päällekkäin kuntarajan kanssa, ja
+  // osmium-extract(1) sanoo päällekkäisistä monikulmioista "the result is
+  // undefined", mikä jätti alueelle aukkoja. Siksi monikulmioiksi viedään vain
+  // pyydetyt relaatiot, ja ne yhdistetään yhdeksi MultiPolygoniksi, koska
+  // GeoJSON-tiedostosta extract lukee vain ensimmäisen Featuren.
+  run('export', '-O', '-f', 'geojsonseq', '-a', 'type,id', '--geometry-types=polygon', '-o', join(dir, 'raja.geojsonseq'), join(dir, 'raja.osm.pbf'));
+  const wanted = new Set(relations);
+  const polygons = (await readFile(join(dir, 'raja.geojsonseq'), 'utf8'))
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => JSON.parse(l.replace(/^\x1e/, '')))
+    .filter((f) => f.properties['@type'] === 'relation' && wanted.has(Number(f.properties['@id'])));
+  if (polygons.length !== wanted.size) throw new Error(`Rajamonikulmioita ${polygons.length}, relaatioita ${wanted.size}`);
+  const coordinates = polygons.flatMap((f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates));
+  await writeFile(join(dir, 'raja.geojson'), JSON.stringify({ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates } }));
   run('tags-filter', '-O', '-o', join(dir, 'tiet-suomi.osm.pbf'), file, 'w/highway');
-  run('extract', '-s', 'smart', '-O', '-p', join(dir, 'raja.osm.pbf'), '-o', join(dir, 'tiet.osm.pbf'), join(dir, 'tiet-suomi.osm.pbf'));
+  run('extract', '-s', 'smart', '-O', '-p', join(dir, 'raja.geojson'), '-o', join(dir, 'tiet.osm.pbf'), join(dir, 'tiet-suomi.osm.pbf'));
   run('cat', '-O', '-f', 'opl', '-o', join(dir, 'tiet.opl'), join(dir, 'tiet.osm.pbf'));
   const osmBase = execFileSync('osmium', ['fileinfo', '-g', 'header.option.osmosis_replication_timestamp', file]).toString().trim();
   const elements = [];
@@ -185,9 +201,14 @@ const pairKey = (seg) => {
   const b = seg[seg.length - 1];
   return a < b ? `${a},${b}` : `${b},${a}`;
 };
+// Katkaisu voi tuottaa uuden saman solmuparin segmentin, esimerkiksi kun
+// renkaan puolivälin solmu on toisen renkaan päätesolmu. Siksi kierroksia
+// toistetaan, kunnes katkaistavaa ei enää ole.
+let splitCount = 0;
+for (let round = 0, splitBefore = -1; splitBefore !== splitCount; round++) {
+splitBefore = splitCount;
 const pairCount = new Map();
 for (const seg of segments) pairCount.set(pairKey(seg), (pairCount.get(pairKey(seg)) ?? 0) + 1);
-let splitCount = 0;
 for (let i = segments.length - 1; i >= 0; i--) {
   const seg = segments[i];
   const loop = seg[0] === seg[seg.length - 1];
@@ -211,6 +232,7 @@ for (let i = segments.length - 1; i >= 0; i--) {
     segments.splice(i, 1, seg.slice(0, best + 1), seg.slice(best));
   }
   splitCount++;
+}
 }
 console.error(`Renkaita ja silmukoita katkaistu: ${splitCount}`);
 

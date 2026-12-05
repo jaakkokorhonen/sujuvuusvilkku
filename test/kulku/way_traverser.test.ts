@@ -1,0 +1,43 @@
+// Regressiotesti: kun risteys oli ohitettu, uuden seurattavan segmentin
+// tasoittimelle syötettiin myös ohitusta edeltävät muistin pisteet. Jos
+// segmentin loppusolmu oli lähellä risteykseen johtanutta reittiä, ohitusarvio
+// löysi ohituksen heti, ja syntyi edestakainen silmukka segmenttejä, joiden
+// kesto oli nolla tai negatiivinen. Havaittu puhelimen GPS-datan toistossa
+// 5.12.2026. Polku: kayttotapaukset.md, "Osuuksien muodostus tieosuuksista", kohta 3.
+import { describe, expect, it } from 'vitest';
+import { createWayTraverser, fromGraph, toKulkuFix } from '../../src/index';
+
+const M = 111_320;
+const K = Math.cos((60 * Math.PI) / 180);
+/** Metrit origosta (25 E, 60 N) koordinaateiksi [lon, lat]. */
+const p = (x: number, y: number): [number, number] => [25 + x / (M * K), 60 + y / M];
+
+describe('Tienpätkien seuranta', () => {
+  it('ei muodosta edestakaista silmukkaa, kun loppusolmu on risteykseen johtaneen reitin vieressä', () => {
+    // Risteyksestä J lähtevä segmentti kiertää takaisin solmuun E, joka on
+    // 200 m ennen risteystä 8 m tulotien vieressä.
+    const nodes: Record<string, [number, number]> = {
+      As: p(0, -200), A: p(0, 0), J: p(1000, 0),
+      q1: p(1300, 0), q2: p(1300, 150), q3: p(800, 150), E: p(800, 8), Es: p(800, 300),
+    };
+    const net = fromGraph({ nodes, ways: [{ id: 'w1', tags: {}, nodes: ['As', 'A', 'J'] }, { id: 'w2', tags: {}, nodes: ['J', 'q1', 'q2', 'q3', 'E'] }, { id: 'w3', tags: {}, nodes: ['E', 'Es'] }] });
+    const route: [number, number][] = [[0, 0], [1000, 0], [1300, 0], [1300, 150], [800, 150], [800, 8], [800, 300]];
+    const traverse = createWayTraverser(net);
+    const durations: number[] = [];
+    let t = 0;
+    for (let i = 0; i < route.length - 1; i++) {
+      const [x0, y0] = route[i];
+      const [x1, y1] = route[i + 1];
+      const length = Math.hypot(x1 - x0, y1 - y0);
+      // 10 m/s, piste sekunnin välein ja 3 m tien sivussa.
+      for (let s = 0; s < length; s += 10, t++) {
+        const [lon, lat] = p(x0 + ((x1 - x0) * s) / length + 2, y0 + ((y1 - y0) * s) / length + 3);
+        for (const segment of traverse(toKulkuFix({ lon, lat, timestamp: t * 1000 }))) {
+          durations.push(segment.end.timestamp.getTime() - segment.start.timestamp.getTime());
+        }
+      }
+    }
+    expect(durations.length).toBeGreaterThan(0);
+    expect(durations.every((d) => d > 0)).toBe(true);
+  });
+});

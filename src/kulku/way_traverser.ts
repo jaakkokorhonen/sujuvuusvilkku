@@ -12,7 +12,7 @@
 //    lähimpänä on eniten pisteitä.
 // 3. Vain seurattavan segmentin loppusolmulle on kulku.js:n tasoitin ja
 //    ohitusarvio. Kun seurattava vaihtuu, uuden loppusolmun tasoittimelle
-//    syötetään muistissa olevat pisteet. Muisti on pisteet
+//    syötetään muistin pisteet risteyksen ohitusajan jälkeen. Muisti on pisteet
 //    FIX_MEMORY_IN_SECONDS ajalta ennen risteyksen ohitusaikaa ja kaikki sen
 //    jälkeiset.
 // 4.–5. Kun pää on ylitetty, odotetaan vielä kolme pistettä, annetaan
@@ -167,7 +167,11 @@ export const createWayTraverser = (net: CompactNetwork) => {
     const f: Followed = { o: best, smooth: createSmoother(SMOOTHING_WINDOW_IN_SECONDS), estimatePassingTime: createNodePassingEstimator() };
     followed = f;
     endPassed = null;
+    // Vain risteyksen ohituksen jälkeiset pisteet. Ohitusta edeltävillä
+    // pisteillä ohitusarvio löysi saman ohituksen uudelleen, ja syntyi
+    // edestakainen silmukka 0 sekunnin segmenttejä (havaittu puhelimen datalla).
     for (const fix of memory) {
+      if (!isAfterJunction(fix)) continue;
       const passed = feed(f, fix);
       if (passed && !endPassed) endPassed = passed;
     }
