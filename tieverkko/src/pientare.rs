@@ -373,6 +373,11 @@ fn cut_params(a: Pt, b: Pt, polys: &[Polygon]) -> Vec<f64> {
     for ring in polys.iter().flatten() {
         for e in ring.windows(2) {
             let (c, d) = (e[0], e[1]);
+            // renkaan kärki janalla tai sen vieressä, myös janan suuntaisella sivulla
+            let (tc, dc) = seg_proj(c, a, b);
+            if dc <= 0.01 {
+                ts.push(tc);
+            }
             let den = (b.0 - a.0) * (d.1 - c.1) - (b.1 - a.1) * (d.0 - c.0);
             if den == 0.0 {
                 continue;
