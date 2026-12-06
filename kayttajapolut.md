@@ -44,7 +44,7 @@ Testit:
 
 | Taso | Testi | Vartioi |
 | --- | --- | --- |
-| Yksikkö | Alle kuudessa sekunnissa kuljettu jakso ei tallennu, ja lyhyt segmentti tallentuu osana vähintään kuuden sekunnin jaksoa. | Lyhyet segmentit |
+| Yksikkö | Alle kolmessa sekunnissa kuljettu jakso ei tallennu, ja lyhyt segmentti tallentuu osana vähintään kolmen sekunnin jaksoa. | Lyhyet segmentit |
 | Laite | Tallennus jatkuu lukitulla näytöllä 10 minuuttia ilman aukkoja. | Taustasijainti |
 | Laite | Risteyksessä valitaan segmentti, jota pitkin jatkettiin. Todennetaan oikealla datalla. | Oikea segmentti |
 | Laite | Ajoradan vieressä kulkeva pyörätie valitaan, kun jälki seuraa pyörätietä, ja auto kirjautuu ajoradalle eikä viereiselle jalkakäytävälle. Todennetaan oikealla datalla. | Rinnakkaiset väylät |

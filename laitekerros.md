@@ -72,5 +72,5 @@ Lukitun näytön testi pitää ajaa oikealla puhelimella, koska simulaattori ei 
 ## Avoimet kohdat
 
 - Mukana tulevan tieverkon ja karttatiilten alue.
-- Sujuvuuskartan 6 sekunnin raja ja akunkulutus todetaan oikeassa käytössä. Tieverkko on 30,7 Mt ja pohjakartta tasoilla 0–12 12,3 Mt.
+- Sujuvuuskartan 3 sekunnin raja ja akunkulutus todetaan oikeassa käytössä. Tieverkko on 30,7 Mt ja pohjakartta tasoilla 0–12 12,3 Mt.
 - SQLite-liitännäisen yhteensopivuus Capacitor 9:n kanssa.

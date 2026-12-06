@@ -18,10 +18,11 @@ export const MIN_SPEED_KMH = 3;
 /**
  * Jakso jätetään tallentamatta, jos se kuljettiin alle tämän ajan. Lyhyen
  * keston ohitusaikojen epävarmuus vääristää nopeuden. Raja validoidaan oikealla
- * datalla. Kuuden sekunnin raja, päätös 4.12.2026. Sääntö koskee koko tallennettavaa sarjaa way-elementtejä,
- * päätös 5.12.2026, kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Kuuden sekunnin sääntö.
+ * datalla. Kolmen sekunnin raja, käyttäjän päätös 6.12.2026: "kokeile muuttaa 6 sekunnin sääntö kolmeksi sekunniksi".
+ * Sääntö koskee koko tallennettavaa sarjaa way-elementtejä, päätös 5.12.2026, kayttotapaukset.md,
+ * osio Osuuksien muodostus segmenteistä, kohta Kolmen sekunnin sääntö.
  */
-const MIN_FLUENCY_DURATION_S = 6;
+const MIN_FLUENCY_DURATION_S = 3;
 
 /**
  * Nopeusluokka: askelvälin indeksi, 0 on 3–6 km/h ja viimeinen yli 140 km/h.
