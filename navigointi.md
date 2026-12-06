@@ -7,6 +7,7 @@ Tämä dokumentti suunnittelee reitityksen ja navigoinnin Sujuvuusvilkkuun. Käy
 - **Päätös 6.12.2026.** Alkuperäinen pyyntö: "avaa alithreadi forkata hsl navigaattorin navigointitoiminnallisuus tähän sovellukseen."
 - **Päätös 6.12.2026.** "no jos tämä on uusi idea niin sitten reititys tarvitaan. sitä voi ainakin suunnitella, sikö?"
 - **Päätös 6.12.2026.** "joo avaa sessiothreadi suunnittelemaan reititys"
+- **Päätös 6.12.2026.** "ni tämä olisi uusi nappula kartta virta viimeisimmät läheisyys navigointi"
 
 **Korvattu päätös.** Päätös 4.12.2026 "reititystä ei tarvita." ja siitä johdettu "sovellus ei käytä reititystä" [käyttötapauksissa](kayttotapaukset.md) on korvattu 6.12.2026 yllä olevilla päätöksillä. Korvaus koskee reittien hakemista ja seuraamista. Segmenttien tunnistus OSM-tieverkosta ilman reittiä pysyy ennallaan, koska mikään uusi päätös ei koske sitä.
 
@@ -116,7 +117,7 @@ Tämä luonnos kuvaa katselmointiin ehdotetun ratkaisun eli rajapinnan ja oman s
 
 - **Rooli:** liikkuja, jolla on Android-puhelin ja Sujuvuusvilkku.
 - **Tavoite:** päästä määränpäähän valitulla reitillä ja tietää koko ajan, mitä tehdä seuraavaksi.
-- **Laukaisija:** käyttäjä avaa valikosta toiminnon Reitti.
+- **Laukaisija:** käyttäjä painaa näkymävalitsimen painiketta Navigointi.
 - **Vaiheet:**
   1. Käyttäjä hakee määränpään nimellä tai painaa pitkään kartalla. Lähtöpaikka on nykyinen sijainti.
   2. Sovellus hakee Digitransitista reittiehdotukset ja näyttää ne listana ja kartalla.
@@ -148,7 +149,7 @@ Kuvan kellonajat ja linjat ovat havainnollistuksia eivätkä oikeita aikatauluja
 2. **Navigointi.** Vaihekortti yläreunassa, reitti ja sijainti kartalla, alareunassa seuraava vaihe ja painike Lopeta.
 3. **Hälytys.** Kortti vaihtuu hälytykseksi, kun vaihto ei ehdi tai käyttäjä on poistunut reitiltä. Painike Hae uusi reitti tekee haun nykyisestä sijainnista.
 
-Valikkoon tulee uusi rivi Reitti nykyisten rivien rinnalle. Tilarivi, tallennuspainikkeet ja sujuvuuskartta pysyvät ennallaan.
+**Päätös 6.12.2026.** "ni tämä olisi uusi nappula kartta virta viimeisimmät läheisyys navigointi" Navigointi on siis viides painike näkymävalitsimessa `nakymavalitsin` painikkeiden Kartta, Virta, Viimeisimmät ja Läheisyys jälkeen, eikä valikkoon tule uutta riviä. Kuvan kolme näkymää ovat Navigointi-näkymän tiloja. Tilarivi, tallennuspainikkeet ja muut näkymät pysyvät ennallaan.
 
 ### Koodit
 
@@ -160,7 +161,7 @@ Uudet moduulit tulevat kansioon `src/navigointi`. Alla on rajapintaluonnos ilman
 | `seuranta.ts` | Nykyinen osuus, kuljettu matka, poikkeama ja perillä olo | `pathProgress` ja `DESTINATION_RADIUS` NaviUtilsista, poikkeama [itinerary_watcher.ts](src/kulku/itinerary_watcher.ts):stä |
 | `vaihdot.ts` | Myöhästyvän vaihdon tunnistus | `findTransferProblems` NaviUtilsista |
 | `ohje.ts` | Vaihekortin teksti osuudesta | NaviInstructions.jsx:n ohjetyypit |
-| `nakyma.ts` | Hakunäkymä, kortti ja hälytys kartan päälle | Sovelluksen nykyinen käyttöliittymä |
+| `nakyma.ts` | Navigointi-näkymä näkymävalitsimeen: haku, kortti ja hälytys | Sovelluksen nykyinen käyttöliittymä |
 
 ```ts
 // digitransit.ts

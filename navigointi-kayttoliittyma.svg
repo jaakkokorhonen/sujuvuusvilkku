@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" font-family="sans-serif" font-size="13">
-<rect width="960" height="600" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 630" font-family="sans-serif" font-size="13">
+<rect width="960" height="630" fill="#fff"/>
 <g id="p1" transform="translate(20,20)">
  <text x="140" y="0" text-anchor="middle" font-weight="bold" dy="-2">1. Reittihaku</text>
- <rect x="0" y="10" width="280" height="550" rx="18" fill="#f4f4f4" stroke="#333"/>
+ <rect x="0" y="10" width="280" height="580" rx="18" fill="#f4f4f4" stroke="#333"/><g transform="translate(0,18)"><rect x="15" y="0" width="48" height="22" rx="4" fill="#fff" stroke="#888"/><text x="39" y="15" text-anchor="middle" font-size="9" fill="#333">Kartta</text><rect x="65" y="0" width="48" height="22" rx="4" fill="#fff" stroke="#888"/><text x="89" y="15" text-anchor="middle" font-size="9" fill="#333">Virta</text><rect x="115" y="0" width="48" height="22" rx="4" fill="#fff" stroke="#888"/><text x="139" y="15" text-anchor="middle" font-size="9" fill="#333">Viimeis.</text><rect x="165" y="0" width="48" height="22" rx="4" fill="#fff" stroke="#888"/><text x="189" y="15" text-anchor="middle" font-size="9" fill="#333">Läheisyys</text><rect x="215" y="0" width="48" height="22" rx="4" fill="#1565c0" stroke="#888"/><text x="239" y="15" text-anchor="middle" font-size="9" fill="#fff">Navigointi</text></g><g transform="translate(0,28)">
  <rect x="15" y="30" width="250" height="34" rx="6" fill="#fff" stroke="#888"/>
  <text x="25" y="52" fill="#555">Minne? Otaniemi</text>
  <rect x="15" y="74" width="250" height="210" fill="#dfe9df" stroke="#999"/>
@@ -18,10 +18,10 @@
  <text x="25" y="414">Kävely 6 min, bussi 550</text>
  <rect x="15" y="500" width="250" height="44" rx="8" fill="#1565c0"/>
  <text x="140" y="527" text-anchor="middle" fill="#fff" font-weight="bold">Aloita navigointi</text>
-</g>
+</g></g>
 <g id="p2" transform="translate(340,20)">
  <text x="140" y="0" text-anchor="middle" font-weight="bold" dy="-2">2. Navigointi</text>
- <rect x="0" y="10" width="280" height="550" rx="18" fill="#f4f4f4" stroke="#333"/>
+ <rect x="0" y="10" width="280" height="580" rx="18" fill="#f4f4f4" stroke="#333"/><g transform="translate(0,18)"><rect x="15" y="0" width="48" height="22" rx="4" fill="#fff" stroke="#888"/><text x="39" y="15" text-anchor="middle" font-size="9" fill="#333">Kartta</text><rect x="65" y="0" width="48" height="22" rx="4" fill="#fff" stroke="#888"/><text x="89" y="15" text-anchor="middle" font-size="9" fill="#333">Virta</text><rect x="115" y="0" width="48" height="22" rx="4" fill="#fff" stroke="#888"/><text x="139" y="15" text-anchor="middle" font-size="9" fill="#333">Viimeis.</text><rect x="165" y="0" width="48" height="22" rx="4" fill="#fff" stroke="#888"/><text x="189" y="15" text-anchor="middle" font-size="9" fill="#333">Läheisyys</text><rect x="215" y="0" width="48" height="22" rx="4" fill="#1565c0" stroke="#888"/><text x="239" y="15" text-anchor="middle" font-size="9" fill="#fff">Navigointi</text></g><g transform="translate(0,28)">
  <rect x="15" y="30" width="250" height="80" rx="8" fill="#1565c0"/>
  <text x="25" y="58" fill="#fff" font-weight="bold" font-size="16">Kävele pysäkille Pasila</text>
  <text x="25" y="82" fill="#fff">300 m, juna P lähtee 8.17</text>
@@ -34,10 +34,10 @@
  <rect x="195" y="460" width="70" height="44" rx="6" fill="#fff" stroke="#c62828"/>
  <text x="230" y="487" text-anchor="middle" fill="#c62828">Lopeta</text>
  <text x="140" y="535" text-anchor="middle" fill="#555">Tallennus jatkuu taustalla</text>
-</g>
+</g></g>
 <g id="p3" transform="translate(660,20)">
  <text x="140" y="0" text-anchor="middle" font-weight="bold" dy="-2">3. Hälytys</text>
- <rect x="0" y="10" width="280" height="550" rx="18" fill="#f4f4f4" stroke="#333"/>
+ <rect x="0" y="10" width="280" height="580" rx="18" fill="#f4f4f4" stroke="#333"/><g transform="translate(0,18)"><rect x="15" y="0" width="48" height="22" rx="4" fill="#fff" stroke="#888"/><text x="39" y="15" text-anchor="middle" font-size="9" fill="#333">Kartta</text><rect x="65" y="0" width="48" height="22" rx="4" fill="#fff" stroke="#888"/><text x="89" y="15" text-anchor="middle" font-size="9" fill="#333">Virta</text><rect x="115" y="0" width="48" height="22" rx="4" fill="#fff" stroke="#888"/><text x="139" y="15" text-anchor="middle" font-size="9" fill="#333">Viimeis.</text><rect x="165" y="0" width="48" height="22" rx="4" fill="#fff" stroke="#888"/><text x="189" y="15" text-anchor="middle" font-size="9" fill="#333">Läheisyys</text><rect x="215" y="0" width="48" height="22" rx="4" fill="#1565c0" stroke="#888"/><text x="239" y="15" text-anchor="middle" font-size="9" fill="#fff">Navigointi</text></g><g transform="translate(0,28)">
  <rect x="15" y="30" width="250" height="120" rx="8" fill="#c62828"/>
  <text x="25" y="58" fill="#fff" font-weight="bold" font-size="16">Vaihto ei ehdi</text>
  <text x="25" y="82" fill="#fff">Juna P saapuu Leppävaaraan 8.31,</text>
@@ -49,5 +49,5 @@
  <text x="25" y="480" fill="#555">Sama hälytys, kun sijainti on</text>
  <text x="25" y="498" fill="#555">poistunut reitiltä: "Olet poistunut</text>
  <text x="25" y="516" fill="#555">reitiltä" ja Hae uusi reitti.</text>
-</g>
+</g></g>
 </svg>
