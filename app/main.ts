@@ -9,6 +9,7 @@ import {
   createStore,
   startRecorder,
   type CompactNetwork,
+  type Fix,
   type Mode,
   type Recorder,
   type Store,
@@ -525,6 +526,19 @@ async function main() {
   store = Capacitor.isNativePlatform() ? await createSqliteStore(() => refreshNotification()) : createStore();
   map = await createMap($('kartta'));
   map.showPohjakartat(pohjakartat);
+  // Tallentimen uudelleenajo jo nauhoitetulle raakadatalle CDP:n kautta. Jaksot ja pisteet
+  // tulevat raakadatasta samalla aikajanalla kuin toistotyökalussa; segmentit muodostaa
+  // ja tallentaa sama startRecorder ja store.add kuin ajon aikana. Käyttäjän päätös 6.12.2026:
+  // "joo ajetaan alisesssiossa".
+  (window as unknown as Record<string, unknown>).uudelleenajaTallennin = async (jaksot: { mode: Mode; fixes: Fix[] }[]) => {
+    for (const { mode, fixes } of jaksot) {
+      const r = startRecorder(store, network, mode);
+      for (const fix of fixes) await r.push(fix);
+      await r.stop();
+    }
+    await showFluency();
+    return (await store.getAll()).length;
+  };
   if (virheet.length) status(t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
   else if (!valitut.length) status(t('tila.valitseAlueet'));
 
