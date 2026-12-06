@@ -477,7 +477,8 @@ fn ring_is_simple(r: &[Pt]) -> bool {
     }
     true
 }
-/// Suora a-b pysyy alueen sisällä 1 cm toleranssilla.
+/// Suora a-b pysyy alueen sisällä 1 cm toleranssilla: alueen ulkopuolisen osan jokainen piste on
+/// enintään 1 cm renkaasta, kuten Shapelyn `poly.buffer(0.01).covers(line)` scripts/build-network.py:ssä.
 fn segment_inside(a: Pt, b: Pt, ring: &[Pt]) -> bool {
     let poly = vec![vec![ring.to_vec()]];
     cut_params(a, b, &poly).windows(2).all(|k| {
@@ -486,8 +487,56 @@ fn segment_inside(a: Pt, b: Pt, ring: &[Pt]) -> bool {
         }
         let m = (k[0] + k[1]) / 2.0;
         let p = (a.0 + (b.0 - a.0) * m, a.1 + (b.1 - a.1) * m);
-        point_in_polygons(p, &poly) || distance(ring, p) <= 0.01
+        point_in_polygons(p, &poly) || near_ring_covers(a, b, ring, 0.01, k[0], k[1])
     })
+}
+/// Janan a-b parametriväli t0..t1 on kokonaan enintään r:n päässä renkaan sivuista. Kunkin sivun
+/// r-ympäristö on kupera, joten sen ja janan leikkaus on yksi väli; välien yhdiste peittää t0..t1.
+fn near_ring_covers(a: Pt, b: Pt, ring: &[Pt], r: f64, t0: f64, t1: f64) -> bool {
+    let d = (b.0 - a.0, b.1 - a.1);
+    let mut iv: Vec<(f64, f64)> = vec![];
+    // ympyrä c, r: |a + t d - c|^2 <= r^2
+    let circle = |c: Pt| -> Option<(f64, f64)> {
+        let f = (a.0 - c.0, a.1 - c.1);
+        let qa = d.0 * d.0 + d.1 * d.1;
+        let qb = 2.0 * (f.0 * d.0 + f.1 * d.1);
+        let qc = f.0 * f.0 + f.1 * f.1 - r * r;
+        let disc = qb * qb - 4.0 * qa * qc;
+        if qa == 0.0 || disc < 0.0 { return None; }
+        let s = disc.sqrt();
+        Some(((-qb - s) / (2.0 * qa), (-qb + s) / (2.0 * qa)))
+    };
+    // lineaarinen ehto lo <= v0 + t dv <= hi
+    let lin = |v0: f64, dv: f64, lo: f64, hi: f64| -> Option<(f64, f64)> {
+        if dv == 0.0 { return if v0 >= lo && v0 <= hi { Some((f64::NEG_INFINITY, f64::INFINITY)) } else { None }; }
+        let (x, y) = ((lo - v0) / dv, (hi - v0) / dv);
+        Some((x.min(y), x.max(y)))
+    };
+    for e in ring.windows(2) {
+        let (c, q) = (e[0], e[1]);
+        let mut lo = f64::INFINITY;
+        let mut hi = f64::NEG_INFINITY;
+        for x in [circle(c), circle(q)].into_iter().flatten() { lo = lo.min(x.0); hi = hi.max(x.1); }
+        let l = d2(c, q);
+        if l > 0.0 {
+            let (ux, uy) = ((q.0 - c.0) / l, (q.1 - c.1) / l);
+            let (u0, du) = ((a.0 - c.0) * ux + (a.1 - c.1) * uy, d.0 * ux + d.1 * uy);
+            let (v0, dv) = (-(a.0 - c.0) * uy + (a.1 - c.1) * ux, -d.0 * uy + d.1 * ux);
+            if let (Some(x), Some(y)) = (lin(u0, du, 0.0, l), lin(v0, dv, -r, r)) {
+                let (s0, s1) = (x.0.max(y.0), x.1.min(y.1));
+                if s0 <= s1 { lo = lo.min(s0); hi = hi.max(s1); }
+            }
+        }
+        if lo <= hi { iv.push((lo, hi)); }
+    }
+    iv.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
+    let mut reach = t0;
+    for (lo, hi) in iv {
+        if lo > reach + 1e-12 { break; }
+        reach = reach.max(hi);
+        if reach >= t1 { return true; }
+    }
+    reach >= t1
 }
 
 /// Alueen `area=yes` poikittaiset segmentit kuten OpenTripPlannerin areaVisibility:
@@ -687,5 +736,16 @@ mod tests {
         let pairs: Vec<(i64, i64)> = out.iter().map(|x| (x.0, x.1)).collect();
         assert!(pairs.contains(&(1, 3)) && pairs.contains(&(1, 5)));
         assert!(!pairs.contains(&(1, 2)) && !pairs.contains(&(2, 5)) && !pairs.contains(&(3, 5)));
+    }
+
+    // Alue OSM 1442103497 alueella 00430, ETRS-TM35FIN miinus (383600, 6682250): suora solmusta
+    // 13232480743 (kärki 8) solmuun 13232480766 (kärki 15) kulkee kärjen 13232480767 ohi 1,9 cm alueen
+    // ulkopuolella. Ulko-osan keskikohta on alle 1 cm reunasta, mutta suora ei pysy alueen sisällä
+    // 1 cm toleranssilla, joten poikittaista segmenttiä ei tehdä, kuten Shapelyn buffer(0.01).covers.
+    #[test]
+    fn area_crossing_rejects_line_two_cm_outside_near_vertex() {
+        let r: Vec<Pt> = vec![(25.3855137592, 8.1075409101), (20.6756546660, 8.1908589704), (20.9521874953, 15.9944927841), (23.0135658239, 23.8526586024), (25.9600776116, 30.4678258840), (30.6646408628, 27.7879616609), (51.5651529947, 15.8542791996), (58.0481909560, 12.1593087967), (57.2891352547, 10.7569819884), (56.7736950068, 9.1797184292), (56.5651217972, 6.9797128672), (49.1415359854, 7.2275176607), (32.7295203254, 7.7953567728), (32.9992543904, 12.4341058228), (33.7540277587, 17.0016658567), (27.0539998058, 18.7532731695), (26.0456636574, 14.0489180768), (25.3855137592, 8.1075409101)];
+        assert!(!segment_inside(r[8], r[15], &r));
+        assert!(segment_inside(r[8], r[13], &r));
     }
 }
