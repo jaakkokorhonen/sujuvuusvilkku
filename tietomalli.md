@@ -482,9 +482,9 @@ Toiminnallisuuden ja näkymävalitsimen neljännen kohdan nimi on Läheisyys, el
 - Kaksoisnapautus palauttaa aloituskulman.
 - Napautus pallon kohdalla näyttää laitteen tiedot ja havainnon päivän ja kellonajan.
 
-Näkymässä X on aika minuutteina, Y RSSI:n mediaani ja Z laite klustereittain. Mukana kulkeneet laitteet ovat valkoisia, Jaccard-klusterit värillisiä ja klusterittomat harmaita.
+Näkymässä X on aika minuutteina, Y RSSI:n mediaani ja Z laite klustereittain. Mukana kulkeneet laitteet ovat valkoisia, Jaccard-klusterit värillisiä ja klusterittomat harmaita. Puhelimen liike on vihreä viiva. Yläreunan rivi kertoo laitteiden määrän, mukana kulkeneiden ja klustereissa olevien määrän sekä näytetyn ajan päivinä.
 
-**Päätös 6.12.2026.** Jaccard-klusterin väri lasketaan kultaisella kulmalla. Sävy kiertää 0,382 kierrosta klusteria kohden, kylläisyys on 0,75 ja kirkkaus vuorottelee parittomilla 0,55 ja parillisilla 0,68. **Peruste.** Seitsemän värin Okabe–Ito-paletti toisti värejä, kun 30 päivän datassa oli 71 klusteria, ja kultainen kulma antaa jokaiselle klusterille oman värin ja vierekkäisille selvästi eri sävyn. Kylläisyys ja kirkkaudet ovat avustajan oletuksia. Puhelimen liike on vihreä viiva. Yläreunan rivi kertoo laitteiden määrän, mukana kulkeneiden ja klustereissa olevien määrän sekä näytetyn ajan päivinä.
+**Päätös 6.12.2026.** Jaccard-klusterin väri lasketaan kultaisella kulmalla. Sävy kiertää 0,382 kierrosta klusteria kohden, kylläisyys on 0,75 ja kirkkaus vuorottelee parittomilla 0,55 ja parillisilla 0,68. **Peruste.** Seitsemän värin Okabe–Ito-paletti toisti värejä, kun 30 päivän datassa oli 71 klusteria, ja kultainen kulma antaa jokaiselle klusterille oman värin ja vierekkäisille selvästi eri sävyn. Kylläisyys ja kirkkaudet ovat avustajan oletuksia.
 
 Kahden laitteen Jaccard-luku on yhteisten ikkunoiden määrä jaettuna niiden ikkunoiden määrällä, joissa jompikumpi näkyi: `|A∩B| / |A∪B|`. Arvo on 0, kun laitteet eivät näkyneet koskaan samaan aikaan, ja 1, kun ne näkyivät aina yhdessä. Esimerkki: kuulokkeet näkyvät minuutteina 1–10 ja kello minuutteina 3–12, jolloin yhteisiä ikkunoita on 8, kaikkia 12 ja Jaccard-luku on 0,67.
 
