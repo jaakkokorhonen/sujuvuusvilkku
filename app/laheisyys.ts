@@ -56,6 +56,9 @@ function draw(container: HTMLElement, D: LaheisyysData, days: number) {
   const now = X(D.nW), mid = -D.devices.length;
   camera.position.set(now + 120, 120, mid);
   const controls = new OrbitControls(camera, renderer.domElement);
+  // Yksi sormi siirtää vaakatasossa x- ja z-suunnassa, kaksi sormea kääntää kulmaa vedon suuntaan ja nipistys zoomaa, päätös 6.12.2026.
+  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  controls.screenSpacePanning = false;
   controls.target.set(now - 60, 40, mid);
   const n = D.devices.reduce((s, d) => s + d.obs.length, 0);
   const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial(), n);
