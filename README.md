@@ -32,6 +32,7 @@ Testiversio päivittää itsensä GitHub Releasesista. Tallennuksen aikana uusi 
 - `android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataCollector.java`: raakadatan keruu.
 - `scripts/hae-lahteet.py` ja `scripts/build-network.py`: tieverkon lähteiden haku ja tieverkkotiedoston rakennus, säännöt tietomalli.md:ssä.
 - `scripts/rakenna-alueet.sh`: postinumeroalueittaiset pohjakartat ja tieverkot, jotka puhelin lataa, issue 29.
+- `scripts/rakenna-tieverkot.sh`: postinumeroalueittaiset tieverkot DuckDB-lähdetietokannan kautta, issue 40, katso osio Aluetiedostojen uusinta.
 - `ios`, `android`: Capacitorin luomat natiiviprojektit.
 
 ## Kehitys
@@ -54,6 +55,22 @@ Asennuksen `adb install -r` jälkeen sovellus on käynnistettävä uudelleen, ko
 Pohjakartta ja tieverkko eivät tule sovelluksen mukana. Puhelin lataa ne postinumeroalueittain, kun käyttäjä tallentaa valinnan, GitHub Releaseista `pohjakartat-20261206` ja `tieverkot-20261206`, issue 29. Alueittainen rakennus: `scripts/rakenna-alueet.sh LAHDEKANSIO RAJAKANSIO ULOSKANSIO [ALUE ...]` lataa Geofabrikin Suomen pbf:n ja tarkistaa md5:n, suodattaa tiet, rajaa kunnat kuuden erissä, koska 53 kuntaa kerralla loppui muistiin, ja rakentaa jokaiselle postinumeroalueelle tiedostot `ALUE.db` ja `ALUE.pmtiles`. Rajakansio on Paavo-postinumerorajat, ja kunnan raja on sen alueiden yhdiste. Rajan ylittävä tie tulee kokonaan mukaan, osmium complete_ways. Muunnos `scripts/osm2json.py` antaa kuntaotteen `scripts/build-network.py`:lle. Pohjakartta on Protomapsin koosteen 20261203 ote `pmtiles extract --region=ALUE.geojson --maxzoom=12`. Uudenmaan ja Varsinais-Suomen 580 aluetta rakennettiin 6.12.2026 Geofabrikin otteesta 2026-12-04T21:21:30Z: pohjakartat 1,0 Gt ja tieverkot 278 Mt, alueen tieverkossa 16–32 431 segmenttiä, mediaani 3 325. Valmiit tiedostot ovat Gitean sessiorepossa `lahteet/alueet`. Testien tieverkko `test/tieverkkoSQLite.db` on kehitysalue `scripts/kehitys-alue.geojson`, 77 802 riviä ja 6,1 Mt, ja sen rakentaa `npm run network`, kun lähteet ovat kansiossa `lahteet`. Julkaisutyönkulku ei rakenna aluetiedostoja, katso [julkaisu.md](julkaisu.md).
 
 iOS vaatii Xcoden ja Android Android Studion. iOS-projektin voi avata komennoilla `npm run sync` ja `npx cap open ios`.
+
+## Aluetiedostojen uusinta
+
+Tieverkot rakennetaan uudelleen, kun Geofabrikin ote tai tieverkon säännöt muuttuvat. Pohjakartat vain, kun Protomapsin kooste vaihtuu.
+
+1. Poista vanha `geofabrik/finland-latest.osm.pbf`, jotta skripti lataa uuden. Tarkista, että levyä on vapaana vähintään 4 Gt ja muistia 6 Gt.
+2. Aja `scripts/rakenna-tieverkot.sh ../sujuvuusvilkku-sessio/lahteet ../sujuvuusvilkku-sessio/lahteet/rajat alueet`. Kesto on noin 13 minuuttia. Vaihe 1 `scripts/lahteet-duckdb.py` lukee lähteet tiedostoon `alueet/tyo/lahteet.duckdb` SQL-lauseilla `ST_ReadOSM` ja `ST_Read`. Vaihe 2 `build-network.py --duckdb` rakentaa koko alueen segmenttitaulun. Vaihe 3 `scripts/jaa-alueet.py` jakaa sen tiedostoiksi `ALUE.db`. Segmentti kuuluu alueeseen, jos yksikin sen piste on alueen sisällä. Naapurialueen segmentit tulevat puhelimeen lähialueen automaattisesta latauksesta.
+3. Pohjakartat tarvittaessa: `scripts/rakenna-alueet.sh` samoilla kansioilla.
+4. Vertaa segmenttimääriä edelliseen rakennukseen ja aja GPS-jäljen vertailu.
+5. Kopioi tiedostot Gitean sessiorepoon `lahteet/alueet/tieverkot` ja pushaa. Koordinaattori tekee uudet GitHub Releaset `tieverkot-PÄIVÄYS` ja vaihtaa päiväyksen tiedostoon `app/alueet.ts`.
+
+Uusinnan tehtävät ja riippuvuudet ovat tiedostossa `scripts/uusinta-tehtavat.json`, jonka multi-repo-orchestration-go lukee komennolla `orch plan load scripts/uusinta-tehtavat.json`. Jokainen tehtävä on yksi commit. Vaiheet 3 ja 4 tekevät review-agentit, joiden brief tehdään komennolla `orch brief --kind review`.
+
+Jokainen raportti noudattaa epistemic-answer-protocolia. Väite merkitään mitatuksi, lähteestä otetuksi tai oletukseksi. Jokaisesta segmenttierosta nimetään segmentti, syy ja koodirivi. Selittämätön ero raportoidaan aukkona. Tieverkon säännön lähde on käyttäjän sanatarkka lainaus tiedostossa `tietomalli.md`, ja ilman lainausta kohta jää avoimeksi.
+
+Läpimenoaika. Tieverkot noin 13 minuuttia, mitattu 6.12.2026. Lähdetietokanta 33 s, koko alueen rakennus noin 10 min ja jako 81 s. Pohjakarttojen, Geofabrikin latauksen, vertailujen ja koordinaattorin julkaisun kestoa ei ole mitattu erikseen.
 
 ## Dokumentit
 
