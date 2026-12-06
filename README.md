@@ -66,6 +66,13 @@ Tieverkot rakennetaan uudelleen, kun Geofabrikin ote tai tieverkon säännöt mu
 4. Vertaa segmenttimääriä edelliseen rakennukseen ja aja GPS-jäljen vertailu.
 5. Kopioi tiedostot Gitean sessiorepoon `lahteet/alueet/tieverkot` ja pushaa. Koordinaattori tekee uudet GitHub Releaset `tieverkot-PÄIVÄYS` ja vaihtaa päiväyksen tiedostoon `app/alueet.ts`.
 
+
+Uusinnan tehtävät ja riippuvuudet ovat tiedostossa `scripts/uusinta-tehtavat.json`, jonka multi-repo-orchestration-go lukee komennolla `orch plan load scripts/uusinta-tehtavat.json`. Jokainen tehtävä on yksi commit. Vaiheet 3 ja 4 tekevät review-agentit, joiden brief tehdään komennolla `orch brief --kind review`.
+
+Jokainen raportti noudattaa epistemic-answer-protocolia. Väite merkitään mitatuksi, lähteestä otetuksi tai oletukseksi. Jokaisesta segmenttierosta nimetään segmentti, syy ja koodirivi. Selittämätön ero raportoidaan aukkona. Tieverkon säännön lähde on käyttäjän sanatarkka lainaus tiedostossa `tietomalli.md`, ja ilman lainausta kohta jää avoimeksi.
+
+Läpimenoaika. Tieverkot noin 13 minuuttia, mitattu 6.12.2026. Lähdetietokanta 33 s, koko alueen rakennus noin 10 min ja jako 81 s. Pohjakarttojen, Geofabrikin latauksen, vertailujen ja koordinaattorin julkaisun kestoa ei ole mitattu erikseen.
+
 ## Dokumentit
 
 - Käyttötapaukset ja osuuksien muodostus segmenteistä: [kayttotapaukset.md](kayttotapaukset.md)
