@@ -8,12 +8,12 @@ Ajo lähdetietokannasta, issue 40: uv run --no-project --with duckdb --with pysh
 Rajaus: mukaan tulevat tiet, joiden jokin solmu on rajauksen sisällä.
 LAHDE_KANSIO: osm/<kunta>.json, digiroad/<maakuntapaketti>/<alue>/DR_*.shp, liikennemerkit/<maakuntapaketti>/<alue>/DR_LIIKENNEMERKIT.*, taajama.json ja helsinki-kevytliikenne.json.
 """
-import json, math, re, glob, collections, sqlite3, struct, time, os
+import json, math, re, glob, collections, sqlite3, struct, time, os, hashlib
 from pathlib import Path
 import shapefile
 from shapely.geometry import LineString, Point, shape, box
 from shapely.strtree import STRtree
-from shapely.ops import unary_union
+from shapely.ops import unary_union, substring
 from pyproj import Transformer
 
 T0 = time.time()
@@ -257,6 +257,10 @@ foot_lines = [LineString([nodes[n] for n in w['nodes'] if n in nodes]) for w in 
               or (w.get('tags', {}).get('highway') == 'cycleway' and w['tags'].get('foot') in ('designated', 'yes')))
               and sum(n in nodes for n in w['nodes']) >= 2]  # lähdetietokannan suorakulmion reunalla tiestä voi jäädä yksi solmu
 foot_tree = STRtree(foot_lines)
+# Ajoneuvoteiden keskiviivat erotellun pyörätien kadun puolen päättelyyn, tietomalli.md, osio Segmenttien rakennussäännöt.
+veh_ways = [(LineString([nodes[n] for n in w['nodes'] if n in nodes]), w['tags']) for w in ways
+            if w.get('tags', {}).get('highway') in VEHICLE and sum(n in nodes for n in w['nodes']) > 1]
+veh_tree = STRtree([q[0] for q in veh_ways])
 # Helsingin kevytliikenteen alueet, kentta osan_leveys (Helsinki YLRE_Katu_ja_viherosat_kevytliikenne_alue, CC BY 4.0).
 # Kaytetaan, kun OSM width puuttuu. Alue, jonka sisalla on yli puolet viivasta (0,5 oletus ilman lahdetta).
 from shapely.validation import make_valid
@@ -273,6 +277,30 @@ def hki_width(g):
         if sh > 0.5 and (best is None or sh > best[0]): best = (sh, HKI[i][1])
     return best[1] if best else None
 
+def street_side(g):
+    # Kadun puoli OSM-järjestyksessä kulkevalle viivalle g: 1 vasemmalla, -1 oikealla, 0 ei rinnakkaista katua.
+    # Katu on rinnakkainen, kun sen ajoradan reuna on enintään FOOT_DIST_BIG_M päässä ja suuntaero
+    # enintään FOOT_BEARING, samat rajat kuin rinnakkaisen jalkakäytävän tunnistuksessa.
+    L = g.length
+    if L == 0: return 0
+    votes = 0
+    for i in range(max(2, int(L // 5) + 1)):
+        d = L * i / max(1, int(L // 5)); d = min(d, L); pt = g.interpolate(d); gb = bearing_at(g, d)
+        best = None
+        for j in veh_tree.query(pt.buffer(FOOT_DIST_BIG_M + 15)):
+            vl, vt = veh_ways[j]
+            try: half = float(vt['width'].replace(',', '.').split()[0]) / 2
+            except (KeyError, ValueError, IndexError): half = 0.0
+            edge = vl.distance(pt) - half
+            if edge > FOOT_DIST_BIG_M: continue
+            vb = bearing_at(vl, vl.project(pt)); diff = abs((gb - vb + 180) % 360 - 180)
+            if min(diff, 180 - diff) > FOOT_BEARING: continue
+            if best is None or edge < best[0]: best = (edge, vl.interpolate(vl.project(pt)))
+        if best:
+            q = best[1]; b = math.radians(gb)
+            votes += 1 if math.sin(b) * (q.y - pt.y) - math.cos(b) * (q.x - pt.x) > 0 else -1
+    return (votes > 0) - (votes < 0)
+
 def parallel_footway(centre, shoulder_line, FOOT_DIST_M=FOOT_DIST_M):
     # centre ja shoulder_line kulkusuunnassa; piennar on kulkusuunnan oikealla puolella
     L = shoulder_line.length
@@ -280,7 +308,7 @@ def parallel_footway(centre, shoulder_line, FOOT_DIST_M=FOOT_DIST_M):
     k = max(2, int(L // 5) + 1); hit = 0
     for i in range(k):
         d = L * i / (k - 1); pt = shoulder_line.interpolate(d); sb = bearing_at(shoulder_line, d)
-        for j in foot_tree.query(pt.buffer(FOOT_DIST_M)):
+        for j in foot_tree.query(pt, predicate='dwithin', distance=FOOT_DIST_M):
             fl = foot_lines[j]
             if fl.distance(pt) > FOOT_DIST_M: continue
             q = fl.interpolate(fl.project(pt)); fb = bearing_at(fl, fl.project(pt))
@@ -346,17 +374,73 @@ db.executescript('PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; CREATE TABLE 
 batch = []
 C_TAG, C_MODE, C_SRC, C_TOT = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()
 match_by_muni = collections.defaultdict(lambda: [0, 0])
+# Suojatien ylitykset: tie, jolla on footway=crossing, cycleway=crossing tai kevyen liikenteen
+# tiellä crossing-tagi. Harmonisointi pitää ne omina segmentteinään pyörällä ja jalan.
+CROSS_WAYS = {w['id'] for w in ways if w.get('tags', {}).get('footway') == 'crossing' or w.get('tags', {}).get('cycleway') == 'crossing'
+              or (w.get('tags', {}).get('highway') in ('footway', 'cycleway', 'path') and 'crossing' in w.get('tags', {}))}
+CROSS_PAIRS = set()
+def _blob(ll): return struct.pack('<%di' % (2 * len(ll)), *[round(v * 1e7) for xy in ll for v in xy])
+def osien_maara(pituus):
+    """Taajaman yli 200 m osan tasajako, tietomalli.md Pilkkomissääntö, päätös 6.12.2026."""
+    if pituus <= 200: return 1
+    if pituus > 1000: return math.ceil(pituus / 200)
+    for raja, osia in ((800, 6), (500, 5), (400, 4), (300, 3), (200, 2)):
+        if pituus > raja: return osia
+def valisolmu(a, b, i, k):
+    """Tasajaon solmu: negatiivinen, alle 2^48 (JavaScriptin turvallinen kokonaisluku), sama molemmille ajosuunnille. i lasketaan solmusta a."""
+    lo, hi, j = (a, b, i) if a <= b else (b, a, k - i)
+    return -int.from_bytes(hashlib.blake2b(f'{lo} {hi} {j} {k}'.encode(), digest_size=6).digest(), 'big') - 1
+def katkaisukohdat(line, seq):
+    """Taajaman pitkän segmentin katkaisu OSM-välisolmuista noin 200 metrin välein, tietomalli.md Pilkkomissääntö, päätös 6.12.2026.
+    Palauttaa seq-listan indeksit, joista segmentti katkaistaan: kullekin kohdalle pituus kertaa i jaettuna k:lla lähin välisolmu."""
+    k = math.ceil(line.length / 200)
+    if k < 2 or len(seq) < 3: return []
+    d = [line.project(Point(nodes[n])) for n in seq]
+    out_ = []
+    for i in range(1, k):
+        j = min(range(1, len(seq) - 1), key=lambda m: abs(d[m] - line.length * i / k))
+        if (not out_ or j > out_[-1]): out_.append(j)
+    return out_
+ROWS = []
 def out(p, line, seq, changed):
+    if p.get('osm_way') in CROSS_WAYS: CROSS_PAIRS.add((p['start_node'], p['end_node']))
     if changed and (line.is_empty or len(line.coords) < 2):
         stats['siirto tuotti tyhjän viivan, käytetty siirtämätöntä'] += 1
         line = LineString([nodes[n] for n in seq]); changed = False
-    if changed: ll = list(zip(*inv.transform(*zip(*line.coords))))
-    else: ll = [lonlat[n] for n in seq]
-    blob = struct.pack('<%di' % (2 * len(ll)), *[round(v * 1e7) for xy in ll for v in xy])
-    batch.append((p['start_node'], p['end_node'], blob, ','.join([p['tags']] + [q for q in p['liikkumismuodot'].split(',') if q]), p['nopeusrajoitus']))
-    if len(batch) >= 50000: db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', batch); batch.clear()
+    # Päätös 6.12.2026, tietomalli.md kenttä tags: taajama-alueella olevan segmentin listan loppuun lisätään taajama.
+    # Rivit kerätään muistiin, koska harmonisointi ajetaan ennen taajaman 200 metrin katkaisua.
+    ROWS.append({'s': p['start_node'], 'e': p['end_node'], 'seq': list(seq), 'line': line, 'changed': changed,
+                 'tag': p['tags'], 'modes': [q for q in p['liikkumismuodot'].split(',') if q], 'lim': p['nopeusrajoitus'],
+                 'taaj': taajama.contains(line.interpolate(0.5, normalized=True)), 'alive': True})
     C_TAG[(MUNI, p['tags'])] += 1; C_MODE[(MUNI, p['liikkumismuodot'])] += 1; C_TOT[MUNI] += 1
     if p['nopeusrajoitus_lahde']: C_SRC[(MUNI, p['nopeusrajoitus_lahde'])] += 1
+def write_row(r):
+    """Taajaman pitkän segmentin katkaisu ja kirjoitus, tietomalli.md Pilkkomissääntö. Ajetaan harmonisoinnin jälkeen,
+    jotta katkaisu ei tee uusia lyhyitä pätkiä. Käyttäjä 6.12.2026: "taajaman 200 metrin katkaisu tarvitaan tietenkin mukaan"."""
+    line, seq, changed, p = r['line'], r['seq'], r['changed'], {'start_node': r['s'], 'end_node': r['e'], 'nopeusrajoitus': r['lim']}
+    taaj = ['taajama'] if r['taaj'] else []
+    tags = ','.join([r['tag']] + r['modes'] + taaj)
+    cut = katkaisukohdat(line, seq) if taaj and line.length > 200 else []
+    if cut: stats['taajaman pitkä segmentti katkaistu välisolmuista'] += 1
+    rajat = [0] + cut + [len(seq) - 1]
+    for x, y in zip(rajat, rajat[1:]):
+        if changed:
+            pala = line if not cut else substring(line, line.project(Point(nodes[seq[x]])) if x else 0, line.project(Point(nodes[seq[y]])) if y < len(seq) - 1 else line.length)
+            ll = list(zip(*inv.transform(*zip(*pala.coords))))
+        else:
+            pala = LineString([nodes[n] for n in seq[x:y + 1]]) if cut else line
+            ll = [lonlat[n] for n in seq[x:y + 1]]
+        k = osien_maara(pala.length) if taaj else 1
+        if k == 1:
+            batch.append((seq[x] if cut else p['start_node'], seq[y] if cut else p['end_node'], _blob(ll), tags, p['nopeusrajoitus'])); continue
+        # Päätös 6.12.2026: välisolmuista katkaisun jälkeen yli 200 m jäänyt taajaman osa jaetaan tasan.
+        stats['taajaman pitkä osa jaettu tasan'] += 1
+        a_, b_ = (seq[x], seq[y]) if cut else (p['start_node'], p['end_node'])
+        ends = [a_] + [valisolmu(a_, b_, i, k) for i in range(1, k)] + [b_]
+        for i in range(k):
+            q = substring(pala, pala.length * i / k, pala.length * (i + 1) / k)
+            batch.append((ends[i], ends[i + 1], _blob(list(zip(*inv.transform(*zip(*q.coords))))), tags, p['nopeusrajoitus']))
+    if len(batch) >= 50000: db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', batch); batch.clear()
 match_by_tag = collections.defaultdict(lambda: [0, 0])
 # Alueen rajoitus Digiroadiin liittymättömälle ajoneuvotielle, kuten pihatielle, joka
 # alkaa tai päättyy alueen kadulle liittyvän palan solmuun. OSM auttaa tulkitsemaan, mille kadulle rajoitusta
@@ -383,7 +467,7 @@ for _pi, (w, ids) in enumerate(pieces):
     if mt:
         lv = at(LEV.get(lid, []), m)
         if lv: width = lv[0][2]
-    def emit(direction, kind, offset_frac, rakennettu=None, modes=(), keep_right=0.0):
+    def emit(direction, kind, offset_frac, rakennettu=None, modes=(), keep_right=0.0, shift=0.0):
         # direction 1 = OSM-järjestys, -1 = vastaan
         modes = [m for m in modes if m in ALLOWED]
         if not modes: stats['ei sallittua kulkutapaa, ei segmenttiä'] += 1; return
@@ -398,6 +482,9 @@ for _pi, (w, ids) in enumerate(pieces):
             pass
         if offset_frac and not width:
             stats[f'leveys puuttuu, ei siirtoa ({rakennettu or kind})'] += 1
+        if shift:  # siirto metreinä OSM-järjestyksen vasemmalle, erotellun pyörätien puolet
+            line = line.offset_curve(shift if direction == 1 else -shift)
+            if line.geom_type != 'LineString': line = max(line.geoms, key=lambda q: q.length)
         if keep_right:  # jalankulkijat väistävät toisiaan oikealta, tietomalli.md, osio Segmenttien rakennussäännöt
             line = line.offset_curve(-keep_right)
             if line.geom_type != 'LineString': line = max(line.geoms, key=lambda q: q.length)
@@ -415,7 +502,7 @@ for _pi, (w, ids) in enumerate(pieces):
             elif h in ('living_street', 'pedestrian'): p['nopeusrajoitus'], p['nopeusrajoitus_lahde'] = 20, 'laki20'
             elif taajama.contains(g.interpolate(0.5, normalized=True)): p['nopeusrajoitus'], p['nopeusrajoitus_lahde'] = 50, 'taajama50'
             else: p['nopeusrajoitus'], p['nopeusrajoitus_lahde'] = 80, 'ulko80'
-        out(p, line, seq, bool(offset_frac and width) or bool(keep_right))
+        out(p, line, seq, bool(offset_frac and width) or bool(keep_right) or bool(shift))
     if h in VEHICLE:
         # Segmenttien rakennussäännöt, tietomalli.md
         ow = oneway(t)
@@ -453,6 +540,14 @@ for _pi, (w, ids) in enumerate(pieces):
                     if sl.geom_type != 'LineString': sl = max(sl.geoms, key=lambda q: q.length)
                 else:
                     sl = cl
+                # Jos sillä puolella on jo erikseen piirretty rinnakkainen jalkakäytävä, sitä ei
+                # generoida toista kertaa. OSM:ssä erillinen jalkakäytävä pitäisi merkitä tagilla
+                # sidewalk:<puoli>=separate, mutta usein tie on tagattu sidewalk=<puoli>. Rinnakkaisuus
+                # samoilla rajoilla kuin tagittomalla tiellä. Käyttäjä 6.12.2026: "kumpikin".
+                test_line = sl if side == 'right' else LineString(sl.coords[::-1])
+                test_centre = cl if side == 'right' else LineString(cl.coords[::-1])
+                if parallel_footway(test_centre, test_line, FOOT_DIST_M if h in ('residential', 'unclassified') else FOOT_DIST_BIG_M):
+                    walk_elsewhere = True; stats['jalkakaytava tagattu ja piirretty erikseen, ei generoida'] += 1; continue
                 built_sides.append(side); walk_elsewhere = True
             elif sw == 'separate':
                 walk_elsewhere = True
@@ -531,7 +626,17 @@ for _pi, (w, ids) in enumerate(pieces):
             emit(bow, tag, 0, modes=['bicycle'])
             if 'walk' in modes:
                 emit(1, tag, 0, modes=['walk', 'running'], keep_right=kr); emit(-1, tag, 0, modes=['walk', 'running'], keep_right=kr)
+        elif h == 'cycleway' and t.get('segregated') == 'yes' and 'walk' in modes and kr and street_side(g):
+            # Eroteltu pyörätie: pyöräily kadun puoleiselle puolikkaalle ja kävely kadusta poispäin, kumpikin
+            # kahteen suuntaan oman puolikkaansa oikealle. Ilman tunnettua leveyttä ei siirretä.
+            # Käyttäjä 6.12.2026: "pyörätie on aina kadun puolella".
+            ss = street_side(g); half = kr  # kr on neljännes leveydestä eli puolikkaan keskiviivan etäisyys
+            stats['eroteltu pyoratie: kavely omalle viivalle kadusta poispain'] += 1
+            for dv in (1, -1):
+                emit(dv, tag, 0, modes=['bicycle'], keep_right=half / 2, shift=ss * half)
+                emit(dv, 'footway', 0, rakennettu='segregated', modes=['walk', 'running'], keep_right=half / 2, shift=-ss * half)
         else:
+            if h == 'cycleway' and t.get('segregated') == 'yes': stats['eroteltu pyoratie ilman leveytta tai katua, yhteinen viiva'] += 1
             emit(1, tag, 0, modes=modes, keep_right=kr); emit(-1, tag, 0, modes=modes, keep_right=kr)
     else:
         stats[f'ohitettu highway={h}'] += 1
@@ -572,6 +677,171 @@ for w in ways:
                 out(p, line, seq, False)
                 stats['alueen poikittainen segmentti'] += 1
 
+
+# Kulkutieverkon harmonisointi, tietomalli.md osio Segmenttien rakennussäännöt ja suunnitelma
+# autotieverkko-harmonisointi.md. Kunkin kulkutaparyhmän segmentit yhdistetään vähintään ryhmän
+# pituisiksi, kun tieverkko sen sallii. Muiden ryhmien rivit pitävät solmunsa: kun rivillä on muitakin
+# kulkutapoja, ryhmän kulkutavat erotetaan omalle rivilleen. Käyttäjä 6.12.2026: "katsotaan miten
+# saadaan yhdisteltyä kartalla autotiet vähintään 30 metrin pätkiin" ja "kokeillaan näitä".
+# Raja on kulkutavan ohitusarvion interpolointi-ikkunan matka: auto 5 pistettä 31 km/h nopeudella
+# (mitattu 5.12.), pyöräily 7 pistettä 15 km/h, juoksu 9 pistettä 10 km/h (oletuksia). Kävely ja
+# juoksu harmonisoidaan yhdessä samalle kulkuverkolle juoksun rajalla. Käyttäjä 6.12.2026: "Kävely ja
+# juoksu yhdessä ja samalla kulkuverkolla."
+HARMONIZE_GROUPS = [(('car',), 30.0), (('bicycle',), 25.0), (('walk', 'running'), 22.0)]
+def harmonize_segments(group, min_len):
+    rows = ROWS
+    def length(r): return r['line'].length
+    def gm(r): return [m for m in r['modes'] if m in group]
+    def in_group(r): return r['alive'] and bool(gm(r))
+    # Suojatien ylitys on oma segmenttinsä pyörällä ja jalan, joten sitä ei yhdistetä eikä sen
+    # solmuja poisteta. Käyttäjä 6.12.2026: "suojatien ylityksen pitää olla oma segmenttinsä niin
+    # pyörällä kuin jalan".
+    keep_crossing = 'car' not in group
+    def fixed(r): return keep_crossing and (r['s'], r['e']) in CROSS_PAIRS
+    protected = set()
+    if keep_crossing:
+        for r in rows:
+            if (r['s'], r['e']) in CROSS_PAIRS: protected |= {r['s'], r['e']}
+    # Umpipää on oma segmenttinsä eikä osa tietä. Umpipään haara kuljetaan päästä läpikulkusolmujen
+    # kautta ensimmäiseen risteykseen. Jos risteys yhdistetään risteysryhmään, haaraa ei jatketa
+    # ryhmän tunnistesolmuun, vaan se alkaa omasta solmustaan ryhmän reunalta pistokkeena.
+    # Käyttäjä 6.12.2026: "umpipään pitää ainakin olla oma segmenttinsä, eikä osa tietä." ja
+    # "umpipään alkuhan ei ole risteys vaan pistoke, että sillä tavalla menisi ihan oikein".
+    nb0 = collections.defaultdict(set)
+    for r in rows:
+        if in_group(r): nb0[r['s']].add(r['e']); nb0[r['e']].add(r['s'])
+    dead_branch = set()
+    for d, ns in nb0.items():
+        if len(ns) != 1: continue
+        prev, cur = d, next(iter(ns))
+        dead_branch.add(frozenset((prev, cur)))
+        while len(nb0[cur]) == 2:
+            nxt = next(iter(nb0[cur] - {prev}))
+            prev, cur = cur, nxt
+            dead_branch.add(frozenset((prev, cur)))
+            if cur == d: break
+        dead_branch.add(frozenset((d, cur)))  # läpikulkusolmujen poiston jälkeen haara on yksi rivi
+    def take(r, s_, e_, seq, line, changed, tag, lim, modes, taaj):
+        # Rivistä r erotetaan ryhmän kulkutavat; muut kulkutavat jäävät alkuperäiselle riville.
+        others = [m for m in r['modes'] if m not in group]
+        if others: r['modes'] = others
+        else: r['alive'] = False
+        return {'s': s_, 'e': e_, 'seq': seq, 'line': line, 'changed': changed, 'tag': tag, 'modes': modes, 'lim': lim, 'taaj': taaj, 'alive': True}
+    def drop(r): take(r, 0, 0, [], None, False, '', None, [], False)
+    # Vaihe 1: läpikulkusolmu eli solmu, jossa on tasan kaksi ryhmälle sallittua naapuria, poistetaan
+    # ryhmän riveiltä. Yhdistetty rivi saa pidemmän osansa tagin ja nopeusrajoituksen.
+    removed = 0
+    changed = True
+    while changed:
+        changed = False
+        into, outof, nb = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(set)
+        pairs = set()
+        for i, r in enumerate(rows):
+            if not in_group(r): continue
+            into[r['e']].append(i); outof[r['s']].append(i); nb[r['s']].add(r['e']); nb[r['e']].add(r['s'])
+            pairs.add((min(r['s'], r['e']), max(r['s'], r['e'])))
+        done = set()
+        for n, ns in nb.items():
+            if len(ns) != 2 or n in done or n in protected: continue
+            a_, b_ = ns
+            if a_ == b_ or (min(a_, b_), max(a_, b_)) in pairs or a_ in done or b_ in done: continue
+            plan = []
+            for i in into[n]:
+                m = [j for j in outof[n] if rows[j]['e'] != rows[i]['s']]
+                if len(m) != 1: plan = None; break
+                plan.append((i, m[0]))
+            if not plan or len(plan) != len(outof[n]) or len({j for _, j in plan}) != len(plan): continue
+            if any(fixed(rows[i]) or fixed(rows[j]) for i, j in plan): continue
+            if any(not [m for m in gm(rows[i]) if m in gm(rows[j])] for i, j in plan): continue
+            for i, j in plan:
+                ri, rj = rows[i], rows[j]
+                modes = [m for m in gm(ri) if m in gm(rj)]
+                longer = ri if length(ri) >= length(rj) else rj
+                line = LineString(list(ri['line'].coords) + list(rj['line'].coords)[1:])
+                new = take(ri, ri['s'], rj['e'], ri['seq'] + rj['seq'][1:], line, ri['changed'] or rj['changed'],
+                           longer['tag'], longer['lim'], modes, longer['taaj'])
+                drop(rj)
+                rows.append(new)
+            done |= {n, a_, b_}; removed += 1; changed = True
+    # Vaihe 2: ryhmän risteykset, joiden välinen segmentti on alle rajan, yhdistetään yhdeksi solmuksi.
+    # Tunniste on ryhmän solmu, jossa on eniten ryhmälle sallittuja naapureita, joten uusia tunnisteita
+    # ei synny. Sama periaate on OSMnx:n funktiossa consolidate_intersections.
+    nb = collections.defaultdict(set)
+    for r in rows:
+        if in_group(r): nb[r['s']].add(r['e']); nb[r['e']].add(r['s'])
+    parent = {}
+    def find(x):
+        while parent.get(x, x) != x: x = parent[x]
+        return x
+    for r in rows:
+        if in_group(r) and not fixed(r) and r['s'] not in protected and r['e'] not in protected \
+                and len(nb[r['s']]) >= 3 and len(nb[r['e']]) >= 3 and length(r) < min_len:
+            a_, b_ = find(r['s']), find(r['e'])
+            if a_ != b_: parent[a_] = b_
+    groups = collections.defaultdict(list)
+    for n in list(parent): groups[find(n)].append(n)
+    for root in list(groups):
+        if root not in groups[root]: groups[root].append(root)
+    rep = {}
+    for g in groups.values():
+        r0 = max(g, key=lambda n: (len(nb[n]), -n))
+        for n in g: rep[n] = r0
+    # Ryhmän sisäiset rivit suunnattuna verkkona lyhimmän yhteyden hakuun ennen niiden poistoa.
+    inner = collections.defaultdict(list)
+    for r in rows:
+        if in_group(r) and r['s'] in rep and r['e'] in rep and rep[r['s']] == rep[r['e']]:
+            inner[r['s']].append(r)
+    def shortest(a, b):
+        # Lyhin suunnattu yhteys ryhmän sisällä solmusta a solmuun b sisäisiä rivejä pitkin, Dijkstra.
+        import heapq
+        dist, prev_row, heap = {a: 0.0}, {}, [(0.0, a)]
+        while heap:
+            d0, u = heapq.heappop(heap)
+            if u == b: break
+            if d0 > dist.get(u, 1e18): continue
+            for r in inner[u]:
+                nd = d0 + length(r)
+                if nd < dist.get(r['e'], 1e18): dist[r['e']] = nd; prev_row[r['e']] = r; heapq.heappush(heap, (nd, r['e']))
+        if b not in prev_row and a != b: return None
+        path, x = [], b
+        while x != a: path.append(prev_row[x]); x = prev_row[x]['s']
+        return path[::-1]
+    def chain(path):
+        c, sq = [], []
+        for r in path:
+            pc, ps = list(r['line'].coords), list(r['seq'])
+            c, sq = (c + pc[1:], sq + ps[1:]) if c else (pc, ps)
+        return c, sq
+    internal = 0
+    for i in range(len(rows)):
+        r = rows[i]
+        if not in_group(r) or (r['s'] not in rep and r['e'] not in rep): continue
+        if frozenset((r['s'], r['e'])) in dead_branch: continue  # umpipää jää pistokkeeksi
+        s_, e_ = rep.get(r['s'], r['s']), rep.get(r['e'], r['e'])
+        if s_ == e_:
+            drop(r); internal += 1; continue
+        c, sq = list(r['line'].coords), list(r['seq'])
+        # Viiva jatketaan ryhmän tunnistesolmuun lyhintä yhteyttä ryhmän sisällä, ei suoraa viivaa.
+        # Käyttäjä 6.12.2026: "korjaa viuhkat lyhimmällä yhteydellä ryhmän sisällä".
+        if s_ != r['s']:
+            path = shortest(s_, r['s'])
+            if path: pc, ps = chain(path); c, sq = pc + c[1:], ps + sq[1:]
+            else: c, sq = [nodes[s_]] + c, [s_] + sq
+        if e_ != r['e']:
+            path = shortest(r['e'], e_)
+            if path: pc, ps = chain(path); c, sq = c + pc[1:], sq + ps[1:]
+            else: c, sq = c + [nodes[e_]], sq + [e_]
+        rows.append(take(r, s_, e_, sq, LineString(c), True, r['tag'], r['lim'], gm(r), r['taaj']))
+    name = '+'.join(group)
+    stats[f'harmonisointi {name}: läpikulkusolmuja poistettu'] += removed
+    stats[f'harmonisointi {name}: risteysryhmiä yhdistetty'] += sum(1 for g in groups.values() if len(g) > 1)
+    stats[f'harmonisointi {name}: ryhmän sisäisiä rivejä poistettu'] += internal
+    lens = [length(r) for r in rows if in_group(r)]
+    log(f'harmonisointi {name}: rivejä', len(lens), f'alle {min_len:.0f} m', sum(x < min_len for x in lens))
+for _group, _min_len in HARMONIZE_GROUPS:
+    harmonize_segments(_group, _min_len)
+for _r in ROWS:
+    if _r['alive']: write_row(_r)
 if batch: db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', batch)
 meta = {
     'polygon': str(POLYGON.name) if POLYGON else 'ei rajausta',

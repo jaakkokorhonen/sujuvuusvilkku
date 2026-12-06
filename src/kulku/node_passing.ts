@@ -1,7 +1,6 @@
 // kulku.js - Mobility data processing. Copyright (C) 2015 haphut <haphut@gmail.com>.
 // TypeScript-siirto tiedostosta src/node_passing.js. Lisenssi GNU AGPL 3 tai myöhempi,
 // https://github.com/okffi/kulku.js.
-import { cloneDeep } from './lodash';
 import type { Smoothed } from './smoother';
 import { bezier, linestring, type LineStringFeature } from './turf';
 import { calculateTimeSinceReferenceInSeconds, findFirstIndexAfterWindow, findFirstIndexWithinWindow } from './util';
@@ -127,7 +126,7 @@ const findMinimumTimestamp = (lineString: LineStringFeature): Date | null => {
 
 const replaceTimestamps = (lineString: LineStringFeature, smoothed: Smoothed[]): LineStringFeature => {
   const referenceTimestamp = smoothed[0].timestamp;
-  const copy = cloneDeep(lineString);
+  const copy = { ...lineString, geometry: { ...lineString.geometry } };
   copy.geometry.coordinates = lineString.geometry.coordinates.map(([relTime, distance]) => [referenceTimestamp.getTime() * 1e-3 + relTime, distance]);
   return copy;
 };
@@ -137,6 +136,8 @@ const replaceTimestamps = (lineString: LineStringFeature, smoothed: Smoothed[]):
  * curve, estimate the time for when the distance reaches minimum.
  */
 const estimateMinimumTime = (smoothed: Smoothed[]): Date | null => {
+  // Yhdestä pisteestä ei saa käyrää, joten ohitusta ei tunnisteta. Käyttäjän päätös 6.12.2026.
+  if (smoothed.length < 2) return null;
   const lineString = transformSmoothedToLineString(smoothed);
   const curve = interpolate(lineString);
   const correctedCurve = replaceTimestamps(curve, smoothed);
