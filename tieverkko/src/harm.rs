@@ -45,6 +45,8 @@ pub const GROUPS: [(&[&str], f64); 3] = [(&["car"], 30.0), (&["bicycle"], 25.0),
 pub fn harmonize_all(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(i64, i64)>) {
     for (g, l) in GROUPS { harmonize(rows, nodes, cross, g, l); }
 }
+#[derive(Default)]
+pub struct Adj {
     order: Vec<i64>,
     idx: Map<usize>,
     ns: Vec<Vec<i64>>,
