@@ -188,7 +188,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   const analyse = (o: number): KulkuSegment[] => {
     const start = startNodeOf(o);
     const end = endNodeOf(o);
-    const analyseSegments = createSegmentAnalyst(linestring(orientedCoordinates(o)), undefined, undefined, smoothingWindow);
+    const analyseSegments = createSegmentAnalyst(linestring([[net.lon[start], net.lat[start]], [net.lon[end], net.lat[end]]]), undefined, undefined, smoothingWindow);
     // AVOIN: jos segment analyst ei tunnista molempia solmuja muistin
     // pisteillä, segmentistä ei palauteta mitään.
     for (const fix of memory) {
