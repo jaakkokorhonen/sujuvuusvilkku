@@ -17,8 +17,11 @@ export interface RaakadataPlugin {
   add(options: { table: string; row: Record<string, unknown> }): Promise<void>;
   /** Läheisyys-näkymän data ajalta [from, to), issue 15. */
   laheisyys(options: { from: number; to: number }): Promise<unknown>;
-  /** Taulun uusimmat rivit lokinäkymää varten. */
-  query(options: { table: string; limit: number }): Promise<{ rows: Record<string, unknown>[] }>;
+  /**
+   * Ilman from- ja to-arvoja taulun uusimmat rivit lokinäkymää varten. Niiden kanssa aikaväli [from, to) nousevassa
+   * järjestyksessä, enintään 2000 riviä. Seuraava sivu: from = viimeisen rivin time, afterRowid = sen _rowid.
+   */
+  query(options: { table: string; limit: number; from?: number; to?: number; afterRowid?: number }): Promise<{ rows: Record<string, unknown>[] }>;
   /** Käynnistää keruun, kysyy luvat ACTIVITY_RECOGNITION ja BLUETOOTH_SCAN ja palauttaa, myönnettiinkö ne. */
   start(): Promise<{ activity: boolean; bluetooth: boolean }>;
   /** Kysyy mikrofonin luvan, kun äänen ruutu kytketään päälle, ja käynnistää mikrofonipalvelun luvan saatuaan. */

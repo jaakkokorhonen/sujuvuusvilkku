@@ -541,6 +541,8 @@ public class RaakadataPlugin extends Plugin {
         }).start();
     }
 
+    static final int MAX_RANGE_ROWS = 2000;
+
     @PluginMethod
     public void query(PluginCall call) {
         String table = call.getString("table");
@@ -555,9 +557,32 @@ public class RaakadataPlugin extends Plugin {
             call.reject("Tuntematon taulu: " + table);
             return;
         }
+        // Aikaväli [from, to) luetaan nousevassa järjestyksessä samalla yhteydellä kuin keruu kirjoittaa, jotta
+        // lukija ei näe keskeneräistä kirjoitusta. CapacitorSQLite käyttää eri SQLite-kirjastoa, jonka lukot eivät
+        // erotu saman prosessin lukoista. Seuraava sivu jatkuu viimeisen rivin time- ja _rowid-arvoista.
+        // Raja on enintään MAX_RANGE_ROWS, jotta yksi haku ei kaada sovellusta muistin loppumiseen.
+        Long from = call.getLong("from");
+        Long to = call.getLong("to");
+        if ((from == null) != (to == null)) {
+            call.reject("from ja to annetaan yhdessä");
+            return;
+        }
+        String sql;
+        String[] args;
+        if (from == null) {
+            sql = "SELECT * FROM " + table + " ORDER BY time DESC, rowid DESC LIMIT ?";
+            args = new String[] { String.valueOf(limit) };
+        } else {
+            Long afterRowid = call.getLong("afterRowid");
+            sql = "SELECT rowid AS _rowid, * FROM " + table
+                    + " WHERE (time > ? OR (time = ? AND rowid > ?)) AND time < ? ORDER BY time, rowid LIMIT ?";
+            args = new String[] { String.valueOf(from), String.valueOf(from),
+                    String.valueOf(afterRowid == null ? Long.MIN_VALUE : afterRowid), String.valueOf(to),
+                    String.valueOf(Math.min(limit, MAX_RANGE_ROWS)) };
+        }
         JSArray rows = new JSArray();
         synchronized (DB_LOCK) {
-        try (Cursor c = db.rawQuery("SELECT * FROM " + table + " ORDER BY time DESC, rowid DESC LIMIT ?", new String[] { String.valueOf(limit) })) {
+        try (Cursor c = db.rawQuery(sql, args)) {
             while (c.moveToNext()) {
                 JSObject row = new JSObject();
                 for (int i = 0; i < c.getColumnCount(); i++) {
