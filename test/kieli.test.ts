@@ -27,7 +27,7 @@ describe('kielivalinta', () => {
   it('savo hakee puuttuvan tekstin suomesta', async () => {
     await i18next.changeLanguage('fi-x-savo');
     expect(t('valikko.kieli')).toBe('Kieli');
-    expect(t('valikko.aloita')).toBe('Aloteta tallennus');
+    expect(t('valikko.aloita')).toBe('Ruppeehan tallentammaa');
     await i18next.changeLanguage('fi');
   });
 });
