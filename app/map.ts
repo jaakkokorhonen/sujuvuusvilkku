@@ -143,6 +143,20 @@ export async function createMap(container: HTMLElement) {
 
   let pohjat: string[] = [];
   let nimet: maplibregl.Marker[] = [];
+  // Päällekkäinen nimi piilotetaan, jotta pienellä zoomilla nimet eivät mene toistensa päälle.
+  // Ensimmäinen nimi jää näkyviin, kuten MapLibren tekstitasojen törmäystarkistuksessa.
+  const piilotaPaallekkaiset = () => {
+    const naytetyt: DOMRect[] = [];
+    for (const m of nimet) {
+      const el = m.getElement();
+      el.style.visibility = 'visible';
+      const r = el.getBoundingClientRect();
+      const osuu = naytetyt.some((o) => r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top);
+      if (osuu) el.style.visibility = 'hidden';
+      else naytetyt.push(r);
+    }
+  };
+  map.on('moveend', piilotaPaallekkaiset);
   return {
     /** Piirtää ladattujen alueiden pohjakartat, jokainen omana lähteenään nopeusviivojen alle. */
     showPohjakartat(alueet: { postinumero: string; bytes: Uint8Array }[]) {
@@ -174,6 +188,7 @@ export async function createMap(container: HTMLElement) {
         const [lon, lat] = pointOnFeature(f as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>).geometry.coordinates;
         return new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map);
       });
+      piilotaPaallekkaiset();
       if (bbox) map.fitBounds(bbox, { padding: { top: 40, left: 40, right: 40, bottom: 260 }, duration: 0 });
     },
     center(): [number, number] {
