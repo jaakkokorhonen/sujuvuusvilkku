@@ -56,11 +56,13 @@ interface NodeWatch {
 }
 
 /**
- * Tasoittimen ja ohitusarvion ikkuna kulkutavoittain, s. Kulku.js:n 50 s on tehty polkupyörälle,
- * ja auto on nopeampi. Käyttäjän päätökset 6.12.2026: "ni autolla kokeillaanpas 7 sekunnilla" ja
- * "Kaikki ja 7 s" (myös ohitusarvion interpolointi-ikkuna).
+ * Tasoittimen ikkuna kulkutavoittain, s. Muisti on puolet tästä. Kulku.js:n 50 s on tehty
+ * polkupyörälle. Käyttäjä 6.12.2026: "ni autolla kokeillaanpas 7 sekunnilla"; pyöräilyllä ja
+ * juoksulla ikkuna on sama kuin interpolointi-ikkuna, 7 ja 9 s, kokeiluna ("kokeillaan näitä").
+ * Kävelyllä on toistaiseksi kulku.js:n 50 s; sen tarpeellisuus päätetään erikseen.
  */
-const smoothingWindowInSeconds = (mode: Mode) => (mode === 'car' ? 7 : SMOOTHING_WINDOW_IN_SECONDS);
+const SMOOTHING_WINDOW_BY_MODE: Record<Mode, number> = { car: 7, bicycle: 7, running: 9, walk: SMOOTHING_WINDOW_IN_SECONDS };
+const smoothingWindowInSeconds = (mode: Mode) => SMOOTHING_WINDOW_BY_MODE[mode];
 
 /**
  * Autolla etäisyydet syötetään ohitusarviolle tasoittamatta. Tasoitin julkaisee arvon puolen ikkunan
