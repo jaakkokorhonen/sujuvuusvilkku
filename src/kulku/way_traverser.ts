@@ -6,6 +6,8 @@
 // 1. Kun seurattavaa ei ole, jokaisella pisteellä haetaan 50 m hakuruudun segmentit, ja niiden
 //    solmuille aloitetaan ohitustunnistus, jos sitä ei vielä ole. Jakson alku ja segmentin
 //    vaihto ovat sama tilanne.
+//    Poikkeus: kun segmentti päättyy, ehdokkaat ovat ensin sen loppusolmusta lähtevät segmentit,
+//    ja äänestävät muistin pisteet loppuohituksen jälkeen. Hakuruutu haetaan, jos ääniä ei tule.
 // 2. Kolmannesta pisteestä alkaen piste äänestää lähintä ruudun segmenttiä, jonka suunta vastaa
 //    auton liikesuuntaa. Seurattava on segmentti, jolla on eniten ääniä.
 // 3. Kun seurattavan loppusolmun ohitus on tunnistettu ja sen jälkeen on tullut kolme pistettä,
@@ -108,6 +110,15 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     return out;
   };
 
+  // Poikkeus: kun segmentti päättyy, sen loppusolmusta lähtevät segmentit ovat ensimmäiset ehdokkaat.
+  // Segmentit ovat suunnattuja, joten solmusta lähtevät ne, joiden alkusolmu se on.
+  // Mukana vain segmentit, joiden tags sallii kuljetun liikkumismuodon.
+  const outgoing = new Map<number, number[]>();
+  for (let s = 0; s < net.segmentCount; s++) {
+    if (!allowsMode(net, s, mode)) continue;
+    (outgoing.get(segmentStart[s]) ?? outgoing.set(segmentStart[s], []).get(segmentStart[s])!).push(s);
+  }
+
   /** Suuntavektori pisteestä a pisteeseen b; pituusaste kerrotaan leveyden kosinilla. */
   const heading = (a: number[], b: number[]): [number, number] => {
     const k = Math.cos((a[1] * Math.PI) / 180);
@@ -130,10 +141,9 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     w.passedAt = w.estimatePassingTime(w.smooth(distance, fix.properties.timestamp));
   };
 
-  /** Kohta 1: ruudun segmentit ehdokkaiksi ja uusille solmuille tunnistus muistin pisteillä. */
-  const search = (fix: KulkuFix) => {
-    candidates = nearbySegments(fix);
-    for (const s of candidates) {
+  /** Aloittaa ohitustunnistuksen segmenttien solmuille, joilla sitä ei vielä ole, ja syöttää muistin pisteet. */
+  const watch = (segments: Iterable<number>, fix: KulkuFix) => {
+    for (const s of segments) {
       for (const n of [startNodeOf(s), endNodeOf(s)]) {
         if (nodes.has(n)) continue;
         const w: NodeWatch = {
@@ -148,15 +158,20 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     }
   };
 
+  /** Kohta 1: ruudun segmentit ehdokkaiksi ja niiden solmut tunnistukseen. */
+  const search = (fix: KulkuFix) => {
+    candidates = nearbySegments(fix);
+    watch(candidates, fix);
+  };
+
   /**
    * Kohta 2: lähin ehdokas, jonka suunta vastaa auton liikesuuntaa. Käyttäjä 6.12.2026: "lisätään
    * sama suuntaehto nearestOutgoingiin" ja "Auton liikesuunta lasketaan kolmesta peräkkäisestä
    * pisteestä." Liikesuunta on kahta pistettä aiemmasta pisteestä nykyiseen. Segmentin suunta on
    * sen viivaosan suunta, jota piste on lähinnä. Suunta vastaa, kun pistetulo on positiivinen.
    */
-  const nearestOutgoing = (fix: KulkuFix): number | null => {
-    if (memory.length < 3) return null; // vasta kolmannesta pisteestä
-    const move = heading(memory[memory.length - 3].geometry.coordinates, fix.geometry.coordinates);
+  const nearestOutgoing = (fix: KulkuFix, twoBefore: KulkuFix): number | null => {
+    const move = heading(twoBefore.geometry.coordinates, fix.geometry.coordinates);
     let best: number | null = null;
     let bestDistance = Infinity;
     for (const o of candidates) {
@@ -175,8 +190,10 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     return best;
   };
 
-  const count = (fix: KulkuFix) => {
-    const o = nearestOutgoing(fix);
+  /** Muistin i:nnes piste äänestää. Liikesuunta on kahta pistettä aiemmasta, joten vasta kolmannesta pisteestä. */
+  const count = (i: number) => {
+    if (i < 2) return;
+    const o = nearestOutgoing(memory[i], memory[i - 2]);
     if (o !== null) counts.set(o, (counts.get(o) ?? 0) + 1);
   };
 
@@ -218,7 +235,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     memory.push(fix);
     const from = fix.properties.timestamp.getTime() - fixMemoryInSeconds * 1000;
     memory = memory.filter((f) => f.properties.timestamp.getTime() >= from);
-    if (followed === null) search(fix); // kohta 1: haetaan, kunnes on seurattava
+    // Kohta 1: hakuruutu, kun seurattavaa ei ole eikä loppusolmusta lähtevä segmentti saanut ääniä.
+    if (followed === null && counts.size === 0) search(fix);
     for (const [n, w] of nodes) feed(n, w, fix);
 
     // Kohta 3: kolme pistettä seurattavan loppuohituksen jälkeen.
@@ -227,15 +245,27 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       fixesAfterEnd++;
       if (fixesAfterEnd < FIXES_AFTER_END) return [];
       const out = analyse(followed);
+      const n = endNodeOf(followed), passedAt = end.passedAt;
       // Kohta 5: vain päättyneen segmentin loppusolmu ohitusaikoineen jää.
-      nodes = new Map([[endNodeOf(followed), end]]);
+      nodes = new Map([[n, end]]);
       counts = new Map();
       followed = null;
       fixesAfterEnd = 0;
+      // Poikkeus: loppusolmusta lähtevät segmentit ovat nearestOutgoingin ja chooseFollowedin
+      // ensimmäiset ehdokkaat. Äänestävät muistin pisteet loppusolmun ohituksen jälkeen, koska ne
+      // ovat jo sillä haaralla, jota auto kulkee. Käyttäjä 6.12.2026: "jos samasta nodesta jatkuu
+      // toinen segmentti, se segmentti otetaan ensimmäisenä seurattavaksi nearestOutgoingilla" ja
+      // "chooseFollowed valitaan myös siitä haarasta samanlaisella poikkeuksella".
+      candidates = new Set(outgoing.get(n) ?? []);
+      watch(candidates, fix);
+      memory.forEach((f, i) => {
+        if (f.properties.timestamp.getTime() > passedAt.getTime()) count(i);
+      });
+      chooseFollowed();
       return out;
     }
 
-    count(fix);
+    count(memory.length - 1);
     chooseFollowed();
     return [];
   };
