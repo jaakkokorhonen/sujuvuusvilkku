@@ -136,6 +136,8 @@ const replaceTimestamps = (lineString: LineStringFeature, smoothed: Smoothed[]):
  * curve, estimate the time for when the distance reaches minimum.
  */
 const estimateMinimumTime = (smoothed: Smoothed[]): Date | null => {
+  // Yhdestä pisteestä ei saa käyrää, joten ohitusta ei tunnisteta. Käyttäjän päätös 6.12.2026.
+  if (smoothed.length < 2) return null;
   const lineString = transformSmoothedToLineString(smoothed);
   const curve = interpolate(lineString);
   const correctedCurve = replaceTimestamps(curve, smoothed);
