@@ -57,7 +57,6 @@ Lähde: OSM `way`. Tie kulkee solmujensa kautta järjestyksessä.
 Missä:
 
 - Tieverkon rakennus `scripts/build-network.py` lukee tiet OSM-datasta ja pilkkoo ne segmenteiksi. Sovelluksen tieverkkotiedostossa teitä ei ole.
-- Testeissä tyypit `Graph` ja `Way` tiedostossa [src/types.ts](src/types.ts).
 
 Sovelluksen tieverkkotiedostoon tallennetaan tien `highway`-tagin arvo segmentin kenttään `tags`, katso Segmentti tieverkossa ja Tagit.
 
