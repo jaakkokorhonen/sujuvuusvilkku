@@ -69,7 +69,7 @@ Raakadatan keruu lisää Androidin manifestiin luvat `ACTIVITY_RECOGNITION`, `BL
 
 ## Versiointi
 
-Ehdotus: semanttinen versiointi tageilla `vMAJOR.MINOR.PATCH`. Tagista johdetaan Androidin `versionName` ja iOS:n `CFBundleShortVersionString`. Androidin `versionCode` ja iOS:n `CFBundleVersion` ovat työnkulun ajonumero, koska kauppojen pitää nähdä kasvava numero.
+Ehdotus: semanttinen versiointi tageilla `vMAJOR.MINOR.PATCH`. Tagista johdetaan Androidin `versionName` ja iOS:n `CFBundleShortVersionString`. Androidin `versionCode` ja iOS:n `CFBundleVersion` ovat työnkulun ajonumero plus 2000, koska kauppojen pitää nähdä kasvava numero. **Päätös 6.12.2026.** Kaikki sovellusversiot julkaistaan GitHubin kautta CI:n ja julkaisutyönkulun läpi. **Peruste.** Käyttäjän pyyntö, että kaikki julkaistaan GitHubin, CI:n ja julkaisuprosessin kautta. Lisäys 2000 tarvitaan, koska puhelimeen käsin asennetut kehitysversiot ehtivät versiokoodiin 1382, eikä Android asenna eikä itsepäivitys hyväksy pienempää versiokoodia. Puhelimeen asennetaan vain julkaisutyönkulun tekemä APK, joko sovelluksen itsepäivityksellä tai `adb install -r`:llä julkaisun liitteestä.
 
 Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun kuvauksessa. Silloin jokaisesta julkaisusta tiedetään, minkä päivän OSM-datalla se tehtiin.
 

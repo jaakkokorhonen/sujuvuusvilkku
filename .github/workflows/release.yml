@@ -39,7 +39,8 @@ jobs:
         run: |
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then name="${GITHUB_REF_NAME#v}"; else name="0.0.0-${GITHUB_SHA::7}"; fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          # Käsin asennetut kehitysversiot ovat edenneet versiokoodiin 1382 asti, julkaisu.md, osio Versiointi.
+          echo "code=$((GITHUB_RUN_NUMBER + 2000))" >> "$GITHUB_OUTPUT"
 
   android:
     needs: [versio]
