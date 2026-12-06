@@ -6,7 +6,7 @@ Sovellus toimii kokonaan puhelimessa ilman omaa palvelinta. Sujuvuus lasketaan v
 
 ## Vahvistetut käyttötapaukset
 
-**Päätös 4.12.2026.** Alkuperäinen käyttötapausten lista on vahvistettu. **Päätös 4.12.2026.** Reittiehdotus poistetaan. **Peruste.** Reititystä ei tarvita, joten sovellus ei hae eikä ehdota reittejä.
+**Päätös 4.12.2026.** Alkuperäinen käyttötapausten lista on vahvistettu. **Päätös 4.12.2026.** Reittiehdotus poistetaan. **Peruste.** Reititystä ei tarvita, joten sovellus ei hae eikä ehdota reittejä. **Korvattu 6.12.2026.** Päätös "reititystä ei tarvita." on korvattu, katso [navigointi.md](navigointi.md).
 
 **Päätös 4.12.2026.** Matkoja ei tallenneta, vaan tallennetaan vain tunnistetut pätkät. Tallennus voi olla koko ajan päällä vaikka useita kuukausia sen jälkeen, kun käyttäjä on sen kerran kytkenyt päälle. Siksi aiempi käyttötapaus omien matkojen selaamisesta on poistettu.
 
@@ -17,7 +17,7 @@ Sovellus toimii kokonaan puhelimessa ilman omaa palvelinta. Sujuvuus lasketaan v
 
 ## Osuuksien muodostus segmenteistä
 
-**Päätös 4.12.2026.** Sovellus ei käytä reititystä. Alkuperäisessä sovelluksessa kulku.js laski osuudet suunnitellun reitin solmujen väleinä. Reitin tilalle tulevat OSM-segmentit. Malli syntyi keskustelussa käyttäjän ehdotuksista:
+**Päätös 4.12.2026.** Sovellus ei käytä reititystä. **Korvattu 6.12.2026** reittien haun ja seuraamisen osalta, katso [navigointi.md](navigointi.md). Segmenttien muodostus alla pysyy ennallaan. Alkuperäisessä sovelluksessa kulku.js laski osuudet suunnitellun reitin solmujen väleinä. Reitin tilalle tulevat OSM-segmentit. Malli syntyi keskustelussa käyttäjän ehdotuksista:
 
 - Voidaan tunnistaa, minkä OSM-objektin päällä ollaan, siinä missä voitiin tunnistaa, että ollaan reitillä.
 - Voidaan odottaa, minkä OSM-objektin päälle käyttäjä seuraavaksi menee.

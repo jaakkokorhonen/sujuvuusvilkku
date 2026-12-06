@@ -557,6 +557,12 @@ Nämä säännöt syntyivät koodia kirjoitettaessa. Jokainen on oma ehdotus tot
 - Keruu elää sovelluksen prosessissa ja jatkuu, vaikka aktiviteetti tuhoutuu. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
 - Kulkutavan automaattinen vaihto toimii suodattimesta riippumatta. Suodatin ohjaa vain, tallennetaanko taulun `activity_transition` rivit. Oma ehdotus toteutuksessa, ei käyttäjän päätöstä.
 
+## Reitti
+
+**Päätös 6.12.2026.** "no jos tämä on uusi idea niin sitten reititys tarvitaan. sitä voi ainakin suunnitella, sikö?" **Päätös 6.12.2026.** "joo avaa sessiothreadi suunnittelemaan reititys" Alkuperäinen pyyntö oli "avaa alithreadi forkata hsl navigaattorin navigointitoiminnallisuus tähän sovellukseen."
+
+**Korvattu päätös.** Päätös 4.12.2026 "reititystä ei tarvita." on korvattu yllä olevilla päätöksillä. Reitin tietomalli määritellään vasta, kun käyttötapaukset ja vaihtoehto on vahvistettu, katso [navigointi.md](navigointi.md). Segmenttien tunnistus ilman reittiä pysyy ennallaan.
+
 ## Avoimet nimet ja arvot
 
 Näille nimille ja arvoille ei ole lähdettä eikä käyttäjän päätöstä. Ne ovat avustajan valintoja, joita ei ole katselmoitu.

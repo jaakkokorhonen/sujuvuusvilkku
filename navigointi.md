@@ -1,53 +1,109 @@
-# HSL-navigoinnin tuominen sovellukseen
+# Reititys ja navigointi
 
-Tämä dokumentti selvittää, mitä HSL Reittioppaan navigointi tekee ja miten sen voisi tuoda Sujuvuusvilkkuun. Kaikki käyttötapaukset ja vaihtoehdot ovat ehdotuksia, kunnes käyttäjä vahvistaa ne.
+Tämä dokumentti suunnittelee reitityksen ja navigoinnin Sujuvuusvilkkuun. Käyttötapaukset ovat ehdotuksia, kunnes käyttäjä vahvistaa ne. Koodia ei kirjoiteta ennen vahvistusta.
 
-## Ristiriita aiemman päätöksen kanssa
+## Päätökset
 
-Käyttäjä päätti 4.12.2026 [käyttötapauksissa](kayttotapaukset.md) sanoin "reititystä ei tarvita." ja kirjasi, että "sovellus ei käytä reititystä". HSL:n navigointi seuraa aina valmiiksi haettua reittiehdotusta, joten sen tuominen kumoaa tämän päätöksen. Ristiriita on käyttäjän ratkaistava, eikä tämä dokumentti ratkaise sitä.
+- **Päätös 6.12.2026.** Alkuperäinen pyyntö: "avaa alithreadi forkata hsl navigaattorin navigointitoiminnallisuus tähän sovellukseen."
+- **Päätös 6.12.2026.** "no jos tämä on uusi idea niin sitten reititys tarvitaan. sitä voi ainakin suunnitella, sikö?"
+- **Päätös 6.12.2026.** "joo avaa sessiothreadi suunnittelemaan reititys"
 
-## Mitä HSL:n navigointi tekee
+**Korvattu päätös.** Päätös 4.12.2026 "reititystä ei tarvita." ja siitä johdettu "sovellus ei käytä reititystä" [käyttötapauksissa](kayttotapaukset.md) on korvattu 6.12.2026 yllä olevilla päätöksillä. Korvaus koskee reittien hakemista ja seuraamista. Segmenttien tunnistus OSM-tieverkosta ilman reittiä pysyy ennallaan, koska mikään uusi päätös ei koske sitä.
 
-Lähde on [digitransit-ui](https://github.com/HSLdevcom/digitransit-ui) commitissa 936b80e. Navigointi on joukkoliikennematkan seuraamista. Se ei ole autonavigaattorin kaltaista käännös käännökseltä -opastusta.
+## Mitä HSL:n navigointi tekee käyttäjälle
 
-- [NaviContainer.jsx](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/navigator/NaviContainer.jsx) käynnistää seurannan valitulle reittiehdotukselle ja yhdistää käyttäjän sijainnin ja ajoneuvojen sijainnit.
-- [useRealtimeLegs.js](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/navigator/hooks/useRealtimeLegs.js) kyselee reittiehdotuksen osuuksien reaaliaikatiedot säännöllisesti uudelleen Relayn kautta ja päättelee nykyisen ja seuraavan osuuden.
-- [NaviUtils.jsx](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/navigator/NaviUtils.jsx) sisältää varsinaisen logiikan. Funktio pathProgress projisoi sijainnin osuuden viivalle ja laskee kuljetun osuuden ja etäisyyden viivasta. Funktio findTransferProblems tunnistaa vaihdot, jotka eivät enää ehdi. Vakio DESTINATION_RADIUS on 20 metriä.
-- [NaviCardContainer.jsx](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/navigator/NaviCardContainer.jsx) ja [NaviInstructions.jsx](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/navigator/NaviInstructions.jsx) näyttävät ohjekortit, kuten kävele pysäkille, nouse kyytiin ja jää pois. Ne näyttävät myös hälytykset myöhästyvästä vaihdosta ja painikkeen uuteen reittihakuun.
+Lähde on [digitransit-ui](https://github.com/HSLdevcom/digitransit-ui) commitissa 936b80e, kansio `src/client/component/itinerary/navigator`. Navigointi seuraa yhtä valittua joukkoliikenteen reittiehdotusta. Se ei ole autonavigaattorin kaltaista käännös käännökseltä -opastusta.
 
-Navigointikansiossa on noin 2400 riviä. Niistä noin 700 on logiikkaa NaviUtilsissa ja hookeissa, loput React-komponentteja ja tyylejä. Logiikkakin on kytketty Reactiin, Relayhin, react-intl-käännöksiin ja sovelluksen config-olioon.
+1. Käyttäjä valitsee Reittioppaassa reittiehdotuksen ja käynnistää navigoinnin. [NaviContainer.jsx](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/navigator/NaviContainer.jsx) yhdistää käyttäjän sijainnin ja ajoneuvojen sijainnit.
+2. Näytöllä on kortti kulloisestakin vaiheesta, kuten kävele pysäkille, nouse linjaan ja jää pois. Lähde [NaviCardContainer.jsx](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/navigator/NaviCardContainer.jsx) ja [NaviInstructions.jsx](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/navigator/NaviInstructions.jsx).
+3. Reaaliaikatiedot haetaan säännöllisesti uudelleen, ja nykyinen ja seuraava osuus päätellään niistä. Lähde [useRealtimeLegs.js](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/navigator/hooks/useRealtimeLegs.js).
+4. Sijainti projisoidaan osuuden viivalle, josta lasketaan kuljettu matka ja etäisyys viivasta. Funktio `pathProgress` tiedostossa [NaviUtils.jsx](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/navigator/NaviUtils.jsx).
+5. Kun vaihto ei reaaliaikatietojen mukaan enää ehdi, käyttäjä saa hälytyksen ja painikkeen uuteen reittihakuun. Funktio `findTransferProblems` samassa tiedostossa.
+6. Navigointi päättyy, kun käyttäjä on 20 metrin päässä määränpäästä. Vakio `DESTINATION_RADIUS` samassa tiedostossa.
 
-## Riippuvuudet
+Kansiossa on noin 2400 riviä, joista noin 700 on logiikkaa ja loput React-komponentteja ja tyylejä. Logiikkakin on kytketty Reactiin, Relayhin, react-intl-käännöksiin ja sovelluksen config-olioon. Sujuvuusvilkku on TypeScript-sovellus ilman Reactia.
 
-- Reittiehdotukset ja reaaliaikatiedot tulevat Digitransit-rajapinnasta, joka on OpenTripPlannerin GraphQL-rajapinta. HSL:n [konfiguraatio](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/server/configs/config.hsl.js) käyttää osoitetta https://dev-api.digitransit.fi/routing/v2/hsl/. Rajapinta vaatii rekisteröidyn API-avaimen [Digitransitin ohjeen](https://digitransit.fi/en/developers/api-registration/) mukaan.
-- Käyttöliittymä on React 18, Relay ja Leaflet 1.6 react-leaflet 2.7:n kautta [package.json](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/package.json) tiedoston mukaan. Sujuvuusvilkku on TypeScript-sovellus Capacitorissa ilman Reactia.
-
-## Lisenssi
-
-[COPYING](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/COPYING) kertoo, että koodi on kaksoislisensoitu EUPL v1.2:n ja AGPLv3:n alaisuuteen. Molemmat ovat copyleft-lisenssejä.
-
-- Koodin kopiointi tai muokkaaminen tekee Sujuvuusvilkusta johdannaisteoksen. Silloin sovellus on jaettava EUPL:llä, AGPL:llä tai EUPL:n liitteessä luetellulla yhteensopivalla lisenssillä, ja lähdekoodi on annettava sovelluksen saajille.
-- Tekijänoikeusmerkintä on säilytettävä ja muutokset merkittävä.
-- Pelkkä Digitransit-rajapinnan kutsuminen ei tuo copyleft-velvoitetta, koska koodia ei kopioida. Rajapinnan ja avaimen käyttöehdot pätevät silti.
+Sovelluksessa on jo reitin seuraaja. kulku.js:n siirretty [itinerary_watcher.ts](src/kulku/itinerary_watcher.ts) kertoo, onko sijainti reitillä, säteellä 50 metriä ja kolmen peräkkäisen poikkeaman rajalla. Se on AGPL-3.0-lisensoitu kuten sovellus.
 
 ## Ehdotetut käyttötapaukset
 
-1. Ehdotus. Käyttäjä hakee joukkoliikenteen reittiehdotuksen nykyisestä sijainnista määränpäähän.
-2. Ehdotus. Käyttäjä käynnistää navigoinnin valitulle reittiehdotukselle ja näkee kulloisenkin ohjeen, kuten kävele pysäkille tai nouse linjaan 550.
-3. Ehdotus. Sovellus kertoo, kun vaihto ei reaaliaikatietojen mukaan enää ehdi, ja tarjoaa uuden reittihaun.
-4. Ehdotus. Sovellus tunnistaa määränpään saavuttamisen 20 metrin säteellä ja lopettaa navigoinnin.
+Jokainen käyttötapaus on ehdotus vahvistettavaksi.
+
+1. **Reittihaku.**
+   - Rooli: sovelluksen käyttäjä.
+   - Tavoite: saada reittiehdotus nykyisestä sijainnista määränpäähän.
+   - Laukaisu: käyttäjä valitsee määränpään kartalta tai hakee sen nimellä.
+   - Onnistumisen ehto: kartalla näkyy vähintään yksi reittiehdotus, jossa on lähtö- ja saapumisaika ja osuudet kulkutapoineen. Esimerkki: Pasila–Otaniemi junalla ja bussilla 550.
+2. **Navigoinnin käynnistys ja vaiheohje.**
+   - Rooli: sovelluksen käyttäjä.
+   - Tavoite: tietää koko matkan ajan, mitä tehdä seuraavaksi.
+   - Laukaisu: käyttäjä käynnistää navigoinnin valitulle reittiehdotukselle.
+   - Onnistumisen ehto: näytöllä on aina nykyisen vaiheen ohje, kuten kävele pysäkille Pasila tai nouse linjaan 550, ja ohje vaihtuu, kun vaihe vaihtuu.
+3. **Reitiltä poikkeaminen.**
+   - Rooli: sovelluksen käyttäjä.
+   - Tavoite: huomata, että on lähtenyt reitiltä.
+   - Laukaisu: sijainti on reitin viivasta kauempana kuin poikkeamaraja.
+   - Onnistumisen ehto: sovellus ilmoittaa poikkeamasta ja tarjoaa uuden reittihaun nykyisestä sijainnista.
+4. **Myöhästyvä vaihto.**
+   - Rooli: joukkoliikenteen käyttäjä.
+   - Tavoite: tietää ajoissa, ettei vaihto ehdi.
+   - Laukaisu: reaaliaikatiedon mukaan saapuminen vaihtopysäkille on myöhemmin kuin jatkoyhteyden lähtö.
+   - Onnistumisen ehto: sovellus näyttää hälytyksen ja painikkeen uuteen reittihakuun ennen vaihtopysäkkiä.
+5. **Perille saapuminen.**
+   - Rooli: sovelluksen käyttäjä.
+   - Tavoite: navigointi päättyy itsestään.
+   - Laukaisu: sijainti on määränpään säteen sisällä.
+   - Onnistumisen ehto: navigointi päättyy, ja kartta palaa sujuvuusnäkymään.
 
 ## Vaihtoehdot
 
-- Koodin haarukointi. NaviUtils ja hookit kopioidaan ja muutetaan TypeScriptiksi ilman Reactia. Tämä tuo copyleftin koko sovellukseen ja vaatii Relayn ja käännösten purkamisen, joten kyse on uudelleenkirjoituksesta eikä tuotteen käytöstä sellaisenaan.
-- Riippuvuus pakettiin. Digitransitin [packages](https://github.com/HSLdevcom/digitransit-ui/tree/936b80efc062e719d44f45d45f3b20957ce96fd9/packages)-hakemisto julkaisee npm-paketteja, mutta navigointi on sovelluksen sisällä eikä niissä. Tätä vaihtoehtoa ei siksi ole.
-- Rajapinnan kutsuminen. Sovellus hakee reittiehdotukset ja reaaliaikatiedot suoraan Digitransitin GraphQL-rajapinnasta ja toteuttaa seurannan omana moduulinaan.
+| | Fork | Rajapinta | Oma reititys tieverkolla |
+|---|---|---|---|
+| Mitä tehdään | digitransit-ui:n navigointilogiikka siirretään TypeScriptiksi ilman Reactia | Reittiehdotukset ja reaaliaika haetaan Digitransitin GraphQL-rajapinnasta, seuranta tehdään sovelluksessa | Reitti lasketaan puhelimessa sovelluksen ladatusta tieverkosta |
+| Joukkoliikenne | Vain rajapinnan kanssa, koska fork on pelkkä käyttöliittymä | Kyllä | Ei |
+| Kävely, pyöräily, auto | Rajapinnan kautta | Kyllä | Kyllä ladatuilla postinumeroalueilla |
+| Toimii ilman verkkoa | Ei | Ei | Kyllä |
+| Lisenssi | EUPL 1.2 tai AGPLv3, sopii sovelluksen AGPL-3.0:aan | Ei koodin copyleftiä, data CC BY 4.0 ja OSM-osa ODbL | Kirjastosta riippuen MIT tai Apache-2.0 |
+| Kustannus | Ei maksua, työmäärä oletus | Ei maksua, avain vaaditaan | Ei maksua |
 
-Suositus on rajapinnan kutsuminen. Se ei tuo copyleft-velvoitetta eikä vaadi Reactia tai Relayta, ja rajapinta on HSL:n ylläpitämä tuote. Sovelluksen nykyinen OSM-segmenttien tunnistus voi tehdä saman projisoinnin kuin pathProgress.
+### Fork
+
+- Lähde: [COPYING](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/COPYING) kertoo kaksoislisenssin EUPL v1.2 ja AGPLv3.
+- Lisenssi: forkkaus on mahdollista. Koska koodi on tarjolla myös AGPLv3:lla, sen voi ottaa suoraan sovelluksen AGPL-3.0-lisenssin alle. Lisäksi [EUPL 1.2:n liite](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32017D0863) listaa AGPL v3:n yhteensopivaksi lisenssiksi, ja [Interoperable Europen matriisi](https://interoperable-europe.ec.europa.eu/collection/eupl/matrix-eupl-compatible-open-source-licences) sanoo, että EUPL-osia sisältävän kokonaisuuden voi jakaa AGPL:llä. Velvoitteet ovat samat kuin nyt kulku.js:n takia: lähdekoodi saajille, tekijänoikeusmerkinnät säilyvät ja muutokset merkitään. Luonnoksen aiempi väite, että fork pakottaisi lisenssin vaihtoon, oli väärä.
+- Rajaus: fork ei tuo reittejä eikä reaaliaikaa, vaan tarvitsee Digitransit-rajapinnan. Navigointi ei ole digitransit-ui:n npm-paketeissa ([packages](https://github.com/HSLdevcom/digitransit-ui/tree/936b80efc062e719d44f45d45f3b20957ce96fd9/packages)), joten käytännössä kyse on uudelleenkirjoituksesta.
+- Kustannus: ei maksua. Siirron työmäärä noin 700 rivistä on oletus, koska sille ei ole lähdettä.
+
+### Rajapinta
+
+- Lähteet: [rekisteröinti](https://digitransit.fi/en/developers/api-registration/), [Routing API](https://digitransit.fi/en/developers/apis/1-routing-api/), [käyttöehdot](https://digitransit.fi/en/developers/apis/7-terms-of-use/), [pyörät, skuutit ja autot](https://digitransit.fi/en/developers/apis/1-routing-api/bicycles-scooters-cars/).
+- Avain: tuotantorajapinta vaatii rekisteröinnin ja avaimen. Avain lähetetään otsakkeena tai parametrina `digitransit-subscription-key`. Rekisteröinti tehdään portaalissa https://portal-api.digitransit.fi/, ja se vaatii nimen, sähköpostin ja kaksivaiheisen tunnistautumisen.
+- Ehdot: ei maksua. Käyttörajoja on valvottu 31.1.2024 alkaen, mutta lukuja ei julkaista, ja rajojen kerrotaan estävän vain väärinkäyttöä. Digitransit voi sulkea tilin ilman ilmoitusta ja muuttaa rajapintaa ilman ennakkoilmoitusta. Ehdot eivät kiellä eivätkä salli avaimen sijoittamista mobiilisovellukseen, eli asia on auki.
+- Data: CC BY 4.0, jolloin Digitransit mainitaan tekijänä ja datan hakuaika kerrotaan. OSM-pohjainen paikka- ja osoitedata on ODbL.
+- Alueet: hsl, waltti, finland eli Suomi ja Viro, sekä varely. Kulkutavat: kävely, pyöräily, auto, kaupunkipyörät ja joukkoliikenne.
+- Lisenssi: rajapinnan kutsuminen ei kopioi koodia, joten koodin copyleft ei koske sitä.
+- Ristiriita periaatteen kanssa: sovellus toimii [käyttötapausten](kayttotapaukset.md) mukaan "kokonaan puhelimessa ilman omaa palvelinta". Rajapinta on ulkoinen palvelin eikä oma, mutta reittihaku lähettää lähtö- ja määränpään Digitransitille.
+
+### Oma reititys sovelluksen tieverkolla
+
+- Lähde: sovelluksen tieverkon segmenteillä on päätesolmut `start_node` ja `end_node`, geometria ja tagit, katso [tietomalli.md](tietomalli.md#segmentti-tieverkossa). Ne muodostavat verkon, jossa reitin voi laskea.
+- Kirjastot: [ngraph.path](https://github.com/anvaka/ngraph.path) on MIT-lisensoitu JavaScript-reitinhakukirjasto ilman karttadataa. [BRouter](https://github.com/abrensch/brouter) on MIT-lisensoitu ja toimii Androidilla ilman verkkoa omana sovelluksenaan. [GraphHopper](https://github.com/graphhopper/graphhopper) on Apache-2.0, mutta sen Android-käyttöä ei enää tueta virallisesti. [Valhalla](https://github.com/valhalla/valhalla) on MIT, ja Androidille on vain kolmannen osapuolen kääre.
+- Rajaus: ei joukkoliikennettä eikä reaaliaikaa, joten HSL:n navigoinnin käyttötapaus myöhästyvästä vaihdosta jää pois. Reitti toimii vain ladatuilla postinumeroalueilla.
+- Kustannus: ei maksua, ei avainta, ei verkkoliikennettä reittihaussa.
+
+## Ehdotus katselmointiin
+
+Ehdotus on rajapinta reittihakuun ja oma seuranta, joka käyttää sovelluksessa jo olevaa kulku.js:n reitin seuraajaa.
+
+- Peruste 1. Pyyntö oli HSL-navigaattorin navigointi, ja se on joukkoliikennematkan seuraamista. Joukkoliikennereitit ja reaaliaika tulevat vain rajapinnasta, joten oma reititys ei täytä käyttötapausta myöhästyvästä vaihdosta.
+- Peruste 2. Rajapinta on HSL:n ja Digitransitin ylläpitämä tuote, ja se on maksuton.
+- Peruste 3. Reitiltä poikkeaminen on jo ratkaistu testatulla itinerary_watcherilla, joten forkista tarvittaisiin enintään `pathProgress` ja `findTransferProblems`. Niiden siirto on lisenssin puolesta sallittua, joten forkin ja rajapinnan välillä ei tarvitse valita. Fork on täydennys rajapinnalle eikä vaihtoehto sille.
+- Peruste 4. Oma reititys tieverkolla on ainoa vaihtoehto, joka pysyy kokonaan puhelimessa. Jos käyttäjä rajaa navigoinnin kävelyyn, pyöräilyyn ja autoiluun, ehdotus muuttuu omaan reititykseen.
 
 ## Avoimet kysymykset
 
-1. Kumotaanko päätös "reititystä ei tarvita."? Esimerkki. Käyttäjä on Pasilassa ja haluaa Otaniemeen, ja sovellus hakee reitin junalla ja bussilla 550.
-2. Rajataanko navigointi joukkoliikenteeseen, vai halutaanko myös kävely ja pyöräily? Esimerkki. Pyöräilyreitti Pasilasta Otaniemeen ilman joukkoliikennettä.
-3. Kenen nimiin Digitransitin API-avain rekisteröidään? Esimerkki. Avain tallennetaan sovelluksen build-asetuksiin, jolloin se näkyy APK:ssa.
-4. Hyväksytäänkö EUPL tai AGPL Sujuvuusvilkun lisenssiksi, jos koodia halutaan kopioida? Esimerkki. pathProgress kopioidaan sellaisenaan, ja koko sovelluksen lähdekoodi julkaistaan EUPL:llä.
+Näihin ei ole valittu oletusta.
+
+1. Rajataanko navigointi joukkoliikenteeseen, vai kuuluvatko myös kävely, pyöräily ja autoilu? Esimerkki joukkoliikenteestä: Pasila–Otaniemi junalla ja bussilla 550. Esimerkki ilman: pyöräilyreitti Pasilasta Otaniemeen.
+2. Hyväksytäänkö, että reittihaku lähettää lähtö- ja määränpään Digitransitille, vaikka sovellus muuten toimii vain puhelimessa? Esimerkki: haku Pasilasta Otaniemeen lähettää molemmat koordinaatit osoitteeseen api.digitransit.fi.
+3. Kenen nimiin Digitransitin avain rekisteröidään, ja saako sen sijoittaa APK:hon? Esimerkki: avain build-asetuksissa näkyy jokaiselle APK:n purkajalle.
+4. Käytetäänkö omien segmenttien mitattuja nopeuksia reitin valinnassa? Esimerkki: pyöräilyreitti valitaan Mannerheimintien sijaan rinnakkaiskadulle, koska omat nopeudet ovat siellä suuremmat.
