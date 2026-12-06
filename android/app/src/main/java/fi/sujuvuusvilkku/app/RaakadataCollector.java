@@ -26,11 +26,14 @@ import android.location.GnssMeasurementsEvent;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.ParcelUuid;
+import android.os.PowerManager;
+import android.util.Log;
 import android.util.SparseArray;
 import com.google.android.gms.location.ActivityRecognition;
 import com.google.android.gms.location.ActivityRecognitionClient;
@@ -384,6 +387,7 @@ class RaakadataCollector {
         startActivity();
         if (enabled("ble_scan") || enabled("ble_record")) startBle();
         if (enabled(MicrophoneService.CLASSIFIER_TABLE) || enabled(MicrophoneService.RECORD_TABLE)) startAudio();
+        startDevice();
         // Activity Recognitionin epäonnistuminen tulee myöhemmin, joten tila lähetetään myös hetken päästä.
         emitProblems();
         handler.postDelayed(this::emitProblems, 3000);
@@ -409,6 +413,112 @@ class RaakadataCollector {
         recognitionIntent = null;
         stopBle();
         MicrophoneService.stop(context);
+        stopDevice();
+    }
+
+    // ---------------- laite: battery_changed, battery_property, thermal_status ----------------
+
+    /**
+     * Mittarien lukuväli. Oma ehdotus: Viimeisimmät päivittää kerran sekunnissa, ja getThermalHeadroom antaa NaN,
+     * jos sitä kutsutaan tiheämmin kuin kerran sekunnissa (PowerManager-ohje).
+     */
+    static final long DEVICE_POLL_MS = 1000;
+    private boolean batteryRegistered = false;
+    private boolean batteryKeysLogged = false;
+    private PowerManager.OnThermalStatusChangedListener thermalListener;
+
+    private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (!running || !enabled("battery_changed")) return;
+            Bundle b = i.getExtras();
+            if (b != null && !batteryKeysLogged) {
+                // Valmistajan lisäkentät selvitetään lokista ennen kuin niille tehdään sarakkeita.
+                batteryKeysLogged = true;
+                StringBuilder sb = new StringBuilder();
+                for (String k : b.keySet()) sb.append(k).append('=').append(b.get(k)).append(' ');
+                Log.i("Raakadata", "ACTION_BATTERY_CHANGED extras: " + sb);
+            }
+            ContentValues v = new ContentValues();
+            v.put("time", System.currentTimeMillis());
+            v.put("level", i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1));
+            v.put("scale", i.getIntExtra(BatteryManager.EXTRA_SCALE, -1));
+            v.put("status", i.getIntExtra(BatteryManager.EXTRA_STATUS, -1));
+            v.put("health", i.getIntExtra(BatteryManager.EXTRA_HEALTH, -1));
+            v.put("plugged", i.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1));
+            v.put("present", i.getBooleanExtra(BatteryManager.EXTRA_PRESENT, false));
+            v.put("voltage", i.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1));
+            v.put("temperature", i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Integer.MIN_VALUE));
+            v.put("technology", i.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY));
+            if (Build.VERSION.SDK_INT >= 34 && i.hasExtra(BatteryManager.EXTRA_CYCLE_COUNT))
+                v.put("cycle_count", i.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1));
+            enqueue("battery_changed", "battery_changed", v);
+        }
+    };
+
+    private final Runnable devicePoll = new Runnable() {
+        @Override
+        public void run() {
+            if (!running) return;
+            long now = System.currentTimeMillis();
+            if (enabled("battery_property")) {
+                BatteryManager bm = context.getSystemService(BatteryManager.class);
+                ContentValues v = new ContentValues();
+                v.put("time", now);
+                putProperty(v, "current_now", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW));
+                putProperty(v, "current_average", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE));
+                putProperty(v, "charge_counter", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER));
+                long energy = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_ENERGY_COUNTER);
+                if (energy != Long.MIN_VALUE) v.put("energy_counter", energy);
+                putProperty(v, "capacity", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
+                enqueue("battery_property", "battery_property", v);
+            }
+            if (Build.VERSION.SDK_INT >= 29 && enabled("thermal_status")) enqueueThermal(context.getSystemService(PowerManager.class).getCurrentThermalStatus());
+            Handler h = handler;
+            if (h != null) h.postDelayed(this, DEVICE_POLL_MS);
+        }
+    };
+
+    /** Integer.MIN_VALUE tarkoittaa, ettei laite tue ominaisuutta (BatteryManager-ohje), joten sarake jää tyhjäksi. */
+    private static void putProperty(ContentValues v, String key, int value) {
+        if (value != Integer.MIN_VALUE) v.put(key, value);
+    }
+
+    private void enqueueThermal(int status) {
+        ContentValues v = new ContentValues();
+        v.put("time", System.currentTimeMillis());
+        v.put("status", status);
+        if (Build.VERSION.SDK_INT >= 30) {
+            float headroom = context.getSystemService(PowerManager.class).getThermalHeadroom(0);
+            if (!Float.isNaN(headroom)) v.put("headroom", headroom);
+        }
+        enqueue("thermal_status", "thermal_status", v);
+    }
+
+    private void startDevice() {
+        if (enabled("battery_changed") && !batteryRegistered) {
+            context.registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED), null, handler);
+            batteryRegistered = true;
+        }
+        if (Build.VERSION.SDK_INT >= 29 && enabled("thermal_status") && thermalListener == null) {
+            thermalListener = status -> {
+                Handler h = handler;
+                if (running && h != null && enabled("thermal_status")) h.post(() -> enqueueThermal(status));
+            };
+            context.getSystemService(PowerManager.class).addThermalStatusListener(context.getMainExecutor(), thermalListener);
+        }
+        if (enabled("battery_property") || enabled("thermal_status")) handler.postDelayed(devicePoll, DEVICE_POLL_MS);
+    }
+
+    private void stopDevice() {
+        if (batteryRegistered) {
+            try { context.unregisterReceiver(batteryReceiver); } catch (IllegalArgumentException ignored) { }
+            batteryRegistered = false;
+        }
+        if (Build.VERSION.SDK_INT >= 29 && thermalListener != null) context.getSystemService(PowerManager.class).removeThermalStatusListener(thermalListener);
+        thermalListener = null;
+        Handler h = handler;
+        if (h != null) h.removeCallbacks(devicePoll);
     }
 
     // ---------------- mikrofoni: audio_classifier ja audio_record ----------------

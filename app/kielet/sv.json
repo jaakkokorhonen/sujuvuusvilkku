@@ -95,7 +95,8 @@
     "Bluetooth": "Bluetooth",
     "Anturit": "Sensorer",
     "Liikkumisen tunnistus": "Aktivitetsigenkänning",
-    "Ääni": "Ljud"
+    "Ääni": "Ljud",
+    "Laite": "Enhet"
   },
   "lahde": {
     "fused": "Sammanslagen plats",
@@ -114,7 +115,10 @@
     "leg": "Delsträckor",
     "mode_switch": "Byten av färdsätt",
     "audio_classifier": "Ljudklassificering",
-    "audio_record": "Ljudinspelning"
+    "audio_record": "Ljudinspelning",
+    "battery_changed": "Batteri",
+    "battery_property": "Batterimätare",
+    "thermal_status": "Termisk strypning"
   },
   "postinumero": {
     "otsikko": "Postnummerområden",

@@ -95,7 +95,8 @@
     "Bluetooth": "Bluetooth",
     "Anturit": "Anturit",
     "Liikkumisen tunnistus": "Liikkumisen tunnistus",
-    "Ääni": "Ääni"
+    "Ääni": "Ääni",
+    "Laite": "Laite"
   },
   "lahde": {
     "fused": "Yhdistetty sijainti",
@@ -114,7 +115,10 @@
     "leg": "Osamatkat",
     "mode_switch": "Kulkutavan vaihdot",
     "audio_classifier": "Äänen luokittelu",
-    "audio_record": "Äänitallenne"
+    "audio_record": "Äänitallenne",
+    "battery_changed": "Akku",
+    "battery_property": "Akun mittarit",
+    "thermal_status": "Lämpökuristus"
   },
   "postinumero": {
     "otsikko": "Postinumeroalueet",

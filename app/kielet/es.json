@@ -95,7 +95,8 @@
     "Bluetooth": "Bluetooth",
     "Anturit": "Sensores",
     "Liikkumisen tunnistus": "Reconocimiento de actividad",
-    "Ääni": "Audio"
+    "Ääni": "Audio",
+    "Laite": "Dispositivo"
   },
   "lahde": {
     "fused": "Ubicación combinada",
@@ -114,7 +115,10 @@
     "leg": "Tramos",
     "mode_switch": "Cambios de modo de transporte",
     "audio_classifier": "Clasificación de audio",
-    "audio_record": "Grabación de audio"
+    "audio_record": "Grabación de audio",
+    "battery_changed": "Batería",
+    "battery_property": "Medidor de batería",
+    "thermal_status": "Limitación térmica"
   },
   "postinumero": {
     "otsikko": "Zonas de código postal",

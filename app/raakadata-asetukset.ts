@@ -108,6 +108,15 @@ export const GROUPS: Group[] = [
       { key: 'audio_record', table: 'audio_record', label: 'Äänitallenne' },
     ],
   },
+  {
+    // Puhelimen akku ja lämpökuristus. Kentät ovat BatteryManagerin ja PowerManagerin nimillä, teho lasketaan lukiessa.
+    label: 'Laite',
+    sources: [
+      { key: 'battery_changed', table: 'battery_changed', label: 'Akku' },
+      { key: 'battery_property', table: 'battery_property', label: 'Akun mittarit' },
+      { key: 'thermal_status', table: 'thermal_status', label: 'Lämpökuristus' },
+    ],
+  },
 ];
 
 export const SOURCES: Source[] = GROUPS.flatMap((g) => g.sources);
@@ -161,6 +170,7 @@ const GROUP_COLORS: Record<string, string> = {
   Anturit: '#009E73',
   'Liikkumisen tunnistus': '#F0E442',
   Ääni: '#D55E00',
+  Laite: '#0072B2',
 };
 
 /** Taulun ryhmän väri. */
@@ -285,7 +295,7 @@ export function rateText(perSecond: number): string {
 }
 
 /** Lähteet, jotka tuottavat rivejä vain tapahtumista, joten niiden ikää ei näytetä oranssina. Tietomalli, Viimeisimmät. */
-const EVENT_SOURCES = new Set(['step_detector', 'step_counter', 'activity_transition', 'activity_recognition', 'audio_record', 'leg', 'mode_switch']);
+const EVENT_SOURCES = new Set(['step_detector', 'step_counter', 'activity_transition', 'activity_recognition', 'audio_record', 'leg', 'mode_switch', 'battery_changed']);
 
 type LatestState = 'off' | 'empty' | 'fresh' | 'stale';
 

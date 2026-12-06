@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { parseVideoRetention, parseAudioRetention, formatRow, formatTime, tableColor, GROUPS, groupState, parseEnabled, parseRetention, sourceKeyOf, SOURCES } from '../app/raakadata-asetukset';
 
 describe('Raakadatan asetukset', () => {
-  it('suodattimessa on 17 lähdettä kuudessa ryhmässä, issues 18–20 lisäsivät äänen luokittelun, äänitallenteen, osamatkat ja vaihdot', () => {
-    expect(GROUPS).toHaveLength(6);
-    expect(SOURCES).toHaveLength(17);
-    expect(new Set(SOURCES.map((s) => s.key)).size).toBe(17);
+  it('suodattimessa on 20 lähdettä seitsemässä ryhmässä, issues 18–20 lisäsivät äänen, osamatkat ja vaihdot ja Laite-ryhmä akun ja lämpökuristuksen', () => {
+    expect(GROUPS).toHaveLength(7);
+    expect(SOURCES).toHaveLength(20);
+    expect(new Set(SOURCES.map((s) => s.key)).size).toBe(20);
   });
 
   it('säilytysaika on oletuksena 30 päivää ja rajattu välille 1–730', () => {

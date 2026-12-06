@@ -95,7 +95,8 @@
     "Bluetooth": "Bluetooth",
     "Anturit": "Sensors",
     "Liikkumisen tunnistus": "Activity recognition",
-    "Ääni": "Audio"
+    "Ääni": "Audio",
+    "Laite": "Device"
   },
   "lahde": {
     "fused": "Fused location",
@@ -114,7 +115,10 @@
     "leg": "Legs",
     "mode_switch": "Travel mode changes",
     "audio_classifier": "Audio classification",
-    "audio_record": "Audio recording"
+    "audio_record": "Audio recording",
+    "battery_changed": "Battery",
+    "battery_property": "Battery gauge",
+    "thermal_status": "Thermal throttling"
   },
   "postinumero": {
     "otsikko": "Postcode areas",
