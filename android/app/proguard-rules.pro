@@ -37,3 +37,10 @@
 # Peruste. Protobuf-lite lukee kentät heijastuksella nimen perusteella, ja julkaisu v0.0.1-testi.20 jätti
 # mikrofonin käynnistymättä, koska R8 poisti kentän platform_ ("Field platform_ ... not found").
 -keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
+
+# Päätös 6.12.2026. MediaPipe ja sen käyttämä Flogger säilytetään karsimatta.
+# Peruste. Julkaisu v0.0.1-testi.22 kaatui MediaPipen Graph-luokan alustukseen virheellä "no caller found on the stack",
+# koska Flogger etsii kutsujaa pinosta luokkanimen perusteella ja R8 oli nimennyt luokat uudelleen.
+-keep class com.google.mediapipe.** { *; }
+-keep class com.google.common.flogger.** { *; }
+-dontwarn com.google.mediapipe.**
