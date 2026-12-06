@@ -87,7 +87,7 @@ function draw(container: HTMLElement, D: LaheisyysData, days: number) {
   renderer.domElement.addEventListener('touchmove', (e) => {
     if (e.touches.length !== 2 || twist === undefined) return;
     const a = angle(e);
-    camera.position.sub(controls.target).applyAxisAngle(camera.up, twist - a).add(controls.target);
+    camera.position.sub(controls.target).applyAxisAngle(camera.up, a - twist).add(controls.target);
     twist = a;
     controls.update();
   });
