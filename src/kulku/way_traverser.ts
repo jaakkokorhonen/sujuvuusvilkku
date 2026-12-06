@@ -267,7 +267,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       out.push(...analyse(followed));
       const n = endNodeOf(followed), passedAt = end.passedAt;
       const prevStart = startNodeOf(followed);
-      // Mittaus alkaa edellisen segmentin lopusta: muistiin jäävät puoli tasoitusikkunaa ennen
+      // Mittaus alkaa edellisen segmentin lopusta: muistiin jäävät puoli interpolointi-ikkunaa ennen
       // loppuohitusta ja kaikki sen jälkeiset pisteet. Käyttäjä 6.12.2026: "eli siksi mittaus
       // pitää aina aloittaa edellisen segmentin lopusta."
       const from = passedAt.getTime() - fixMemoryInSeconds * 1000;
