@@ -124,6 +124,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   let counts = new Map<number, number>();
   let followed: Followed | null = null;
   let endPassed: Date | null = null;
+  let fixesAfterEnd = 0;
 
   const nearestOutgoing = (fix: KulkuFix): number | null => {
     let best: number | null = null;
@@ -213,6 +214,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     counts = new Map();
     followed = null;
     endPassed = null;
+    fixesAfterEnd = 0;
     for (const fix of memory) count(fix);
     chooseFollowed();
   };
@@ -226,27 +228,23 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       startAtJunction(n, null);
       return [];
     }
-    if (!endPassed) {
-      count(fix);
-      const before = followed;
-      chooseFollowed();
-      if (followed && followed === before) {
-        const passed = feed(followed, fix);
-        if (passed) endPassed = passed;
-      }
-    }
-    // Kohta 5: pään ylityksen jälkeen odotetaan kolme pistettä. Pisteet lasketaan
-    // ylitysajasta, joten jos ne ovat jo muistissa, segmentti valmistuu heti, ja
-    // seuraavan risteyksen segmentti käsitellään samalla pisteellä.
-    const out: KulkuSegment[] = [];
-    while (endPassed) {
-      const passedAt = endPassed;
-      if (memory.filter((f) => f.properties.timestamp.getTime() > passedAt.getTime()).length < FIXES_AFTER_END) break;
+    if (endPassed) {
+      fixesAfterEnd++;
+      if (fixesAfterEnd < FIXES_AFTER_END) return [];
       const o = followed!.o;
-      out.push(...analyse(o));
+      const passedAt = endPassed;
+      const out = analyse(o);
       startAtJunction(endNodeOf(o), passedAt);
+      return out;
     }
-    return out;
+    count(fix);
+    const before = followed;
+    chooseFollowed();
+    if (followed && followed === before) {
+      const passed = feed(followed, fix);
+      if (passed) endPassed = passed;
+    }
+    return [];
   };
 
   return traverseWays;
