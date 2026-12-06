@@ -368,14 +368,25 @@ def katkaisukohdat(line, seq):
         j = min(range(1, len(seq) - 1), key=lambda m: abs(d[m] - line.length * i / k))
         if (not out_ or j > out_[-1]): out_.append(j)
     return out_
+ROWS = []
 def out(p, line, seq, changed):
     if p.get('osm_way') in CROSS_WAYS: CROSS_PAIRS.add((p['start_node'], p['end_node']))
     if changed and (line.is_empty or len(line.coords) < 2):
         stats['siirto tuotti tyhjän viivan, käytetty siirtämätöntä'] += 1
         line = LineString([nodes[n] for n in seq]); changed = False
     # Päätös 6.12.2026, tietomalli.md kenttä tags: taajama-alueella olevan segmentin listan loppuun lisätään taajama.
-    taaj = ['taajama'] if taajama.contains(line.interpolate(0.5, normalized=True)) else []
-    tags = ','.join([p['tags']] + [q for q in p['liikkumismuodot'].split(',') if q] + taaj)
+    # Rivit kerätään muistiin, koska harmonisointi ajetaan ennen taajaman 200 metrin katkaisua.
+    ROWS.append({'s': p['start_node'], 'e': p['end_node'], 'seq': list(seq), 'line': line, 'changed': changed,
+                 'tag': p['tags'], 'modes': [q for q in p['liikkumismuodot'].split(',') if q], 'lim': p['nopeusrajoitus'],
+                 'taaj': taajama.contains(line.interpolate(0.5, normalized=True)), 'alive': True})
+    C_TAG[(MUNI, p['tags'])] += 1; C_MODE[(MUNI, p['liikkumismuodot'])] += 1; C_TOT[MUNI] += 1
+    if p['nopeusrajoitus_lahde']: C_SRC[(MUNI, p['nopeusrajoitus_lahde'])] += 1
+def write_row(r):
+    """Taajaman pitkän segmentin katkaisu ja kirjoitus, tietomalli.md Pilkkomissääntö. Ajetaan harmonisoinnin jälkeen,
+    jotta katkaisu ei tee uusia lyhyitä pätkiä. Käyttäjä 6.12.2026: "taajaman 200 metrin katkaisu tarvitaan tietenkin mukaan"."""
+    line, seq, changed, p = r['line'], r['seq'], r['changed'], {'start_node': r['s'], 'end_node': r['e'], 'nopeusrajoitus': r['lim']}
+    taaj = ['taajama'] if r['taaj'] else []
+    tags = ','.join([r['tag']] + r['modes'] + taaj)
     cut = katkaisukohdat(line, seq) if taaj and line.length > 200 else []
     if cut: stats['taajaman pitkä segmentti katkaistu välisolmuista'] += 1
     rajat = [0] + cut + [len(seq) - 1]
@@ -397,8 +408,6 @@ def out(p, line, seq, changed):
             q = substring(pala, pala.length * i / k, pala.length * (i + 1) / k)
             batch.append((ends[i], ends[i + 1], _blob(list(zip(*inv.transform(*zip(*q.coords))))), tags, p['nopeusrajoitus']))
     if len(batch) >= 50000: db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', batch); batch.clear()
-    C_TAG[(MUNI, p['tags'])] += 1; C_MODE[(MUNI, p['liikkumismuodot'])] += 1; C_TOT[MUNI] += 1
-    if p['nopeusrajoitus_lahde']: C_SRC[(MUNI, p['nopeusrajoitus_lahde'])] += 1
 match_by_tag = collections.defaultdict(lambda: [0, 0])
 # Alueen rajoitus Digiroadiin liittymättömälle ajoneuvotielle, kuten pihatielle, joka
 # alkaa tai päättyy alueen kadulle liittyvän palan solmuun. OSM auttaa tulkitsemaan, mille kadulle rajoitusta
@@ -627,7 +636,6 @@ for w in ways:
                 out(p, line, seq, False)
                 stats['alueen poikittainen segmentti'] += 1
 
-if batch: db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', batch)
 
 # Kulkutieverkon harmonisointi, tietomalli.md osio Segmenttien rakennussäännöt ja suunnitelma
 # autotieverkko-harmonisointi.md. Kunkin kulkutaparyhmän segmentit yhdistetään vähintään ryhmän
@@ -640,13 +648,8 @@ if batch: db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', batch)
 # juoksu yhdessä ja samalla kulkuverkolla."
 HARMONIZE_GROUPS = [(('car',), 30.0), (('bicycle',), 25.0), (('walk', 'running'), 22.0)]
 def harmonize_segments(group, min_len):
-    rows = []
-    for s_, e_, g_, t_, v_ in db.execute('SELECT start_node, end_node, geometry, tags, nopeusrajoitus FROM segment'):
-        parts = t_.split(',')
-        rows.append({'s': s_, 'e': e_, 'c': list(struct.iter_unpack('<ii', g_)), 'tag': parts[0], 'modes': parts[1:], 'lim': v_, 'alive': True})
-    def length(c):
-        k = math.cos(c[0][1] * 1e-7 * math.pi / 180)
-        return sum(math.hypot((c[i][0] - c[i - 1][0]) * k, c[i][1] - c[i - 1][1]) * 1e-7 * 111320 for i in range(1, len(c)))
+    rows = ROWS
+    def length(r): return r['line'].length
     def gm(r): return [m for m in r['modes'] if m in group]
     def in_group(r): return r['alive'] and bool(gm(r))
     # Suojatien ylitys on oma segmenttinsä pyörällä ja jalan, joten sitä ei yhdistetä eikä sen
@@ -658,12 +661,13 @@ def harmonize_segments(group, min_len):
     if keep_crossing:
         for r in rows:
             if (r['s'], r['e']) in CROSS_PAIRS: protected |= {r['s'], r['e']}
-    def take(r, s_, e_, c, tag, lim, modes):
+    def take(r, s_, e_, seq, line, changed, tag, lim, modes, taaj):
         # Rivistä r erotetaan ryhmän kulkutavat; muut kulkutavat jäävät alkuperäiselle riville.
         others = [m for m in r['modes'] if m not in group]
         if others: r['modes'] = others
         else: r['alive'] = False
-        return {'s': s_, 'e': e_, 'c': c, 'tag': tag, 'modes': modes, 'lim': lim, 'alive': True}
+        return {'s': s_, 'e': e_, 'seq': seq, 'line': line, 'changed': changed, 'tag': tag, 'modes': modes, 'lim': lim, 'taaj': taaj, 'alive': True}
+    def drop(r): take(r, 0, 0, [], None, False, '', None, [], False)
     # Vaihe 1: läpikulkusolmu eli solmu, jossa on tasan kaksi ryhmälle sallittua naapuria, poistetaan
     # ryhmän riveiltä. Yhdistetty rivi saa pidemmän osansa tagin ja nopeusrajoituksen.
     removed = 0
@@ -692,9 +696,11 @@ def harmonize_segments(group, min_len):
             for i, j in plan:
                 ri, rj = rows[i], rows[j]
                 modes = [m for m in gm(ri) if m in gm(rj)]
-                longer = ri if length(ri['c']) >= length(rj['c']) else rj
-                new = take(ri, ri['s'], rj['e'], ri['c'] + rj['c'][1:], longer['tag'], longer['lim'], modes)
-                take(rj, 0, 0, [], '', None, [])
+                longer = ri if length(ri) >= length(rj) else rj
+                line = LineString(list(ri['line'].coords) + list(rj['line'].coords)[1:])
+                new = take(ri, ri['s'], rj['e'], ri['seq'] + rj['seq'][1:], line, ri['changed'] or rj['changed'],
+                           longer['tag'], longer['lim'], modes, longer['taaj'])
+                drop(rj)
                 rows.append(new)
             done |= {n, a_, b_}; removed += 1; changed = True
     # Vaihe 2: ryhmän risteykset, joiden välinen segmentti on alle rajan, yhdistetään yhdeksi solmuksi.
@@ -709,7 +715,7 @@ def harmonize_segments(group, min_len):
         return x
     for r in rows:
         if in_group(r) and not fixed(r) and r['s'] not in protected and r['e'] not in protected \
-                and len(nb[r['s']]) >= 3 and len(nb[r['e']]) >= 3 and length(r['c']) < min_len:
+                and len(nb[r['s']]) >= 3 and len(nb[r['e']]) >= 3 and length(r) < min_len:
             a_, b_ = find(r['s']), find(r['e'])
             if a_ != b_: parent[a_] = b_
     groups = collections.defaultdict(list)
@@ -726,23 +732,23 @@ def harmonize_segments(group, min_len):
         if not in_group(r) or (r['s'] not in rep and r['e'] not in rep): continue
         s_, e_ = rep.get(r['s'], r['s']), rep.get(r['e'], r['e'])
         if s_ == e_:
-            take(r, 0, 0, [], '', None, []); internal += 1; continue
-        c = list(r['c'])
-        if s_ != r['s']: c = [tuple(round(v * 1e7) for v in lonlat[s_])] + c
-        if e_ != r['e']: c = c + [tuple(round(v * 1e7) for v in lonlat[e_])]
-        rows.append(take(r, s_, e_, c, r['tag'], r['lim'], gm(r)))
+            drop(r); internal += 1; continue
+        c, sq = list(r['line'].coords), list(r['seq'])
+        if s_ != r['s']: c, sq = [nodes[s_]] + c, [s_] + sq
+        if e_ != r['e']: c, sq = c + [nodes[e_]], sq + [e_]
+        # Viiva jatketaan ryhmän tunnistesolmuun, joten rivi kirjoitetaan siirrettynä viivana.
+        rows.append(take(r, s_, e_, sq, LineString(c), True, r['tag'], r['lim'], gm(r), r['taaj']))
     name = '+'.join(group)
     stats[f'harmonisointi {name}: läpikulkusolmuja poistettu'] += removed
     stats[f'harmonisointi {name}: risteysryhmiä yhdistetty'] += sum(1 for g in groups.values() if len(g) > 1)
     stats[f'harmonisointi {name}: ryhmän sisäisiä rivejä poistettu'] += internal
-    db.execute('DELETE FROM segment')
-    db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', [
-        (r['s'], r['e'], struct.pack('<%di' % (2 * len(r['c'])), *[v for xy in r['c'] for v in xy]), ','.join([r['tag']] + r['modes']), r['lim'])
-        for r in rows if r['alive']])
-    lens = [length(r['c']) for r in rows if in_group(r)]
+    lens = [length(r) for r in rows if in_group(r)]
     log(f'harmonisointi {name}: rivejä', len(lens), f'alle {min_len:.0f} m', sum(x < min_len for x in lens))
 for _group, _min_len in HARMONIZE_GROUPS:
     harmonize_segments(_group, _min_len)
+for _r in ROWS:
+    if _r['alive']: write_row(_r)
+if batch: db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', batch)
 meta = {
     'polygon': str(POLYGON.name) if POLYGON else 'ei rajausta',
     'area': 'Helsinki r34914, Espoo r36097, Vantaa r34920, Kemiönsaari r20579739,20579740,20579742,20579743 (Overpass area, scripts/hae-lahteet.py)',
