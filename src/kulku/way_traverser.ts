@@ -9,9 +9,9 @@
 //    Poikkeus: kun segmentti päättyy, ehdokkaat ovat ensin sen loppusolmusta lähtevät segmentit,
 //    ja äänestävät muistin pisteet loppuohituksen jälkeen. Hakuruutu haetaan, jos ääniä ei tule.
 // 2. Kolmannesta pisteestä alkaen piste äänestää lähintä ruudun segmenttiä, jonka suunta vastaa
-//    auton liikesuuntaa. Seurattava on segmentti, jolla on eniten ääniä.
-// 3. Kun seurattavan loppusolmun ohitus on tunnistettu ja sen jälkeen on tullut kolme pistettä,
-//    segmentti päättyy.
+//    auton liikesuuntaa, enintään 45° siitä. Seurattava on segmentti, jolla on eniten ääniä.
+// 3. Kun seurattavan loppusolmun ohitus on tunnistettu, segmentti päättyy heti kulku.js:n tapaan.
+//    Jos seuraavankin loppuohitus löytyy jo muistista, sekin päättyy samassa pisteessä.
 // 4. Segmentti tallennetaan, kun sen alku- ja loppusolmulla on ohitusaika. Jakson ensimmäinen
 //    segmentti hylkääntyy samalla säännöllä, koska alkusolmun ohitusta ei ole tunnistettu.
 //    Käyttäjä 6.12.2026: "se on ydinjuttu että ei tuoteta henkilötietoa".
@@ -31,9 +31,6 @@ import type { Mode } from '../types';
  * (github.com/okffi/kulku.js) tiedostosta src/linestring_traverser.js:29, haphut 2015.
  */
 const SMOOTHING_WINDOW_IN_SECONDS = 50;
-
-/** Pisteitä, jotka odotetaan pään ylityksen jälkeen ennen tallennusta. Kohta 3. */
-const FIXES_AFTER_END = 3;
 
 /** Hakuruudun koko asteina, noin 50 m. Käyttäjä 6.12.2026: "hakuruudukko voi olla 50m". */
 const CELL_LAT = 0.00045;
@@ -64,6 +61,9 @@ interface NodeWatch {
  * "Kaikki ja 7 s" (myös ohitusarvion interpolointi-ikkuna).
  */
 const smoothingWindowInSeconds = (mode: Mode) => (mode === 'car' ? 7 : SMOOTHING_WINDOW_IN_SECONDS);
+
+/** Suurin kulma auton liikesuunnan ja segmentin suunnan välillä, 45°. Mitattu 5.12. ajosta: seuratun segmentin kulman mediaani 4°, väli 30–60° harva. */
+const MAX_ANGLE_COS = Math.cos(Math.PI / 4);
 
 export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   const smoothingWindow = smoothingWindowInSeconds(mode);
@@ -132,7 +132,6 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   let nodes = new Map<number, NodeWatch>();
   let counts = new Map<number, number>();
   let followed: number | null = null;
-  let fixesAfterEnd = 0;
 
   /** Syöttää pisteen solmun tasoittimelle ja kirjaa ohitusajan, kun kulku.js:n ohitusarvio sen antaa. */
   const feed = (n: number, w: NodeWatch, fix: KulkuFix) => {
@@ -180,7 +179,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       const c = line.geometry.coordinates;
       const i = Math.min(p.properties.index ?? 0, c.length - 2);
       const along = heading(c[i], c[i + 1]);
-      if (move[0] * along[0] + move[1] * along[1] <= 0) continue; // väärä suunta
+      const dot = move[0] * along[0] + move[1] * along[1];
+      if (dot <= MAX_ANGLE_COS * Math.hypot(move[0], move[1]) * Math.hypot(along[0], along[1])) continue; // väärä suunta
       const d = calculateDistanceInMeters(fix, p);
       if (d < bestDistance) {
         bestDistance = d;
@@ -239,12 +239,19 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     if (followed === null && counts.size === 0) search(fix);
     for (const [n, w] of nodes) feed(n, w, fix);
 
-    // Kohta 3: kolme pistettä seurattavan loppuohituksen jälkeen.
-    const end = followed === null ? undefined : nodes.get(endNodeOf(followed));
-    if (followed !== null && end?.passedAt) {
-      fixesAfterEnd++;
-      if (fixesAfterEnd < FIXES_AFTER_END) return [];
-      const out = analyse(followed);
+    count(memory.length - 1);
+    chooseFollowed();
+
+    // Kohta 3: kulku.js:n linestring traverserin tapaan segmentti valmistuu heti, kun sen loppusolmun
+    // ohitus on tunnistettu. Seuraava valitaan muistin pisteillä, ja jos senkin loppuohitus löytyy jo
+    // muistista, sekin valmistuu samassa pisteessä. Kulku.js: while (passingTime) { ... }.
+    const out: KulkuSegment[] = [];
+    while (followed !== null) {
+      const end = nodes.get(endNodeOf(followed));
+      const startAt = nodes.get(startNodeOf(followed))?.passedAt;
+      // Loppuohitus ennen alkuohitusta ei ole tämän segmentin ohitus, eikä se päätä segmenttiä.
+      if (!end?.passedAt || (startAt && end.passedAt.getTime() <= startAt.getTime())) break;
+      out.push(...analyse(followed));
       const n = endNodeOf(followed), passedAt = end.passedAt;
       // Mittaus alkaa edellisen segmentin lopusta: muistiin jäävät puoli tasoitusikkunaa ennen
       // loppuohitusta ja kaikki sen jälkeiset pisteet. Käyttäjä 6.12.2026: "eli siksi mittaus
@@ -255,24 +262,18 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       nodes = new Map([[n, end]]);
       counts = new Map();
       followed = null;
-      fixesAfterEnd = 0;
-      // Poikkeus: loppusolmusta lähtevät segmentit ovat nearestOutgoingin ja chooseFollowedin
-      // ensimmäiset ehdokkaat. Äänestävät muistin pisteet loppusolmun ohituksen jälkeen, koska ne
-      // ovat jo sillä haaralla, jota auto kulkee. Käyttäjä 6.12.2026: "jos samasta nodesta jatkuu
-      // toinen segmentti, se segmentti otetaan ensimmäisenä seurattavaksi nearestOutgoingilla" ja
-      // "chooseFollowed valitaan myös siitä haarasta samanlaisella poikkeuksella".
+      // Loppusolmusta lähtevät segmentit ovat nearestOutgoingin ja chooseFollowedin ensimmäiset
+      // ehdokkaat, ja äänestävät muistin pisteet loppusolmun ohituksen jälkeen. Käyttäjä 6.12.2026:
+      // "jos samasta nodesta jatkuu toinen segmentti, se segmentti otetaan ensimmäisenä seurattavaksi
+      // nearestOutgoingilla" ja "chooseFollowed valitaan myös siitä haarasta samanlaisella poikkeuksella".
       candidates = new Set(outgoing.get(n) ?? []);
       watch(candidates, fix);
       memory.forEach((f, i) => {
         if (f.properties.timestamp.getTime() > passedAt.getTime()) count(i);
       });
       chooseFollowed();
-      return out;
     }
-
-    count(memory.length - 1);
-    chooseFollowed();
-    return [];
+    return out;
   };
 
   return traverseWays;
