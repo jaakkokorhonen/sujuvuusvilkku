@@ -1,25 +1,20 @@
 // Tienpätkien seuranta kulku.js:n osista. Lisäys TypeScript-siirtoon, ei osa
 // alkuperäistä kulku.js:ää. Malli on kayttotapaukset.md:n osiossa Osuuksien
-// muodostus segmenteistä, kohdat 1–7, ja tietomalli tiedostossa
-// tietomalli.md, "Segment".
+// muodostus segmenteistä, ja tietomalli tiedostossa tietomalli.md, "Segment".
+// Speksi on kulku.md, luku 6.6.
 //
-// Tienpätkä on tieverkon segmentti risteyssolmusta seuraavaan risteyssolmuun
-// tai tien päähän. Risteys on solmu, jota käyttää useampi tie.
-//
-// 1. Ensimmäisen pisteen kohdalla otetaan sitä lähin risteys.
-// 2. Kustakin risteyksen jälkeisestä pisteestä katsotaan, mikä risteyksestä
-//    lähtevä segmentti on sitä lähinnä. Seurattavana on segmentti, jota
-//    lähimpänä on eniten pisteitä.
-// 3. Vain seurattavan segmentin loppusolmulle on kulku.js:n tasoitin ja
-//    ohitusarvio. Kun seurattava vaihtuu, uuden loppusolmun tasoittimelle
-//    syötetään kaikki muistin pisteet. Muisti on pisteet puolen tasoitusikkunan
-//    ajalta ennen risteyksen ohitusaikaa ja kaikki sen jälkeiset.
-// 4.–5. Kun pään ohitus on havaittu ja sen jälkeen on tullut kolme uutta pistettä,
-//    segmentti valmistuu. Alku on risteyksen ohitusaika, loppu pään ohitusaika,
-//    ja keskinopeus lasketaan kulku.js:n calculateAverageSpeed-funktiolla.
-//    Loppusolmusta tulee seuraava risteys.
-// 6. Ensimmäinen segmentti ei tallennu, koska aloitusristeykselle ei ole ohitusaikaa,
-//    eikä viimeistä risteystä seuraava segmentti valmistu.
+// 1. Kun seurattavaa ei ole, jokaisella pisteellä haetaan 50 m hakuruudun segmentit, ja niiden
+//    solmuille aloitetaan ohitustunnistus, jos sitä ei vielä ole. Jakson alku ja segmentin
+//    vaihto ovat sama tilanne.
+// 2. Kolmannesta pisteestä alkaen piste äänestää lähintä ruudun segmenttiä, jonka suunta vastaa
+//    auton liikesuuntaa. Seurattava on segmentti, jolla on eniten ääniä.
+// 3. Kun seurattavan loppusolmun ohitus on tunnistettu ja sen jälkeen on tullut kolme pistettä,
+//    segmentti päättyy.
+// 4. Segmentti tallennetaan, kun sen alku- ja loppusolmulla on ohitusaika. Jakson ensimmäinen
+//    segmentti hylkääntyy samalla säännöllä, koska alkusolmun ohitusta ei ole tunnistettu.
+//    Käyttäjä 6.12.2026: "se on ydinjuttu että ei tuoteta henkilötietoa".
+// 5. Segmentin päättyessä tunnistus tyhjennetään, ja vain sen loppusolmu ohitusaikoineen jää,
+//    jotta vanhaa ohitusta ei käytetä. Käyttäjä 6.12.2026: "mistä tietäisit että se on tuore?"
 import type { KulkuFix } from './fix';
 import { createNodePassingEstimator } from './node_passing';
 import { calculateAverageSpeed } from './average_speed';
@@ -35,8 +30,12 @@ import type { Mode } from '../types';
  */
 const SMOOTHING_WINDOW_IN_SECONDS = 50;
 
-/** Pisteitä, jotka odotetaan pään ylityksen jälkeen ennen tallennusta. Kohta 5. */
+/** Pisteitä, jotka odotetaan pään ylityksen jälkeen ennen tallennusta. Kohta 3. */
 const FIXES_AFTER_END = 3;
+
+/** Hakuruudun koko asteina, noin 50 m. Käyttäjä 6.12.2026: "hakuruudukko voi olla 50m". */
+const CELL_LAT = 0.00045;
+const CELL_LON = 0.0009;
 
 /**
  * Kuljettu segmentti: alku- ja loppusolmu ohitusaikoineen ja keskinopeus. node on
@@ -50,10 +49,11 @@ export interface KulkuSegment {
   averageSpeed: number;
 }
 
-interface Followed {
-  o: number;
+/** Yhden solmun ohitustunnistus: kulku.js:n tasoitin ja ohitusarvio sekä tunnistettu ohitusaika. */
+interface NodeWatch {
   smooth: (distance: number, timestamp: Date) => Smoothed[];
   estimatePassingTime: (smoothed: Smoothed[]) => Date | null;
+  passedAt: Date | null;
 }
 
 /**
@@ -68,78 +68,105 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   /** Muisti on kulku.js:n tapaan puolet tasoittimen ikkunasta. */
   const fixMemoryInSeconds = smoothingWindow / 2;
   const { segmentStart, segmentEnd } = net;
-  // Risteys on solmu, jota käyttää useampi tie (kayttotapaukset.md kohta 1, tietomalli.md osio Risteys).
-  // Segmentit katkeavat vain risteyksissä ja tien päissä, joten tien pää on solmu, josta pääsee
-  // vain yhteen naapurisolmuun, ja muut segmenttien päätesolmut ovat risteyksiä.
-  const neighbours = new Map<number, Set<number>>();
-  for (let s = 0; s < net.segmentCount; s++) {
-    const a = segmentStart[s], b = segmentEnd[s];
-    if (a === b) continue;
-    (neighbours.get(a) ?? neighbours.set(a, new Set()).get(a)!).add(b);
-    (neighbours.get(b) ?? neighbours.set(b, new Set()).get(b)!).add(a);
-  }
-  const isJunction = (n: number) => (neighbours.get(n)?.size ?? 0) > 1;
-
-  // Segmentit ovat suunnattuja, joten risteyksestä lähtevät vain ne
-  // segmentit, joiden alkusolmu se on, ja niitä kuljetaan vain eteenpäin.
-  // Ehdokkaina ovat vain segmentit, joiden tags sallii kuljetun
-  // liikkumismuodon. o on segmentin indeksi.
-  const outgoing = new Map<number, number[]>();
-  for (let s = 0; s < net.segmentCount; s++) {
-    if (!allowsMode(net, s, mode)) continue;
-    const list = outgoing.get(segmentStart[s]) ?? [];
-    list.push(s);
-    outgoing.set(segmentStart[s], list);
-  }
-
-  /** Segmentin koordinaatit kulkusuuntaan. */
-  const orientedCoordinates = (o: number): [number, number][] => segmentPoints(net, o);
+  // Segmentit ovat suunnattuja: niitä kuljetaan vain alkusolmusta loppusolmuun. o on segmentin indeksi.
   const startNodeOf = (o: number) => segmentStart[o];
   const endNodeOf = (o: number) => segmentEnd[o];
+  const nodePoint = (n: number) => point([net.lon[n], net.lat[n]]);
   const lines = new Map<number, LineStringFeature>();
-  /** Segmentin muoto kaikkien koordinaattien kautta lähimmän segmentin valintaan. */
+  /** Segmentin muoto kulkusuuntaan kaikkien koordinaattien kautta lähimmän segmentin valintaan. */
   const lineOf = (o: number) => {
     let line = lines.get(o);
     if (!line) {
-      line = linestring(orientedCoordinates(o));
+      line = linestring(segmentPoints(net, o));
       lines.set(o, line);
     }
     return line;
   };
-  const nodePoint = (n: number) => point([net.lon[n], net.lat[n]]);
 
-  /** Kohta 1: ensimmäistä pistettä lähin risteys. */
-  const nearestJunction = (fix: KulkuFix): number => {
-    let best = -1;
-    let bestDistance = Infinity;
-    for (let n = 0; n < net.nodeCount; n++) {
-      if (!isJunction(n) || !outgoing.has(n)) continue;
-      const d = calculateDistanceInMeters(fix, nodePoint(n));
-      if (d < bestDistance) {
-        bestDistance = d;
-        best = n;
-      }
+  // Hakuruudukko: segmentti on jokaisessa ruudussa, johon sen koordinaatit osuvat.
+  // Mukana vain segmentit, joiden tags sallii kuljetun liikkumismuodon.
+  const cellKey = (x: number, y: number) => `${x}:${y}`;
+  const cells = new Map<string, number[]>();
+  for (let s = 0; s < net.segmentCount; s++) {
+    if (!allowsMode(net, s, mode)) continue;
+    const added = new Set<string>();
+    for (const [lon, lat] of segmentPoints(net, s)) {
+      const k = cellKey(Math.floor(lon / CELL_LON), Math.floor(lat / CELL_LAT));
+      if (added.has(k)) continue;
+      added.add(k);
+      (cells.get(k) ?? cells.set(k, []).get(k)!).push(s);
     }
-    return best;
+  }
+  /** Pisteen ruudun ja kahdeksan naapuriruudun segmentit, jotta ruudun reunalla ei jää ehdokkaita pois. */
+  const nearbySegments = (fix: KulkuFix): Set<number> => {
+    const [lon, lat] = fix.geometry.coordinates;
+    const cx = Math.floor(lon / CELL_LON), cy = Math.floor(lat / CELL_LAT);
+    const out = new Set<number>();
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (const s of cells.get(cellKey(cx + dx, cy + dy)) ?? []) out.add(s);
+    return out;
   };
 
-  let junction = -1;
-  /**
-   * Risteyksen ohitusaika. Aloitusristeykselle ei ole ohitusaikaa, joten ensimmäinen
-   * segmentti ei tallennu (katso analyse), ja kaikki pisteet ovat muistissa.
-   */
-  let junctionTime: Date | null = null;
+  /** Suuntavektori pisteestä a pisteeseen b; pituusaste kerrotaan leveyden kosinilla. */
+  const heading = (a: number[], b: number[]): [number, number] => {
+    const k = Math.cos((a[1] * Math.PI) / 180);
+    return [(b[0] - a[0]) * k, b[1] - a[1]];
+  };
+
   let memory: KulkuFix[] = [];
+  /** Ruudun segmentit viimeisimmästä hausta. */
+  let candidates = new Set<number>();
+  /** Tunnistettavat solmut ja niiden ohitusajat. */
+  let nodes = new Map<number, NodeWatch>();
   let counts = new Map<number, number>();
-  let followed: Followed | null = null;
-  let endPassed: Date | null = null;
+  let followed: number | null = null;
   let fixesAfterEnd = 0;
 
+  /** Syöttää pisteen solmun tasoittimelle ja kirjaa ohitusajan, kun kulku.js:n ohitusarvio sen antaa. */
+  const feed = (n: number, w: NodeWatch, fix: KulkuFix) => {
+    if (w.passedAt) return;
+    const distance = calculateDistanceInMeters(nodePoint(n), fix);
+    w.passedAt = w.estimatePassingTime(w.smooth(distance, fix.properties.timestamp));
+  };
+
+  /** Kohta 1: ruudun segmentit ehdokkaiksi ja uusille solmuille tunnistus muistin pisteillä. */
+  const search = (fix: KulkuFix) => {
+    candidates = nearbySegments(fix);
+    for (const s of candidates) {
+      for (const n of [startNodeOf(s), endNodeOf(s)]) {
+        if (nodes.has(n)) continue;
+        const w: NodeWatch = {
+          smooth: createSmoother(smoothingWindow),
+          estimatePassingTime: createNodePassingEstimator(smoothingWindow),
+          passedAt: null,
+        };
+        nodes.set(n, w);
+        // Nykyinen piste syötetään traverseWays-funktiossa, joten tässä vain sitä edeltävät.
+        for (const f of memory) if (f !== fix) feed(n, w, f);
+      }
+    }
+  };
+
+  /**
+   * Kohta 2: lähin ehdokas, jonka suunta vastaa auton liikesuuntaa. Käyttäjä 6.12.2026: "lisätään
+   * sama suuntaehto nearestOutgoingiin" ja "Auton liikesuunta lasketaan kolmesta peräkkäisestä
+   * pisteestä." Liikesuunta on kahta pistettä aiemmasta pisteestä nykyiseen. Segmentin suunta on
+   * sen viivaosan suunta, jota piste on lähinnä. Suunta vastaa, kun pistetulo on positiivinen.
+   */
   const nearestOutgoing = (fix: KulkuFix): number | null => {
+    if (memory.length < 3) return null; // vasta kolmannesta pisteestä
+    const move = heading(memory[memory.length - 3].geometry.coordinates, fix.geometry.coordinates);
     let best: number | null = null;
     let bestDistance = Infinity;
-    for (const o of outgoing.get(junction) ?? []) {
-      const d = calculateDistanceInMeters(fix, pointOnLine(lineOf(o), fix));
+    for (const o of candidates) {
+      const line = lineOf(o);
+      const p = pointOnLine(line, fix);
+      const c = line.geometry.coordinates;
+      const i = Math.min(p.properties.index ?? 0, c.length - 2);
+      const along = heading(c[i], c[i + 1]);
+      if (move[0] * along[0] + move[1] * along[1] <= 0) continue; // väärä suunta
+      const d = calculateDistanceInMeters(fix, p);
       if (d < bestDistance) {
         bestDistance = d;
         best = o;
@@ -148,117 +175,70 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     return best;
   };
 
-  const isAfterJunction = (fix: KulkuFix) => !junctionTime || fix.properties.timestamp.getTime() > junctionTime.getTime();
-
   const count = (fix: KulkuFix) => {
-    if (!isAfterJunction(fix)) return;
     const o = nearestOutgoing(fix);
     if (o !== null) counts.set(o, (counts.get(o) ?? 0) + 1);
   };
 
-  /** Syöttää pisteen seurattavan päätesolmun tasoittimelle ja palauttaa ohitusajan, jos se tunnistettiin. */
-  const feed = (f: Followed, fix: KulkuFix): Date | null => {
-    const distance = calculateDistanceInMeters(nodePoint(endNodeOf(f.o)), fix);
-    // Kelpaa, kun kulku.js:n ohitusarvio kertoo ohituksen. Käyttäjän päätös 6.12.2026.
-    return f.estimatePassingTime(f.smooth(distance, fix.properties.timestamp));
-  };
-
-  /** Kohta 2–3: seurattava on segmentti, jota lähimpänä on eniten pisteitä. */
+  /**
+   * Kohta 2: seurattava on segmentti, jolla on eniten ääniä. Tasatilanteessa seurattava pysyy.
+   * Päätös 5.12.2026: tilastollisesti merkittävä tasatilanne ei ole realistinen.
+   */
   const chooseFollowed = () => {
-    let best: number | null = followed?.o ?? null;
+    let best = followed;
     let bestCount = best === null ? 0 : (counts.get(best) ?? 0);
-    // Tasatilanteessa seurattava pysyy, ja ilman seurattavaa valitaan ensimmäinen.
-    // Päätös 5.12.2026: tilastollisesti merkittävä tasatilanne ei ole realistinen,
-    // joten nykyinen toiminta pidetään.
     for (const [o, c] of counts) {
       if (c > bestCount) {
         best = o;
         bestCount = c;
       }
     }
-    if (best === null || best === followed?.o) return;
-    // Kulku.js:n tasoitin ja ohitusarvio seurattavan loppusolmulle.
-    const f: Followed = {
-      o: best,
-      smooth: createSmoother(smoothingWindow),
-      estimatePassingTime: createNodePassingEstimator(smoothingWindow),
-    };
-    followed = f;
-    endPassed = null;
-    // Kohta 3: uuden päätesolmun tasoittimelle syötetään muistissa olevat pisteet.
-    // Tunnettu seuraus: muistissa voi olla ohitus, joka tapahtui ennen risteysaikaa, esimerkiksi
-    // juuri kuljetun segmentin vastasuunnan pää. Silloin seuranta vuorottelee kahden vastasuuntaisen
-    // segmentin välillä. Korjauksesta ei ole päätöstä, katso kulku.md luku 6, Vuorottelu.
-    for (const fix of memory) {
-      const passed = feed(f, fix);
-      if (passed && !endPassed) endPassed = passed;
-    }
+    followed = best;
   };
 
   /**
-   * Kohdat 4–5: kuljettu segmentti tunnistimen omista ohitusajoista. Alkuohitus on risteyksen
-   * ohitusaika ja loppuohitus pään ohitusaika, ja keskinopeus lasketaan kulku.js:n
-   * calculateAverageSpeed-funktiolla. Aloitusristeykselle ei ole ohitusaikaa, joten ensimmäinen
-   * segmentti ei valmistu. Tarkoituksellinen: ensimmäinen segmentti kertoisi, mistä kulku alkoi.
-   * Käyttäjä 6.12.2026: "se on ydinjuttu että ei tuoteta henkilötietoa".
+   * Kohta 4: segmentti alku- ja loppusolmun ohitusajoista, keskinopeus kulku.js:n
+   * calculateAverageSpeed. Alkuaika on segmentin oman alkusolmun ohitus, koska edellisen
+   * segmentin loppusolmu ei aina ole seuraavan alkusolmu.
    */
-  // Jos passedAt on ennen junctionTime-aikaa (vuorottelu, katso chooseFollowed), keskinopeus on
-  // negatiivinen, ja jakso hylkää sen alle 3 km/h:n sääntönä.
-  const analyse = (o: number, passedAt: Date): KulkuSegment[] => {
-    if (!junctionTime) return [];
-    const start = startNodeOf(o);
-    const end = endNodeOf(o);
-    const averageSpeed = calculateAverageSpeed({ node: nodePoint(start), timestamp: junctionTime }, { node: nodePoint(end), timestamp: passedAt });
+  const analyse = (o: number): KulkuSegment[] => {
+    const start = startNodeOf(o), end = endNodeOf(o);
+    const startTime = nodes.get(start)?.passedAt, endTime = nodes.get(end)?.passedAt;
+    if (!startTime || !endTime) return []; // alkuohitusta ei tunnistettu
+    const averageSpeed = calculateAverageSpeed({ node: nodePoint(start), timestamp: startTime }, { node: nodePoint(end), timestamp: endTime });
     return [{
-      start: { node: nodeIdOf(net, start), timestamp: junctionTime },
-      end: { node: nodeIdOf(net, end), timestamp: passedAt },
+      start: { node: nodeIdOf(net, start), timestamp: startTime },
+      end: { node: nodeIdOf(net, end), timestamp: endTime },
       averageSpeed,
     }];
-  };
-
-  const startAtJunction = (n: number, time: Date | null) => {
-    junction = n;
-    junctionTime = time;
-    if (time) {
-      const from = time.getTime() - fixMemoryInSeconds * 1000;
-      memory = memory.filter((f) => f.properties.timestamp.getTime() >= from);
-    }
-    counts = new Map();
-    followed = null;
-    endPassed = null;
-    fixesAfterEnd = 0;
-    for (const fix of memory) count(fix);
-    chooseFollowed();
   };
 
   /** Ottaa yhden pisteen ja palauttaa sillä valmistuneen kuljetun segmentin. */
   const traverseWays = (fix: KulkuFix): KulkuSegment[] => {
     memory.push(fix);
-    if (junction < 0) {
-      const n = nearestJunction(fix);
-      if (n < 0) return [];
-      startAtJunction(n, null);
-      return [];
-    }
-    if (endPassed) {
+    const from = fix.properties.timestamp.getTime() - fixMemoryInSeconds * 1000;
+    memory = memory.filter((f) => f.properties.timestamp.getTime() >= from);
+    if (followed === null) search(fix); // kohta 1: haetaan, kunnes on seurattava
+    for (const [n, w] of nodes) feed(n, w, fix);
+
+    // Kohta 3: kolme pistettä seurattavan loppuohituksen jälkeen.
+    const end = followed === null ? undefined : nodes.get(endNodeOf(followed));
+    if (followed !== null && end?.passedAt) {
       fixesAfterEnd++;
       if (fixesAfterEnd < FIXES_AFTER_END) return [];
-      const o = followed!.o;
-      const passedAt = endPassed;
-      const out = analyse(o, passedAt);
-      startAtJunction(endNodeOf(o), passedAt);
+      const out = analyse(followed);
+      // Kohta 5: vain päättyneen segmentin loppusolmu ohitusaikoineen jää.
+      nodes = new Map([[endNodeOf(followed), end]]);
+      counts = new Map();
+      followed = null;
+      fixesAfterEnd = 0;
       return out;
     }
+
     count(fix);
-    const before = followed;
     chooseFollowed();
-    if (followed && followed === before) {
-      const passed = feed(followed, fix);
-      if (passed) endPassed = passed;
-    }
     return [];
   };
 
   return traverseWays;
 };
-
