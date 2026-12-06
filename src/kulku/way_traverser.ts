@@ -219,13 +219,11 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     const from = fix.properties.timestamp.getTime() - fixMemoryInSeconds * 1000;
     memory = memory.filter((f) => f.properties.timestamp.getTime() >= from);
     if (followed === null) search(fix); // kohta 1: haetaan, kunnes on seurattava
-    // Kohta 3: pisteet lasketaan vasta sen pisteen jälkeen, jolla loppuohitus tunnistettiin.
-    const end = followed === null ? undefined : nodes.get(endNodeOf(followed));
-    const endPassedBefore = !!end?.passedAt;
     for (const [n, w] of nodes) feed(n, w, fix);
 
     // Kohta 3: kolme pistettä seurattavan loppuohituksen jälkeen.
-    if (followed !== null && end && endPassedBefore) {
+    const end = followed === null ? undefined : nodes.get(endNodeOf(followed));
+    if (followed !== null && end?.passedAt) {
       fixesAfterEnd++;
       if (fixesAfterEnd < FIXES_AFTER_END) return [];
       const out = analyse(followed);
