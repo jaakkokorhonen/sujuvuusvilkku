@@ -357,11 +357,12 @@ let kaikkiAlueet: Map<string, Alue>;
  * Tallentaa valinnan, lataa alueet ja ottaa uuden tieverkon käyttöön, issue 29.
  * Käynnissä oleva tallennus jatkuu uudella tieverkolla kuten kulkutavan vaihdossa.
  */
-async function applySelection(numerot: string[]) {
+async function applySelection(numerot: string[], paivitettavat = numerot) {
   await savePostinumerot(numerot);
   const alueet = numerot.map((n) => kaikkiAlueet.get(n)!);
-  // Valinnan tallennus lataa alueet, joilla ei ole nykyisen version tiedostoa, päätös 7.12.2026.
-  const virheet = await synkronoi(numerot, numerot, (n) => status(t('tila.ladataanAluetta', { numero: n })));
+  // Valinnan tallennus lataa alueet, joilla ei ole nykyisen version tiedostoa. Lähialueen tarkistus
+  // päivittää vain lähialueet, ja muut valitut alueet ladataan vain, jos niiltä puuttuu tiedosto. Päätökset 7.12.2026.
+  const virheet = await synkronoi(numerot, paivitettavat, (n) => status(t('tila.ladataanAluetta', { numero: n })));
   const { net, pohjakartat } = await loadSelectedAreas(alueet);
   network = net;
   map.showPohjakartat(pohjakartat);
@@ -406,7 +407,7 @@ async function tarkistaAlueet(lon: number, lat: number) {
     // Lataamaton alue lisätään valintaan vasta onnistuneen latauksen jälkeen. Epäonnistunut yritetään uudelleen seuraavassa tarkistuksessa.
     const lisattavat = lahella.filter((n) => !virheet.includes(n) && !valitut.includes(n));
     if (virheet.length) status(t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
-    if (lisattavat.length || virheet.length < lahella.length) await applySelection([...valitut, ...lisattavat]);
+    if (lisattavat.length || virheet.length < lahella.length) await applySelection([...valitut, ...lisattavat], lahella);
   } finally {
     lahiLataus = false;
   }
