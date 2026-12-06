@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateDistanceInMeters,
   calculateTimeSinceReferenceInSeconds,
-  createJourneyWatcher,
   createLineStringTraverser,
   createNodePassingEstimator,
   createSegmentAnalyst,
@@ -100,12 +99,6 @@ describe('kulku.js TypeScript-siirto vastaa alkuperäistä', () => {
     expect(run(appLine(), appFixes())).toEqual(R.appAnalyst);
   });
 
-  it('journey watcher', () => {
-    expect(fixes().map(createJourneyWatcher(10, 100))).toEqual(R.journey.r10d100);
-    expect(fixes().map(createJourneyWatcher())).toEqual(R.journey.defaults);
-    expect(appFixes().map(createJourneyWatcher())).toEqual(R.journey.app);
-  });
-
   it('isFix ja isLineString', () => {
     const f = fixes();
     expect([f[0], null, {}, point([0, 0]), fixOf([0, 0], 5)].map(isFix)).toEqual(R.validity.isFix);
@@ -131,14 +124,6 @@ describe('kulku.js:n alkuperäiset testit siirrettyinä', () => {
   it('segment analyst palauttaa ei-negatiiviset nopeudet', () => {
     const a = createSegmentAnalyst(line());
     for (const s of fixes().flatMap((f) => a(f))) expect(s.averageSpeed as number).toBeGreaterThanOrEqual(0);
-  });
-
-  it('journey watcher: lenkki ei pääty, paikallaan olo päättää', () => {
-    expect(fixes().map(createJourneyWatcher(10, 100)).some(Boolean)).toBe(false);
-    const w = createJourneyWatcher(10, 100);
-    const t0 = R.input.fixes[0][1] as number;
-    const still = Array.from({ length: 12 }, (_, i) => fixOf([0, 0], t0 + i * 10e3));
-    expect(still.map(w).some(Boolean)).toBe(true);
   });
 
   it('korjattu bugi: viimeisen solmun jälkeen traverser palauttaa tyhjän eikä kaadu', () => {

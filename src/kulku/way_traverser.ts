@@ -23,7 +23,7 @@
 import type { KulkuFix } from './fix';
 import { SMOOTHING_WINDOW_IN_SECONDS } from './linestring_traverser';
 import { createNodePassingEstimator } from './node_passing';
-import { createSegmentAnalyst } from './segment_analyst';
+import { calculateAverageSpeed } from './average_speed';
 import { createSmoother, type Smoothed } from './smoother';
 import { linestring, point, pointOnLine, type LineStringFeature } from './turf';
 import { calculateDistanceInMeters } from './util';
@@ -188,25 +188,22 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     }
   };
 
-  /** Kohta 4–5: segment analyst segmentin alku- ja loppusolmulle muistin pisteillä. */
-  const analyse = (o: number): KulkuSegment[] => {
+  /**
+   * Kohdat 4–5: kuljettu segmentti tunnistimen omista ohitusajoista. Alkuohitus on risteyksen
+   * ohitusaika ja loppuohitus pään ohitusaika, ja keskinopeus lasketaan kulku.js:n
+   * calculateAverageSpeed-funktiolla. Aloitusristeykselle ei ole ohitusaikaa, joten ensimmäinen
+   * segmentti ei valmistu. Käyttäjän päätös 6.12.2026: analystin toinen ohitustunnistus poistettiin.
+   */
+  const analyse = (o: number, passedAt: Date): KulkuSegment[] => {
+    if (!junctionTime) return [];
     const start = startNodeOf(o);
     const end = endNodeOf(o);
-    const analyseSegments = createSegmentAnalyst(linestring([[net.lon[start], net.lat[start]], [net.lon[end], net.lat[end]]]), undefined, undefined, smoothingWindow);
-    // AVOIN: jos segment analyst ei tunnista molempia solmuja muistin
-    // pisteillä, segmentistä ei palauteta mitään.
-    for (const fix of memory) {
-      const [s] = analyseSegments(fix);
-      if (s) {
-        // Segment analystin palauttama segmentti kelpaa sellaisenaan. Käyttäjän päätös 6.12.2026.
-        return [{
-          start: { node: nodeIdOf(net, start), timestamp: s.start.timestamp },
-          end: { node: nodeIdOf(net, end), timestamp: s.end.timestamp },
-          averageSpeed: s.averageSpeed as number,
-        }];
-      }
-    }
-    return [];
+    const averageSpeed = calculateAverageSpeed({ node: nodePoint(start), timestamp: junctionTime }, { node: nodePoint(end), timestamp: passedAt });
+    return [{
+      start: { node: nodeIdOf(net, start), timestamp: junctionTime },
+      end: { node: nodeIdOf(net, end), timestamp: passedAt },
+      averageSpeed,
+    }];
   };
 
   const startAtJunction = (n: number, time: Date | null) => {
@@ -238,7 +235,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       if (fixesAfterEnd < FIXES_AFTER_END) return [];
       const o = followed!.o;
       const passedAt = endPassed;
-      const out = analyse(o);
+      const out = analyse(o, passedAt);
       startAtJunction(endNodeOf(o), passedAt);
       return out;
     }

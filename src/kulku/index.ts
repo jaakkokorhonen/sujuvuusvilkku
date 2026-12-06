@@ -4,7 +4,6 @@
 // funktion, jota util.js ei määritellyt (arvo oli undefined), joten sitä ei ole.
 export { calculateAverageSpeed } from './average_speed';
 export { isFix, type KulkuFix } from './fix';
-export { createJourneyWatcher } from './journey_watcher';
 export { isLineString } from './linestring';
 export { createLineStringTraverser, type PassedNode } from './linestring_traverser';
 export { createNodePassingEstimator } from './node_passing';

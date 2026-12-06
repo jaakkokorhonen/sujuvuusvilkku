@@ -21,7 +21,6 @@ const util = await imp('src/util.js');
 const { padToSymmetry } = await imp('src/padder.js');
 const { createSmoother } = await imp('src/smoother.js');
 const { createNodePassingEstimator } = await imp('src_fixed/node_passing.js');
-const { createJourneyWatcher } = await imp('src/journey_watcher.js');
 const { isFix } = await imp('src/fix.js');
 const { isLineString } = await imp('src/linestring.js');
 const { createLineStringTraverser } = await imp('src_fixed/linestring_traverser.js');
@@ -112,11 +111,6 @@ const analystRun = (l, f) => {
 out.analyst = analystRun(line, fixes);
 out.appAnalyst = analystRun(appLine, appFixes);
 
-out.journey = {
-  r10d100: fixes.map(createJourneyWatcher(10, 100)),
-  defaults: fixes.map(createJourneyWatcher()),
-  app: appFixes.map(createJourneyWatcher()),
-};
 out.validity = {
   isFix: [fixes[0], null, {}, pointOf([0, 0]), fixOf([0, 0], 5)].map(isFix),
   isLineString: [line, null, { type: 'Feature', geometry: { type: 'LineString', coordinates: [] }, properties: {} }, { ...line, properties: null }].map(isLineString),
