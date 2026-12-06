@@ -1,6 +1,6 @@
 {
   "tila": {
-    "kaynnistetaan": "Käynnistellään…",
+    "kaynnistetaan": "Käännistellää…",
     "valmis": "Valamis.",
     "tallennusPaalla": "Tallennus pyörii",
     "tallennusPois": "Tallennus om pois päältä.",
@@ -26,14 +26,14 @@
   },
   "valikko": {
     "nimi": "Valikko",
-    "aloita": "Aloteta tallennus",
+    "aloita": "Ruppeehan tallentammaa",
     "lopeta": "Lopetetaan tallennus",
-    "sijaintiasetukset": "Sijaentiassetukset",
+    "sijaintiasetukset": "Missä sitä ollaan -asetukset",
     "postinumerot": "Postinumeroalueet",
-    "raakadata": "Raakadata",
-    "poistaSegmentit": "Poesta segmentit",
+    "raakadata": "Raaka tieto",
+    "poistaSegmentit": "Pyyhi pätkät pois",
     "kieli": "Kieli",
-    "dataVainPuhelimessa": "Kaekki data om vuan tässä puhelimessa.",
+    "dataVainPuhelimessa": "Kaekki tieto on vua tässä puhelimessa.",
     "versio": "Versio {{versio}}"
   },
   "nakyma": {
@@ -66,20 +66,20 @@
     "omatSegmentit": "Näötä omat segmentit"
   },
   "vahvistus": {
-    "peru": "Peru",
-    "poista": "Poesta",
+    "peru": "Annappa olla",
+    "poista": "Pois vuan",
     "poistaSegmentit": "Poestetaanko kaekki tallennetut segmentit? Raakadata pysyy. Poestoo ei suaha takasin.",
     "poistaRaakadata": "Poestetaanko kaekki raakadata? Segmentit ja assetukset pysyy. Poestoo ei suaha takasin."
   },
   "raakadata": {
-    "otsikko": "Raakadata",
-    "sailytysaika": "Säelytysaeka",
+    "otsikko": "Raaka tieto",
+    "sailytysaika": "Kuinka kauvan pietää",
     "paivaa": "päevee",
     "tuntia": "tuntii",
-    "aani": "Äänitallenteen säelytys",
-    "video": "Kojelautakameran säelytys",
-    "huom": "Segmenttien muodostus ja kulkutavan tunnistus toemii valinnoista riippumatta.",
-    "poista": "Poesta raakadata",
+    "aani": "Äänitallenteen pitäminen",
+    "video": "Kojelautakameran pitäminen",
+    "huom": "Pätkät ja kulukutapa tunnistetaan, valihtipa mitä hyvännä.",
+    "poista": "Pyyhi raaka tieto",
     "muuta": "Muuta",
     "naytetaan": "Näötetään: {{n}}/{{kaikki}} lähdettä · ",
     "uudetRivit": "↑ {{n}} uutta riviä",
@@ -119,12 +119,12 @@
   "postinumero": {
     "otsikko": "Postinumeroalueet",
     "kentta": "Postinumerot",
-    "huom": "Valittujen alueitten pohjakartta ja tieverkko laajataan GitHubista puhelimeen. Lataus kertoo palvelimelle postinumeron.",
+    "huom": "Valittujen alueitten pohjakartta ja tiet hiärätään GitHubista puhelimmee. Lataaja kertoo palvelimelle postinumeron.",
     "tuntematon": "Tuntematon postinumero: {{numerot}}"
   },
   "yleinen": {
     "valmis": "Valamis",
-    "peru": "Peru"
+    "peru": "Annappa olla"
   },
   "kieli": {
     "otsikko": "Kieli"
