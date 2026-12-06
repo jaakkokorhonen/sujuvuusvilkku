@@ -222,6 +222,10 @@ foot_lines = [LineString([nodes[n] for n in w['nodes'] if n in nodes]) for w in 
               if w.get('tags', {}).get('highway') == 'footway' and w['tags'].get('footway') != 'crossing'
               or (w.get('tags', {}).get('highway') == 'cycleway' and w['tags'].get('foot') in ('designated', 'yes'))]
 foot_tree = STRtree(foot_lines)
+# Ajoneuvoteiden keskiviivat erotellun pyörätien kadun puolen päättelyyn, tietomalli.md, osio Segmenttien rakennussäännöt.
+veh_ways = [(LineString([nodes[n] for n in w['nodes'] if n in nodes]), w['tags']) for w in ways
+            if w.get('tags', {}).get('highway') in VEHICLE and sum(n in nodes for n in w['nodes']) > 1]
+veh_tree = STRtree([q[0] for q in veh_ways])
 # Helsingin kevytliikenteen alueet, kentta osan_leveys (Helsinki YLRE_Katu_ja_viherosat_kevytliikenne_alue, CC BY 4.0).
 # Kaytetaan, kun OSM width puuttuu. Alue, jonka sisalla on yli puolet viivasta (0,5 oletus ilman lahdetta).
 from shapely.validation import make_valid
@@ -233,6 +237,30 @@ def hki_width(g):
         sh = g.intersection(HKI[i][0]).length / g.length
         if sh > 0.5 and (best is None or sh > best[0]): best = (sh, HKI[i][1])
     return best[1] if best else None
+
+def street_side(g):
+    # Kadun puoli OSM-järjestyksessä kulkevalle viivalle g: 1 vasemmalla, -1 oikealla, 0 ei rinnakkaista katua.
+    # Katu on rinnakkainen, kun sen ajoradan reuna on enintään FOOT_DIST_BIG_M päässä ja suuntaero
+    # enintään FOOT_BEARING, samat rajat kuin rinnakkaisen jalkakäytävän tunnistuksessa.
+    L = g.length
+    if L == 0: return 0
+    votes = 0
+    for i in range(max(2, int(L // 5) + 1)):
+        d = L * i / max(1, int(L // 5)); d = min(d, L); pt = g.interpolate(d); gb = bearing_at(g, d)
+        best = None
+        for j in veh_tree.query(pt.buffer(FOOT_DIST_BIG_M + 15)):
+            vl, vt = veh_ways[j]
+            try: half = float(vt['width'].replace(',', '.').split()[0]) / 2
+            except (KeyError, ValueError, IndexError): half = 0.0
+            edge = vl.distance(pt) - half
+            if edge > FOOT_DIST_BIG_M: continue
+            vb = bearing_at(vl, vl.project(pt)); diff = abs((gb - vb + 180) % 360 - 180)
+            if min(diff, 180 - diff) > FOOT_BEARING: continue
+            if best is None or edge < best[0]: best = (edge, vl.interpolate(vl.project(pt)))
+        if best:
+            q = best[1]; b = math.radians(gb)
+            votes += 1 if math.sin(b) * (q.y - pt.y) - math.cos(b) * (q.x - pt.x) > 0 else -1
+    return (votes > 0) - (votes < 0)
 
 def parallel_footway(centre, shoulder_line, FOOT_DIST_M=FOOT_DIST_M):
     # centre ja shoulder_line kulkusuunnassa; piennar on kulkusuunnan oikealla puolella
@@ -350,7 +378,7 @@ for _pi, (w, ids) in enumerate(pieces):
     if mt:
         lv = at(LEV.get(lid, []), m)
         if lv: width = lv[0][2]
-    def emit(direction, kind, offset_frac, rakennettu=None, modes=(), keep_right=0.0):
+    def emit(direction, kind, offset_frac, rakennettu=None, modes=(), keep_right=0.0, shift=0.0):
         # direction 1 = OSM-järjestys, -1 = vastaan
         modes = [m for m in modes if m in ALLOWED]
         if not modes: stats['ei sallittua kulkutapaa, ei segmenttiä'] += 1; return
@@ -365,6 +393,9 @@ for _pi, (w, ids) in enumerate(pieces):
             pass
         if offset_frac and not width:
             stats[f'leveys puuttuu, ei siirtoa ({rakennettu or kind})'] += 1
+        if shift:  # siirto metreinä OSM-järjestyksen vasemmalle, erotellun pyörätien puolet
+            line = line.offset_curve(shift if direction == 1 else -shift)
+            if line.geom_type != 'LineString': line = max(line.geoms, key=lambda q: q.length)
         if keep_right:  # jalankulkijat väistävät toisiaan oikealta, tietomalli.md, osio Segmenttien rakennussäännöt
             line = line.offset_curve(-keep_right)
             if line.geom_type != 'LineString': line = max(line.geoms, key=lambda q: q.length)
@@ -382,7 +413,7 @@ for _pi, (w, ids) in enumerate(pieces):
             elif h in ('living_street', 'pedestrian'): p['nopeusrajoitus'], p['nopeusrajoitus_lahde'] = 20, 'laki20'
             elif taajama.contains(g.interpolate(0.5, normalized=True)): p['nopeusrajoitus'], p['nopeusrajoitus_lahde'] = 50, 'taajama50'
             else: p['nopeusrajoitus'], p['nopeusrajoitus_lahde'] = 80, 'ulko80'
-        out(p, line, seq, bool(offset_frac and width) or bool(keep_right))
+        out(p, line, seq, bool(offset_frac and width) or bool(keep_right) or bool(shift))
     if h in VEHICLE:
         # Segmenttien rakennussäännöt, tietomalli.md
         ow = oneway(t)
@@ -498,7 +529,17 @@ for _pi, (w, ids) in enumerate(pieces):
             emit(bow, tag, 0, modes=['bicycle'])
             if 'walk' in modes:
                 emit(1, tag, 0, modes=['walk', 'running'], keep_right=kr); emit(-1, tag, 0, modes=['walk', 'running'], keep_right=kr)
+        elif h == 'cycleway' and t.get('segregated') == 'yes' and 'walk' in modes and kr and street_side(g):
+            # Eroteltu pyörätie: pyöräily kadun puoleiselle puolikkaalle ja kävely kadusta poispäin, kumpikin
+            # kahteen suuntaan oman puolikkaansa oikealle. Ilman tunnettua leveyttä ei siirretä.
+            # Käyttäjä 6.12.2026: "pyörätie on aina kadun puolella".
+            ss = street_side(g); half = kr  # kr on neljännes leveydestä eli puolikkaan keskiviivan etäisyys
+            stats['eroteltu pyoratie: kavely omalle viivalle kadusta poispain'] += 1
+            for dv in (1, -1):
+                emit(dv, tag, 0, modes=['bicycle'], keep_right=half / 2, shift=ss * half)
+                emit(dv, 'footway', 0, rakennettu='segregated', modes=['walk', 'running'], keep_right=half / 2, shift=-ss * half)
         else:
+            if h == 'cycleway' and t.get('segregated') == 'yes': stats['eroteltu pyoratie ilman leveytta tai katua, yhteinen viiva'] += 1
             emit(1, tag, 0, modes=modes, keep_right=kr); emit(-1, tag, 0, modes=modes, keep_right=kr)
     else:
         stats[f'ohitettu highway={h}'] += 1
