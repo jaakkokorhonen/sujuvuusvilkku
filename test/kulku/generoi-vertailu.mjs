@@ -2,7 +2,8 @@
 //   node test/kulku/generoi-vertailu.mjs <hakemisto>
 // <hakemisto> sisältää alkuperäisen kulku.js:n src/-tiedostot ES-moduuleina
 // (suhteellisiin tuonteihin lisätty .js), test/helpers.js:n, kansion src_fixed/,
-// jossa on src/ ja vain kaksi nimettyä bugikorjausta linestring_traverser.js:ssä,
+// jossa on src/ ja vain kaksi nimettyä bugikorjausta linestring_traverser.js:ssä sekä
+// node_passing.js:n 100 metrin ehdon poisto (käyttäjän päätös 6.12.2026),
 // sekä node_modules-riippuvuudet lodash@3.10.1, turf-bezier@1, turf-distance@1,
 // turf-explode@1, turf-linestring@1, turf-point@2, turf-point-on-line@1 ja should@6.
 // Syötteinä ovat alkuperäisen repon testiaineisto (Alppipuiston lenkki) ja
@@ -19,9 +20,8 @@ const { fakeRealisticMobilityData } = await imp('test/helpers.js');
 const util = await imp('src/util.js');
 const { padToSymmetry } = await imp('src/padder.js');
 const { createSmoother } = await imp('src/smoother.js');
-const { createNodePassingEstimator } = await imp('src/node_passing.js');
+const { createNodePassingEstimator } = await imp('src_fixed/node_passing.js');
 const { createJourneyWatcher } = await imp('src/journey_watcher.js');
-const { createItineraryWatcher } = await imp('src/itinerary_watcher.js');
 const { isFix } = await imp('src/fix.js');
 const { isLineString } = await imp('src/linestring.js');
 const { createLineStringTraverser } = await imp('src_fixed/linestring_traverser.js');
@@ -116,13 +116,6 @@ out.journey = {
   r10d100: fixes.map(createJourneyWatcher(10, 100)),
   defaults: fixes.map(createJourneyWatcher()),
   app: appFixes.map(createJourneyWatcher()),
-};
-const reversed = { type: 'Feature', geometry: { type: 'LineString', coordinates: line.geometry.coordinates.slice(0, 5) }, properties: {} };
-out.itinerary = {
-  defaults: fixes.map(createItineraryWatcher(line)),
-  partial: fixes.map(createItineraryWatcher(reversed)),
-  small: fixes.map(createItineraryWatcher(reversed, 0.05, 2)),
-  app: appFixes.map(createItineraryWatcher(appLine, 0.01)),
 };
 out.validity = {
   isFix: [fixes[0], null, {}, pointOf([0, 0]), fixOf([0, 0], 5)].map(isFix),

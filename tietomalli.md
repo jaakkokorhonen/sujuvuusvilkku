@@ -346,7 +346,7 @@ Lähde: speksin päätös. Jakso on joukko peräkkäisiä segmenttejä, jotka ke
 | Tieto | Arvo | Lähde |
 |---|---|---|
 | nopeusluokat | 3–6, 6–8, 8–12, 12–15, 15–18, 18–25, 25–30, 30–40, 40–50, 50–60, 60–70, 70–80, 80–100, 100–120, 120–140 ja yli 140 km/h | väriasteikon askeleet |
-| pienin kesto | 6 s | käyttäjän päätös |
+| pienin kesto | 3 s | käyttäjän päätös |
 | pienin nopeus | 3 km/h | käyttäjän päätös |
 
 Missä: tiedosto [src/jakso.ts](src/jakso.ts).
