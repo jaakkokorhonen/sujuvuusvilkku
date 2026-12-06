@@ -8,12 +8,12 @@ Ajo lähdetietokannasta, issue 40: uv run --no-project --with duckdb --with pysh
 Rajaus: mukaan tulevat tiet, joiden jokin solmu on rajauksen sisällä.
 LAHDE_KANSIO: osm/<kunta>.json, digiroad/<maakuntapaketti>/<alue>/DR_*.shp, liikennemerkit/<maakuntapaketti>/<alue>/DR_LIIKENNEMERKIT.*, taajama.json ja helsinki-kevytliikenne.json.
 """
-import json, math, re, glob, collections, sqlite3, struct, time, os
+import json, math, re, glob, collections, sqlite3, struct, time, os, hashlib
 from pathlib import Path
 import shapefile
 from shapely.geometry import LineString, Point, shape, box
 from shapely.strtree import STRtree
-from shapely.ops import unary_union
+from shapely.ops import unary_union, substring
 from pyproj import Transformer
 
 T0 = time.time()
@@ -346,16 +346,37 @@ db.executescript('PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; CREATE TABLE 
 batch = []
 C_TAG, C_MODE, C_SRC, C_TOT = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()
 match_by_muni = collections.defaultdict(lambda: [0, 0])
+def _blob(ll): return struct.pack('<%di' % (2 * len(ll)), *[round(v * 1e7) for xy in ll for v in xy])
+def osien_maara(pituus):
+    """Pitkän segmentin pilkkominen, tietomalli.md Pilkkomissääntö, päätös 6.12.2026."""
+    if pituus <= 200: return 1
+    if pituus > 1000: return math.ceil(pituus / 200)
+    for raja, osia in ((800, 6), (500, 5), (400, 4), (300, 3), (200, 2)):
+        if pituus > raja: return osia
+def valisolmu(a, b, i, k):
+    """Pilkkomiskohdan solmu: negatiivinen luku, sama molemmille ajosuunnille. i lasketaan solmusta a."""
+    lo, hi, j = (a, b, i) if a <= b else (b, a, k - i)
+    return -int.from_bytes(hashlib.blake2b(f'{lo} {hi} {j} {k}'.encode(), digest_size=6).digest(), 'big') - 1
 def out(p, line, seq, changed):
     if changed and (line.is_empty or len(line.coords) < 2):
         stats['siirto tuotti tyhjän viivan, käytetty siirtämätöntä'] += 1
         line = LineString([nodes[n] for n in seq]); changed = False
-    if changed: ll = list(zip(*inv.transform(*zip(*line.coords))))
-    else: ll = [lonlat[n] for n in seq]
-    blob = struct.pack('<%di' % (2 * len(ll)), *[round(v * 1e7) for xy in ll for v in xy])
     # Päätös 6.12.2026, tietomalli.md kenttä tags: taajama-alueella olevan segmentin listan loppuun lisätään taajama.
     taaj = ['taajama'] if taajama.contains(line.interpolate(0.5, normalized=True)) else []
-    batch.append((p['start_node'], p['end_node'], blob, ','.join([p['tags']] + [q for q in p['liikkumismuodot'].split(',') if q] + taaj), p['nopeusrajoitus']))
+    tags = ','.join([p['tags']] + [q for q in p['liikkumismuodot'].split(',') if q] + taaj)
+    k = osien_maara(line.length)
+    if k == 1:
+        if changed: ll = list(zip(*inv.transform(*zip(*line.coords))))
+        else: ll = [lonlat[n] for n in seq]
+        batch.append((p['start_node'], p['end_node'], _blob(ll), tags, p['nopeusrajoitus']))
+    else:
+        stats['pitkä segmentti pilkottu'] += 1
+        a, b = p['start_node'], p['end_node']
+        ends = [a] + [valisolmu(a, b, i, k) for i in range(1, k)] + [b]
+        for i in range(k):
+            pala = substring(line, line.length * i / k, line.length * (i + 1) / k)
+            ll = list(zip(*inv.transform(*zip(*pala.coords))))
+            batch.append((ends[i], ends[i + 1], _blob(ll), tags, p['nopeusrajoitus']))
     if len(batch) >= 50000: db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', batch); batch.clear()
     C_TAG[(MUNI, p['tags'])] += 1; C_MODE[(MUNI, p['liikkumismuodot'])] += 1; C_TOT[MUNI] += 1
     if p['nopeusrajoitus_lahde']: C_SRC[(MUNI, p['nopeusrajoitus_lahde'])] += 1
