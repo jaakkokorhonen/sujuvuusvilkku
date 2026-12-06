@@ -5,15 +5,11 @@
 /**
  * Nopeusluokkien rajat, km/h. Luokat ovat askelten välit ja yli 140 km/h.
  * Samat askeleet ovat kartan väriasteikon merkit tiedostossa app/map.ts.
- * Päätös: kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Jakso.
- */
-export const SPEED_STEPS_KMH = [3, 6, 8, 12, 15, 18, 25, 30, 40, 50, 60, 70, 80, 100, 120, 140] as const;
-
-/**
- * Hitain tallennettava nopeus, km/h. Kotipiha ei tallennu, kun siinä ei ole OSM-tietä, ja kaksi tuntia kotona on
+ * Päätös: kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Jakso. Ensimmäinen askel 3 km/h on
+ * hitain tallennettava nopeus. Kotipiha ei tallennu, kun siinä ei ole OSM-tietä, ja kaksi tuntia kotona on
  * alle 3 km/h. Päätös 4.12.2026, tietomalli.md, osio Jakso.
  */
-export const MIN_SPEED_KMH = 3;
+export const SPEED_STEPS_KMH = [3, 6, 8, 12, 15, 18, 25, 30, 40, 50, 60, 70, 80, 100, 120, 140] as const;
 
 /**
  * Jakso jätetään tallentamatta, jos se kuljettiin alle tämän ajan. Lyhyen
@@ -25,7 +21,7 @@ const MIN_FLUENCY_DURATION_S = 6;
 
 /**
  * Nopeusluokka: askelvälin indeksi, 0 on 3–6 km/h ja viimeinen yli 140 km/h.
- * Alle MIN_SPEED_KMH on luokka -1.
+ * Alle 3 km/h on luokka -1.
  */
 function speedClass(speedMps: number): number {
   const kmh = speedMps * 3.6;
@@ -47,7 +43,7 @@ export function createJakso<T>(speedOf: (row: T) => number, startOf: (row: T) =>
     rows = [];
     if (!done.length) return [];
     // Alle 3 km/h on oma luokkansa, joka päättää jakson, eikä sen jaksoa
-    // tallenneta (MIN_SPEED_KMH). Tarkoituksellinen, päätös 5.12.2026.
+    // tallenneta. Tarkoituksellinen, päätös 5.12.2026.
     if (cls < 0) return [];
     const seconds = (endOf(done[done.length - 1]) - startOf(done[0])) / 1000;
     return seconds >= MIN_FLUENCY_DURATION_S ? done : [];
