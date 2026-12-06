@@ -192,7 +192,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
    * Kohdat 4–5: kuljettu segmentti tunnistimen omista ohitusajoista. Alkuohitus on risteyksen
    * ohitusaika ja loppuohitus pään ohitusaika, ja keskinopeus lasketaan kulku.js:n
    * calculateAverageSpeed-funktiolla. Aloitusristeykselle ei ole ohitusaikaa, joten ensimmäinen
-   * segmentti ei valmistu. Käyttäjän päätös 6.12.2026: analystin toinen ohitustunnistus poistettiin.
+   * segmentti ei valmistu. Tarkoituksellinen: ensimmäinen segmentti kertoisi, mistä kulku alkoi.
+   * Käyttäjä 6.12.2026: "se on ydinjuttu että ei tuoteta henkilötietoa". Käyttäjän päätös 6.12.2026: analystin toinen ohitustunnistus poistettiin.
    */
   const analyse = (o: number, passedAt: Date): KulkuSegment[] => {
     if (!junctionTime) return [];
