@@ -100,6 +100,8 @@ class RaakadataCollector {
     volatile boolean paikalla;
     /** Lähteet, joiden käynnistys epäonnistui, tilarivin tekstiä varten. */
     final List<String> problems = java.util.Collections.synchronizedList(new ArrayList<>());
+    /** Virransäästö sammuttaa GPS:n näytön ollessa pimeänä; tilarivi näyttää asetuspainikkeen. */
+    volatile boolean powerSaveGps = false;
 
     private final List<LocationListener> locationListeners = new ArrayList<>();
     private GnssMeasurementsEvent.Callback gnssCallback;
@@ -380,6 +382,7 @@ class RaakadataCollector {
 
     private void startSources() {
         problems.clear();
+        powerSaveGps = false;
         if (enabled("location")) startLocation();
         if (enabled("gnss_clock") || enabled("gnss_measurement") || enabled("gnss_agc")) startGnss();
         startSensors();
@@ -551,7 +554,21 @@ class RaakadataCollector {
     @SuppressLint("MissingPermission")
     private void startLocation() {
         LocationManager lm = context.getSystemService(LocationManager.class);
+        // Virransäästön sijaintitila voi sammuttaa GPS:n näytön ollessa pimeänä. Todennettu 6.12.2026:
+        // virransäästön location_mode=1, ja kävelyn GPS-aukot osuivat kohtiin, joissa puhelin oli
+        // taskussa, vaikka satelliittimittauksia tallentui. Sovellus ei voi ohittaa tilaa, joten se
+        // näkyy tilarivillä kuten mikrofonin estyminen.
+        android.os.PowerManager pm = context.getSystemService(android.os.PowerManager.class);
+        if (pm != null && pm.isPowerSaveMode()
+                && pm.getLocationPowerSaveMode() != android.os.PowerManager.LOCATION_MODE_NO_CHANGE) {
+            problems.add(Kieli.s(context, R.string.ongelma_virransaasto));
+            powerSaveGps = true;
+        }
         for (String provider : lm.getAllProviders()) {
+            // passive välittää muiden lähteiden pisteet, joita kuunnellaan jo suoraan, ja jokainen
+            // piste tallentui kahdesti. Todennettu 6.12.2026: 5.12. location-taulun jokainen rivi
+            // oli kahteen kertaan, ja dumpsys location näytti sovelluksella pyynnön Request[PASSIVE].
+            if (LocationManager.PASSIVE_PROVIDER.equals(provider)) continue;
             LocationListener l = new LocationListener() {
                 @Override public void onLocationChanged(Location loc) { enqueueLocation(loc); }
                 @Override public void onStatusChanged(String p, int s, Bundle b) {}

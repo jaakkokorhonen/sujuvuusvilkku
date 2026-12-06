@@ -17,6 +17,7 @@
     "sijaintiaEiSaatu": "Could not get location: {{virhe}}",
     "kaynnistysEpaonnistui": "Startup failed: {{virhe}}",
     "raakadataaEiKerata": "Raw data not collected: {{lahteet}}.",
+    "virransaastoAsetukset": "Battery saver settings",
     "lupaEvatty": "Permission denied: {{luvat}}.",
     "mikrofoninLupaEvatty": "Microphone permission denied"
   },

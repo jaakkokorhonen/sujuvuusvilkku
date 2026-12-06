@@ -17,6 +17,7 @@
     "sijaintiaEiSaatu": "Sijaintia ei saatu: {{virhe}}",
     "kaynnistysEpaonnistui": "Käynnistys epäonnistui: {{virhe}}",
     "raakadataaEiKerata": "Raakadataa ei kerätä: {{lahteet}}.",
+    "virransaastoAsetukset": "Virransäästön asetukset",
     "lupaEvatty": "Lupa evätty: {{luvat}}.",
     "mikrofoninLupaEvatty": "Mikrofonin lupa evätty"
   },

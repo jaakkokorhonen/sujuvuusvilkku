@@ -23,6 +23,7 @@
     <string name="kamera_kanava">Start av instrumentbrädeskamera</string>
     <string name="kamera_kaynnistyy">Instrumentbrädeskameran startar</string>
     <string name="ongelma_mikrofoni">Mikrofonen startar när appen är synlig</string>
+    <string name="ongelma_virransaasto">GPS stängs av när skärmen släcks eftersom energisparläget är på</string>
     <string name="ongelma_bluetooth_pois">Bluetooth avstängt</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Inspelning av resa</string>
 </resources>

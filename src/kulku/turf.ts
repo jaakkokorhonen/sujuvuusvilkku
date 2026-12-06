@@ -1,6 +1,6 @@
 // Tarkat vastineet niille turf 1.x -paketeille, joita kulku.js käytti:
 // turf-point 2.0, turf-linestring 1.0, turf-distance 1.0, turf-bearing,
-// turf-destination, turf-explode 1.0, turf-point-on-line 1.0 ja turf-bezier 1.0
+// turf-destination, turf-point-on-line 1.0 ja turf-bezier 1.0
 // (Leszek Rybickin BezierSpline). Laskukaavat ja vakiot, kuten maan säde 6373 km,
 // ovat samat kuin alkuperäisissä paketeissa, koska uudemmat @turf-paketit
 // laskevat eri säteellä ja eri algoritmeilla.
@@ -132,15 +132,6 @@ function destination(point1: PointFeature<unknown>, dist: number, bearingDeg: nu
     Math.atan2(Math.sin(bearingRad) * Math.sin(dist / R) * Math.cos(latitude1), Math.cos(dist / R) - Math.sin(latitude1) * Math.sin(latitude2));
 
   return point([toDeg(longitude2), toDeg(latitude2)]);
-}
-
-// turf-explode 1.0 LineString-syötteelle (turf-meta coordEach): jokainen
-// koordinaatti pisteeksi, joka jakaa koordinaattitaulukon alkuperäisen kanssa.
-export function explode(layer: LineStringFeature<unknown>): { type: 'FeatureCollection'; features: PointFeature[] } {
-  const points: PointFeature[] = [];
-  const coords = layer.geometry.coordinates;
-  for (let j = 0; j < coords.length; j++) points.push(point(coords[j]));
-  return { type: 'FeatureCollection', features: points };
 }
 
 type Intersection = [number, number] | false;

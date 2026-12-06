@@ -49,7 +49,9 @@ export interface RaakadataPlugin {
   /** Automaattipäivityksen tilan muutos, esim. "Päivitetään versioon N…". */
   addListener(event: 'paivitys', listener: (e: { status: string; asennetaan: boolean }) => void): Promise<PluginListenerHandle>;
   /** Lähteet, joiden keruu ei käynnistynyt. */
-  addListener(event: 'sourceProblems', listener: (e: { sources: string[] }) => void): Promise<PluginListenerHandle>;
+  addListener(event: 'sourceProblems', listener: (e: { sources: string[]; virransaasto?: boolean }) => void): Promise<PluginListenerHandle>;
+  /** Avaa virransäästön asetukset. */
+  virransaastoAsetukset(): Promise<void>;
 }
 
 export const Raakadata = registerPlugin<RaakadataPlugin>('Raakadata');
@@ -68,10 +70,21 @@ function kaannettava(key: string) {
   return el;
 }
 
-export async function startCollection(onProblem: (text: string) => void) {
+/** Tilarivin painike, joka avaa puhelimen asetuksen. */
+export interface StatusAction {
+  label: string;
+  run: () => void;
+}
+
+export async function startCollection(onProblem: (text: string, action?: StatusAction) => void) {
   if (!Capacitor.isNativePlatform()) return;
-  problemsListener ??= await Raakadata.addListener('sourceProblems', ({ sources }) => {
-    if (sources.length > 0) onProblem(t('tila.raakadataaEiKerata', { lahteet: sources.join(', ') }));
+  problemsListener ??= await Raakadata.addListener('sourceProblems', ({ sources, virransaasto }) => {
+    // Virransäästö sammuttaa GPS:n näytön ollessa pimeänä, ja sovellus ei voi ohittaa sitä, joten
+    // tilarivillä on painike virransäästön asetuksiin. Käyttäjä 6.12.2026.
+    const action = virransaasto
+      ? { label: t('tila.virransaastoAsetukset'), run: () => void Raakadata.virransaastoAsetukset() }
+      : undefined;
+    if (sources.length > 0) onProblem(t('tila.raakadataaEiKerata', { lahteet: sources.join(', ') }), action);
   });
   const granted = await Raakadata.start();
   const denied = [];
