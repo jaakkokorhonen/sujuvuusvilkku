@@ -2,17 +2,17 @@
 // syötteillä. Odotetut arvot tuotti generoi-vertailu.mjs alkuperäisellä
 // koodilla; node passing ajettiin ilman 100 metrin ehtoa.
 import { describe, expect, it } from 'vitest';
+import type { PassedNode } from '../../src/kulku/average_speed';
+import type { KulkuFix } from '../../src/kulku/fix';
+import { createNodePassingEstimator } from '../../src/kulku/node_passing';
+import { padToSymmetry } from '../../src/kulku/padder';
+import { createSmoother } from '../../src/kulku/smoother';
 import {
   calculateDistanceInMeters,
   calculateTimeSinceReferenceInSeconds,
-  createNodePassingEstimator,
-  createSmoother,
   findFirstIndexAfterWindow,
   findFirstIndexWithinWindow,
-  padToSymmetry,
-  type KulkuFix,
-  type PassedNode,
-} from '../../src/kulku';
+} from '../../src/kulku/util';
 import { bezier, linestring, point, pointOnLine, type Position } from '../../src/kulku/turf';
 import ref from './vertailu.json';
 

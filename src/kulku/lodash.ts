@@ -8,9 +8,6 @@ export const isNumber = (value: unknown): value is number =>
 /** _.isNaN */
 export const isNaNValue = (value: unknown): boolean => isNumber(value) && value != +value;
 
-export const isString = (value: unknown): value is string =>
-  typeof value == 'string' || (!!value && typeof value == 'object' && Object.prototype.toString.call(value) == '[object String]');
-
 /**
  * _.sortedIndex: pienin indeksi, johon value voidaan lisätä järjestystä
  * rikkomatta. Puuttuva alkio (null tai undefined) ei ole arvoa pienempi.
@@ -25,12 +22,6 @@ export function sortedIndex<T>(array: readonly T[], value: T): number {
     else high = mid;
   }
   return high;
-}
-
-/** _.findLastIndex */
-export function findLastIndex<T>(array: readonly T[], predicate: (v: T) => boolean): number {
-  for (let i = array.length - 1; i >= 0; i--) if (predicate(array[i])) return i;
-  return -1;
 }
 
 /** _.range(start, end) askeleella 1. */

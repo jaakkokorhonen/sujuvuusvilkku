@@ -2,17 +2,5 @@
 // TypeScript-siirto tiedostosta index.js. Lisenssi GNU AGPL 3 tai myöhempi,
 // https://github.com/okffi/kulku.js. Alkuperäinen vei myös util.isNonNegative-
 // funktion, jota util.js ei määritellyt (arvo oli undefined), joten sitä ei ole.
-export { calculateAverageSpeed } from './average_speed';
 export { type KulkuFix } from './fix';
-export { type PassedNode } from './average_speed';
-export { createNodePassingEstimator } from './node_passing';
-export { padToSymmetry } from './padder';
-export { createSmoother } from './smoother';
-export {
-  calculateDistanceInMeters,
-  calculateTimeDifferenceInSeconds,
-  calculateTimeSinceReferenceInSeconds,
-  findFirstIndexAfterWindow,
-  findFirstIndexWithinWindow,
-} from './util';
 export { createWayTraverser, type KulkuSegment } from './way_traverser';

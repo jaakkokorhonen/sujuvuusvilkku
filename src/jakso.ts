@@ -1,5 +1,5 @@
 // Jakso: peräkkäin kuljetut segmentit yhtenä tallennettavana sarjana.
-// kayttotapaukset.md, "Osuuksien muodostus tieosuuksista", kohdat 8–9, ja
+// kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohdat 8–9, ja
 // tietomalli.md, "Jakso".
 
 /**
@@ -54,6 +54,7 @@ export function createJakso<T>(speedOf: (row: T) => number, startOf: (row: T) =>
   return {
     add(row: T): T[] {
       const c = speedClass(speedOf(row));
+      // Jakso katkeaa, kun luokka eroaa edellisen segmentin luokasta. Käyttäjä 6.12.2026: "no pitäiskö se kahdeksas poistaa?".
       const out = rows.length && c !== speedClass(speedOf(rows[rows.length - 1])) ? finish() : [];
       rows.push(row);
       return out;

@@ -23,7 +23,7 @@ export interface Segment {
     /** Solmun ohitusaika, ms. */
     timestamp: number;
   };
-  /** Segment analystin keskinopeus, m/s. */
+  /** Keskinopeus ohitusajoista, m/s. */
   averageSpeed: number;
   mode: Mode;
 }
