@@ -204,7 +204,60 @@ class RaakadataCollector {
         this.plugin = plugin;
         this.context = context.getApplicationContext();
         this.prefs = this.context.getSharedPreferences(RaakadataPlugin.PREFS_GROUP, Context.MODE_PRIVATE);
+        reportPermissions();
+        reportSavedStack();
         reportLastCrash();
+        installCrashHandler();
+    }
+
+    /** Puuttuvat luvat näkyvät ongelmana, koska etualapalvelu kaatuu ilman niitä. */
+    private void reportPermissions() {
+        java.util.List<String> missing = new java.util.ArrayList<>();
+        String[] perms = Build.VERSION.SDK_INT >= 33
+                ? new String[]{android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.CAMERA,
+                        android.Manifest.permission.POST_NOTIFICATIONS, android.Manifest.permission.ACCESS_FINE_LOCATION}
+                : new String[]{android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.CAMERA,
+                        android.Manifest.permission.ACCESS_FINE_LOCATION};
+        for (String perm : perms) {
+            if (context.checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                missing.add(perm.substring(perm.lastIndexOf('.') + 1));
+            }
+        }
+        if (!missing.isEmpty()) problem("Luvat puuttuvat: " + String.join(", ", missing));
+    }
+
+    private static final String CRASH_STACK = "kaatumisen_pino";
+
+    /** Kaatumisen koko pino talteen seuraavaa käynnistystä varten; R8-pinon purku julkaisun mapping-tiedostolla. */
+    private void installCrashHandler() {
+        Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        if (previous instanceof CrashSaver) return;
+        Thread.setDefaultUncaughtExceptionHandler(new CrashSaver(prefs, previous));
+    }
+
+    private static final class CrashSaver implements Thread.UncaughtExceptionHandler {
+        private final SharedPreferences prefs;
+        private final Thread.UncaughtExceptionHandler previous;
+
+        CrashSaver(SharedPreferences prefs, Thread.UncaughtExceptionHandler previous) {
+            this.prefs = prefs;
+            this.previous = previous;
+        }
+
+        @Override
+        public void uncaughtException(Thread t, Throwable e) {
+            java.io.StringWriter w = new java.io.StringWriter();
+            e.printStackTrace(new java.io.PrintWriter(w));
+            prefs.edit().putString(CRASH_STACK, w.toString()).commit();
+            if (previous != null) previous.uncaughtException(t, e);
+        }
+    }
+
+    private void reportSavedStack() {
+        String stack = prefs.getString(CRASH_STACK, null);
+        if (stack == null) return;
+        prefs.edit().remove(CRASH_STACK).apply();
+        problem("Kaatumisen pino: " + stack);
     }
 
     /**
