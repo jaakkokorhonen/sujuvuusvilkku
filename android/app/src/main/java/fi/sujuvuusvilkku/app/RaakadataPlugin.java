@@ -75,7 +75,9 @@ public class RaakadataPlugin extends Plugin {
         // temperature celsiuksen kymmenyksinä. cycle_count on API 34:stä alkaen.
         { "battery_changed", "time INTEGER, level INTEGER, scale INTEGER, status INTEGER, health INTEGER, plugged INTEGER, present INTEGER, voltage INTEGER, temperature INTEGER, technology TEXT, cycle_count INTEGER" },
         // Akun mittarit: BatteryManager.getIntProperty ja getLongProperty. Virrat mikroampeereina, positiivinen latautuu.
-        { "battery_property", "time INTEGER, current_now INTEGER, current_average INTEGER, charge_counter INTEGER, energy_counter INTEGER, capacity INTEGER" },
+        // voltage on viimeisimmän ACTION_BATTERY_CHANGED-ilmoituksen EXTRA_VOLTAGE millivoltteina. power on akun teho
+        // watteina, current_now × voltage, positiivinen latautuu.
+        { "battery_property", "time INTEGER, current_now INTEGER, current_average INTEGER, charge_counter INTEGER, energy_counter INTEGER, capacity INTEGER, voltage INTEGER, power REAL" },
         // Lämpökuristus: PowerManager.getCurrentThermalStatus ja getThermalHeadroom(0).
         { "thermal_status", "time INTEGER, status INTEGER, headroom REAL" },
     };

@@ -465,12 +465,21 @@ class RaakadataCollector {
                 BatteryManager bm = context.getSystemService(BatteryManager.class);
                 ContentValues v = new ContentValues();
                 v.put("time", now);
-                putProperty(v, "current_now", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW));
+                int currentNow = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+                putProperty(v, "current_now", currentNow);
                 putProperty(v, "current_average", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE));
                 putProperty(v, "charge_counter", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER));
                 long energy = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_ENERGY_COUNTER);
                 if (energy != Long.MIN_VALUE) v.put("energy_counter", energy);
                 putProperty(v, "capacity", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
+                // Sticky-ilmoitus palautuu ilman vastaanotinta, joten jännite luetaan samalla hetkellä kuin virta.
+                Intent sticky = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                int voltage = sticky == null ? -1 : sticky.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1);
+                if (voltage > 0) {
+                    v.put("voltage", voltage);
+                    // µA × mV = nW, joten watteina jaetaan 10⁹:llä.
+                    if (currentNow != Integer.MIN_VALUE) v.put("power", (double) currentNow * voltage / 1e9);
+                }
                 enqueue("battery_property", "battery_property", v);
             }
             if (Build.VERSION.SDK_INT >= 29 && enabled("thermal_status")) enqueueThermal(context.getSystemService(PowerManager.class).getCurrentThermalStatus());
