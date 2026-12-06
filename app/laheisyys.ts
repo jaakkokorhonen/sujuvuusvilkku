@@ -15,8 +15,6 @@ interface LaheisyysData {
   move: [number, number][];
 }
 
-/** Okabe–Ito, sama paletti kuin lokinäkymän ryhmävärit. */
-const PALETTE = [0xe69f00, 0x56b4e9, 0x009e73, 0xf0e442, 0x0072b2, 0xd55e00, 0xcc79a7];
 
 let renderer: THREE.WebGLRenderer | undefined;
 
@@ -70,7 +68,9 @@ function draw(container: HTMLElement, D: LaheisyysData, days: number) {
       o.scale.setScalar(0.3 + Math.min(ob[1], 60) / 60);
       o.updateMatrix();
       mesh.setMatrixAt(ref.length, o.matrix);
-      col.set(d.c < 0 ? 0x666666 : d.c === 0 ? 0xffffff : PALETTE[(d.c - 1) % PALETTE.length]);
+      // Klusterin sävy kiertää kultaisen kulman verran, kirkkaus vuorottelee, päätös 6.12.2026.
+      if (d.c > 0) col.setHSL(((d.c - 1) * 0.382) % 1, 0.75, d.c % 2 ? 0.55 : 0.68);
+      else col.set(d.c < 0 ? 0x666666 : 0xffffff);
       mesh.setColorAt(ref.length, col);
       ref.push({ d, o: ob });
     }),
