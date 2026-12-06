@@ -71,6 +71,18 @@ async function tarkista() {
     rivi('Kamera ja mikrofoni', 'tuntematon', 'Avaa sivu verkko-osoitteesta, tiedostona tätä ei voi lukea');
   }
 
+  // Chrome ei kerro vapaata levytilaa. quota on Chromen sivulle sallima tila, joka lasketaan levyn koosta
+  // ja vapaasta tilasta, joten pieni luku viittaa täyteen levyyn. Rajaa ei ole päätetty, joten rivi on tieto.
+  if (navigator.storage && navigator.storage.estimate) {
+    try {
+      const arvio = await navigator.storage.estimate();
+      raaka.storage = arvio;
+      rivi('Chromen tallennuskiintiö', 'tieto', (arvio.quota / 1e9).toFixed(1) + ' Gt');
+    } catch (e) { rivi('Chromen tallennuskiintiö', 'tieto', String(e)); }
+  } else {
+    rivi('Chromen tallennuskiintiö', 'tieto', 'ei saatavilla');
+  }
+
   rivi('Malli', 'tieto', (ua && ua.model) || '–');
 
   const t = document.getElementById('tulokset');
