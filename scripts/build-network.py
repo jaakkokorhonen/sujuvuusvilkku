@@ -662,21 +662,24 @@ def harmonize_segments(group, min_len):
         for r in rows:
             if (r['s'], r['e']) in CROSS_PAIRS: protected |= {r['s'], r['e']}
     # Umpipää on oma segmenttinsä eikä osa tietä. Umpipään haara kuljetaan päästä läpikulkusolmujen
-    # kautta ensimmäiseen risteykseen, eikä sitä risteystä yhdistetä risteysryhmään, jotta haaran
-    # viivaa ei jatketa tien osalla. Käyttäjä 6.12.2026: "umpipään pitää ainakin olla oma segmenttinsä,
-    # eikä osa tietä."
+    # kautta ensimmäiseen risteykseen. Jos risteys yhdistetään risteysryhmään, haaraa ei jatketa
+    # ryhmän tunnistesolmuun, vaan se alkaa omasta solmustaan ryhmän reunalta pistokkeena.
+    # Käyttäjä 6.12.2026: "umpipään pitää ainakin olla oma segmenttinsä, eikä osa tietä." ja
+    # "umpipään alkuhan ei ole risteys vaan pistoke, että sillä tavalla menisi ihan oikein".
     nb0 = collections.defaultdict(set)
     for r in rows:
         if in_group(r): nb0[r['s']].add(r['e']); nb0[r['e']].add(r['s'])
-    dead_end_junctions = set()
+    dead_branch = set()
     for d, ns in nb0.items():
         if len(ns) != 1: continue
         prev, cur = d, next(iter(ns))
+        dead_branch.add(frozenset((prev, cur)))
         while len(nb0[cur]) == 2:
             nxt = next(iter(nb0[cur] - {prev}))
             prev, cur = cur, nxt
+            dead_branch.add(frozenset((prev, cur)))
             if cur == d: break
-        if len(nb0[cur]) >= 3: dead_end_junctions.add(cur)
+        dead_branch.add(frozenset((d, cur)))  # läpikulkusolmujen poiston jälkeen haara on yksi rivi
     def take(r, s_, e_, seq, line, changed, tag, lim, modes, taaj):
         # Rivistä r erotetaan ryhmän kulkutavat; muut kulkutavat jäävät alkuperäiselle riville.
         others = [m for m in r['modes'] if m not in group]
@@ -731,7 +734,6 @@ def harmonize_segments(group, min_len):
         return x
     for r in rows:
         if in_group(r) and not fixed(r) and r['s'] not in protected and r['e'] not in protected \
-                and r['s'] not in dead_end_junctions and r['e'] not in dead_end_junctions \
                 and len(nb[r['s']]) >= 3 and len(nb[r['e']]) >= 3 and length(r) < min_len:
             a_, b_ = find(r['s']), find(r['e'])
             if a_ != b_: parent[a_] = b_
@@ -773,6 +775,7 @@ def harmonize_segments(group, min_len):
     for i in range(len(rows)):
         r = rows[i]
         if not in_group(r) or (r['s'] not in rep and r['e'] not in rep): continue
+        if frozenset((r['s'], r['e'])) in dead_branch: continue  # umpipää jää pistokkeeksi
         s_, e_ = rep.get(r['s'], r['s']), rep.get(r['e'], r['e'])
         if s_ == e_:
             drop(r); internal += 1; continue
