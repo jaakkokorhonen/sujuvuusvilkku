@@ -55,9 +55,10 @@ ALLOWED_HIGHWAY = {
     'car': set('motorway motorway_link trunk trunk_link primary primary_link secondary secondary_link tertiary tertiary_link unclassified residential living_street service winter_road ice_road'.split()),
 }
 ACCESS_TAGS = {'walk': ('foot', 'access'), 'bicycle': ('bicycle', 'vehicle', 'access'), 'car': ('motorcar', 'motor_vehicle', 'vehicle', 'access')}
-_BLOCK_FOOT = {'no', 'private', 'agricultural', 'forestry', 'delivery', 'use_sidepath'}
+# Käyttäjä 6.12.2026: "ei ole mitään mikä estäisi ajamasta yksityistietä", joten private ei estä mitään kulkutapaa.
+_BLOCK_FOOT = {'no', 'agricultural', 'forestry', 'delivery', 'use_sidepath'}
 # car.lua access_tag_blacklist
-_BLOCK_CAR = {'no', 'agricultural', 'forestry', 'emergency', 'psv', 'taxi', 'share_taxi', 'minibus', 'bus', 'foot', 'emergency_vehicle', 'restricted', 'military', 'official', 'customers', 'private', 'delivery', 'destination', 'permit', 'residents'}
+_BLOCK_CAR = {'no', 'agricultural', 'forestry', 'emergency', 'psv', 'taxi', 'share_taxi', 'minibus', 'bus', 'foot', 'emergency_vehicle', 'restricted', 'military', 'official', 'customers', 'delivery', 'destination', 'permit', 'residents'}
 BLOCK = {'walk': _BLOCK_FOOT, 'bicycle': _BLOCK_FOOT, 'car': _BLOCK_CAR}
 def allowed_modes(t):
     h = t.get('highway', ''); out = set()
