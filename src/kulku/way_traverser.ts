@@ -69,11 +69,19 @@ const smoothingWindowInSeconds = (mode: Mode) => (mode === 'car' ? 7 : SMOOTHING
  */
 const unsmoothed = (distance: number, timestamp: Date): Smoothed[] => [{ distance, timestamp }];
 
+/**
+ * Ohitusarvion interpolointi-ikkuna autolla, s. Ikkunan keskellä on minimi, joten sekunnin välein
+ * tulevilla pisteillä 5 s ikkunaan osuu viisi pistettä, noin 33 m ajoa 30 km/h nopeudella.
+ * Käyttäjä 6.12.2026: "vaihdetaan interpolointimatkaksi 5 pistettä".
+ */
+const CAR_INTERPOLATION_WINDOW_IN_SECONDS = 5;
+
 /** Suurin kulma auton liikesuunnan ja segmentin suunnan välillä, 45°. Mitattu 5.12. ajosta: seuratun segmentin kulman mediaani 4°, väli 30–60° harva. */
 const MAX_ANGLE_COS = Math.cos(Math.PI / 4);
 
 export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   const smoothingWindow = smoothingWindowInSeconds(mode);
+  const interpolationWindow = mode === 'car' ? CAR_INTERPOLATION_WINDOW_IN_SECONDS : smoothingWindow;
   /** Muistiin jää segmentin päättyessä kulku.js:n tapaan puoli tasoittimen ikkunaa ennen loppuohitusta. */
   const fixMemoryInSeconds = smoothingWindow / 2;
   const { segmentStart, segmentEnd } = net;
@@ -154,7 +162,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
         if (nodes.has(n)) continue;
         const w: NodeWatch = {
           smooth: mode === 'car' ? unsmoothed : createSmoother(smoothingWindow),
-          estimatePassingTime: createNodePassingEstimator(smoothingWindow),
+          estimatePassingTime: createNodePassingEstimator(interpolationWindow),
           passedAt: null,
         };
         nodes.set(n, w);
