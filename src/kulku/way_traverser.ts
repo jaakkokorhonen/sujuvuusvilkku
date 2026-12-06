@@ -21,7 +21,8 @@
 //    palautetaan. Sen loppusolmu on seuraava risteys.
 // 6. Viimeistä risteystä seuraava segmentti ei valmistu.
 import type { KulkuFix } from './fix';
-import { SMOOTHING_WINDOW_IN_SECONDS } from './linestring_traverser';
+/** Kulku.js:n tasoittimen ikkuna, alkuperäinen src/linestring_traverser.js:29, haphut 2015. */
+const SMOOTHING_WINDOW_IN_SECONDS = 50;
 import { createNodePassingEstimator } from './node_passing';
 import { calculateAverageSpeed } from './average_speed';
 import { createSmoother, type Smoothed } from './smoother';
@@ -173,7 +174,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       }
     }
     if (best === null || best === followed?.o) return;
-    // Sama tasoitin ja ohitusarvio kuin linestring_traverser käyttää solmuittain.
+    // Kulku.js:n tasoitin ja ohitusarvio seurattavan loppusolmulle.
     const f: Followed = {
       o: best,
       smooth: createSmoother(smoothingWindow),
