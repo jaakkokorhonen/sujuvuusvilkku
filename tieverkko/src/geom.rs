@@ -139,7 +139,7 @@ pub fn from_geos<G: Geom>(g: &G) -> Vec<f64> {
 /// Tyhjä tulos palauttaa tyhjän listan.
 pub fn offset_curve(c: &[f64], d: f64) -> Vec<f64> {
     let g = to_geos(c);
-    let o = match g.offset_curve(d, 8, geos::JoinStyle::Round, 5.0) { Ok(o) => o, Err(_) => return vec![] };
+    let o = match g.offset_curve(d, 16, geos::JoinStyle::Round, 5.0) { Ok(o) => o, Err(_) => return vec![] };
     if o.is_empty().unwrap_or(true) { return vec![]; }
     let n = o.get_num_geometries().unwrap_or(1);
     if o.geometry_type() == geos::GeometryTypes::LineString { return from_geos(&o); }
