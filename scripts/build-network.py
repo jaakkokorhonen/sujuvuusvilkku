@@ -6,7 +6,7 @@ Ajo: uv run --no-project --with pyshp --with shapely --with pyproj python -I scr
 Rajaus: mukaan tulevat tiet, joiden jokin solmu on rajauksen sisällä.
 LAHDE_KANSIO: osm/<kunta>.json, digiroad/<maakuntapaketti>/<alue>/DR_*.shp, liikennemerkit/<maakuntapaketti>/<alue>/DR_LIIKENNEMERKIT.*, taajama.json ja helsinki-kevytliikenne.json.
 """
-import json, math, re, glob, collections, sqlite3, struct, time, os
+import json, math, re, glob, collections, sqlite3, struct, time, os, hashlib
 from pathlib import Path
 import shapefile
 from shapely.geometry import LineString, Point, shape, box
@@ -347,6 +347,16 @@ CROSS_WAYS = {w['id'] for w in ways if w.get('tags', {}).get('footway') == 'cros
               or (w.get('tags', {}).get('highway') in ('footway', 'cycleway', 'path') and 'crossing' in w.get('tags', {}))}
 CROSS_PAIRS = set()
 def _blob(ll): return struct.pack('<%di' % (2 * len(ll)), *[round(v * 1e7) for xy in ll for v in xy])
+def osien_maara(pituus):
+    """Taajaman yli 200 m osan tasajako, tietomalli.md Pilkkomissääntö, päätös 6.12.2026."""
+    if pituus <= 200: return 1
+    if pituus > 1000: return math.ceil(pituus / 200)
+    for raja, osia in ((800, 6), (500, 5), (400, 4), (300, 3), (200, 2)):
+        if pituus > raja: return osia
+def valisolmu(a, b, i, k):
+    """Tasajaon solmu: negatiivinen, alle 2^48 (JavaScriptin turvallinen kokonaisluku), sama molemmille ajosuunnille. i lasketaan solmusta a."""
+    lo, hi, j = (a, b, i) if a <= b else (b, a, k - i)
+    return -int.from_bytes(hashlib.blake2b(f'{lo} {hi} {j} {k}'.encode(), digest_size=6).digest(), 'big') - 1
 def katkaisukohdat(line, seq):
     """Taajaman pitkän segmentin katkaisu OSM-välisolmuista noin 200 metrin välein, tietomalli.md Pilkkomissääntö, päätös 6.12.2026.
     Palauttaa seq-listan indeksit, joista segmentti katkaistaan: kullekin kohdalle pituus kertaa i jaettuna k:lla lähin välisolmu."""
@@ -367,19 +377,25 @@ def out(p, line, seq, changed):
     taaj = ['taajama'] if taajama.contains(line.interpolate(0.5, normalized=True)) else []
     tags = ','.join([p['tags']] + [q for q in p['liikkumismuodot'].split(',') if q] + taaj)
     cut = katkaisukohdat(line, seq) if taaj and line.length > 200 else []
-    if not cut:
-        if changed: ll = list(zip(*inv.transform(*zip(*line.coords))))
-        else: ll = [lonlat[n] for n in seq]
-        batch.append((p['start_node'], p['end_node'], _blob(ll), tags, p['nopeusrajoitus']))
-    else:
-        stats['taajaman pitkä segmentti katkaistu välisolmuista'] += 1
-        rajat = [0] + cut + [len(seq) - 1]
-        for x, y in zip(rajat, rajat[1:]):
-            if changed:
-                pala = substring(line, line.project(Point(nodes[seq[x]])) if x else 0, line.project(Point(nodes[seq[y]])) if y < len(seq) - 1 else line.length)
-                ll = list(zip(*inv.transform(*zip(*pala.coords))))
-            else: ll = [lonlat[n] for n in seq[x:y + 1]]
-            batch.append((seq[x], seq[y], _blob(ll), tags, p['nopeusrajoitus']))
+    if cut: stats['taajaman pitkä segmentti katkaistu välisolmuista'] += 1
+    rajat = [0] + cut + [len(seq) - 1]
+    for x, y in zip(rajat, rajat[1:]):
+        if changed:
+            pala = line if not cut else substring(line, line.project(Point(nodes[seq[x]])) if x else 0, line.project(Point(nodes[seq[y]])) if y < len(seq) - 1 else line.length)
+            ll = list(zip(*inv.transform(*zip(*pala.coords))))
+        else:
+            pala = LineString([nodes[n] for n in seq[x:y + 1]]) if cut else line
+            ll = [lonlat[n] for n in seq[x:y + 1]]
+        k = osien_maara(pala.length) if taaj else 1
+        if k == 1:
+            batch.append((seq[x] if cut else p['start_node'], seq[y] if cut else p['end_node'], _blob(ll), tags, p['nopeusrajoitus'])); continue
+        # Päätös 6.12.2026: välisolmuista katkaisun jälkeen yli 200 m jäänyt taajaman osa jaetaan tasan.
+        stats['taajaman pitkä osa jaettu tasan'] += 1
+        a_, b_ = (seq[x], seq[y]) if cut else (p['start_node'], p['end_node'])
+        ends = [a_] + [valisolmu(a_, b_, i, k) for i in range(1, k)] + [b_]
+        for i in range(k):
+            q = substring(pala, pala.length * i / k, pala.length * (i + 1) / k)
+            batch.append((ends[i], ends[i + 1], _blob(list(zip(*inv.transform(*zip(*q.coords))))), tags, p['nopeusrajoitus']))
     if len(batch) >= 50000: db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', batch); batch.clear()
     C_TAG[(MUNI, p['tags'])] += 1; C_MODE[(MUNI, p['liikkumismuodot'])] += 1; C_TOT[MUNI] += 1
     if p['nopeusrajoitus_lahde']: C_SRC[(MUNI, p['nopeusrajoitus_lahde'])] += 1
