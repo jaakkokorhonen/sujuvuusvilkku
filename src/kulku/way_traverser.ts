@@ -138,8 +138,6 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   let counts = new Map<number, number>();
   let followed: Followed | null = null;
   let endPassed: Date | null = null;
-  /** Edellisen palautetun segmentin loppuohitus, ms. */
-  let lastEnd: number | null = null;
 
   const nearestOutgoing = (fix: KulkuFix): number | null => {
     let best: number | null = null;
@@ -215,15 +213,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     for (const fix of memory) {
       const [s] = analyseSegments(fix);
       if (s) {
-        // Kulku.js kertoo kuljetun segmentin ohitusajoilla. Jos alkuohitus on
-        // ennen edellisen kuljetun segmentin loppuohitusta tai loppu ei ole
-        // alun jälkeen, analyst löysi vanhan ohituksen uudelleen, eikä tämä
-        // kulku kelvannut. Päätös 5.12.2026,
-        // kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Kelpaaminen kulku.js:n kertomana.
-        const startMs = s.start.timestamp.getTime();
-        const endMs = s.end.timestamp.getTime();
-        if ((lastEnd !== null && startMs < lastEnd) || endMs <= startMs) return [];
-        lastEnd = endMs;
+        // Segment analystin palauttama segmentti kelpaa sellaisenaan. Käyttäjän päätös 6.12.2026.
         return [{
           start: { node: nodeIdOf(net, start), timestamp: s.start.timestamp },
           end: { node: nodeIdOf(net, end), timestamp: s.end.timestamp },
