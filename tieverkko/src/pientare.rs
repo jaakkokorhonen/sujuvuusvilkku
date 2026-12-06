@@ -14,6 +14,7 @@
 //!   (solmut, viiva, siirretty, tagi, kulkutavat).
 //! Puhtaat funktiot ottavat koordinaatit `(f64, f64)`-pareina ETRS-TM35FIN-metreinä ja tagit
 //! `HashMap<String, String>`. Ne käyttävät vain std:tä; `Pientare` liittää ne runkoon.
+#![allow(unexpected_cfgs)] // pientare_vertailu: regressiovertailu ilman runkoa
 use std::collections::{HashMap, HashSet};
 
 pub type Pt = (f64, f64);
@@ -546,7 +547,7 @@ mod runko {
             geos::GeometryTypes::Polygon => {
                 let mut p = vec![ring(g.get_exterior_ring().unwrap())];
                 for i in 0..g.get_num_interior_rings().unwrap_or(0) {
-                    p.push(ring(g.get_interior_ring_n(i).unwrap()));
+                    p.push(ring(g.get_interior_ring_n(i as u32).unwrap()));
                 }
                 vec![p]
             }
