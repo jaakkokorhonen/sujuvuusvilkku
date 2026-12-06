@@ -3,6 +3,8 @@ Spec: tietomalli.md osiot Segmentti tieverkossa, Tagit, Nopeusrajoitus, Rakennuk
 lähdetietokanta, Segmenttien rakennussäännöt, Liikkumismuodot tageista ja Oletukset,
 joita kalibroidaan myöhemmin. Lähteet haetaan skriptillä scripts/hae-lahteet.py.
 Ajo: uv run --no-project --with pyshp --with shapely --with pyproj python -I scripts/build-network.py LAHDE_KANSIO [ULOS.db] [--polygon RAJAUS.geojson]
+Ajo lähdetietokannasta, issue 40: uv run --no-project --with duckdb --with pyshp --with shapely --with pyproj python -I scripts/build-network.py --duckdb lahteet.duckdb ULOS.db
+  Tekee koko alueen segmenttitaulun kerralla; aluetiedostot tekee scripts/jaa-alueet.py. Tietokannan tekee scripts/lahteet-duckdb.py.
 Rajaus: mukaan tulevat tiet, joiden jokin solmu on rajauksen sisällä.
 LAHDE_KANSIO: osm/<kunta>.json, digiroad/<maakuntapaketti>/<alue>/DR_*.shp, liikennemerkit/<maakuntapaketti>/<alue>/DR_LIIKENNEMERKIT.*, taajama.json ja helsinki-kevytliikenne.json.
 """
@@ -20,14 +22,20 @@ import sys
 REPO = Path(__file__).resolve().parent.parent
 _args = sys.argv[1:]
 POLYGON = None
+DUCK = None
+if '--duckdb' in _args:  # lähdetietokanta, issue 40
+    i = _args.index('--duckdb'); DUCK = Path(_args[i + 1]); del _args[i:i + 2]
+    import duckdb
+    con = duckdb.connect(str(DUCK), read_only=True); con.execute('LOAD spatial')
+    _args.insert(0, '')
 if '--polygon' in _args:  # rajaus, esimerkiksi scripts/kehitys-alue.geojson, issue 29
     i = _args.index('--polygon'); POLYGON = Path(_args[i + 1]); del _args[i:i + 2]
 SRC = Path(_args[0])
 OUT_DB = Path(_args[1]) if len(_args) > 1 else REPO / 'test/tieverkkoSQLite.db'
 OSMDIR = str(SRC / 'osm') + '/'
-DRS = sorted(glob.glob(str(SRC / 'digiroad' / '*' / '*') + '/'))
+DRS = [] if DUCK else sorted(glob.glob(str(SRC / 'digiroad' / '*' / '*') + '/'))
 TAAJAMA = SRC / 'taajama.json'  # Digiroad WFS digiroad:dr_taajama_alueet, tietomalli.md Nopeusrajoitus
-MUNIS = os.environ.get('MUNIS', 'Helsinki,Espoo,Vantaa,Kemionsaari').split(',')
+MUNIS = ['koko'] if DUCK else os.environ.get('MUNIS', 'Helsinki,Espoo,Vantaa,Kemionsaari').split(',')
 
 # Oletuksia ilman lähdettä, samat kuin vedos.py
 # Oletuksia, kalibroidaan myohemmin. Kayttaja 5.12.2026: "no niin, eli nailla", "kirjaa oletukset ja mainitse etta niita kalibroidaan myohemmin."
@@ -94,7 +102,14 @@ def tag_of(t):
 
 # --- OSM, kunnittain haetut vastaukset yhdistetään; raja-alueen tie kuuluu ensimmäiseen kuntaan ---
 lonlat, ways, way_muni, osm_base = {}, {}, {}, {}
-for mu in MUNIS:
+if DUCK:
+    _r = con.execute("SELECT value FROM lahde_meta WHERE key = 'osm_base'").fetchone() if con.execute("SELECT count(*) FROM information_schema.tables WHERE table_name = 'lahde_meta'").fetchone()[0] else None
+    osm_base['koko'] = _r[0] if _r else os.environ.get('OSM_BASE')  # vanha tietokanta ilman lahde_meta-taulua
+    _n = con.execute('SELECT id, lon, lat FROM osm_node').fetchnumpy()
+    lonlat = dict(zip(_n['id'].tolist(), zip(_n['lon'].tolist(), _n['lat'].tolist()))); del _n
+    for _id, _nodes, _tags in con.execute('SELECT id, nodes, tags FROM osm_way ORDER BY id').fetchall():
+        ways[_id] = {'type': 'way', 'id': _id, 'nodes': _nodes, 'tags': dict(_tags)}; way_muni[_id] = 'koko'
+for mu in ([] if DUCK else MUNIS):
     d = json.load(open(OSMDIR + mu + '.json'))
     osm_base[mu] = d['osm3s']['timestamp_osm_base']
     for e in d['elements']:
@@ -161,13 +176,22 @@ dup_left = sum(1 for _, s in pieces if pc[pkey(s)] > 1 or s[0] == s[-1])
 log('palat', n_pieces_before, '-> katkaisun jälkeen', len(pieces), 'katkaisuja', split_count, 'jäljelle saman solmuparin/silmukan paloja', dup_left)
 
 # --- Digiroad, linkit kuntien rajaavien suorakulmioiden sisältä ---
-areas = []
-for mu in MUNIS:
+areas, links = [], {}
+if DUCK:  # kuntien rajaavat suorakulmiot kuntarajoista, 100 m reunus kuten alla
+    for (_w,) in con.execute('SELECT ST_AsWKB(ST_Transform(ST_Envelope(geom), \'EPSG:4326\', \'EPSG:3067\', always_xy := true)) FROM kunta').fetchall():
+        from shapely import wkb as _wkb
+        _b = _wkb.loads(bytes(_w)).bounds; areas.append(box(_b[0] - 100, _b[1] - 100, _b[2] + 100, _b[3] + 100))
+    from shapely import wkb as _wkb
+    for _lid, _aj, _ty, _nm, _g in con.execute('SELECT LINK_ID, AJOSUUNTA, LINKKITYYP, TIENIMI_SU, ST_AsWKB(ST_Force2D(geom)) FROM dr_linkki ORDER BY OGC_FID').fetchall():
+        if _lid in links: continue
+        g = _wkb.loads(bytes(_g))
+        if g.geom_type != 'LineString': g = LineString([c for q in g.geoms for c in q.coords])
+        if any(g.intersects(ar) for ar in areas): links[_lid] = (g, _aj, _ty, _nm)
+for mu in ([] if DUCK else MUNIS):
     pts = [nodes[n] for w in ways if way_muni[w['id']] == mu for n in (w['nodes'][0], w['nodes'][-1]) if n in nodes]
     if not pts: continue  # rajauksen ulkopuolinen kunta
     xx = [p[0] for p in pts]; yy = [p[1] for p in pts]
     areas.append(box(min(xx) - 100, min(yy) - 100, max(xx) + 100, max(yy) + 100))
-links = {}
 for d in DRS:
     r = shapefile.Reader(d + 'DR_LINKKI')
     for ar in areas:
@@ -178,6 +202,9 @@ for d in DRS:
 log('Digiroad-linkkejä', len(links))
 def linear(name, fields):
     rows = collections.defaultdict(list)
+    if DUCK:
+        for rec in con.execute(f'SELECT LINK_ID, {", ".join(fields)} FROM {name.lower()} ORDER BY OGC_FID').fetchall():
+            if rec[0] in links: rows[rec[0]].append(list(rec[1:]))
     for d in DRS:
         r = shapefile.Reader(d + name)
         for rec in r.iterRecords(fields=['LINK_ID'] + fields):
@@ -193,7 +220,10 @@ log('Leveys-linkkejä', len(LEV), 'nopeusrajoitus-linkkejä', len(NOP))
 # 2/2026 ajosuuntataulukko).
 AREA = {}
 _signs = []
-for d in sorted(glob.glob(str(SRC / 'liikennemerkit' / '*' / '*') + '/')):
+if DUCK:
+    for _r in con.execute("SELECT LINK_ID, TYYPPI, ARVO, LIIKSUUNTA FROM dr_liikennemerkit WHERE TYYPPI IN ('C34', 'C35') ORDER BY OGC_FID").fetchall():
+        if _r[0] in links: _signs.append(dict(zip(['LINK_ID', 'TYYPPI', 'ARVO', 'LIIKSUUNTA'], _r)))
+for d in ([] if DUCK else sorted(glob.glob(str(SRC / 'liikennemerkit' / '*' / '*') + '/'))):
     for rec in shapefile.Reader(d + 'DR_LIIKENNEMERKIT').iterRecords(fields=['LINK_ID', 'TYYPPI', 'ARVO', 'LIIKSUUNTA']):
         if rec['TYYPPI'] in ('C34', 'C35') and rec['LINK_ID'] in links: _signs.append(rec.as_dict())
 _val = collections.defaultdict(set)
@@ -222,13 +252,18 @@ for x in _signs:
 log('nopeusrajoitusalueiden merkit', len(_signs), 'aluelinkit', len(AREA))
 lids = list(links); tree = STRtree([links[i][0] for i in lids])
 foot_lines = [LineString([nodes[n] for n in w['nodes'] if n in nodes]) for w in ways
-              if w.get('tags', {}).get('highway') == 'footway' and w['tags'].get('footway') != 'crossing'
-              or (w.get('tags', {}).get('highway') == 'cycleway' and w['tags'].get('foot') in ('designated', 'yes'))]
+              if (w.get('tags', {}).get('highway') == 'footway' and w['tags'].get('footway') != 'crossing'
+              or (w.get('tags', {}).get('highway') == 'cycleway' and w['tags'].get('foot') in ('designated', 'yes')))
+              and sum(n in nodes for n in w['nodes']) >= 2]  # lähdetietokannan suorakulmion reunalla tiestä voi jäädä yksi solmu
 foot_tree = STRtree(foot_lines)
 # Helsingin kevytliikenteen alueet, kentta osan_leveys (Helsinki YLRE_Katu_ja_viherosat_kevytliikenne_alue, CC BY 4.0).
 # Kaytetaan, kun OSM width puuttuu. Alue, jonka sisalla on yli puolet viivasta (0,5 oletus ilman lahdetta).
 from shapely.validation import make_valid
-HKI = [(make_valid(shape(f['geometry'])), f['properties']['osan_leveys']) for f in json.load(open(SRC / 'helsinki-kevytliikenne.json'))['features'] if f['geometry'] and (f['properties']['osan_leveys'] or 0) > 0]
+if DUCK:
+    from shapely import wkb as _wkb
+    HKI = [(make_valid(_wkb.loads(bytes(g))), w) for g, w in con.execute('SELECT ST_AsWKB(geom), osan_leveys FROM hki_kevytliikenne WHERE geom IS NOT NULL AND coalesce(osan_leveys, 0) > 0 ORDER BY OGC_FID').fetchall()]
+else:
+    HKI = [(make_valid(shape(f['geometry'])), f['properties']['osan_leveys']) for f in json.load(open(SRC / 'helsinki-kevytliikenne.json'))['features'] if f['geometry'] and (f['properties']['osan_leveys'] or 0) > 0]
 hki_tree = STRtree([q[0] for q in HKI])
 def hki_width(g):
     best = None
@@ -255,7 +290,11 @@ def parallel_footway(centre, shoulder_line, FOOT_DIST_M=FOOT_DIST_M):
             cross = math.sin(cb) * (q.y - c.y) - math.cos(cb) * (q.x - c.x)
             if cross < 0: hit += 1; break
     return hit / k >= FOOT_SHARE
-taajama = unary_union([shape(f['geometry']) for f in json.load(open(TAAJAMA))['features']])
+if DUCK:
+    from shapely import wkb as _wkb
+    taajama = unary_union([_wkb.loads(bytes(g)) for (g,) in con.execute('SELECT ST_AsWKB(geom) FROM taajama ORDER BY OGC_FID').fetchall()])
+else:
+    taajama = unary_union([shape(f['geometry']) for f in json.load(open(TAAJAMA))['features']])
 taajama = shape(json.loads(json.dumps(taajama.__geo_interface__)))
 from shapely.ops import transform as stransform
 taajama = stransform(lambda x, y, z=None: fwd.transform(x, y), taajama)
