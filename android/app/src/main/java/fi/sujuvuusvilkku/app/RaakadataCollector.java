@@ -350,6 +350,10 @@ class RaakadataCollector {
     private void startLocation() {
         LocationManager lm = context.getSystemService(LocationManager.class);
         for (String provider : lm.getAllProviders()) {
+            // passive välittää muiden lähteiden pisteet, joita kuunnellaan jo suoraan, ja jokainen
+            // piste tallentui kahdesti. Todennettu 6.12.2026: 5.12. location-taulun jokainen rivi
+            // oli kahteen kertaan, ja dumpsys location näytti sovelluksella pyynnön Request[PASSIVE].
+            if (LocationManager.PASSIVE_PROVIDER.equals(provider)) continue;
             LocationListener l = new LocationListener() {
                 @Override public void onLocationChanged(Location loc) { enqueueLocation(loc); }
                 @Override public void onStatusChanged(String p, int s, Bundle b) {}
