@@ -27,11 +27,12 @@ interface SpeedLine {
  * myös jakson nopeusluokat (SPEED_STEPS_KMH tiedostossa src/jakso.ts), ja väri
  * liukuu niiden välillä. Värit on laskettu d3-scale-chromaticin turbosta
  * väliltä 0,05–0,95, jotta ääripäät eivät ole liian tummia. Värit ovat
- * askelten järjestyksessä.
+ * askelten järjestyksessä käänteisenä: hidas on punainen ja nopea violetti,
+ * päätös 6.12.2026.
  */
 const SPEED_COLORS = [
-  '#463699', '#2ca5f1', '#25cdd0', '#3ff293', '#5efc74', '#7dfd5e', '#b9f140', '#d7e135',
-  '#fabf29', '#ff9e22', '#ff811d', '#fb6719', '#ed5215', '#cd310d', '#b11b06', '#9d1000',
+  '#9d1000', '#b11b06', '#cd310d', '#ed5215', '#fb6719', '#ff811d', '#ff9e22', '#fabf29',
+  '#d7e135', '#b9f140', '#7dfd5e', '#5efc74', '#3ff293', '#25cdd0', '#2ca5f1', '#463699',
 ];
 export const SPEED_SCALE: { kmh: number; color: string }[] = SPEED_STEPS_KMH.map((kmh, i) => ({ kmh, color: SPEED_COLORS[i] }));
 const LOG_MIN = Math.log(SPEED_SCALE[0].kmh);
