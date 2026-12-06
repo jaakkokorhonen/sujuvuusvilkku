@@ -14,6 +14,9 @@ export const createSegmentAnalyst = (
   lineString: LineStringFeature<unknown>,
   analyse: (start: PassedNode, end: PassedNode) => unknown = calculateAverageSpeed,
   analysisName = 'averageSpeed',
+  // Lisäys: tasoittimen ikkuna välitetään linestring traverserille, joka ottaa sen alkuperäisessäkin
+  // parametrina. Autolle 7 s. Käyttäjän päätökset 6.12.2026: "ni autolla kokeillaanpas 7 sekunnilla" ja "otetaan pois 50 sekunnin tasoitusikkuna ja 25 sekunnin muisti".
+  smoothingWindowInSeconds?: number,
 ) => {
   if (!isLineString(lineString)) {
     throw new Error('lineString must be a GeoJSON LineString.');
@@ -23,7 +26,10 @@ export const createSegmentAnalyst = (
   }
 
   let latestPassedNode: PassedNode | null = null;
-  const traverseSegments = createLineStringTraverser(lineString);
+  const traverseSegments =
+    smoothingWindowInSeconds === undefined
+      ? createLineStringTraverser(lineString)
+      : createLineStringTraverser(lineString, smoothingWindowInSeconds, smoothingWindowInSeconds / 2);
 
   const analyseSegments = (fix: KulkuFix): SegmentAnalysis[] => {
     let result: SegmentAnalysis[] = [];

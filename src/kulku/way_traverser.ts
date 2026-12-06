@@ -13,7 +13,7 @@
 // 3. Vain seurattavan segmentin loppusolmulle on kulku.js:n tasoitin ja
 //    ohitusarvio. Kun seurattava vaihtuu, uuden loppusolmun tasoittimelle
 //    syötetään muistin pisteet risteyksen ohitusajan jälkeen. Muisti on pisteet
-//    FIX_MEMORY_IN_SECONDS ajalta ennen risteyksen ohitusaikaa ja kaikki sen
+//    puolen tasoitusikkunan ajalta ennen risteyksen ohitusaikaa ja kaikki sen
 //    jälkeiset.
 // 4.–5. Kun pää on ylitetty, odotetaan vielä kolme pistettä, annetaan
 //    kulku.js:n segment analystille reitiksi segmentin alku- ja loppusolmu ja
@@ -21,7 +21,7 @@
 //    palautetaan. Sen loppusolmu on seuraava risteys.
 // 6. Viimeistä risteystä seuraava segmentti ei valmistu.
 import type { KulkuFix } from './fix';
-import { FIX_MEMORY_IN_SECONDS, SMOOTHING_WINDOW_IN_SECONDS } from './linestring_traverser';
+import { SMOOTHING_WINDOW_IN_SECONDS } from './linestring_traverser';
 import { createNodePassingEstimator } from './node_passing';
 import { createSegmentAnalyst } from './segment_analyst';
 import { createSmoother, type Smoothed } from './smoother';
@@ -61,6 +61,8 @@ const smoothingWindowInSeconds = (mode: Mode) => (mode === 'car' ? 7 : SMOOTHING
 
 export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   const smoothingWindow = smoothingWindowInSeconds(mode);
+  /** Muisti on kulku.js:n tapaan puolet tasoittimen ikkunasta. */
+  const fixMemoryInSeconds = smoothingWindow / 2;
   const { segmentStart, segmentEnd } = net;
   // Risteys on solmu, jota käyttää useampi segmentti. Segmentti, jonka molemmat päät
   // ovat samassa solmussa, lasketaan kerran. Käyttäjän päätös 6.12.2026: ei omaa umpikujan käsittelyä.
@@ -187,7 +189,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   const analyse = (o: number): KulkuSegment[] => {
     const start = startNodeOf(o);
     const end = endNodeOf(o);
-    const analyseSegments = createSegmentAnalyst(linestring([[net.lon[start], net.lat[start]], [net.lon[end], net.lat[end]]]));
+    const analyseSegments = createSegmentAnalyst(linestring([[net.lon[start], net.lat[start]], [net.lon[end], net.lat[end]]]), undefined, undefined, smoothingWindow);
     // AVOIN: jos segment analyst ei tunnista molempia solmuja muistin
     // pisteillä, segmentistä ei palauteta mitään.
     for (const fix of memory) {
@@ -208,7 +210,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     junction = n;
     junctionTime = time;
     if (time) {
-      const from = time.getTime() - FIX_MEMORY_IN_SECONDS * 1000;
+      const from = time.getTime() - fixMemoryInSeconds * 1000;
       memory = memory.filter((f) => f.properties.timestamp.getTime() >= from);
     }
     counts = new Map();
