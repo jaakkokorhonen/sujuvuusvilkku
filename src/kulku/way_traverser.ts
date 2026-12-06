@@ -67,7 +67,7 @@ const smoothingWindowInSeconds = (mode: Mode) => (mode === 'car' ? 7 : SMOOTHING
 
 export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   const smoothingWindow = smoothingWindowInSeconds(mode);
-  /** Muisti on kulku.js:n tapaan puolet tasoittimen ikkunasta. */
+  /** Muistiin jää segmentin päättyessä kulku.js:n tapaan puoli tasoittimen ikkunaa ennen loppuohitusta. */
   const fixMemoryInSeconds = smoothingWindow / 2;
   const { segmentStart, segmentEnd } = net;
   // Segmentit ovat suunnattuja: niitä kuljetaan vain alkusolmusta loppusolmuun. o on segmentin indeksi.
@@ -232,9 +232,9 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
 
   /** Ottaa yhden pisteen ja palauttaa sillä valmistuneen kuljetun segmentin. */
   const traverseWays = (fix: KulkuFix): KulkuSegment[] => {
+    // Muisti alkaa edellisen segmentin loppuohituksesta, katso alla. Sitä ei rajata ajasta
+    // taaksepäin, jotta myöhään tunnistukseen tulevan solmun lähestyminen on aina muistissa.
     memory.push(fix);
-    const from = fix.properties.timestamp.getTime() - fixMemoryInSeconds * 1000;
-    memory = memory.filter((f) => f.properties.timestamp.getTime() >= from);
     // Kohta 1: hakuruutu, kun seurattavaa ei ole eikä loppusolmusta lähtevä segmentti saanut ääniä.
     if (followed === null && counts.size === 0) search(fix);
     for (const [n, w] of nodes) feed(n, w, fix);
@@ -246,6 +246,11 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       if (fixesAfterEnd < FIXES_AFTER_END) return [];
       const out = analyse(followed);
       const n = endNodeOf(followed), passedAt = end.passedAt;
+      // Mittaus alkaa edellisen segmentin lopusta: muistiin jäävät puoli tasoitusikkunaa ennen
+      // loppuohitusta ja kaikki sen jälkeiset pisteet. Käyttäjä 6.12.2026: "eli siksi mittaus
+      // pitää aina aloittaa edellisen segmentin lopusta."
+      const from = passedAt.getTime() - fixMemoryInSeconds * 1000;
+      memory = memory.filter((f) => f.properties.timestamp.getTime() >= from);
       // Kohta 5: vain päättyneen segmentin loppusolmu ohitusaikoineen jää.
       nodes = new Map([[n, end]]);
       counts = new Map();
