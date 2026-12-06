@@ -32,3 +32,8 @@
 # WorkManagerin Room-tietokanta luodaan heijastuksella. Julkaisu v0.0.1-testi.17 kaatui käynnistyessä,
 # koska R8 poisti konstruktorin androidx.work.impl.WorkDatabase_Impl.<init>().
 -keep class * extends androidx.room.RoomDatabase { <init>(); }
+
+# Päätös 6.12.2026. MediaPipen AudioClassifier-asetusten protobuf-lite-viestien kentät säilytetään.
+# Peruste. Protobuf-lite lukee kentät heijastuksella nimen perusteella, ja julkaisu v0.0.1-testi.20 jätti
+# mikrofonin käynnistymättä, koska R8 poisti kentän platform_ ("Field platform_ ... not found").
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
