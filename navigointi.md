@@ -8,6 +8,7 @@ Tämä dokumentti suunnittelee reitityksen ja navigoinnin Sujuvuusvilkkuun. Käy
 - **Päätös 6.12.2026.** "no jos tämä on uusi idea niin sitten reititys tarvitaan. sitä voi ainakin suunnitella, sikö?"
 - **Päätös 6.12.2026.** "joo avaa sessiothreadi suunnittelemaan reititys"
 - **Päätös 6.12.2026.** "ni tämä olisi uusi nappula kartta virta viimeisimmät läheisyys navigointi"
+- **Päätös 6.12.2026.** "no kyllähän reitit pitäisi sitten alkaa tallentaa sqliteen." Tämä korvaa käyttötapauksen Tallennus lauseen "Reittiä tai matkoja ei tallenneta." reittien osalta. Matkojen tallentamatta jättäminen pysyy, koska uusi päätös koskee vain reittejä.
 
 **Korvattu päätös.** Päätös 4.12.2026 "reititystä ei tarvita." ja siitä johdettu "sovellus ei käytä reititystä" [käyttötapauksissa](kayttotapaukset.md) on korvattu 6.12.2026 yllä olevilla päätöksillä. Korvaus koskee reittien hakemista ja seuraamista. Segmenttien tunnistus OSM-tieverkosta ilman reittiä pysyy ennallaan, koska mikään uusi päätös ei koske sitä.
 
@@ -182,3 +183,32 @@ export function vaiheohje(tila: Seurantatila): string;
 ```
 
 Nimet `haeReitit`, `luoSeuranta` ja muut ovat ehdotuksia. Digitransitin kenttien nimet tulevat sellaisinaan rajapinnasta, katso [tietomalli.md](tietomalli.md#reitti).
+
+## Seuraukset ja ehdotukset katselmointiin
+
+Nämä seuraavat käyttötapauksista ja päätöksestä tallentaa reitit SQLiteen. Jokainen kohta on ehdotus tai avoin kysymys, ei päätös.
+
+### Suoraan seuraavat muutokset
+
+1. **Reittitaulut SQLiteen.** Ehdotus: taulut `itinerary` ja `leg` sovelluksen tiedostoon `sujuvuusvilkkuSQLite.db` taulun `segment` rinnalle, kentät Digitransitin nimin, katso [tietomalli.md](tietomalli.md#reitti). Peruste: reitti on käyttäjän omaa dataa kuten segmentit, ja yksi tiedosto on yhden liitännäisen omistama. Esimerkki: rivi Pasila–Otaniemi 8.12–8.47 ja sen neljä osuutta.
+2. **Nimiristiriita `leg`.** Raakadatassa on jo taulu `leg`, joka tarkoittaa osamatkaa eli yhden kulkutavan aikaväliä. Digitransitin `leg` on reitin osuus. Samannimiset taulut eri tiedostoissa sekoittuvat. Avoin: mikä nimi reitin osuudelle annetaan. Esimerkki: `itinerary_leg` tai Digitransitin nimi sellaisenaan eri tiedostossa.
+3. **Poisto.** Käyttötapaus Datan poisto tuntee nyt vain Poista segmentit ja Poista raakadata. Ehdotus: oma toiminto Poista reitit, joka tyhjentää vain reittitaulut, samalla mallilla kuin kaksi nykyistä. Esimerkki: vahvistus "Poistetaanko kaikki tallennetut reitit? Segmentit ja raakadata säilyvät. Poistoa ei voi perua."
+4. **Säilytysaika.** Raakadatalla on säilytysaika 1–730 päivää, segmenteillä ei ole. Avoin: säilytetäänkö reitit pysyvästi kuten segmentit vai säilytysajan mukaan kuten raakadata. Esimerkki: 30 päivän säilytyksellä marraskuun reitit katoavat joulukuussa.
+5. **Mitä tallennetaan.** Avoin: tallennetaanko kaikki haetut ehdotukset, vain valittu reitti vai vain loppuun navigoitu reitti. Esimerkki: haku palauttaa viisi ehdotusta, käyttäjä valitsee yhden ja keskeyttää matkalla.
+6. **Reaaliaikamuutokset.** Avoin: tallennetaanko osuuden arvioidut ajat jokaisesta päivityksestä vai vain viimeinen. Esimerkki: bussi 550 myöhästyy matkan aikana kahdesti, ja kymmenen sekunnin päivityksistä syntyisi noin 200 riviä 35 minuutin matkalla.
+7. **Kotiosoitteen suoja.** Kuljettujen segmenttien aloitusosuus jätetään tallentamatta, jotta "lähtijän kotia tai muuta yksityistä paikkaa ei kerätä turhaan". Reitin lähtöpaikka on usein koti. Avoin: tallennetaanko reitin lähtö- ja määränpää sellaisinaan. Esimerkki: reittihistoria näyttää 40 aamua saman osoitteen kohdalta.
+
+### Muut seuraukset
+
+8. **Kulkutapa joukkoliikenteessä.** Bussissa puhelin tunnistaa `IN_VEHICLE`, ja sovellus vaihtaa kulkutavaksi autoilun. Silloin bussin nopeudet tallentuvat autoilun segmentteinä. Navigoinnin osuus tietää, että kulkutapa on BUS. Ehdotus katselmointiin: joukkoliikenneosuuden aikana segmenttejä ei tallenneta autoiluna. Avoin: tallennetaanko ne omana kulkutapanaan vai ei ollenkaan. Esimerkki: bussi 550 Kehä I:llä 50 km/h näkyisi nyt omana autoilunopeutena.
+9. **Taustalla ja lukitulla näytöllä.** Tallennus toimii jo lukitulla näytöllä. Myöhästyvä vaihto ei näy, jos näyttö on lukossa. Ehdotus: hälytys myös Android-ilmoituksena. Esimerkki: "Vaihto ei ehdi, bussi 550 lähtee 8.30" lukitusnäytöllä.
+10. **Pohjakartta reitin varrella.** Pohjakartta ja tieverkko ladataan postinumeroalueittain. Rajapinnan reitti voi kulkea ladattujen alueiden ulkopuolella, jolloin reitti piirtyy tyhjälle pohjalle. Avoin: ehdotetaanko puuttuvien alueiden latausta reittihaun jälkeen. Esimerkki: reitti Helsingistä Tampereelle, kun vain 00100 on ladattu.
+11. **Dataa ei viedä sovelluksesta.** Päätös 4.12.2026 pysyy, joten tallennetut reitit näkyvät vain sovelluksessa. Reittihaku lähettää silti lähtö- ja määränpään Digitransitille, katso avoin kysymys 2.
+
+### Ideat, joita ei ole pyydetty
+
+Ideat eivät kuulu käyttötapauksiin ennen kuin käyttäjä hyväksyy ne.
+
+12. **Viimeisimmät määränpäät.** Tallennetuista reiteistä hakukentän alle lista viimeisimmistä määränpäistä. Esimerkki: "Otaniemi, haettu eilen" yhdellä napautuksella.
+13. **Suunniteltu ja toteutunut.** Tallennettu reitti ja samalla matkalla kuljetut segmentit ovat yhdessä tietokannassa, joten niistä voi verrata suunniteltua ja toteutunutta aikaa. Esimerkki: kävelyosuus pysäkille oli suunniteltu 4 minuutiksi, mutta omien segmenttien mukaan se kesti 6.
+14. **Omat nopeudet reitin arvioon.** Sama kuin avoin kysymys 4: kävely- ja pyöräilyosuuksien ajat omista keskinopeuksista Digitransitin oletusnopeuden sijaan. Alkuperäinen sujuvuusnavigaattori ehdotti reittejä, ja tämä on lähin vastine sille.
