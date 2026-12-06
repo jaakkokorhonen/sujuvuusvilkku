@@ -59,6 +59,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npx cap sync android
+        env:
+          # Testitagit vX.Y.Z-testi.N: WebView-debuggaus päälle, jotta puhelimen dataa voi lukea CDP:llä.
+          WEBVIEW_DEBUG: ${{ contains(github.ref_name, '-testi') }}
       - name: Allekirjoitusavain
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

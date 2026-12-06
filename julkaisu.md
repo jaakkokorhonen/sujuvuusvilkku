@@ -56,7 +56,7 @@ Keystore luodaan kerran ja säilytetään myös repon ulkopuolella. Jos se katoa
 
 ### Testiversioiden allekirjoitus
 
-Ilman julkaisuavainta APK ja AAB allekirjoitetaan repossa olevalla kiinteällä debug-avaimella `android/app/debug.keystore`, jotta testiversiot asentuvat toistensa päälle. **Päätös 4.12.2026.** Kiinteä debug-avain repossa on hyväksytty.
+Ilman julkaisuavainta APK ja AAB allekirjoitetaan repossa olevalla kiinteällä debug-avaimella `android/app/debug.keystore`, jotta testiversiot asentuvat toistensa päälle. **Päätös 4.12.2026.** Kiinteä debug-avain repossa on hyväksytty. **Päätös 6.12.2026.** Testitageissa WebView-debuggaus on päällä, varsinaisissa julkaisuissa ei. **Peruste.** Puhelimen raakadataa luetaan ja tallennin ajetaan uudelleen CDP:llä, ja kaikki versiot tulevat julkaisutyönkulusta. Testiversiot on jo allekirjoitettu julkisella debug-avaimella.
 
 ### 4. Jakelu
 
