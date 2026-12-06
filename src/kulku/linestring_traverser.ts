@@ -105,7 +105,6 @@ export const createLineStringTraverser = (
   const forget = (f: KulkuFix[], referenceTimestamp: Date) => forgetOldFixes(fixMemoryInSeconds, f, referenceTimestamp);
 
   /** Edellisen ohitetun solmun ohitusaika, katso korjattu bugi alempana. */
-  let lastPassed = -Infinity;
 
   const traverseLineString = (fix: KulkuFix): PassedNode[] => {
     fixes.push(fix);
@@ -117,9 +116,7 @@ export const createLineStringTraverser = (
       return passedNodes;
     }
     let passingTime: Date | null | undefined = estimatePassingTime(smooth(fix));
-    if (passingTime && passingTime.getTime() <= lastPassed) passingTime = null;
     while (passingTime) {
-      lastPassed = passingTime.getTime();
       passedNodes.push({
         node: node!,
         timestamp: passingTime,
@@ -131,12 +128,7 @@ export const createLineStringTraverser = (
       if (smooth) {
         const s: (fix: KulkuFix) => Smoothed[] = smooth;
         const e: (smoothed: Smoothed[]) => Date | null = estimatePassingTime!;
-        // Korjattu bugi: muistin pisteistä seuraava solmu voitiin arvioida
-        // ohitetuksi ennen edellistä solmua, jos reitti oli kulkenut sen
-        // vierestä aiemmin, ja segmentin kesto oli negatiivinen (puhelimen
-        // GPS-datan toisto 5.12.2026, J→E alku 99,9 s ja loppu 76 s). Nyt
-        // ohitus hyväksytään vain edellisen solmun ohituksen jälkeen.
-        const times: Date[] = fixes.map(s).map(e).filter(isDate).filter((d: Date) => d.getTime() > lastPassed);
+        const times: Date[] = fixes.map(s).map(e).filter(isDate);
         passingTime = times[times.length - 1];
       } else {
         passingTime = null;
