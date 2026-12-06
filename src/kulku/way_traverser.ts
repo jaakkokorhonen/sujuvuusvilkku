@@ -62,6 +62,13 @@ interface NodeWatch {
  */
 const smoothingWindowInSeconds = (mode: Mode) => (mode === 'car' ? 7 : SMOOTHING_WINDOW_IN_SECONDS);
 
+/**
+ * Autolla etäisyydet syötetään ohitusarviolle tasoittamatta. Tasoitin julkaisee arvon puolen ikkunan
+ * viiveellä, ja lyhyillä segmenteillä valinta jäi auton jälkeen. 5.12. toistossa ilman tasoitinta
+ * 152 autosegmenttiä ja 0 mahdotonta, tasoittimella 151 ja 0. Käyttäjä 6.12.2026: "Poista tasoitin".
+ */
+const unsmoothed = (distance: number, timestamp: Date): Smoothed[] => [{ distance, timestamp }];
+
 /** Suurin kulma auton liikesuunnan ja segmentin suunnan välillä, 45°. Mitattu 5.12. ajosta: seuratun segmentin kulman mediaani 4°, väli 30–60° harva. */
 const MAX_ANGLE_COS = Math.cos(Math.PI / 4);
 
@@ -146,7 +153,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       for (const n of [startNodeOf(s), endNodeOf(s)]) {
         if (nodes.has(n)) continue;
         const w: NodeWatch = {
-          smooth: createSmoother(smoothingWindow),
+          smooth: mode === 'car' ? unsmoothed : createSmoother(smoothingWindow),
           estimatePassingTime: createNodePassingEstimator(smoothingWindow),
           passedAt: null,
         };
