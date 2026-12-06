@@ -72,12 +72,13 @@ public class RaakadataPlugin extends Plugin {
         // Issue 20: kaikki kulkutavan vaihdot, sekä käyttäjän että puhelimen tekemät. mode on app/main.ts:n Mode.
         { "mode_switch", "time INTEGER, mode TEXT, source TEXT" },
         // Akku: ACTION_BATTERY_CHANGED-ilmoituksen BatteryManager.EXTRA_*-kentät. voltage millivoltteina,
-        // temperature celsiuksen kymmenyksinä. cycle_count on API 34:stä alkaen.
-        { "battery_changed", "time INTEGER, level INTEGER, scale INTEGER, status INTEGER, health INTEGER, plugged INTEGER, present INTEGER, voltage INTEGER, temperature INTEGER, technology TEXT, cycle_count INTEGER" },
+        // temperature celsiuksen kymmenyksinä. cycle_count on API 34:stä alkaen. charging_status on ilmoituksen
+        // android.os.extra.CHARGING_STATUS. current_event ja hv_charger ovat Samsungin lisäkenttiä samoilla nimillä.
+        { "battery_changed", "time INTEGER, level INTEGER, scale INTEGER, status INTEGER, health INTEGER, plugged INTEGER, present INTEGER, voltage INTEGER, temperature INTEGER, technology TEXT, cycle_count INTEGER, charging_status INTEGER, current_event INTEGER, hv_charger INTEGER" },
         // Akun mittarit: BatteryManager.getIntProperty ja getLongProperty. Virrat mikroampeereina, positiivinen latautuu.
         // voltage on viimeisimmän ACTION_BATTERY_CHANGED-ilmoituksen EXTRA_VOLTAGE millivoltteina. power on akun teho
-        // watteina, current_now × voltage, positiivinen latautuu.
-        { "battery_property", "time INTEGER, current_now INTEGER, current_average INTEGER, charge_counter INTEGER, energy_counter INTEGER, capacity INTEGER, voltage INTEGER, power REAL" },
+        // watteina, current_now × voltage, positiivinen latautuu. power_save_mode on PowerManager.isPowerSaveMode.
+        { "battery_property", "time INTEGER, current_now INTEGER, current_average INTEGER, charge_counter INTEGER, energy_counter INTEGER, capacity INTEGER, voltage INTEGER, power REAL, power_save_mode INTEGER" },
         // Lämpökuristus: PowerManager.getCurrentThermalStatus ja getThermalHeadroom(0).
         { "thermal_status", "time INTEGER, status INTEGER, headroom REAL" },
     };
@@ -104,7 +105,24 @@ public class RaakadataPlugin extends Plugin {
     static void createTables(SQLiteDatabase db) {
         for (String[] t : TABLES) {
             db.execSQL("CREATE TABLE IF NOT EXISTS " + t[0] + " (" + t[1] + ")");
+            addMissingColumns(db, t[0], t[1]);
             db.execSQL("CREATE INDEX IF NOT EXISTS " + t[0] + "_time ON " + t[0] + " (time)");
+        }
+    }
+
+    /**
+     * Lisää olemassa olevaan tauluun sarakkeet, jotka TABLES-määrittelyssä on mutta tiedostossa ei, jotta jo kerätty
+     * data säilyy uuden kentän tullessa. Sarakemäärittely jaetaan pilkuista, eikä yhdessäkään sarakkeessa ole pilkkua.
+     */
+    static void addMissingColumns(SQLiteDatabase db, String table, String columns) {
+        java.util.Set<String> have = new java.util.HashSet<>();
+        try (android.database.Cursor c = db.rawQuery("PRAGMA table_info(" + table + ")", null)) {
+            while (c.moveToNext()) have.add(c.getString(1));
+        }
+        for (String col : columns.split(",")) {
+            String def = col.trim();
+            String name = def.split("\\s+")[0].replace("\"", "");
+            if (!have.contains(name)) db.execSQL("ALTER TABLE " + table + " ADD COLUMN " + def);
         }
     }
 

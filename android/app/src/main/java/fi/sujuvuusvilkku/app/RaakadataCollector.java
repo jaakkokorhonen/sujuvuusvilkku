@@ -452,6 +452,10 @@ class RaakadataCollector {
             v.put("technology", i.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY));
             if (Build.VERSION.SDK_INT >= 34 && i.hasExtra(BatteryManager.EXTRA_CYCLE_COUNT))
                 v.put("cycle_count", i.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, -1));
+            if (i.hasExtra("android.os.extra.CHARGING_STATUS"))
+                v.put("charging_status", i.getIntExtra("android.os.extra.CHARGING_STATUS", -1));
+            if (i.hasExtra("current_event")) v.put("current_event", i.getIntExtra("current_event", 0));
+            if (i.hasExtra("hv_charger")) v.put("hv_charger", i.getBooleanExtra("hv_charger", false));
             enqueue("battery_changed", "battery_changed", v);
         }
     };
@@ -480,6 +484,7 @@ class RaakadataCollector {
                     // µA × mV = nW, joten watteina jaetaan 10⁹:llä.
                     if (currentNow != Integer.MIN_VALUE) v.put("power", (double) currentNow * voltage / 1e9);
                 }
+                v.put("power_save_mode", context.getSystemService(PowerManager.class).isPowerSaveMode());
                 enqueue("battery_property", "battery_property", v);
             }
             if (Build.VERSION.SDK_INT >= 29 && enabled("thermal_status")) enqueueThermal(context.getSystemService(PowerManager.class).getCurrentThermalStatus());
