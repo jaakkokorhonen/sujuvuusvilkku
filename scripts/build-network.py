@@ -280,7 +280,7 @@ def parallel_footway(centre, shoulder_line, FOOT_DIST_M=FOOT_DIST_M):
     k = max(2, int(L // 5) + 1); hit = 0
     for i in range(k):
         d = L * i / (k - 1); pt = shoulder_line.interpolate(d); sb = bearing_at(shoulder_line, d)
-        for j in foot_tree.query(pt.buffer(FOOT_DIST_M)):
+        for j in foot_tree.query(pt, predicate='dwithin', distance=FOOT_DIST_M):
             fl = foot_lines[j]
             if fl.distance(pt) > FOOT_DIST_M: continue
             q = fl.interpolate(fl.project(pt)); fb = bearing_at(fl, fl.project(pt))
