@@ -581,6 +581,102 @@ for w in ways:
                 stats['alueen poikittainen segmentti'] += 1
 
 if batch: db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', batch)
+
+# Autotieverkon harmonisointi, tietomalli.md osio Segmenttien rakennussäännöt ja suunnitelma
+# autotieverkko-harmonisointi.md. Autolle sallitut segmentit yhdistetään vähintään 30 metrin
+# pituisiksi, kun tieverkko sen sallii. Muiden kulkutapojen rivit pitävät solmunsa: kun rivillä on
+# muitakin kulkutapoja, alkuperäiseltä riviltä poistetaan auto ja yhdistetty rivi on vain autolle.
+# Käyttäjä 6.12.2026: "katsotaan miten saadaan yhdisteltyä kartalla autotiet vähintään 30 metrin pätkiin".
+CAR_MIN_SEGMENT_M = 30.0
+def harmonize_car_segments():
+    rows = []
+    for s_, e_, g_, t_, v_ in db.execute('SELECT start_node, end_node, geometry, tags, nopeusrajoitus FROM segment'):
+        parts = t_.split(',')
+        rows.append({'s': s_, 'e': e_, 'c': list(struct.iter_unpack('<ii', g_)), 'tag': parts[0], 'modes': parts[1:], 'lim': v_, 'alive': True})
+    def length(c):
+        k = math.cos(c[0][1] * 1e-7 * math.pi / 180)
+        return sum(math.hypot((c[i][0] - c[i - 1][0]) * k, c[i][1] - c[i - 1][1]) * 1e-7 * 111320 for i in range(1, len(c)))
+    def is_car(r): return r['alive'] and 'car' in r['modes']
+    def take_car(r, s_, e_, c, tag, lim):
+        # Rivistä r erotetaan autolle oma rivi; muut kulkutavat jäävät alkuperäiselle riville.
+        others = [m for m in r['modes'] if m != 'car']
+        if others: r['modes'] = others
+        else: r['alive'] = False
+        return {'s': s_, 'e': e_, 'c': c, 'tag': tag, 'modes': ['car'], 'lim': lim, 'alive': True}
+    # Vaihe 1: läpikulkusolmu eli solmu, jossa on tasan kaksi autolle sallittua naapuria, poistetaan
+    # autoriveiltä. Yhdistetty rivi saa pidemmän osansa tagin ja nopeusrajoituksen.
+    removed = 0
+    changed = True
+    while changed:
+        changed = False
+        into, outof, nb = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(set)
+        pairs = set()
+        for i, r in enumerate(rows):
+            if not is_car(r): continue
+            into[r['e']].append(i); outof[r['s']].append(i); nb[r['s']].add(r['e']); nb[r['e']].add(r['s'])
+            pairs.add((min(r['s'], r['e']), max(r['s'], r['e'])))
+        done = set()
+        for n, ns in nb.items():
+            if len(ns) != 2 or n in done: continue
+            a_, b_ = ns
+            if a_ == b_ or (min(a_, b_), max(a_, b_)) in pairs or a_ in done or b_ in done: continue
+            plan = []
+            for i in into[n]:
+                m = [j for j in outof[n] if rows[j]['e'] != rows[i]['s']]
+                if len(m) != 1: plan = None; break
+                plan.append((i, m[0]))
+            if not plan or len(plan) != len(outof[n]) or len({j for _, j in plan}) != len(plan): continue
+            for i, j in plan:
+                ri, rj = rows[i], rows[j]
+                longer = ri if length(ri['c']) >= length(rj['c']) else rj
+                c = ri['c'] + rj['c'][1:]
+                new = take_car(ri, ri['s'], rj['e'], c, longer['tag'], longer['lim'])
+                take_car(rj, 0, 0, [], '', None)
+                rows.append(new)
+            done |= {n, a_, b_}; removed += 1; changed = True
+    stats['harmonisointi: läpikulkusolmuja poistettu autoriveiltä'] += removed
+    # Vaihe 2: autoristeykset, joiden välinen autosegmentti on alle 30 m, yhdistetään yhdeksi solmuksi.
+    # Tunniste on ryhmän solmu, jossa on eniten autolle sallittuja naapureita, joten uusia tunnisteita
+    # ei synny. Sama periaate on OSMnx:n funktiossa consolidate_intersections.
+    nb = collections.defaultdict(set)
+    for r in rows:
+        if is_car(r): nb[r['s']].add(r['e']); nb[r['e']].add(r['s'])
+    parent = {}
+    def find(x):
+        while parent.get(x, x) != x: x = parent[x]
+        return x
+    for r in rows:
+        if is_car(r) and len(nb[r['s']]) >= 3 and len(nb[r['e']]) >= 3 and length(r['c']) < CAR_MIN_SEGMENT_M:
+            a_, b_ = find(r['s']), find(r['e'])
+            if a_ != b_: parent[a_] = b_
+    groups = collections.defaultdict(list)
+    for n in list(parent): groups[find(n)].append(n)
+    for root in list(groups):
+        if root not in groups[root]: groups[root].append(root)
+    rep = {}
+    for g in groups.values():
+        r0 = max(g, key=lambda n: (len(nb[n]), -n))
+        for n in g: rep[n] = r0
+    merged_rows = internal = 0
+    for i in range(len(rows)):
+        r = rows[i]
+        if not is_car(r) or (r['s'] not in rep and r['e'] not in rep): continue
+        s_, e_ = rep.get(r['s'], r['s']), rep.get(r['e'], r['e'])
+        if s_ == e_:
+            take_car(r, 0, 0, [], '', None); internal += 1; continue
+        c = list(r['c'])
+        if s_ != r['s']: c = [tuple(round(v * 1e7) for v in lonlat[s_])] + c
+        if e_ != r['e']: c = c + [tuple(round(v * 1e7) for v in lonlat[e_])]
+        rows.append(take_car(r, s_, e_, c, r['tag'], r['lim'])); merged_rows += 1
+    stats['harmonisointi: risteysryhmiä yhdistetty'] += sum(1 for g in groups.values() if len(g) > 1)
+    stats['harmonisointi: ryhmän sisäisiä autorivejä poistettu'] += internal
+    db.execute('DELETE FROM segment')
+    db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', [
+        (r['s'], r['e'], struct.pack('<%di' % (2 * len(r['c'])), *[v for xy in r['c'] for v in xy]), ','.join([r['tag']] + r['modes']), r['lim'])
+        for r in rows if r['alive']])
+    car_len = [length(r['c']) for r in rows if is_car(r)]
+    log('harmonisointi: autorivejä', len(car_len), 'alle 30 m', sum(x < CAR_MIN_SEGMENT_M for x in car_len))
+harmonize_car_segments()
 meta = {
     'polygon': str(POLYGON.name) if POLYGON else 'ei rajausta',
     'area': 'Helsinki r34914, Espoo r36097, Vantaa r34920, Kemiönsaari r20579739,20579740,20579742,20579743 (Overpass area, scripts/hae-lahteet.py)',
