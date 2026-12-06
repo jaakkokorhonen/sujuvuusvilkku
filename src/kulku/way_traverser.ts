@@ -70,18 +70,19 @@ const smoothingWindowInSeconds = (mode: Mode) => (mode === 'car' ? 7 : SMOOTHING
 const unsmoothed = (distance: number, timestamp: Date): Smoothed[] => [{ distance, timestamp }];
 
 /**
- * Ohitusarvion interpolointi-ikkuna autolla, s. Ikkunan keskellä on minimi, joten sekunnin välein
- * tulevilla pisteillä 5 s ikkunaan osuu viisi pistettä, noin 33 m ajoa 30 km/h nopeudella.
- * Käyttäjä 6.12.2026: "vaihdetaan interpolointimatkaksi 5 pistettä".
+ * Ohitusarvion interpolointi-ikkuna kulkutavoittain, s. Ikkunan keskellä on minimi, joten sekunnin
+ * välein tulevilla pisteillä ikkunaan osuu sekuntimäärän verran pisteitä. Käyttäjä 6.12.2026:
+ * "vaihdetaan interpolointimatkaksi 5 pistettä" autolle ja "pyöräily 7, juoksu 9, kävely 12".
+ * Issue https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/43.
  */
-const CAR_INTERPOLATION_WINDOW_IN_SECONDS = 5;
+const INTERPOLATION_WINDOW_IN_SECONDS: Record<Mode, number> = { car: 5, bicycle: 7, running: 9, walk: 12 };
 
 /** Suurin kulma auton liikesuunnan ja segmentin suunnan välillä, 45°. Mitattu 5.12. ajosta: seuratun segmentin kulman mediaani 4°, väli 30–60° harva. */
 const MAX_ANGLE_COS = Math.cos(Math.PI / 4);
 
 export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   const smoothingWindow = smoothingWindowInSeconds(mode);
-  const interpolationWindow = mode === 'car' ? CAR_INTERPOLATION_WINDOW_IN_SECONDS : smoothingWindow;
+  const interpolationWindow = INTERPOLATION_WINDOW_IN_SECONDS[mode];
   /** Muistiin jää segmentin päättyessä kulku.js:n tapaan puoli tasoittimen ikkunaa ennen loppuohitusta. */
   const fixMemoryInSeconds = smoothingWindow / 2;
   const { segmentStart, segmentEnd } = net;
