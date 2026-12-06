@@ -20,7 +20,7 @@
 import type { KulkuFix } from './fix';
 import { createNodePassingEstimator } from './node_passing';
 import { calculateAverageSpeed } from './average_speed';
-import { createSmoother, type Smoothed } from './smoother';
+import type { Smoothed } from './smoother';
 import { linestring, point, pointOnLine, type LineStringFeature } from './turf';
 import { calculateDistanceInMeters } from './util';
 import { allowsMode, nodeIdOf, segmentPoints, type CompactNetwork } from '../network';
@@ -56,18 +56,20 @@ interface NodeWatch {
 }
 
 /**
- * Tasoittimen ikkuna kulkutavoittain, s. Muisti on puolet tästä. Kulku.js:n 50 s on tehty
- * polkupyörälle. Käyttäjä 6.12.2026: "ni autolla kokeillaanpas 7 sekunnilla"; pyöräilyllä ja
- * juoksulla ikkuna on sama kuin interpolointi-ikkuna, 7 ja 9 s, kokeiluna ("kokeillaan näitä").
- * Kävelyllä on toistaiseksi kulku.js:n 50 s; sen tarpeellisuus päätetään erikseen.
+ * Ikkuna kulkutavoittain, s, josta muisti on puolet. Arvot ovat entisen tasoittimen ikkunat: autolla
+ * 7 s, pyöräilyllä 7 s, juoksulla 9 s ja kävelyllä kulku.js:n 50 s. Tasoitin on poistettu, mutta
+ * muistin pituus on ennallaan.
  */
 const SMOOTHING_WINDOW_BY_MODE: Record<Mode, number> = { car: 7, bicycle: 7, running: 9, walk: SMOOTHING_WINDOW_IN_SECONDS };
 const smoothingWindowInSeconds = (mode: Mode) => SMOOTHING_WINDOW_BY_MODE[mode];
 
 /**
- * Autolla etäisyydet syötetään ohitusarviolle tasoittamatta. Tasoitin julkaisee arvon puolen ikkunan
- * viiveellä, ja lyhyillä segmenteillä valinta jäi auton jälkeen. 5.12. toistossa ilman tasoitinta
- * 152 autosegmenttiä ja 0 mahdotonta, tasoittimella 151 ja 0. Käyttäjä 6.12.2026: "Poista tasoitin".
+ * Etäisyydet syötetään ohitusarviolle tasoittamatta kaikilla kulkutavoilla. Tasoitin julkaisi arvon
+ * puolen ikkunan viiveellä, ja lyhyillä segmenteillä valinta jäi auton jälkeen. 5.12. toistossa ilman
+ * tasoitinta 152 autosegmenttiä ja 0 mahdotonta, tasoittimella 151 ja 0. Kulku.js ei perustele
+ * tasoitinta, ja ohitusarvion minimiehto suojaa jo heilunnalta. Käyttäjä 6.12.2026: "Poista tasoitin"
+ * ja "poista tasoitin kaikilta liikkumismuodoilta. voidaan aina palauttaa jos huomataan tarve."
+ * Tasoitin on yhä tiedostossa smoother.ts palautusta varten.
  */
 const unsmoothed = (distance: number, timestamp: Date): Smoothed[] => [{ distance, timestamp }];
 
@@ -164,7 +166,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       for (const n of [startNodeOf(s), endNodeOf(s)]) {
         if (nodes.has(n)) continue;
         const w: NodeWatch = {
-          smooth: mode === 'car' ? unsmoothed : createSmoother(smoothingWindow),
+          smooth: unsmoothed,
           estimatePassingTime: createNodePassingEstimator(interpolationWindow),
           passedAt: null,
         };
