@@ -2,7 +2,11 @@
 // TypeScript-siirto tiedostosta src/node_passing.js. Lisenssi GNU AGPL 3 tai myöhempi,
 // https://github.com/okffi/kulku.js.
 import { cloneDeep } from './lodash';
-import type { Smoothed } from './smoother';
+/** Etäisyys solmuun ja sen aikaleima ohitusarvion syötteenä. */
+export interface Smoothed {
+  distance: number;
+  timestamp: Date;
+}
 import { bezier, linestring, type LineStringFeature } from './turf';
 import { calculateTimeSinceReferenceInSeconds, findFirstIndexAfterWindow, findFirstIndexWithinWindow } from './util';
 

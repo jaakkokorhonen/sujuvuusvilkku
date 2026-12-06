@@ -5,8 +5,6 @@ import { describe, expect, it } from 'vitest';
 import type { PassedNode } from '../../src/kulku/average_speed';
 import type { KulkuFix } from '../../src/kulku/fix';
 import { createNodePassingEstimator } from '../../src/kulku/node_passing';
-import { padToSymmetry } from '../../src/kulku/padder';
-import { createSmoother } from '../../src/kulku/smoother';
 import {
   calculateDistanceInMeters,
   calculateTimeSinceReferenceInSeconds,
@@ -46,30 +44,17 @@ describe('kulku.js TypeScript-siirto vastaa alkuperäistä', () => {
     expect(calculateTimeSinceReferenceInSeconds(ts, 7)).toEqual(R.timeSince);
   });
 
-  it('padder', () => {
-    for (const c of R.padder) {
-      const td = c.timeDifferences.slice();
-      expect(padToSymmetry(c.index, c.distances.slice(), td)).toEqual(c.result);
-      // Alkuperäinen muutti syötetaulukkoa lodash-ketjun vuoksi; siirto tekee samoin.
-      expect(td).toEqual(c.timeDifferencesAfter);
-    }
-  });
-
-  it('smoother ja node passing', () => {
-    const run = (node: Position, f: KulkuFix[], w = 50) => {
-      const smooth = createSmoother(w);
+  it('node passing', () => {
+    // Ohitusarvio saa alkuperäisen kulku.js:n tasoittimen tuottamat arvot vertailudatasta. Tasoitin on
+    // poistettu sovelluksesta, mutta ohitusarvion pitää yhä vastata alkuperäistä samalla syötteellä.
+    for (const k of ['node0', 'node10', 'node10w20', 'appJ0', 'appJ1'] as const) {
       const estimate = createNodePassingEstimator();
-      return f.map((fix) => {
-        const s = smooth(calculateDistanceInMeters(point(node), fix), fix.properties.timestamp);
-        const p = estimate(s);
-        return { smoothed: s.map((x) => [x.distance, x.timestamp.getTime()]), passing: p ? p.getTime() : p };
+      const got = R.smoother[k].map((r: { smoothed: [number, number][] }) => {
+        const p = estimate(r.smoothed.map(([distance, t]) => ({ distance, timestamp: new Date(t) })));
+        return p ? p.getTime() : p;
       });
-    };
-    expect(run(R.input.line[0], fixes())).toEqual(R.smoother.node0);
-    expect(run(R.input.line[10], fixes())).toEqual(R.smoother.node10);
-    expect(run(R.input.line[10], fixes(), 20)).toEqual(R.smoother.node10w20);
-    expect(run(R.input.appLine[0], appFixes())).toEqual(R.smoother.appJ0);
-    expect(run(R.input.appLine[1], appFixes())).toEqual(R.smoother.appJ1);
+      expect(got).toEqual(R.smoother[k].map((r: { passing: number | null }) => r.passing));
+    }
   });
 
   it('turf-bezier ja turf-point-on-line', () => {

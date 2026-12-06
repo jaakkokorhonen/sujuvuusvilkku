@@ -20,7 +20,7 @@
 import type { KulkuFix } from './fix';
 import { createNodePassingEstimator } from './node_passing';
 import { calculateAverageSpeed } from './average_speed';
-import type { Smoothed } from './smoother';
+import type { Smoothed } from './node_passing';
 import { linestring, point, pointOnLine, type LineStringFeature } from './turf';
 import { calculateDistanceInMeters } from './util';
 import { allowsMode, nodeIdOf, segmentPoints, type CompactNetwork } from '../network';
@@ -69,7 +69,7 @@ const smoothingWindowInSeconds = (mode: Mode) => SMOOTHING_WINDOW_BY_MODE[mode];
  * tasoitinta 152 autosegmenttiä ja 0 mahdotonta, tasoittimella 151 ja 0. Kulku.js ei perustele
  * tasoitinta, ja ohitusarvion minimiehto suojaa jo heilunnalta. Käyttäjä 6.12.2026: "Poista tasoitin"
  * ja "poista tasoitin kaikilta liikkumismuodoilta. voidaan aina palauttaa jos huomataan tarve."
- * Tasoitin on yhä tiedostossa smoother.ts palautusta varten.
+ * Tasoitin löytyy git-historiasta, jos tarve huomataan.
  */
 const unsmoothed = (distance: number, timestamp: Date): Smoothed[] => [{ distance, timestamp }];
 
