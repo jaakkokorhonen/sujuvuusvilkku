@@ -349,6 +349,15 @@ class RaakadataCollector {
     @SuppressLint("MissingPermission")
     private void startLocation() {
         LocationManager lm = context.getSystemService(LocationManager.class);
+        // Virransäästön sijaintitila voi sammuttaa GPS:n näytön ollessa pimeänä. Todennettu 6.12.2026:
+        // virransäästön location_mode=1, ja kävelyn GPS-aukot osuivat kohtiin, joissa puhelin oli
+        // taskussa, vaikka satelliittimittauksia tallentui. Sovellus ei voi ohittaa tilaa, joten se
+        // näkyy tilarivillä kuten mikrofonin estyminen.
+        android.os.PowerManager pm = context.getSystemService(android.os.PowerManager.class);
+        if (pm != null && pm.isPowerSaveMode()
+                && pm.getLocationPowerSaveMode() != android.os.PowerManager.LOCATION_MODE_NO_CHANGE) {
+            problems.add(Kieli.s(context, R.string.ongelma_virransaasto));
+        }
         for (String provider : lm.getAllProviders()) {
             // passive välittää muiden lähteiden pisteet, joita kuunnellaan jo suoraan, ja jokainen
             // piste tallentui kahdesti. Todennettu 6.12.2026: 5.12. location-taulun jokainen rivi
