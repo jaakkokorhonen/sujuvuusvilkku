@@ -26,11 +26,6 @@ import { calculateDistanceInMeters } from './util';
 import { allowsMode, nodeIdOf, segmentPoints, type CompactNetwork } from '../network';
 import type { Mode } from '../types';
 
-/**
- * Kulku.js:n tasoittimen ja ohitusarvion ikkuna, s. Arvo on alkuperäisen kulku.js-repon
- * (github.com/okffi/kulku.js) tiedostosta src/linestring_traverser.js:29, haphut 2015.
- */
-const SMOOTHING_WINDOW_IN_SECONDS = 50;
 
 /** Hakuruudun koko asteina, noin 50 m. Käyttäjä 6.12.2026: "hakuruudukko voi olla 50m". */
 const CELL_LAT = 0.00045;
@@ -55,13 +50,6 @@ interface NodeWatch {
   passedAt: Date | null;
 }
 
-/**
- * Ikkuna kulkutavoittain, s, josta muisti on puolet. Arvot ovat entisen tasoittimen ikkunat: autolla
- * 7 s, pyöräilyllä 7 s, juoksulla 9 s ja kävelyllä kulku.js:n 50 s. Tasoitin on poistettu, mutta
- * muistin pituus on ennallaan.
- */
-const SMOOTHING_WINDOW_BY_MODE: Record<Mode, number> = { car: 7, bicycle: 7, running: 9, walk: SMOOTHING_WINDOW_IN_SECONDS };
-const smoothingWindowInSeconds = (mode: Mode) => SMOOTHING_WINDOW_BY_MODE[mode];
 
 /**
  * Etäisyydet syötetään ohitusarviolle tasoittamatta kaikilla kulkutavoilla. Tasoitin julkaisi arvon
@@ -85,10 +73,13 @@ const INTERPOLATION_WINDOW_IN_SECONDS: Record<Mode, number> = { car: 5, bicycle:
 const MAX_ANGLE_COS = Math.cos(Math.PI / 4);
 
 export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
-  const smoothingWindow = smoothingWindowInSeconds(mode);
   const interpolationWindow = INTERPOLATION_WINDOW_IN_SECONDS[mode];
-  /** Muistiin jää segmentin päättyessä kulku.js:n tapaan puoli tasoittimen ikkunaa ennen loppuohitusta. */
-  const fixMemoryInSeconds = smoothingWindow / 2;
+  /**
+   * Muisti on puolet ohitusarvion interpolointi-ikkunasta, koska ohitusarvio tarvitsee pisteitä puolen
+   * ikkunan verran ennen minimiä: auto 2,5 s, pyöräily 3,5 s, juoksu 4,5 s ja kävely 6 s. Käyttäjä
+   * 6.12.2026: "harmonisoi muisti-ikkuna näihin" eli interpolointi-ikkunoihin.
+   */
+  const fixMemoryInSeconds = interpolationWindow / 2;
   const { segmentStart, segmentEnd } = net;
   // Segmentit ovat suunnattuja: niitä kuljetaan vain alkusolmusta loppusolmuun. o on segmentin indeksi.
   const startNodeOf = (o: number) => segmentStart[o];
