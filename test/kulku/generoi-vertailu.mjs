@@ -21,7 +21,6 @@ const { padToSymmetry } = await imp('src/padder.js');
 const { createSmoother } = await imp('src/smoother.js');
 const { createNodePassingEstimator } = await imp('src/node_passing.js');
 const { createJourneyWatcher } = await imp('src/journey_watcher.js');
-const { createItineraryWatcher } = await imp('src/itinerary_watcher.js');
 const { isFix } = await imp('src/fix.js');
 const { isLineString } = await imp('src/linestring.js');
 const { createLineStringTraverser } = await imp('src_fixed/linestring_traverser.js');
@@ -116,13 +115,6 @@ out.journey = {
   r10d100: fixes.map(createJourneyWatcher(10, 100)),
   defaults: fixes.map(createJourneyWatcher()),
   app: appFixes.map(createJourneyWatcher()),
-};
-const reversed = { type: 'Feature', geometry: { type: 'LineString', coordinates: line.geometry.coordinates.slice(0, 5) }, properties: {} };
-out.itinerary = {
-  defaults: fixes.map(createItineraryWatcher(line)),
-  partial: fixes.map(createItineraryWatcher(reversed)),
-  small: fixes.map(createItineraryWatcher(reversed, 0.05, 2)),
-  app: appFixes.map(createItineraryWatcher(appLine, 0.01)),
 };
 out.validity = {
   isFix: [fixes[0], null, {}, pointOf([0, 0]), fixOf([0, 0], 5)].map(isFix),
