@@ -246,11 +246,13 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     // ohitus on tunnistettu. Seuraava valitaan muistin pisteillä, ja jos senkin loppuohitus löytyy jo
     // muistista, sekin valmistuu samassa pisteessä. Kulku.js: while (passingTime) { ... }.
     const out: KulkuSegment[] = [];
+    // Sama solmu päättää segmentin yhden pisteen aikana vain kerran, jotta vanhat ohitukset eivät
+    // kierrätä silmukkaa edestakaisin kahden solmun välillä.
+    const ended = new Set<number>();
     while (followed !== null) {
       const end = nodes.get(endNodeOf(followed));
-      const startAt = nodes.get(startNodeOf(followed))?.passedAt;
-      // Loppuohitus ennen alkuohitusta ei ole tämän segmentin ohitus, eikä se päätä segmenttiä.
-      if (!end?.passedAt || (startAt && end.passedAt.getTime() <= startAt.getTime())) break;
+      if (!end?.passedAt || ended.has(endNodeOf(followed))) break;
+      ended.add(endNodeOf(followed));
       out.push(...analyse(followed));
       const n = endNodeOf(followed), passedAt = end.passedAt;
       // Mittaus alkaa edellisen segmentin lopusta: muistiin jäävät puoli tasoitusikkunaa ennen
