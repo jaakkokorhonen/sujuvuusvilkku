@@ -1,7 +1,7 @@
 // TypeScript-siirron tulokset verrattuna alkuperäiseen kulku.js:ään samoilla
 // syötteillä. Odotetut arvot tuotti generoi-vertailu.mjs alkuperäisellä
 // koodilla; linestring traverser ja segment analyst ajettiin siinä versiossa,
-// jossa on vain kaksi nimettyä bugikorjausta.
+// jossa on vain kaksi nimettyä bugikorjausta, ja node passing ilman 100 metrin ehtoa.
 import { describe, expect, it } from 'vitest';
 import {
   calculateDistanceInMeters,

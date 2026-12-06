@@ -52,8 +52,8 @@ const updateStorage = (storage: Storage, smoothed: Smoothed[]): Storage => {
 const isMinimumPassed = (storage: Storage): boolean => {
   // FIXME: move to general config elsewhere
   const N_POINTS_AFTER_MIN = 4;
-  const CLOSE_ENOUGH_IN_METERS = 50;
-  const FAR_ENOUGH_IN_METERS = 2 * CLOSE_ENOUGH_IN_METERS;
+  // Poistettu alkuperäisen ehto latestSmoothedDistance > FAR_ENOUGH_IN_METERS eli 100 m.
+  // Käyttäjän päätös 6.12.2026: "no 100 metrin ehto voidaan poistaa".
   const MINIMUM_DISTANCE_MULTIPLIER = 2;
 
   const storedSmoothed = storage.smoothed;
@@ -69,8 +69,7 @@ const isMinimumPassed = (storage: Storage): boolean => {
 
   return (
     storedLength - minIndex > N_POINTS_AFTER_MIN &&
-    latestSmoothedDistance > MINIMUM_DISTANCE_MULTIPLIER * minSmoothedDistance &&
-    latestSmoothedDistance > FAR_ENOUGH_IN_METERS
+    latestSmoothedDistance > MINIMUM_DISTANCE_MULTIPLIER * minSmoothedDistance
   );
 };
 
