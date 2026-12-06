@@ -57,7 +57,10 @@ jobs:
           java-version: 21
       - run: npm ci
       - run: npm test
+      # Aluetiedostojen versio on sovelluksen versio, app/alueet.ts.
       - run: npm run build
+        env:
+          VITE_APP_VERSION: ${{ needs.versio.outputs.name }}
       - run: npx cap sync android
         env:
           # Testitagit vX.Y.Z-testi.N: WebView-debuggaus päälle, jotta puhelimen dataa voi lukea CDP:llä.
@@ -113,6 +116,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_APP_VERSION: ${{ needs.versio.outputs.name }}
       - run: npx cap sync ios
       - uses: apple-actions/import-codesign-certs@v3
         with:

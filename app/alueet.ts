@@ -12,7 +12,6 @@
 // käytössä on vanha tiedosto. Lataus kertoo latauspalvelimelle valitun postinumeron.
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
-import { Raakadata } from './raakadata';
 
 const KANSIO = 'alueet';
 const PAATTEET = ['.pmtiles', '.db'] as const;
@@ -22,9 +21,13 @@ const RELEASES = 'https://github.com/jaakkokorhonen/sujuvuusvilkku/releases/down
 
 const native = () => Capacitor.isNativePlatform();
 
-let versioLupaus: Promise<string> | null = null;
-/** Sovelluksen versio, joka on myös aluetiedostojen versio. */
-const versio = () => (versioLupaus ??= native() ? Raakadata.paivitys().then((p) => p.versionName) : Promise.resolve('selain'));
+/**
+ * Sovelluksen versio, joka on myös aluetiedostojen versio. Julkaisutyönkulku antaa sen käännökselle
+ * tagista samalla tavalla kuin Androidin ja iOS:n versionimen. Ilman sitä käytetään Androidin
+ * kehitysversion nimeä, ja kehityksessä VITE_ALUEET_URL korvaa releaset.
+ */
+const VERSIO: string = import.meta.env.VITE_APP_VERSION ?? '0.0.0-dev';
+const versio = async () => VERSIO;
 
 /** Latausosoite. Kehityksessä VITE_ALUEET_URL korvaa releaset, esimerkiksi adb reverse -osoite koneen palvelimelle. */
 const url = (n: string, p: Paate, v: string) => (import.meta.env.VITE_ALUEET_URL ?? `${RELEASES}${LAJI[p]}-v${v}/`) + n + p;
