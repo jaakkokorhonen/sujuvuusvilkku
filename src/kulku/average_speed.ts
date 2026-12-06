@@ -11,6 +11,9 @@ export interface PassedNode {
 }
 
 /**
+ * Sovelluksessa kutsuja on tunnistimen analyse (way_traverser.ts), joka antaa risteyksen ja pään
+ * ohitusajat. Alkuperäinen kulku.js-kommentti alla viittaa poistettuun traverseItinerary-funktioon.
+ *
  * @param start something returned by the return value of traverseItinerary().
  * @param end something returned by the return value of traverseItinerary().
  */

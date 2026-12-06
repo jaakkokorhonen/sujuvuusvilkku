@@ -1,6 +1,6 @@
 // Tienpätkien seuranta kulku.js:n osista. Lisäys TypeScript-siirtoon, ei osa
-// alkuperäistä kulku.js:ää. Malli on kayttotapaukset.md:n kohdassa "Osuuksien
-// muodostus tieosuuksista", kohdat 1–7, ja tietomalli tiedostossa
+// alkuperäistä kulku.js:ää. Malli on kayttotapaukset.md:n osiossa Osuuksien
+// muodostus segmenteistä, kohdat 1–7, ja tietomalli tiedostossa
 // tietomalli.md, "Segment".
 //
 // Tienpätkä on tieverkon segmentti risteyssolmusta seuraavaan risteyssolmuun
@@ -186,6 +186,9 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     followed = f;
     endPassed = null;
     // Kohta 3: uuden päätesolmun tasoittimelle syötetään muistissa olevat pisteet.
+    // Tunnettu seuraus: muistissa voi olla ohitus, joka tapahtui ennen risteysaikaa, esimerkiksi
+    // juuri kuljetun segmentin vastasuunnan pää. Silloin seuranta vuorottelee kahden vastasuuntaisen
+    // segmentin välillä. Korjauksesta ei ole päätöstä, katso kulku.md luku 6, Vuorottelu.
     for (const fix of memory) {
       const passed = feed(f, fix);
       if (passed && !endPassed) endPassed = passed;
@@ -199,6 +202,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
    * segmentti ei valmistu. Tarkoituksellinen: ensimmäinen segmentti kertoisi, mistä kulku alkoi.
    * Käyttäjä 6.12.2026: "se on ydinjuttu että ei tuoteta henkilötietoa".
    */
+  // Jos passedAt on ennen junctionTime-aikaa (vuorottelu, katso chooseFollowed), keskinopeus on
+  // negatiivinen, ja jakso hylkää sen alle 3 km/h:n sääntönä.
   const analyse = (o: number, passedAt: Date): KulkuSegment[] => {
     if (!junctionTime) return [];
     const start = startNodeOf(o);
