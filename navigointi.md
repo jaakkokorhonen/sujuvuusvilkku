@@ -1,6 +1,6 @@
 # Reititys ja navigointi
 
-Tämä dokumentti suunnittelee reitityksen ja navigoinnin Sujuvuusvilkkuun. Käyttötapaukset ovat ehdotuksia, kunnes käyttäjä vahvistaa ne. Koodia ei kirjoiteta ennen vahvistusta.
+Tämä dokumentti suunnittelee reitityksen ja navigoinnin Sujuvuusvilkkuun. Käyttötapaukset ovat ehdotuksia, kunnes käyttäjä vahvistaa ne. Koodia ei kirjoiteta ennen vahvistusta. Avoimet kysymykset ovat käyttäjän tehtävinä issuessa [41](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/41).
 
 ## Päätökset
 
