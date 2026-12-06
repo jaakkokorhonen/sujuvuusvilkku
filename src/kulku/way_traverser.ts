@@ -271,6 +271,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       ended.add(endNodeOf(followed));
       out.push(...analyse(followed));
       const n = endNodeOf(followed), passedAt = end.passedAt;
+      const prevStart = startNodeOf(followed);
       // Mittaus alkaa edellisen segmentin lopusta: muistiin jäävät puoli tasoitusikkunaa ennen
       // loppuohitusta ja kaikki sen jälkeiset pisteet. Käyttäjä 6.12.2026: "eli siksi mittaus
       // pitää aina aloittaa edellisen segmentin lopusta."
@@ -290,6 +291,15 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
         if (f.properties.timestamp.getTime() > passedAt.getTime()) count(i);
       });
       chooseFollowed();
+      // Jos äänestys valitsisi saman pätkän, eli juuri päättyneen segmentin vastasuunnan samalla
+      // solmuparilla, valintaa ei tehdä. Seuranta ja äänet nollataan, ja seuraava piste hakee
+      // hakuruudun. Käyttäjä 6.12.2026: "jos tekee mieli valita sama pätkä, silloin pitää hakea
+      // laatikko ja uusi segmentti".
+      if (followed !== null && startNodeOf(followed) === n && endNodeOf(followed) === prevStart) {
+        followed = null;
+        counts = new Map();
+        candidates = new Set();
+      }
     }
     return out;
   };
