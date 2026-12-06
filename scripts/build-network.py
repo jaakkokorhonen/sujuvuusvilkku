@@ -507,6 +507,14 @@ for _pi, (w, ids) in enumerate(pieces):
                     if sl.geom_type != 'LineString': sl = max(sl.geoms, key=lambda q: q.length)
                 else:
                     sl = cl
+                # Jos sillä puolella on jo erikseen piirretty rinnakkainen jalkakäytävä, sitä ei
+                # generoida toista kertaa. OSM:ssä erillinen jalkakäytävä pitäisi merkitä tagilla
+                # sidewalk:<puoli>=separate, mutta usein tie on tagattu sidewalk=<puoli>. Rinnakkaisuus
+                # samoilla rajoilla kuin tagittomalla tiellä. Käyttäjä 6.12.2026: "kumpikin".
+                test_line = sl if side == 'right' else LineString(sl.coords[::-1])
+                test_centre = cl if side == 'right' else LineString(cl.coords[::-1])
+                if parallel_footway(test_centre, test_line, FOOT_DIST_M if h in ('residential', 'unclassified') else FOOT_DIST_BIG_M):
+                    walk_elsewhere = True; stats['jalkakaytava tagattu ja piirretty erikseen, ei generoida'] += 1; continue
                 built_sides.append(side); walk_elsewhere = True
             elif sw == 'separate':
                 walk_elsewhere = True
