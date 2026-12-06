@@ -2,8 +2,7 @@
 //   node test/kulku/generoi-vertailu.mjs <hakemisto>
 // <hakemisto> sisältää alkuperäisen kulku.js:n src/-tiedostot ES-moduuleina
 // (suhteellisiin tuonteihin lisätty .js), test/helpers.js:n, kansion src_fixed/,
-// jossa on src/ ja vain kaksi nimettyä bugikorjausta linestring_traverser.js:ssä sekä
-// node_passing.js:n 100 metrin ehdon poisto (käyttäjän päätös 6.12.2026),
+// jossa on node_passing.js:n 100 metrin ehdon poisto (käyttäjän päätös 6.12.2026),
 // sekä node_modules-riippuvuudet lodash@3.10.1, turf-bezier@1, turf-distance@1,
 // turf-explode@1, turf-linestring@1, turf-point@2, turf-point-on-line@1 ja should@6.
 // Syötteinä ovat alkuperäisen repon testiaineisto (Alppipuiston lenkki) ja
@@ -21,11 +20,8 @@ const util = await imp('src/util.js');
 const { padToSymmetry } = await imp('src/padder.js');
 const { createSmoother } = await imp('src/smoother.js');
 const { createNodePassingEstimator } = await imp('src_fixed/node_passing.js');
-const { createJourneyWatcher } = await imp('src/journey_watcher.js');
 const { isFix } = await imp('src/fix.js');
 const { isLineString } = await imp('src/linestring.js');
-const { createLineStringTraverser } = await imp('src_fixed/linestring_traverser.js');
-const { createSegmentAnalyst } = await imp('src_fixed/segment_analyst.js');
 const { default: bezier } = await import(join(dir, 'node_modules/turf-bezier/index.js'));
 const { default: pointOnLine } = await import(join(dir, 'node_modules/turf-point-on-line/index.js'));
 
@@ -97,26 +93,6 @@ out.smoother = {
 out.bezier = [line, appLine].map((l) => bezier(l).geometry.coordinates);
 out.pointOnLine = fixes.map((f) => pointOnLine(line, f).geometry.coordinates);
 
-out.traverser = (() => {
-  const t = createLineStringTraverser(line);
-  return fixes.map((f) => passed(t(f)));
-})();
-out.appTraverser = (() => {
-  const t = createLineStringTraverser(appLine);
-  return appFixes.map((f) => passed(t(f)));
-})();
-const analystRun = (l, f) => {
-  const a = createSegmentAnalyst(l);
-  return f.map((fix) => a(fix).map((s) => ({ start: passed([s.start])[0], end: passed([s.end])[0], averageSpeed: s.averageSpeed })));
-};
-out.analyst = analystRun(line, fixes);
-out.appAnalyst = analystRun(appLine, appFixes);
-
-out.journey = {
-  r10d100: fixes.map(createJourneyWatcher(10, 100)),
-  defaults: fixes.map(createJourneyWatcher()),
-  app: appFixes.map(createJourneyWatcher()),
-};
 out.validity = {
   isFix: [fixes[0], null, {}, pointOf([0, 0]), fixOf([0, 0], 5)].map(isFix),
   isLineString: [line, null, { type: 'Feature', geometry: { type: 'LineString', coordinates: [] }, properties: {} }, { ...line, properties: null }].map(isLineString),

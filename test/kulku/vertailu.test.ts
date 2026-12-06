@@ -1,15 +1,11 @@
 // TypeScript-siirron tulokset verrattuna alkuperäiseen kulku.js:ään samoilla
 // syötteillä. Odotetut arvot tuotti generoi-vertailu.mjs alkuperäisellä
-// koodilla; linestring traverser ja segment analyst ajettiin siinä versiossa,
-// jossa on vain kaksi nimettyä bugikorjausta, ja node passing ilman 100 metrin ehtoa.
+// koodilla; node passing ajettiin ilman 100 metrin ehtoa.
 import { describe, expect, it } from 'vitest';
 import {
   calculateDistanceInMeters,
   calculateTimeSinceReferenceInSeconds,
-  createJourneyWatcher,
-  createLineStringTraverser,
   createNodePassingEstimator,
-  createSegmentAnalyst,
   createSmoother,
   findFirstIndexAfterWindow,
   findFirstIndexWithinWindow,
@@ -84,67 +80,10 @@ describe('kulku.js TypeScript-siirto vastaa alkuperäistä', () => {
     expect(fixes().map((f) => pointOnLine(l, f).geometry.coordinates)).toEqual(R.pointOnLine);
   });
 
-  it('linestring traverser', () => {
-    const t = createLineStringTraverser(line());
-    expect(fixes().map((f) => passed(t(f)))).toEqual(R.traverser);
-    const a = createLineStringTraverser(appLine());
-    expect(appFixes().map((f) => passed(a(f)))).toEqual(R.appTraverser);
-  });
-
-  it('segment analyst', () => {
-    const run = (l: ReturnType<typeof line>, f: KulkuFix[]) => {
-      const a = createSegmentAnalyst(l);
-      return f.map((fix) => a(fix).map((s) => ({ start: passed([s.start])[0], end: passed([s.end])[0], averageSpeed: s.averageSpeed })));
-    };
-    expect(run(line(), fixes())).toEqual(R.analyst);
-    expect(run(appLine(), appFixes())).toEqual(R.appAnalyst);
-  });
-
-  it('journey watcher', () => {
-    expect(fixes().map(createJourneyWatcher(10, 100))).toEqual(R.journey.r10d100);
-    expect(fixes().map(createJourneyWatcher())).toEqual(R.journey.defaults);
-    expect(appFixes().map(createJourneyWatcher())).toEqual(R.journey.app);
-  });
-
   it('isFix ja isLineString', () => {
     const f = fixes();
     expect([f[0], null, {}, point([0, 0]), fixOf([0, 0], 5)].map(isFix)).toEqual(R.validity.isFix);
     const l = line();
     expect([l, null, linestring([]), { ...l, properties: null }].map(isLineString)).toEqual(R.validity.isLineString);
-  });
-});
-
-describe('kulku.js:n alkuperäiset testit siirrettyinä', () => {
-  it('linestring traverser palauttaa ohitetut solmut syöttöjärjestyksessä ja ajat kronologisesti lenkin ajalta', () => {
-    const l = line();
-    const t = createLineStringTraverser(l);
-    const nodes = fixes().flatMap((f) => t(f));
-    nodes.forEach((n, i) => expect(n.node.geometry.coordinates).toEqual(l.geometry.coordinates[i]));
-    const times = nodes.map((n) => n.timestamp.getTime());
-    expect([...times].sort((a, b) => a - b)).toEqual(times);
-    const f = fixes();
-    const start = f[0].properties.timestamp.getTime() - 30e3;
-    const end = f[f.length - 1].properties.timestamp.getTime() + 30e3;
-    expect(times.every((x) => x >= start && x <= end)).toBe(true);
-  });
-
-  it('segment analyst palauttaa ei-negatiiviset nopeudet', () => {
-    const a = createSegmentAnalyst(line());
-    for (const s of fixes().flatMap((f) => a(f))) expect(s.averageSpeed as number).toBeGreaterThanOrEqual(0);
-  });
-
-  it('journey watcher: lenkki ei pääty, paikallaan olo päättää', () => {
-    expect(fixes().map(createJourneyWatcher(10, 100)).some(Boolean)).toBe(false);
-    const w = createJourneyWatcher(10, 100);
-    const t0 = R.input.fixes[0][1] as number;
-    const still = Array.from({ length: 12 }, (_, i) => fixOf([0, 0], t0 + i * 10e3));
-    expect(still.map(w).some(Boolean)).toBe(true);
-  });
-
-  it('korjattu bugi: viimeisen solmun jälkeen traverser palauttaa tyhjän eikä kaadu', () => {
-    const t = createLineStringTraverser(linestring((R.input.line as Position[]).slice(0, 3)));
-    const out = fixes().map((f) => t(f));
-    expect(out.flat().length).toBe(3);
-    expect(out[out.length - 1]).toEqual([]);
   });
 });

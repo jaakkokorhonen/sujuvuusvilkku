@@ -1,8 +1,14 @@
 // kulku.js - Mobility data processing. Copyright (C) 2015 haphut <haphut@gmail.com>.
 // TypeScript-siirto tiedostosta src/average_speed.js. Lisenssi GNU AGPL 3 tai myöhempi,
 // https://github.com/okffi/kulku.js.
-import type { PassedNode } from './linestring_traverser';
+import type { PointFeature } from './turf';
 import { calculateDistanceInMeters, calculateTimeDifferenceInSeconds } from './util';
+
+/** Ohitettu solmu ja sen ohitusaika, kulku.js:n linestring traverserin muodossa. */
+export interface PassedNode {
+  node: PointFeature;
+  timestamp: Date;
+}
 
 /**
  * @param start something returned by the return value of traverseItinerary().
