@@ -135,8 +135,8 @@
     "sijaintilupaPuuttuu": "Falta el permiso de ubicación. Permite la ubicación en los ajustes."
   },
   "laheisyys": {
-    "info": "{{n}} dispositivos · contigo {{mukana}} · en grupos {{klustereissa}} · 60 min",
-    "tyhja": "No hay observaciones Bluetooth en los últimos 60 minutos.",
+    "info": "{{n}} dispositivos · contigo {{mukana}} · en grupos {{klustereissa}} · {{paivat}} d",
+    "tyhja": "No hay observaciones Bluetooth en los últimos {{paivat}} días.",
     "eiKlusteria": "sin grupo",
     "mukanaKulkeneet": "llevados contigo",
     "klusteri": "grupo {{c}}",

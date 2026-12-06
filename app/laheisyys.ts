@@ -5,6 +5,8 @@ import { intlKieli, t } from './kieli';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Raakadata } from './raakadata';
+import { Preferences } from '@capacitor/preferences';
+import { parseRetention, RETENTION_KEY } from './raakadata-asetukset';
 
 interface LaheisyysData {
   w0: number;
@@ -13,33 +15,33 @@ interface LaheisyysData {
   move: [number, number][];
 }
 
-/** Näytettävä aika, issue 15: "oletuksena 60 minuuttia". */
-const SPAN_MS = 60 * 60_000;
 /** Okabe–Ito, sama paletti kuin lokinäkymän ryhmävärit. */
 const PALETTE = [0xe69f00, 0x56b4e9, 0x009e73, 0xf0e442, 0x0072b2, 0xd55e00, 0xcc79a7];
 
 let renderer: THREE.WebGLRenderer | undefined;
 
 export async function renderLaheisyys(container: HTMLElement) {
+  // Näytettävä aika on raakadatan säilytysaika, päätös 6.12.2026.
+  const days = parseRetention((await Preferences.get({ key: RETENTION_KEY })).value);
   const to = Date.now();
-  const data = (await Raakadata.laheisyys({ from: to - SPAN_MS, to })) as LaheisyysData;
-  draw(container, data);
+  const data = (await Raakadata.laheisyys({ from: to - days * 86_400_000, to })) as LaheisyysData;
+  draw(container, data, days);
 }
 
-function draw(container: HTMLElement, D: LaheisyysData) {
+function draw(container: HTMLElement, D: LaheisyysData, days: number) {
   renderer?.dispose();
   container.replaceChildren();
   const info = document.createElement('p');
   info.className = 'laheisyys-info';
   const clustered = D.devices.filter((d) => d.c > 0).length;
   const carried = D.devices.filter((d) => d.c === 0).length;
-  info.textContent = t('laheisyys.info', { n: D.devices.length, mukana: carried, klustereissa: clustered });
+  info.textContent = t('laheisyys.info', { n: D.devices.length, mukana: carried, klustereissa: clustered, paivat: days });
   const tip = document.createElement('p');
   tip.className = 'laheisyys-tieto';
   tip.hidden = true;
   container.append(info, tip);
   if (!D.devices.length) {
-    info.textContent = t('laheisyys.tyhja');
+    info.textContent = t('laheisyys.tyhja', { paivat: days });
     return;
   }
   const w = container.clientWidth, h = container.clientHeight;
@@ -50,9 +52,11 @@ function draw(container: HTMLElement, D: LaheisyysData) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, w / h, 1, 5000);
   const X = (m: number) => m - D.nW / 2, Y = (rssi: number) => (rssi + 100) * 1.5, Z = (i: number) => -i * 2;
-  camera.position.set(0, 160, Math.max(220, D.devices.length * 2 + 120));
+  // Aloituspaikka tulevaisuuden puolella, katse tuntia ennen uusinta hetkeä, päätös 6.12.2026.
+  const now = X(D.nW), mid = -D.devices.length;
+  camera.position.set(now + 120, 120, mid);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 40, -D.devices.length);
+  controls.target.set(now - 60, 40, mid);
   const n = D.devices.reduce((s, d) => s + d.obs.length, 0);
   const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial(), n);
   const ref: { d: LaheisyysData['devices'][number]; o: [number, number, number] }[] = [];
@@ -71,7 +75,7 @@ function draw(container: HTMLElement, D: LaheisyysData) {
   scene.add(mesh);
   const pts = D.move.map(([m, dist]) => new THREE.Vector3(X(m), Math.min(dist, 300) / 5, 4));
   if (pts.length > 1) scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x00ff66 })));
-  scene.add(new THREE.GridHelper(D.nW, 6, 0x333333, 0x222222));
+  scene.add(new THREE.GridHelper(D.nW, Math.max(1, Math.round(D.nW / 60)), 0x333333, 0x222222));
   const render = () => renderer!.render(scene, camera);
   controls.addEventListener('change', render);
   controls.update();
@@ -79,7 +83,7 @@ function draw(container: HTMLElement, D: LaheisyysData) {
   const home = camera.position.clone();
   renderer.domElement.addEventListener('dblclick', () => {
     camera.position.copy(home);
-    controls.target.set(0, 40, -D.devices.length);
+    controls.target.set(now - 60, 40, mid);
     controls.update();
   });
   // Napautus näyttää laitteen tiedot.
@@ -95,7 +99,7 @@ function draw(container: HTMLElement, D: LaheisyysData) {
     }
     const { d, o: ob } = ref[hit.instanceId];
     const klusteri = d.c < 0 ? t('laheisyys.eiKlusteria') : d.c === 0 ? t('laheisyys.mukanaKulkeneet') : t('laheisyys.klusteri', { c: d.c });
-    const time = new Date(D.w0 + ob[0] * 60_000).toLocaleTimeString(intlKieli(), { hour: '2-digit', minute: '2-digit' });
+    const time = new Date(D.w0 + ob[0] * 60_000).toLocaleString(intlKieli(), { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
     tip.textContent = `${d.id}${d.n ? ' · ' + d.n : ''} · ${t('laheisyys.tieto', { klusteri, aika: time, havaintoja: ob[1], dbm: ob[2], min: d.obs.length, m: d.m })}`;
     tip.hidden = false;
   });

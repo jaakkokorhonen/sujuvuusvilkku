@@ -135,8 +135,8 @@
     "sijaintilupaPuuttuu": "Sijaintilupa puuttuu. Salli sijainti asetuksista."
   },
   "laheisyys": {
-    "info": "{{n}} laitetta · mukana {{mukana}} · klustereissa {{klustereissa}} · 60 min",
-    "tyhja": "Ei Bluetooth-havaintoja viimeisen 60 minuutin ajalta.",
+    "info": "{{n}} laitetta · mukana {{mukana}} · klustereissa {{klustereissa}} · {{paivat}} pv",
+    "tyhja": "Ei Bluetooth-havaintoja viimeisen {{paivat}} päivän ajalta.",
     "eiKlusteria": "ei klusteria",
     "mukanaKulkeneet": "mukana kulkeneet",
     "klusteri": "klusteri {{c}}",

@@ -135,8 +135,8 @@
     "sijaintilupaPuuttuu": "Platsbehörighet saknas. Tillåt plats i inställningarna."
   },
   "laheisyys": {
-    "info": "{{n}} enheter · med {{mukana}} · i kluster {{klustereissa}} · 60 min",
-    "tyhja": "Inga Bluetooth-observationer de senaste 60 minuterna.",
+    "info": "{{n}} enheter · med {{mukana}} · i kluster {{klustereissa}} · {{paivat}} d",
+    "tyhja": "Inga Bluetooth-observationer de senaste {{paivat}} dagarna.",
     "eiKlusteria": "inget kluster",
     "mukanaKulkeneet": "medföljande",
     "klusteri": "kluster {{c}}",

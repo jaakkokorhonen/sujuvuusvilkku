@@ -135,8 +135,8 @@
     "sijaintilupaPuuttuu": "Location permission missing. Allow location in settings."
   },
   "laheisyys": {
-    "info": "{{n}} devices · carried {{mukana}} · in clusters {{klustereissa}} · 60 min",
-    "tyhja": "No Bluetooth observations in the last 60 minutes.",
+    "info": "{{n}} devices · carried {{mukana}} · in clusters {{klustereissa}} · {{paivat}} d",
+    "tyhja": "No Bluetooth observations in the last {{paivat}} days.",
     "eiKlusteria": "no cluster",
     "mukanaKulkeneet": "carried along",
     "klusteri": "cluster {{c}}",
