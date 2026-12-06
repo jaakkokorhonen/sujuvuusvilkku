@@ -3,8 +3,7 @@
 // https://github.com/okffi/kulku.js. Alkuperäinen vei myös util.isNonNegative-
 // funktion, jota util.js ei määritellyt (arvo oli undefined), joten sitä ei ole.
 export { calculateAverageSpeed } from './average_speed';
-export { isFix, type KulkuFix } from './fix';
-export { isLineString } from './linestring';
+export { type KulkuFix } from './fix';
 export { type PassedNode } from './average_speed';
 export { createNodePassingEstimator } from './node_passing';
 export { padToSymmetry } from './padder';

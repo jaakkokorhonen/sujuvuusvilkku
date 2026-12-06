@@ -20,8 +20,6 @@ const util = await imp('src/util.js');
 const { padToSymmetry } = await imp('src/padder.js');
 const { createSmoother } = await imp('src/smoother.js');
 const { createNodePassingEstimator } = await imp('src_fixed/node_passing.js');
-const { isFix } = await imp('src/fix.js');
-const { isLineString } = await imp('src/linestring.js');
 const { default: bezier } = await import(join(dir, 'node_modules/turf-bezier/index.js'));
 const { default: pointOnLine } = await import(join(dir, 'node_modules/turf-point-on-line/index.js'));
 
@@ -93,10 +91,6 @@ out.smoother = {
 out.bezier = [line, appLine].map((l) => bezier(l).geometry.coordinates);
 out.pointOnLine = fixes.map((f) => pointOnLine(line, f).geometry.coordinates);
 
-out.validity = {
-  isFix: [fixes[0], null, {}, pointOf([0, 0]), fixOf([0, 0], 5)].map(isFix),
-  isLineString: [line, null, { type: 'Feature', geometry: { type: 'LineString', coordinates: [] }, properties: {} }, { ...line, properties: null }].map(isLineString),
-};
 
 writeFileSync(join(dirname(fileURLToPath(import.meta.url)), 'vertailu.json'), JSON.stringify(out));
 console.log('vertailu.json kirjoitettu');

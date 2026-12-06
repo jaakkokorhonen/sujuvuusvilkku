@@ -9,8 +9,6 @@ import {
   createSmoother,
   findFirstIndexAfterWindow,
   findFirstIndexWithinWindow,
-  isFix,
-  isLineString,
   padToSymmetry,
   type KulkuFix,
   type PassedNode,
@@ -78,12 +76,5 @@ describe('kulku.js TypeScript-siirto vastaa alkuperäistä', () => {
     expect([line(), appLine()].map((l) => bezier(l).geometry.coordinates)).toEqual(R.bezier);
     const l = line();
     expect(fixes().map((f) => pointOnLine(l, f).geometry.coordinates)).toEqual(R.pointOnLine);
-  });
-
-  it('isFix ja isLineString', () => {
-    const f = fixes();
-    expect([f[0], null, {}, point([0, 0]), fixOf([0, 0], 5)].map(isFix)).toEqual(R.validity.isFix);
-    const l = line();
-    expect([l, null, linestring([]), { ...l, properties: null }].map(isLineString)).toEqual(R.validity.isLineString);
   });
 });
