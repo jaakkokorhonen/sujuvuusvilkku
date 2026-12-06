@@ -79,6 +79,19 @@ function draw(container: HTMLElement, D: LaheisyysData, days: number) {
   const render = () => renderer!.render(scene, camera);
   controls.addEventListener('change', render);
   controls.update();
+  // Kahden sormen kiertoele kääntää näkymää pystyakselin ympäri, päätös 6.12.2026.
+  let twist: number | undefined;
+  const angle = (e: TouchEvent) =>
+    Math.atan2(e.touches[1].clientY - e.touches[0].clientY, e.touches[1].clientX - e.touches[0].clientX);
+  renderer.domElement.addEventListener('touchstart', (e) => { twist = e.touches.length === 2 ? angle(e) : undefined; });
+  renderer.domElement.addEventListener('touchmove', (e) => {
+    if (e.touches.length !== 2 || twist === undefined) return;
+    const a = angle(e);
+    camera.position.sub(controls.target).applyAxisAngle(camera.up, twist - a).add(controls.target);
+    twist = a;
+    controls.update();
+  });
+  renderer.domElement.addEventListener('touchend', () => { twist = undefined; });
   // Kaksoisnapautus palauttaa oletuskulman.
   const home = camera.position.clone();
   renderer.domElement.addEventListener('dblclick', () => {
