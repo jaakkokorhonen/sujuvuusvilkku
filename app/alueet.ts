@@ -56,8 +56,8 @@ export async function puuttuvat(numerot: string[]): Promise<string[]> {
 
 /**
  * Lataa valituille alueille nykyisen version tiedoston, jos alueella ei ole tiedostoa lainkaan tai jos
- * alue on päivitettävissä, ja poistaa muiden alueiden tiedostot. Muita valittuja alueita ei päivitetä,
- * päätös 7.12.2026. Onnistuneen latauksen jälkeen alueen vanha versio poistetaan. Palauttaa alueet,
+ * alue on päivitettävissä, ja poistaa muiden alueiden tiedostot. Valinnan tallennus päivittää kaikki
+ * valitut alueet, ja lähialueen tarkistus vain lähialueet, päätökset 7.12.2026. Onnistuneen latauksen jälkeen alueen vanha versio poistetaan. Palauttaa alueet,
  * joiden lataus epäonnistui. Niillä vanha tiedosto, jos sellainen on, pysyy käytössä.
  */
 export async function synkronoi(numerot: string[], paivitettavat: string[], onProgress?: (n: string) => void): Promise<string[]> {

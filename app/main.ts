@@ -357,10 +357,11 @@ let kaikkiAlueet: Map<string, Alue>;
  * Tallentaa valinnan, lataa alueet ja ottaa uuden tieverkon käyttöön, issue 29.
  * Käynnissä oleva tallennus jatkuu uudella tieverkolla kuten kulkutavan vaihdossa.
  */
-async function applySelection(numerot: string[], paivitettavat: string[] = []) {
+async function applySelection(numerot: string[]) {
   await savePostinumerot(numerot);
   const alueet = numerot.map((n) => kaikkiAlueet.get(n)!);
-  const virheet = await synkronoi(numerot, paivitettavat, (n) => status(t('tila.ladataanAluetta', { numero: n })));
+  // Valinnan tallennus lataa alueet, joilla ei ole nykyisen version tiedostoa, päätös 7.12.2026.
+  const virheet = await synkronoi(numerot, numerot, (n) => status(t('tila.ladataanAluetta', { numero: n })));
   const { net, pohjakartat } = await loadSelectedAreas(alueet);
   network = net;
   map.showPohjakartat(pohjakartat);
