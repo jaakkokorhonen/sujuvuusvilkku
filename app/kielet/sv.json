@@ -17,6 +17,7 @@
     "sijaintiaEiSaatu": "Platsen kunde inte hämtas: {{virhe}}",
     "kaynnistysEpaonnistui": "Starten misslyckades: {{virhe}}",
     "raakadataaEiKerata": "Rådata samlas inte in: {{lahteet}}.",
+    "virransaastoAsetukset": "Inställningar för energisparläge",
     "lupaEvatty": "Behörighet nekad: {{luvat}}.",
     "mikrofoninLupaEvatty": "Mikrofonbehörighet nekad"
   },

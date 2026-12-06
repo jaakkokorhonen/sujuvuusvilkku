@@ -345,6 +345,7 @@ public class RaakadataPlugin extends Plugin {
         }
         JSObject event = new JSObject();
         event.put("sources", list);
+        event.put("virransaasto", collector != null && collector.powerSaveGps);
         notifyListeners("sourceProblems", event);
     }
 
@@ -512,6 +513,15 @@ public class RaakadataPlugin extends Plugin {
                 call.reject(e.getMessage());
             }
         }).start();
+    }
+
+    /** Avaa virransäästön asetukset, jotta käyttäjä voi kytkeä sen pois keruun ajaksi. Käyttäjä 6.12.2026: "lisää painike joka avaa virransäästön asetukset". */
+    @PluginMethod
+    public void virransaastoAsetukset(PluginCall call) {
+        android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS);
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
     }
 
     @PluginMethod

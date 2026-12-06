@@ -97,6 +97,8 @@ class RaakadataCollector {
     volatile boolean paikalla;
     /** Lähteet, joiden käynnistys epäonnistui, tilarivin tekstiä varten. */
     final List<String> problems = java.util.Collections.synchronizedList(new ArrayList<>());
+    /** Virransäästö sammuttaa GPS:n näytön ollessa pimeänä; tilarivi näyttää asetuspainikkeen. */
+    volatile boolean powerSaveGps = false;
 
     private final List<LocationListener> locationListeners = new ArrayList<>();
     private GnssMeasurementsEvent.Callback gnssCallback;
@@ -299,6 +301,7 @@ class RaakadataCollector {
 
     private void startSources() {
         problems.clear();
+        powerSaveGps = false;
         if (enabled("location")) startLocation();
         if (enabled("gnss_clock") || enabled("gnss_measurement") || enabled("gnss_agc")) startGnss();
         startSensors();
@@ -357,6 +360,7 @@ class RaakadataCollector {
         if (pm != null && pm.isPowerSaveMode()
                 && pm.getLocationPowerSaveMode() != android.os.PowerManager.LOCATION_MODE_NO_CHANGE) {
             problems.add(Kieli.s(context, R.string.ongelma_virransaasto));
+            powerSaveGps = true;
         }
         for (String provider : lm.getAllProviders()) {
             // passive välittää muiden lähteiden pisteet, joita kuunnellaan jo suoraan, ja jokainen

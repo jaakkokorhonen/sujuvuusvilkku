@@ -17,6 +17,7 @@
     "sijaintiaEiSaatu": "No se pudo obtener la ubicación: {{virhe}}",
     "kaynnistysEpaonnistui": "Error al iniciar: {{virhe}}",
     "raakadataaEiKerata": "No se recogen datos sin procesar: {{lahteet}}.",
+    "virransaastoAsetukset": "Ajustes de ahorro de batería",
     "lupaEvatty": "Permiso denegado: {{luvat}}.",
     "mikrofoninLupaEvatty": "Permiso de micrófono denegado"
   },
