@@ -35,13 +35,6 @@ import type { Mode } from '../types';
 const FIXES_AFTER_END = 3;
 
 
-/**
- * Jatkojen pituus pään jälkeen: kulku.js:n ohitusarvion FAR_ENOUGH_IN_METERS
- * 100 m ja itinerary watcherin säde 50 m. Johdettu kulku.js:n arvoista.
- */
-const CONTINUATION_IN_METERS = 150;
-/** Haarautumisen yläraja. Oletus ilman lähdettä. */
-const MAX_CONTINUATION_SEGMENTS = 6;
 
 /**
  * Kuljettu segmentti kulku.js:n segment analystin muodossa. node on
@@ -118,36 +111,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     }
     return line;
   };
-  /**
-   * Kulku.js:n itinerary watcher valvoo koko reittiä. Reitin tilalla on
-   * seurattava segmentti ja sen pään jälkeiset segmentit: kullekin jatkolle on
-   * oma watcher, ja reitti kelpaa niin kauan kuin yksikin jatko kelpaa.
-   * Johdettu koordinaattorin päätöksellä 5.12.2026 kulku.js:n reitistä ja
-   * kayttotapaukset.md:stä, ei käyttäjän päätös. Ilman jatkoa reitti on pelkkä
-   * segmentti. Jatkoja kuljetaan, kunnes ne ulottuvat CONTINUATION_IN_METERS pään
-   * yli. Ilman jatkoja ohitusarvio ei ehdi tunnistaa päätä, koska se
-   * vaatii yli 100 m solmun jälkeen ja watcher hylkää jo 50 m:ssä.
-   */
-  const watchItinerary = (o: number) => {
-    const own = orientedCoordinates(o);
-    const paths: [number, number][][] = [];
-    const extend = (coords: [number, number][], node: number, beyond: number, depth: number) => {
-      const nexts = beyond >= CONTINUATION_IN_METERS || depth >= MAX_CONTINUATION_SEGMENTS ? [] : outgoing.get(node) ?? [];
-      if (!nexts.length) {
-        paths.push(coords);
-        return;
-      }
-      for (const n of nexts) {
-        const next = orientedCoordinates(n);
-        let length = 0;
-        for (let i = 1; i < next.length; i++) length += calculateDistanceInMeters(point(next[i - 1]), point(next[i]));
-        extend([...coords, ...next.slice(1)], endNodeOf(n), beyond + length, depth + 1);
-      }
-    };
-    extend(own, endNodeOf(o), 0, 0);
-    const watchers = paths.map((c) => createItineraryWatcher(linestring(c)));
-    return (fix: KulkuFix) => watchers.map((w) => w(fix)).some(Boolean);
-  };
+  /** Kulku.js:n itinerary watcher seurattavan segmentin muodolle. */
+  const watchItinerary = (o: number) => createItineraryWatcher(linestring(orientedCoordinates(o)));
   const nodePoint = (n: number) => point([net.lon[n], net.lat[n]]);
 
   /** Kohta 1: ensimmäistä pistettä lähin risteys. */
