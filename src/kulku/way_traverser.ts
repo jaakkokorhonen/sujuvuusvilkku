@@ -64,14 +64,17 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
   /** Muisti on kulku.js:n tapaan puolet tasoittimen ikkunasta. */
   const fixMemoryInSeconds = smoothingWindow / 2;
   const { segmentStart, segmentEnd } = net;
-  // Risteys on solmu, jota käyttää useampi segmentti. Segmentti, jonka molemmat päät
-  // ovat samassa solmussa, lasketaan kerran. Käyttäjän päätös 6.12.2026: ei omaa umpikujan käsittelyä.
-  const ends = new Int32Array(net.nodeCount);
+  // Risteys on solmu, jota käyttää useampi tie (kayttotapaukset.md kohta 1, tietomalli.md osio Risteys).
+  // Segmentit katkeavat vain risteyksissä ja tien päissä, joten tien pää on solmu, josta pääsee
+  // vain yhteen naapurisolmuun, ja muut segmenttien päätesolmut ovat risteyksiä.
+  const neighbours = new Map<number, Set<number>>();
   for (let s = 0; s < net.segmentCount; s++) {
-    ends[segmentStart[s]]++;
-    if (segmentEnd[s] !== segmentStart[s]) ends[segmentEnd[s]]++;
+    const a = segmentStart[s], b = segmentEnd[s];
+    if (a === b) continue;
+    (neighbours.get(a) ?? neighbours.set(a, new Set()).get(a)!).add(b);
+    (neighbours.get(b) ?? neighbours.set(b, new Set()).get(b)!).add(a);
   }
-  const isJunction = (n: number) => ends[n] > 1;
+  const isJunction = (n: number) => (neighbours.get(n)?.size ?? 0) > 1;
 
   // Segmentit ovat suunnattuja, joten risteyksestä lähtevät vain ne
   // segmentit, joiden alkusolmu se on, ja niitä kuljetaan vain eteenpäin.
