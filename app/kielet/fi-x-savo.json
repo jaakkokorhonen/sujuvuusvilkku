@@ -39,9 +39,9 @@
   "nakyma": {
     "nimi": "Näkymä",
     "Kartta": "Kartta",
-    "Virta": "Virta",
-    "Viimeisimmät": "Viimeisimmät",
-    "Läheisyys": "Läheesyys",
+    "Virta": "Tietovirta",
+    "Viimeisimmät": "Viimiset",
+    "Läheisyys": "Läheeset",
     "kartta": "Kartta nopeuksista segmenteittäen",
     "loki": "Raakadataloki",
     "viimeisimmat": "Viimeisimmät rivit lähteittäen",
@@ -50,10 +50,10 @@
   "kulkutapa": {
     "nimi": "Tallennettava kulukutapa",
     "still": "Paekallaan",
-    "walk": "Kävely",
-    "running": "Juoksu",
-    "bicycle": "Pyöräily",
-    "car": "Autoilu",
+    "walk": "Kävelläänhän",
+    "running": "Juostaan",
+    "bicycle": "Pyöräellään",
+    "car": "Autoillaan",
     "tunnistettu": "tunnistettu"
   },
   "segmentit": {
