@@ -1,8 +1,57 @@
-{"tasks": [
-  {"id": "U1", "name": "tieverkot: scripts/rakenna-tieverkot.sh, mitattu 6.12.2026 noin 13 min", "kind": "script", "repo": "jaakkokorhonen/sujuvuusvilkku", "duration_min": 13, "needs": []},
-  {"id": "U2", "name": "pohjakartat: scripts/rakenna-alueet.sh, vain kun Protomapsin kooste vaihtuu", "kind": "script", "repo": "jaakkokorhonen/sujuvuusvilkku", "needs": []},
-  {"id": "U3", "name": "segmenttimäärien vertailu edelliseen rakennukseen alueittain", "kind": "review", "repo": "jaakkokorhonen/sujuvuusvilkku", "needs": ["U1"]},
-  {"id": "U4", "name": "GPS-jäljen vertailu vanhoilla ja uusilla tiedostoilla", "kind": "review", "repo": "jaakkokorhonen/sujuvuusvilkku", "needs": ["U1"]},
-  {"id": "U5", "name": "aluetiedostot sessiorepoon lahteet/alueet ja push Giteaan", "kind": "script", "repo": "jaakkokorhonen/sujuvuusvilkku-sessio", "needs": ["U2", "U3", "U4"]},
-  {"id": "U6", "name": "koordinaattori: GitHub Releaset ja päiväys tiedostoon app/alueet.ts", "kind": "pr", "repo": "jaakkokorhonen/sujuvuusvilkku", "needs": ["U5"]}
-]}
+{
+ "tasks": [
+  {
+   "id": "U1",
+   "name": "tieverkot: scripts/rakenna-tieverkot.sh, mitattu 6.12.2026 noin 13 min",
+   "kind": "script",
+   "repo": "jaakkokorhonen/sujuvuusvilkku",
+   "duration_min": 13,
+   "needs": []
+  },
+  {
+   "id": "U2",
+   "name": "pohjakartat: scripts/rakenna-alueet.sh, vain kun Protomapsin kooste vaihtuu",
+   "kind": "script",
+   "repo": "jaakkokorhonen/sujuvuusvilkku",
+   "needs": []
+  },
+  {
+   "id": "U3",
+   "name": "segmenttivertailu: scripts/vertaa-alueet.py VANHA UUSI",
+   "kind": "script",
+   "repo": "jaakkokorhonen/sujuvuusvilkku",
+   "needs": [
+    "U1"
+   ]
+  },
+  {
+   "id": "U4",
+   "name": "GPS-jäljen vertailu: node scripts/vertaa-gps.mts JALKI VANHA UUSI",
+   "kind": "script",
+   "repo": "jaakkokorhonen/sujuvuusvilkku",
+   "needs": [
+    "U1"
+   ]
+  },
+  {
+   "id": "U5",
+   "name": "aluetiedostot sessiorepoon lahteet/alueet ja push Giteaan",
+   "kind": "script",
+   "repo": "jaakkokorhonen/sujuvuusvilkku-sessio",
+   "needs": [
+    "U2",
+    "U3",
+    "U4"
+   ]
+  },
+  {
+   "id": "U6",
+   "name": "koordinaattori: GitHub Releaset ja päiväys tiedostoon app/alueet.ts",
+   "kind": "pr",
+   "repo": "jaakkokorhonen/sujuvuusvilkku",
+   "needs": [
+    "U5"
+   ]
+  }
+ ]
+}

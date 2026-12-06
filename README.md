@@ -63,10 +63,10 @@ Tieverkot rakennetaan uudelleen, kun Geofabrikin ote tai tieverkon säännöt mu
 1. Poista vanha `geofabrik/finland-latest.osm.pbf`, jotta skripti lataa uuden. Tarkista, että levyä on vapaana vähintään 4 Gt ja muistia 6 Gt.
 2. Aja `scripts/rakenna-tieverkot.sh ../sujuvuusvilkku-sessio/lahteet ../sujuvuusvilkku-sessio/lahteet/rajat alueet`. Kesto on noin 13 minuuttia. Vaihe 1 `scripts/lahteet-duckdb.py` lukee lähteet tiedostoon `alueet/tyo/lahteet.duckdb` SQL-lauseilla `ST_ReadOSM` ja `ST_Read`. Vaihe 2 `build-network.py --duckdb` rakentaa koko alueen segmenttitaulun. Vaihe 3 `scripts/jaa-alueet.py` jakaa sen tiedostoiksi `ALUE.db`. Segmentti kuuluu alueeseen, jos yksikin sen piste on alueen sisällä. Naapurialueen segmentit tulevat puhelimeen lähialueen automaattisesta latauksesta.
 3. Pohjakartat tarvittaessa: `scripts/rakenna-alueet.sh` samoilla kansioilla.
-4. Vertaa segmenttimääriä edelliseen rakennukseen ja aja GPS-jäljen vertailu.
+4. Vertaa edelliseen rakennukseen: `python3 -I scripts/vertaa-alueet.py VANHA_KANSIO alueet` tulostaa segmenttimäärät alueittain ja kulkutavoittain, ja `node scripts/vertaa-gps.mts JALKI.json VANHA_KANSIO alueet` ajaa puhelimen GPS-jäljen kummankin tieverkon läpi ja tulostaa erot. Jälki on Gitean sessiorepossa, ei tässä repossa.
 5. Kopioi tiedostot Gitean sessiorepoon `lahteet/alueet/tieverkot` ja pushaa. Koordinaattori tekee uudet GitHub Releaset `tieverkot-PÄIVÄYS` ja vaihtaa päiväyksen tiedostoon `app/alueet.ts`.
 
-Uusinnan tehtävät ja riippuvuudet ovat tiedostossa `scripts/uusinta-tehtavat.json`, jonka multi-repo-orchestration-go lukee komennolla `orch plan load scripts/uusinta-tehtavat.json`. Jokainen tehtävä on yksi commit. Vaiheet 3 ja 4 tekevät review-agentit, joiden brief tehdään komennolla `orch brief --kind review`.
+Uusinnan tehtävät ja riippuvuudet ovat tiedostossa `scripts/uusinta-tehtavat.json`, jonka multi-repo-orchestration-go lukee komennolla `orch plan load scripts/uusinta-tehtavat.json`. Jokainen tehtävä on yksi commit. Kaikki vaiheet ovat skriptejä, eikä mikään niistä käytä kielimallia. Kielimallia tarvitaan vain, jos vertailu näyttää eron, joka pitää selittää.
 
 Jokainen raportti noudattaa epistemic-answer-protocolia. Väite merkitään mitatuksi, lähteestä otetuksi tai oletukseksi. Jokaisesta segmenttierosta nimetään segmentti, syy ja koodirivi. Selittämätön ero raportoidaan aukkona. Tieverkon säännön lähde on käyttäjän sanatarkka lainaus tiedostossa `tietomalli.md`, ja ilman lainausta kohta jää avoimeksi.
 
