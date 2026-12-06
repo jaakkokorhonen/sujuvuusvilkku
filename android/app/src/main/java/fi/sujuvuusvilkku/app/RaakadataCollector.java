@@ -204,6 +204,31 @@ class RaakadataCollector {
         this.plugin = plugin;
         this.context = context.getApplicationContext();
         this.prefs = this.context.getSharedPreferences(RaakadataPlugin.PREFS_GROUP, Context.MODE_PRIVATE);
+        reportLastCrash();
+    }
+
+    /**
+     * Edellisen kaatumisen syy näkyy ongelmana, jotta kaatuvasta puhelimesta saa syyn ilman kaapelia.
+     * Rivillä ovat versio, Android ja malli, jolloin vanha versio erottuu heti.
+     */
+    private void reportLastCrash() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        try {
+            android.app.ActivityManager am = context.getSystemService(android.app.ActivityManager.class);
+            java.util.List<android.app.ApplicationExitInfo> exits =
+                    am.getHistoricalProcessExitReasons(context.getPackageName(), 0, 1);
+            if (exits.isEmpty()) return;
+            android.app.ApplicationExitInfo e = exits.get(0);
+            int r = e.getReason();
+            if (r != android.app.ApplicationExitInfo.REASON_CRASH
+                    && r != android.app.ApplicationExitInfo.REASON_CRASH_NATIVE
+                    && r != android.app.ApplicationExitInfo.REASON_ANR) return;
+            long version = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).getLongVersionCode();
+            problem("Edellinen kaatuminen " + new java.util.Date(e.getTimestamp()) + ": " + e.getDescription()
+                    + " (versio " + version + ", Android " + Build.VERSION.RELEASE + ", " + Build.MODEL + ")");
+        } catch (Exception ex) {
+            android.util.Log.w("Raakadata", "exit reason", ex);
+        }
     }
 
     void attach(RaakadataPlugin p) { plugin = p; }
