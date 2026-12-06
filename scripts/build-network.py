@@ -661,6 +661,22 @@ def harmonize_segments(group, min_len):
     if keep_crossing:
         for r in rows:
             if (r['s'], r['e']) in CROSS_PAIRS: protected |= {r['s'], r['e']}
+    # Umpipää on oma segmenttinsä eikä osa tietä. Umpipään haara kuljetaan päästä läpikulkusolmujen
+    # kautta ensimmäiseen risteykseen, eikä sitä risteystä yhdistetä risteysryhmään, jotta haaran
+    # viivaa ei jatketa tien osalla. Käyttäjä 6.12.2026: "umpipään pitää ainakin olla oma segmenttinsä,
+    # eikä osa tietä."
+    nb0 = collections.defaultdict(set)
+    for r in rows:
+        if in_group(r): nb0[r['s']].add(r['e']); nb0[r['e']].add(r['s'])
+    dead_end_junctions = set()
+    for d, ns in nb0.items():
+        if len(ns) != 1: continue
+        prev, cur = d, next(iter(ns))
+        while len(nb0[cur]) == 2:
+            nxt = next(iter(nb0[cur] - {prev}))
+            prev, cur = cur, nxt
+            if cur == d: break
+        if len(nb0[cur]) >= 3: dead_end_junctions.add(cur)
     def take(r, s_, e_, seq, line, changed, tag, lim, modes, taaj):
         # Rivistä r erotetaan ryhmän kulkutavat; muut kulkutavat jäävät alkuperäiselle riville.
         others = [m for m in r['modes'] if m not in group]
@@ -715,6 +731,7 @@ def harmonize_segments(group, min_len):
         return x
     for r in rows:
         if in_group(r) and not fixed(r) and r['s'] not in protected and r['e'] not in protected \
+                and r['s'] not in dead_end_junctions and r['e'] not in dead_end_junctions \
                 and len(nb[r['s']]) >= 3 and len(nb[r['e']]) >= 3 and length(r) < min_len:
             a_, b_ = find(r['s']), find(r['e'])
             if a_ != b_: parent[a_] = b_
@@ -726,6 +743,32 @@ def harmonize_segments(group, min_len):
     for g in groups.values():
         r0 = max(g, key=lambda n: (len(nb[n]), -n))
         for n in g: rep[n] = r0
+    # Ryhmän sisäiset rivit suunnattuna verkkona lyhimmän yhteyden hakuun ennen niiden poistoa.
+    inner = collections.defaultdict(list)
+    for r in rows:
+        if in_group(r) and r['s'] in rep and r['e'] in rep and rep[r['s']] == rep[r['e']]:
+            inner[r['s']].append(r)
+    def shortest(a, b):
+        # Lyhin suunnattu yhteys ryhmän sisällä solmusta a solmuun b sisäisiä rivejä pitkin, Dijkstra.
+        import heapq
+        dist, prev_row, heap = {a: 0.0}, {}, [(0.0, a)]
+        while heap:
+            d0, u = heapq.heappop(heap)
+            if u == b: break
+            if d0 > dist.get(u, 1e18): continue
+            for r in inner[u]:
+                nd = d0 + length(r)
+                if nd < dist.get(r['e'], 1e18): dist[r['e']] = nd; prev_row[r['e']] = r; heapq.heappush(heap, (nd, r['e']))
+        if b not in prev_row and a != b: return None
+        path, x = [], b
+        while x != a: path.append(prev_row[x]); x = prev_row[x]['s']
+        return path[::-1]
+    def chain(path):
+        c, sq = [], []
+        for r in path:
+            pc, ps = list(r['line'].coords), list(r['seq'])
+            c, sq = (c + pc[1:], sq + ps[1:]) if c else (pc, ps)
+        return c, sq
     internal = 0
     for i in range(len(rows)):
         r = rows[i]
@@ -734,9 +777,16 @@ def harmonize_segments(group, min_len):
         if s_ == e_:
             drop(r); internal += 1; continue
         c, sq = list(r['line'].coords), list(r['seq'])
-        if s_ != r['s']: c, sq = [nodes[s_]] + c, [s_] + sq
-        if e_ != r['e']: c, sq = c + [nodes[e_]], sq + [e_]
-        # Viiva jatketaan ryhmän tunnistesolmuun, joten rivi kirjoitetaan siirrettynä viivana.
+        # Viiva jatketaan ryhmän tunnistesolmuun lyhintä yhteyttä ryhmän sisällä, ei suoraa viivaa.
+        # Käyttäjä 6.12.2026: "korjaa viuhkat lyhimmällä yhteydellä ryhmän sisällä".
+        if s_ != r['s']:
+            path = shortest(s_, r['s'])
+            if path: pc, ps = chain(path); c, sq = pc + c[1:], ps + sq[1:]
+            else: c, sq = [nodes[s_]] + c, [s_] + sq
+        if e_ != r['e']:
+            path = shortest(r['e'], e_)
+            if path: pc, ps = chain(path); c, sq = c + pc[1:], sq + ps[1:]
+            else: c, sq = c + [nodes[e_]], sq + [e_]
         rows.append(take(r, s_, e_, sq, LineString(c), True, r['tag'], r['lim'], gm(r), r['taaj']))
     name = '+'.join(group)
     stats[f'harmonisointi {name}: läpikulkusolmuja poistettu'] += removed
