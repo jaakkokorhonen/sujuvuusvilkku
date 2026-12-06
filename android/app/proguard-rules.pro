@@ -28,3 +28,7 @@
 # - @capacitor/local-notifications: consumerProguardFiles "proguard-rules.pro".
 # - net.zetetic:sqlcipher-android (sqlite-liitännäisen riippuvuus): AAR:n proguard.txt säilyttää net.zetetic.database.**.
 # - Manifestissa esitellyt palvelut ja vastaanottimet R8 säilyttää itse.
+
+# WorkManagerin Room-tietokanta luodaan heijastuksella. Julkaisu v0.0.1-testi.17 kaatui käynnistyessä,
+# koska R8 poisti konstruktorin androidx.work.impl.WorkDatabase_Impl.<init>().
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
