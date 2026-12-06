@@ -1,0 +1,55 @@
+"""Rakennuksen lähdetietokanta lahteet.duckdb, issue 40 ja tietomalli.md Rakennuksen lähdetietokanta.
+Lukee OSM:n tiet ja niiden solmut Geofabrikin pbf:stä, Digiroadin linkit, leveydet, nopeusrajoitukset ja
+liikennemerkit, taajama-alueet, Helsingin kevytliikennealueet sekä postinumero- ja kuntarajat.
+Ajo: uv run --no-project --with duckdb python -I scripts/lahteet-duckdb.py LAHDE_KANSIO RAJAKANSIO ULOS.duckdb [TEMP_KANSIO]
+  LAHDE_KANSIO  geofabrik/finland-latest.osm.pbf ja tieverkko-lahteet/ (digiroad, liikennemerkit, taajama.json, helsinki-kevytliikenne.json)
+  RAJAKANSIO    postinumerot/*.geojson ja kunnat/*.geojson
+OSM:n aikaleima luetaan pbf:n otsakkeesta komennolla osmium fileinfo tauluun lahde_meta.
+ST_Read ei hyväksy tähtipolkuja, joten tiedostot luetellaan yksitellen.
+"""
+import sys, glob, subprocess, time
+from pathlib import Path
+import duckdb
+
+LAHDE, RAJAT, OUT = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+TMP = sys.argv[4] if len(sys.argv) > 4 else str(OUT.parent / 'duck-tmp')
+PBF = LAHDE / 'geofabrik' / 'finland-latest.osm.pbf'
+TV = LAHDE / 'tieverkko-lahteet'
+# Sama highway-lista kuin scripts/rakenna-alueet.sh osmium tags-filter
+HW = 'motorway motorway_link trunk trunk_link primary primary_link secondary secondary_link tertiary tertiary_link unclassified residential living_street service track path steps pedestrian platform footway cycleway bridleway winter_road ice_road'.split()
+# Uudenmaan ja Varsinais-Suomen suorakulmio, latauskoe 6.12.2026 issue 40
+BBOX = (20.9, 26.7, 59.7, 61.2)
+
+def q(s): return "'" + str(s).replace("'", "''") + "'"
+def read_all(files):
+    if not files: sys.exit('tiedostoja ei löytynyt')
+    return ' UNION ALL BY NAME '.join(f'SELECT * FROM ST_Read({q(f)})' for f in files)
+
+T0 = time.time()
+def run(con, name, sql):
+    t = time.time(); con.execute(sql); print(f'{name} {time.time() - t:.1f} s', flush=True)
+
+if OUT.exists(): OUT.unlink()
+con = duckdb.connect(str(OUT))
+con.execute('INSTALL spatial; LOAD spatial')
+con.execute(f'SET temp_directory={q(TMP)}; SET preserve_insertion_order=false')
+ts = subprocess.run(['osmium', 'fileinfo', '-g', 'header.option.osmosis_replication_timestamp', str(PBF)], capture_output=True, text=True, check=True).stdout.strip()
+con.execute('CREATE TABLE lahde_meta (key VARCHAR PRIMARY KEY, value VARCHAR)')
+con.execute('INSERT INTO lahde_meta VALUES (?, ?)', ['osm_base', ts])
+hw = ','.join(q(h) for h in HW)
+run(con, 'osm_way', f"CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ST_ReadOSM({q(PBF)}) WHERE kind='way' AND tags['highway'] IS NOT NULL AND tags['highway'] IN ({hw})")
+run(con, 'osm_node', f"""CREATE TABLE osm_node AS SELECT n.id, n.lon, n.lat FROM ST_ReadOSM({q(PBF)}) n
+  WHERE n.kind='node' AND n.lon BETWEEN {BBOX[0]} AND {BBOX[1]} AND n.lat BETWEEN {BBOX[2]} AND {BBOX[3]}
+  AND n.id IN (SELECT DISTINCT unnest(nodes) FROM osm_way)""")
+run(con, 'osm_way rajaus', 'DELETE FROM osm_way WHERE NOT EXISTS (SELECT 1 FROM osm_node WHERE osm_node.id = nodes[1]) AND NOT EXISTS (SELECT 1 FROM osm_node WHERE osm_node.id = nodes[len(nodes)])')
+for table, sub, name in [('dr_linkki', 'digiroad', 'DR_LINKKI'), ('dr_leveys', 'digiroad', 'DR_LEVEYS'),
+                         ('dr_nopeusrajoitus', 'digiroad', 'DR_NOPEUSRAJOITUS'), ('dr_liikennemerkit', 'liikennemerkit', 'DR_LIIKENNEMERKIT')]:
+    run(con, table, f'CREATE TABLE {table} AS ' + read_all(sorted(glob.glob(str(TV / sub / '*' / '*' / f'{name}.shp')))))
+run(con, 'taajama', f'CREATE TABLE taajama AS ' + read_all([TV / 'taajama.json']))
+run(con, 'hki_kevytliikenne', f'CREATE TABLE hki_kevytliikenne AS ' + read_all([TV / 'helsinki-kevytliikenne.json']))
+run(con, 'postinumeroalue', 'CREATE TABLE postinumeroalue AS ' + read_all(sorted(glob.glob(str(RAJAT / 'postinumerot' / '*.geojson')))))
+run(con, 'kunta', 'CREATE TABLE kunta AS ' + read_all(sorted(glob.glob(str(RAJAT / 'kunnat' / '*.geojson')))))
+for t in ['osm_way', 'osm_node', 'dr_linkki', 'dr_leveys', 'dr_nopeusrajoitus', 'dr_liikennemerkit', 'taajama', 'hki_kevytliikenne', 'postinumeroalue', 'kunta']:
+    print(t, con.execute(f'SELECT count(*) FROM {t}').fetchone()[0])
+con.close()
+print(f'valmis {time.time() - T0:.0f} s')
