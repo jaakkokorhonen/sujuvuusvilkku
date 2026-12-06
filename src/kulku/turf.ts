@@ -266,7 +266,6 @@ class Spline {
   stepLength: number;
   length: number;
   delay = 0;
-  steps: number[];
 
   constructor(options: { points?: { x: number; y: number; z?: number }[]; duration?: number; sharpness?: number; stepLength?: number }) {
     this.points = (options.points || []) as XYZ[];
@@ -300,24 +299,6 @@ class Spline {
       ]);
     }
     this.controls.push([this.points[this.length - 1], this.points[this.length - 1]]);
-    this.steps = this.cacheSteps(this.stepLength);
-  }
-
-  cacheSteps(mindist: number): number[] {
-    const steps: number[] = [];
-    let laststep = this.pos(0);
-    steps.push(0);
-    for (let t = 0; t < this.duration; t += 10) {
-      const step = this.pos(t);
-      const dist = Math.sqrt(
-        (step.x - laststep.x) * (step.x - laststep.x) + (step.y - laststep.y) * (step.y - laststep.y) + (step.z - laststep.z) * (step.z - laststep.z),
-      );
-      if (dist > mindist) {
-        steps.push(t);
-        laststep = step;
-      }
-    }
-    return steps;
   }
 
   pos(time: number): XYZ {
@@ -350,8 +331,8 @@ export function bezier<P>(line: LineStringFeature<P>, resolution?: number, sharp
   const pts = line.geometry.coordinates.map((pt) => ({ x: pt[0], y: pt[1] }));
   const spline = new Spline({ points: pts, duration: resolution, sharpness });
   for (let i = 0; i < spline.duration; i += 10) {
-    const pos = spline.pos(i);
     if (Math.floor(i / 100) % 2 === 0) {
+      const pos = spline.pos(i);
       lineOut.geometry.coordinates.push([pos.x, pos.y]);
     }
   }
