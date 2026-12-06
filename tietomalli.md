@@ -563,6 +563,59 @@ Nämä säännöt syntyivät koodia kirjoitettaessa. Jokainen on oma ehdotus tot
 
 **Korvattu päätös.** Päätös 4.12.2026 "reititystä ei tarvita." on korvattu yllä olevilla päätöksillä. Reitin tietomalli määritellään vasta, kun käyttötapaukset ja vaihtoehto on vahvistettu, katso [navigointi.md](navigointi.md). Segmenttien tunnistus ilman reittiä pysyy ennallaan.
 
+Alla on ehdotus, joka ei ole vahvistettu. Kenttien nimet ovat Digitransitin GraphQL-rajapinnan nimiä sellaisinaan, lähteenä digitransit-ui:n kyselyt [PlanConnection.js](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/queries/PlanConnection.js), [ItineraryDetailsFragment.js](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/queries/ItineraryDetailsFragment.js) ja [LegQuery.js](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/queries/LegQuery.js). Reittiä ei tallenneta tietokantaan, koska vahvistettu käyttötapaus Tallennus sanoo "Reittiä tai matkoja ei tallenneta." Reitti ja seurantatila ovat vain muistissa navigoinnin ajan.
+
+```mermaid
+classDiagram
+  class itinerary["reittiehdotus, Digitransit itinerary"] {
+    start
+    end
+    duration
+    legs
+  }
+  class leg["osuus, Digitransit leg"] {
+    id
+    mode
+    distance
+    start.scheduledTime
+    start.estimated.time
+    end.scheduledTime
+    end.estimated.time
+    legGeometry.points
+    route.shortName
+    trip.gtfsId
+    realTime
+  }
+  class place["paikka, Digitransit from ja to"] {
+    name
+    lat
+    lon
+    stop.gtfsId
+  }
+  class seurantatila["seurantatila, vain muistissa"] {
+    nykyinen osuus
+    kuljettu matka
+    etäisyys reitistä
+    reitillä
+    perillä
+  }
+  itinerary --> leg : legs
+  leg --> place : from, to
+  seurantatila --> itinerary
+```
+
+| Käsite | Kenttä | Tyyppi | Lähde |
+|---|---|---|---|
+| Reittiehdotus | `start`, `end` | aikaleima | Digitransit |
+| Reittiehdotus | `duration` | sekuntia | Digitransit |
+| Osuus | `id` | merkkijono, jolla `leg(id)` päivittää osuuden | Digitransit |
+| Osuus | `mode` | esimerkiksi WALK, BUS, RAIL | Digitransit |
+| Osuus | `legGeometry.points` | koodattu polyline | Digitransit |
+| Osuus | `start.estimated.time` | reaaliaikainen arvio, puuttuu ilman reaaliaikaa | Digitransit |
+| Osuus | `route.shortName` | linjatunnus, kuten 550 | Digitransit |
+| Paikka | `name`, `lat`, `lon` | | Digitransit |
+| Seurantatila | kaikki kentät | | Avoin nimi, mikään lähde ei anna nimiä |
+
 ## Avoimet nimet ja arvot
 
 Näille nimille ja arvoille ei ole lähdettä eikä käyttäjän päätöstä. Ne ovat avustajan valintoja, joita ei ole katselmoitu.

@@ -107,3 +107,77 @@ Näihin ei ole valittu oletusta.
 2. Hyväksytäänkö, että reittihaku lähettää lähtö- ja määränpään Digitransitille, vaikka sovellus muuten toimii vain puhelimessa? Esimerkki: haku Pasilasta Otaniemeen lähettää molemmat koordinaatit osoitteeseen api.digitransit.fi.
 3. Kenen nimiin Digitransitin avain rekisteröidään, ja saako sen sijoittaa APK:hon? Esimerkki: avain build-asetuksissa näkyy jokaiselle APK:n purkajalle.
 4. Käytetäänkö omien segmenttien mitattuja nopeuksia reitin valinnassa? Esimerkki: pyöräilyreitti valitaan Mannerheimintien sijaan rinnakkaiskadulle, koska omat nopeudet ovat siellä suuremmat.
+
+## Luonnos ehdotetusta ratkaisusta
+
+Tämä luonnos kuvaa katselmointiin ehdotetun ratkaisun eli rajapinnan ja oman seurannan. Polku, käyttöliittymät, koodit ja tietomallit ovat ehdotuksia, eikä koodia kirjoiteta ennen kuin käyttäjä on vahvistanut käyttötapaukset. Jos käyttäjä valitsee oman reitityksen tieverkolla, reittihaku vaihtuu ja myöhästyvä vaihto poistuu, mutta seuranta pysyy samana.
+
+### Käyttäjän polku
+
+- **Rooli:** liikkuja, jolla on Android-puhelin ja Sujuvuusvilkku.
+- **Tavoite:** päästä määränpäähän valitulla reitillä ja tietää koko ajan, mitä tehdä seuraavaksi.
+- **Laukaisija:** käyttäjä avaa valikosta toiminnon Reitti.
+- **Vaiheet:**
+  1. Käyttäjä hakee määränpään nimellä tai painaa pitkään kartalla. Lähtöpaikka on nykyinen sijainti.
+  2. Sovellus hakee Digitransitista reittiehdotukset ja näyttää ne listana ja kartalla.
+  3. Käyttäjä valitsee ehdotuksen ja painaa Aloita navigointi.
+  4. Näytön yläreunassa on vaihekortti, kuten "Kävele pysäkille Pasila, 300 m". Kartta näyttää reitin ja sijainnin. Tallennus jatkuu ennallaan, jos se on päällä.
+  5. Sovellus hakee nykyisen ja seuraavan osuuden reaaliaikatiedot kymmenen sekunnin välein, kuten HSL:n navigointi tekee.
+  6. Kun sijainti poikkeaa reitiltä tai vaihto ei ehdi, kortin tilalle tulee hälytys ja painike Hae uusi reitti.
+  7. Kun sijainti on 20 metrin päässä määränpäästä, navigointi päättyy ja kartta palaa sujuvuusnäkymään.
+- **Ongelmat:** verkkoyhteys puuttuu reittihaussa, avain on suljettu tai rajoitettu ja rajapinta palauttaa 403, GPS-sijainti on epätarkka asemalla, ja käyttäjä sulkee sovelluksen kesken navigoinnin.
+- **Onnistuminen:** käyttäjä on perillä, ja jokainen vaihe näkyi kortissa oikeaan aikaan.
+- **Todiste:** oikea matka puhelimella ja näyttökuvat kortista kussakin vaiheessa. Synteettisiä GPS-jälkiä ei käytetä.
+
+Testit:
+
+| Taso | Testi |
+| --- | --- |
+| Yksikkö | Reittiehdotuksen jäsennys tallennetusta oikeasta Digitransit-vastauksesta tuottaa osuudet oikeassa järjestyksessä. |
+| Yksikkö | Vaihe vaihtuu, kun sijainti ohittaa osuuden päätepisteen. |
+| Yksikkö | Myöhästyvä vaihto tunnistetaan, kun saapumisen arvioitu aika on myöhemmin kuin jatko-osuuden lähtö. |
+| Laite | Oikea matka Pasilasta Otaniemeen, kortti vaihtuu vaiheittain ja navigointi päättyy perillä. |
+
+### Käyttöliittymät
+
+![Käyttöliittymäluonnos](navigointi-kayttoliittyma.svg)
+
+Kuvan kellonajat ja linjat ovat havainnollistuksia eivätkä oikeita aikatauluja.
+
+1. **Reittihaku.** Hakukenttä määränpäälle ja lista reittiehdotuksista. Jokaisella rivillä ovat lähtö- ja saapumisaika, kesto ja osuudet kulkutapoineen. Valittu ehdotus piirretään kartalle.
+2. **Navigointi.** Vaihekortti yläreunassa, reitti ja sijainti kartalla, alareunassa seuraava vaihe ja painike Lopeta.
+3. **Hälytys.** Kortti vaihtuu hälytykseksi, kun vaihto ei ehdi tai käyttäjä on poistunut reitiltä. Painike Hae uusi reitti tekee haun nykyisestä sijainnista.
+
+Valikkoon tulee uusi rivi Reitti nykyisten rivien rinnalle. Tilarivi, tallennuspainikkeet ja sujuvuuskartta pysyvät ennallaan.
+
+### Koodit
+
+Uudet moduulit tulevat kansioon `src/navigointi`. Alla on rajapintaluonnos ilman toteutusta.
+
+| Tiedosto | Tehtävä | Lähde |
+| --- | --- | --- |
+| `digitransit.ts` | Reittihaku `planConnection` ja osuuden päivitys `leg(id)` | Kyselyt [PlanConnection.js](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/queries/PlanConnection.js) ja [LegQuery.js](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/queries/LegQuery.js) |
+| `seuranta.ts` | Nykyinen osuus, kuljettu matka, poikkeama ja perillä olo | `pathProgress` ja `DESTINATION_RADIUS` NaviUtilsista, poikkeama [itinerary_watcher.ts](src/kulku/itinerary_watcher.ts):stä |
+| `vaihdot.ts` | Myöhästyvän vaihdon tunnistus | `findTransferProblems` NaviUtilsista |
+| `ohje.ts` | Vaihekortin teksti osuudesta | NaviInstructions.jsx:n ohjetyypit |
+| `nakyma.ts` | Hakunäkymä, kortti ja hälytys kartan päälle | Sovelluksen nykyinen käyttöliittymä |
+
+```ts
+// digitransit.ts
+export function haeReitit(lahto: Paikka, kohde: Paikka, kulkutavat: Kulkutavat): Promise<Reittiehdotus[]>;
+export function paivitaOsuus(osuus: Osuus): Promise<Osuus>;
+
+// seuranta.ts
+export function luoSeuranta(reitti: Reittiehdotus): {
+  sijainti(fix: PointFeature<unknown>): Seurantatila;
+  paivitaOsuudet(osuudet: Osuus[]): void;
+};
+
+// vaihdot.ts
+export function myohastyvatVaihdot(osuudet: Osuus[], nyt: number): Vaihto[];
+
+// ohje.ts
+export function vaiheohje(tila: Seurantatila): string;
+```
+
+Nimet `haeReitit`, `luoSeuranta` ja muut ovat ehdotuksia. Digitransitin kenttien nimet tulevat sellaisinaan rajapinnasta, katso [tietomalli.md](tietomalli.md#reitti).

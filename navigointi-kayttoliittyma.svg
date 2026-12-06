@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" font-family="sans-serif" font-size="13">
+<rect width="960" height="600" fill="#fff"/>
+<g id="p1" transform="translate(20,20)">
+ <text x="140" y="0" text-anchor="middle" font-weight="bold" dy="-2">1. Reittihaku</text>
+ <rect x="0" y="10" width="280" height="550" rx="18" fill="#f4f4f4" stroke="#333"/>
+ <rect x="15" y="30" width="250" height="34" rx="6" fill="#fff" stroke="#888"/>
+ <text x="25" y="52" fill="#555">Minne? Otaniemi</text>
+ <rect x="15" y="74" width="250" height="210" fill="#dfe9df" stroke="#999"/>
+ <polyline points="40,260 90,200 150,190 220,110" fill="none" stroke="#1565c0" stroke-width="4"/>
+ <circle cx="40" cy="260" r="6" fill="#1565c0"/><text x="50" y="275">Sinä</text>
+ <circle cx="220" cy="110" r="6" fill="#c62828"/><text x="170" y="100">Otaniemi</text>
+ <rect x="15" y="294" width="250" height="70" rx="6" fill="#fff" stroke="#1565c0" stroke-width="2"/>
+ <text x="25" y="316" font-weight="bold">8.12–8.47  35 min</text>
+ <text x="25" y="338">Kävely 4 min, juna P, bussi 550</text>
+ <text x="25" y="356" fill="#555">Lähtee Pasilasta 8.17</text>
+ <rect x="15" y="372" width="250" height="60" rx="6" fill="#fff" stroke="#888"/>
+ <text x="25" y="394" font-weight="bold">8.20–8.58  38 min</text>
+ <text x="25" y="414">Kävely 6 min, bussi 550</text>
+ <rect x="15" y="500" width="250" height="44" rx="8" fill="#1565c0"/>
+ <text x="140" y="527" text-anchor="middle" fill="#fff" font-weight="bold">Aloita navigointi</text>
+</g>
+<g id="p2" transform="translate(340,20)">
+ <text x="140" y="0" text-anchor="middle" font-weight="bold" dy="-2">2. Navigointi</text>
+ <rect x="0" y="10" width="280" height="550" rx="18" fill="#f4f4f4" stroke="#333"/>
+ <rect x="15" y="30" width="250" height="80" rx="8" fill="#1565c0"/>
+ <text x="25" y="58" fill="#fff" font-weight="bold" font-size="16">Kävele pysäkille Pasila</text>
+ <text x="25" y="82" fill="#fff">300 m, juna P lähtee 8.17</text>
+ <text x="25" y="100" fill="#cfe0ff">Reaaliaika päivitetty 8.13</text>
+ <rect x="15" y="120" width="250" height="330" fill="#dfe9df" stroke="#999"/>
+ <polyline points="60,420 110,330 160,300 230,160" fill="none" stroke="#1565c0" stroke-width="4"/>
+ <circle cx="80" cy="385" r="8" fill="#fff" stroke="#1565c0" stroke-width="3"/>
+ <rect x="15" y="460" width="170" height="44" rx="6" fill="#fff" stroke="#888"/>
+ <text x="25" y="480">Seuraavaksi</text><text x="25" y="497" font-weight="bold">Nouse junaan P</text>
+ <rect x="195" y="460" width="70" height="44" rx="6" fill="#fff" stroke="#c62828"/>
+ <text x="230" y="487" text-anchor="middle" fill="#c62828">Lopeta</text>
+ <text x="140" y="535" text-anchor="middle" fill="#555">Tallennus jatkuu taustalla</text>
+</g>
+<g id="p3" transform="translate(660,20)">
+ <text x="140" y="0" text-anchor="middle" font-weight="bold" dy="-2">3. Hälytys</text>
+ <rect x="0" y="10" width="280" height="550" rx="18" fill="#f4f4f4" stroke="#333"/>
+ <rect x="15" y="30" width="250" height="120" rx="8" fill="#c62828"/>
+ <text x="25" y="58" fill="#fff" font-weight="bold" font-size="16">Vaihto ei ehdi</text>
+ <text x="25" y="82" fill="#fff">Juna P saapuu Leppävaaraan 8.31,</text>
+ <text x="25" y="100" fill="#fff">bussi 550 lähtee 8.30</text>
+ <rect x="25" y="110" width="230" height="30" rx="6" fill="#fff"/>
+ <text x="140" y="130" text-anchor="middle" fill="#c62828" font-weight="bold">Hae uusi reitti</text>
+ <rect x="15" y="160" width="250" height="290" fill="#dfe9df" stroke="#999"/>
+ <polyline points="60,420 110,330 160,300 230,180" fill="none" stroke="#1565c0" stroke-width="4"/>
+ <text x="25" y="480" fill="#555">Sama hälytys, kun sijainti on</text>
+ <text x="25" y="498" fill="#555">poistunut reitiltä: "Olet poistunut</text>
+ <text x="25" y="516" fill="#555">reitiltä" ja Hae uusi reitti.</text>
+</g>
+</svg>
