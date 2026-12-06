@@ -198,7 +198,8 @@ jobs:
           apk=$(ls artefaktit/android/*.apk)
           printf '{"versionCode":%s,"versionName":"%s","apk":"%s","sha256":"%s"}\n' \
             "$VERSION_CODE" "$VERSION_NAME" "$(basename "$apk")" "$(sha256sum "$apk" | cut -d' ' -f1)" > versio.json
-          files=(artefaktit/android/* versio.json)
+          # yhteensopivuus.html: puhelimen käyttäjä avaa sen Chromessa ja näkee, sopiiko puhelin, ilman asennusta.
+          files=(artefaktit/android/* versio.json scripts/yhteensopivuus.html)
           if [[ -d artefaktit/ios ]]; then files+=(artefaktit/ios/*); fi
           # Väliviivallinen tagi, kuten v0.0.1-testi.1, on esijulkaisu.
           pre=(); if [[ "$GITHUB_REF_NAME" == *-* ]]; then pre=(--prerelease); fi

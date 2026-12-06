@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sujuvuusvilkku – yhteensopivuus</title>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; margin: 1.5rem; max-width: 40rem; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: .5rem; border-bottom: 1px solid #ccc; vertical-align: top; }
+  .ok { color: #157a2c; font-weight: 600; }
+  .ei { color: #b3261e; font-weight: 600; }
+  .tuntematon { color: #8a6d00; font-weight: 600; }
+  #yhteenveto { font-size: 1.3rem; margin: 1rem 0; }
+  pre { white-space: pre-wrap; font-size: 14px; background: #f3f3f3; padding: .75rem; }
+</style>
+</head>
+<body>
+<h1>Sujuvuusvilkku – sopiiko puhelin</h1>
+<p>Sivu lukee puhelimen tiedot Chromesta eikä asenna mitään. Ota tuloksesta kuvakaappaus ja lähetä se kehittäjälle.</p>
+<p id="yhteenveto">Tarkistetaan…</p>
+<table id="tulokset"></table>
+<h2>Tiedot kehittäjälle</h2>
+<pre id="raaka"></pre>
+<script>
+// Vaatimukset tulevat APK:sta: minSdkVersion 28 eli Android 9 (android/variables.gradle),
+// abiFilters 'arm64-v8a' (android/app/build.gradle) sekä kamera ja mikrofoni (AndroidManifest.xml).
+const rivit = [];
+function rivi(nimi, tila, arvo) { rivit.push({ nimi, tila, arvo }); }
+
+async function tarkista() {
+  const raaka = { userAgent: navigator.userAgent };
+  let ua = null;
+  if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+    try {
+      ua = await navigator.userAgentData.getHighEntropyValues(['platform', 'platformVersion', 'model', 'architecture', 'bitness']);
+      raaka.userAgentData = ua;
+    } catch (e) { raaka.userAgentDataVirhe = String(e); }
+  }
+
+  const android = ua && ua.platform === 'Android';
+  const uaAndroid = /Android/.test(navigator.userAgent);
+  if (android || uaAndroid) rivi('Käyttöjärjestelmä', 'ok', 'Android');
+  else rivi('Käyttöjärjestelmä', 'ei', (ua && ua.platform) || 'ei Android');
+
+  const versio = ua && ua.platformVersion ? parseInt(ua.platformVersion, 10) : NaN;
+  if (!isNaN(versio)) rivi('Android-versio, vähintään 9', versio >= 9 ? 'ok' : 'ei', String(versio));
+  else rivi('Android-versio, vähintään 9', 'tuntematon', 'Chrome ei kertonut versiota');
+
+  if (ua && ua.bitness) {
+    const arm64 = ua.bitness === '64' && (ua.architecture === 'arm' || ua.architecture === '');
+    rivi('64-bittinen ARM-suoritin', arm64 ? 'ok' : 'ei', `${ua.architecture || '?'} ${ua.bitness}-bit`);
+  } else if (/aarch64|arm64/i.test(navigator.userAgent)) {
+    rivi('64-bittinen ARM-suoritin', 'ok', 'aarch64');
+  } else {
+    rivi('64-bittinen ARM-suoritin', 'tuntematon', 'Chrome ei kertonut suoritinta');
+  }
+
+  if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+    try {
+      const laitteet = await navigator.mediaDevices.enumerateDevices();
+      raaka.laitteet = laitteet.map(d => d.kind);
+      const kamera = laitteet.some(d => d.kind === 'videoinput');
+      const mikki = laitteet.some(d => d.kind === 'audioinput');
+      rivi('Kamera', kamera ? 'ok' : 'ei', kamera ? 'löytyy' : 'ei löydy');
+      rivi('Mikrofoni', mikki ? 'ok' : 'ei', mikki ? 'löytyy' : 'ei löydy');
+    } catch (e) {
+      rivi('Kamera ja mikrofoni', 'tuntematon', String(e));
+    }
+  } else {
+    rivi('Kamera ja mikrofoni', 'tuntematon', 'Avaa sivu verkko-osoitteesta, tiedostona tätä ei voi lukea');
+  }
+
+  rivi('Malli', 'tieto', (ua && ua.model) || '–');
+
+  const t = document.getElementById('tulokset');
+  for (const r of rivit) {
+    const tr = t.insertRow();
+    tr.insertCell().textContent = r.nimi;
+    const c = tr.insertCell();
+    const merkki = { ok: '✓ ', ei: '✗ ', tuntematon: '? ', tieto: '' }[r.tila];
+    c.textContent = merkki + r.arvo;
+    c.className = r.tila;
+  }
+  const yht = document.getElementById('yhteenveto');
+  if (rivit.some(r => r.tila === 'ei')) { yht.textContent = '✗ Puhelin ei sovi Sujuvuusvilkulle.'; yht.className = 'ei'; }
+  else if (rivit.some(r => r.tila === 'tuntematon')) { yht.textContent = '? Kaikkea ei saatu selville.'; yht.className = 'tuntematon'; }
+  else { yht.textContent = '✓ Puhelin sopii Sujuvuusvilkulle.'; yht.className = 'ok'; }
+  document.getElementById('raaka').textContent = JSON.stringify(raaka, null, 2);
+}
+tarkista();
+</script>
+</body>
+</html>
