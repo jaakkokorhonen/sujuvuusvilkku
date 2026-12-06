@@ -18,7 +18,7 @@ import { watchLocation, openLocationSettings, updateNotification } from './locat
 import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
 import { loadNetwork } from './network';
 import { alueRivi, lahialueet, loadAlueet, parsePostinumerot, savePostinumerot, savedPostinumerot, type Alue } from './postinumerot';
-import { synkronoi, tiedosto } from './alueet';
+import { puuttuvat, synkronoi, tiedosto } from './alueet';
 import { createSqliteStore } from './sqlite-store';
 import { Preferences } from '@capacitor/preferences';
 import { renderLaheisyys } from './laheisyys';
@@ -86,7 +86,15 @@ function savedRecordingMode(): Choice | null {
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Paikallaan tallenninta ei ajeta. */
-const newRecorder = (mode: Choice) => (mode === 'still' ? null : startRecorder(store, network, mode, naytaSegmentti));
+const newRecorder = (mode: Choice) =>
+  mode === 'still'
+    ? null
+    : startRecorder(store, network, mode, (segment) => {
+        void naytaSegmentti(segment);
+        // Rajakatkaisu antaa postinumeroalueen rajasolmulle negatiivisen tunnisteen, scripts/jaa-alueet.py.
+        // Rajan ylitys käynnistää alueiden tarkistuksen kaikissa kulkutavoissa, päätös 7.12.2026.
+        if (segment.start.node.startsWith('-') || segment.end.node.startsWith('-')) tarkistaSijainnista();
+      });
 
 async function startRecording() {
   recording = true;
@@ -98,7 +106,7 @@ async function startRecording() {
   try {
     stopWatching = await watchLocation(
       (fix, location) => {
-        void lataaLahialueet(location.longitude, location.latitude).catch((e) => status((e as Error).message, true));
+        viimeSijainti = location;
         // Issue 27: paikallaan GPS-pisteitä ei kirjoiteta eikä anneta tallentimelle.
         if (selectedMode === 'still') return;
         // Raakadata: piste tauluun fused, jos lähde on valittu. Segmenttien tallennus ei riipu tästä.
@@ -199,6 +207,8 @@ function switchMode(mode: Choice, source?: 'user' | 'activity_recognition') {
   // Issue 24: kojelautakamera autoilun ajan.
   if (recording) setDashcam(selectedMode === 'car');
   if (recording) setNopeusnaytto(selectedMode === 'car');
+  // Kulkutavan vaihto käynnistää alueiden tarkistuksen, päätös 7.12.2026.
+  if (recording) tarkistaSijainnista();
   if (recording) {
     void setPaikalla();
     const old = recorder;
@@ -323,12 +333,11 @@ async function showVersion() {
 }
 
 /**
- * Lataa valittujen alueiden puuttuvat tiedostot puhelimeen ja lukee niistä tieverkon
- * ja pohjakartat, issue 29. Epäonnistunut lataus yritetään uudelleen seuraavassa tallennuksessa.
+ * Lukee valittujen alueiden tieverkon ja pohjakartat puhelimessa olevista tiedostoista, issue 29.
+ * Sovelluksen avaus ei lataa mitään, päätös 7.12.2026.
  */
 async function loadSelectedAreas(alueet: Alue[]) {
   const numerot = alueet.map((a) => a.postiAlue);
-  const virheet = await synkronoi(numerot, (n) => status(t('tila.ladataanAluetta', { numero: n })));
   const dbs: Uint8Array[] = [];
   const pohjakartat: { postinumero: string; bytes: Uint8Array }[] = [];
   for (const n of numerot) {
@@ -339,22 +348,20 @@ async function loadSelectedAreas(alueet: Alue[]) {
   }
   const net = await loadNetwork(dbs, (text) => status(text));
   setNopeusrajoitukset(dbs);
-  ladatut = new Set(pohjakartat.map((p) => p.postinumero));
-  return { net, pohjakartat, virheet };
+  return { net, pohjakartat };
 }
 
-/** Alueet, joiden tiedostot ovat puhelimessa. */
-let ladatut = new Set<string>();
 let kaikkiAlueet: Map<string, Alue>;
 
 /**
  * Tallentaa valinnan, lataa alueet ja ottaa uuden tieverkon käyttöön, issue 29.
  * Käynnissä oleva tallennus jatkuu uudella tieverkolla kuten kulkutavan vaihdossa.
  */
-async function applySelection(numerot: string[]) {
+async function applySelection(numerot: string[], paivitettavat: string[] = []) {
   await savePostinumerot(numerot);
   const alueet = numerot.map((n) => kaikkiAlueet.get(n)!);
-  const { net, pohjakartat, virheet } = await loadSelectedAreas(alueet);
+  const virheet = await synkronoi(numerot, paivitettavat, (n) => status(t('tila.ladataanAluetta', { numero: n })));
+  const { net, pohjakartat } = await loadSelectedAreas(alueet);
   network = net;
   map.showPohjakartat(pohjakartat);
   if (recorder) {
@@ -374,23 +381,31 @@ async function applySelection(numerot: string[]) {
 }
 
 let lahiLataus = false;
+/** Tallennuksen viimeisin sijainti alueiden tarkistusta varten. */
+let viimeSijainti: { longitude: number; latitude: number } | null = null;
+
+const tarkistaSijainnista = () => {
+  if (viimeSijainti) void tarkistaAlueet(viimeSijainti.longitude, viimeSijainti.latitude).catch((e) => status((e as Error).message, true));
+};
 
 /**
- * Lataa alueen, jonka rajasta sijainti on alle 1 km, issue 29. Päätös 6.12.2026,
- * kayttotapaukset.md, osio Päätetyt valinnat, kohta Lähialueen automaattinen lataus. Ladattu alue lisätään
- * valintaan. Epäonnistunut lataus yritetään uudelleen seuraavan sijainnin kohdalla.
+ * Lataa nykyisen alueen ja alueet, joiden rajasta sijainti on alle 1 km, jos niiltä puuttuu sovelluksen
+ * nykyisen version tiedosto, issue 29. Kulkutavan vaihto ja rajasolmu käynnistävät tarkistuksen,
+ * päätökset 6.12. ja 7.12.2026, kayttotapaukset.md, kohdat Lähialueen automaattinen lataus ja
+ * Alueiden päivitys. Ladattu alue lisätään valintaan, ja muita valittuja alueita ei päivitetä.
  */
-async function lataaLahialueet(lon: number, lat: number) {
+async function tarkistaAlueet(lon: number, lat: number) {
   if (lahiLataus || !kaikkiAlueet) return;
-  const uudet = lahialueet(lon, lat, kaikkiAlueet.values(), 1).filter((n) => !ladatut.has(n));
-  if (!uudet.length) return;
   lahiLataus = true;
   try {
+    const lahella = await puuttuvat(lahialueet(lon, lat, kaikkiAlueet.values(), 1));
+    if (!lahella.length) return;
     const valitut = await savedPostinumerot();
-    const virheet = await synkronoi([...valitut, ...uudet], (n) => status(t('tila.ladataanAluetta', { numero: n })));
-    const onnistuneet = uudet.filter((n) => !virheet.includes(n));
-    if (!onnistuneet.length) return status(t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
-    await applySelection([...new Set([...valitut, ...onnistuneet])]);
+    const virheet = await synkronoi([...new Set([...valitut, ...lahella])], lahella, (n) => status(t('tila.ladataanAluetta', { numero: n })));
+    // Lataamaton alue lisätään valintaan vasta onnistuneen latauksen jälkeen. Epäonnistunut yritetään uudelleen seuraavassa tarkistuksessa.
+    const lisattavat = lahella.filter((n) => !virheet.includes(n) && !valitut.includes(n));
+    if (virheet.length) status(t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
+    if (lisattavat.length || virheet.length < lahella.length) await applySelection([...valitut, ...lisattavat]);
   } finally {
     lahiLataus = false;
   }
@@ -529,13 +544,12 @@ async function main() {
   const kaikki = await loadAlueet();
   kaikkiAlueet = kaikki;
   const valitut = (await savedPostinumerot()).flatMap((n) => kaikki.get(n) ?? []);
-  const { net, pohjakartat, virheet } = await loadSelectedAreas(valitut);
+  const { net, pohjakartat } = await loadSelectedAreas(valitut);
   network = net;
   store = Capacitor.isNativePlatform() ? await createSqliteStore(() => refreshNotification()) : createStore();
   map = await createMap($('kartta'));
   map.showPohjakartat(pohjakartat);
-  if (virheet.length) status(t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
-  else if (!valitut.length) status(t('tila.valitseAlueet'));
+  if (!valitut.length) status(t('tila.valitseAlueet'));
 
   button.disabled = false;
   button.addEventListener('click', () => (recording ? stopRecording() : startRecording()));
