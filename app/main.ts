@@ -513,6 +513,8 @@ async function main() {
   renderModes();
   // Valikon tallennuskohta on pois käytöstä, kunnes tieverkko on ladattu.
   const button = $<HTMLButtonElement>('tallennus');
+  // Painikkeen teksti valitulla kielellä, koska index.html:n teksti on suomeksi.
+  setRecordingUi(recording);
   button.disabled = true;
   status(t('tila.ladataanTieverkkoa'));
   const kaikki = await loadAlueet();

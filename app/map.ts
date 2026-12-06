@@ -10,6 +10,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { layers, namedFlavor } from '@protomaps/basemaps';
 import { PMTiles, Protocol } from 'pmtiles';
+import { pointOnFeature } from '@turf/point-on-feature';
 import { segmentCoordinates, SPEED_STEPS_KMH, type CompactNetwork, type Mode } from '../src/index';
 
 interface SpeedLine {
@@ -141,6 +142,7 @@ export async function createMap(container: HTMLElement) {
   );
 
   let pohjat: string[] = [];
+  let nimet: maplibregl.Marker[] = [];
   return {
     /** Piirtää ladattujen alueiden pohjakartat, jokainen omana lähteenään nopeusviivojen alle. */
     showPohjakartat(alueet: { postinumero: string; bytes: Uint8Array }[]) {
@@ -160,6 +162,18 @@ export async function createMap(container: HTMLElement) {
     /** Piirtää valittujen alueiden reunat ja kohdistaa kartan niihin. */
     showAlueet(features: GeoJSON.Feature[], bbox: [number, number, number, number] | null) {
       (map.getSource('postinumeroalueet') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
+      // Alueen numero ja nimi valkoisella alueen sisällä. Käyttäjä 6.12.2026: "näihin
+      // postinumeroaluieisiin voisi laittaa valkoisella alueen rajojen lisäksi alueen nimen ja numeron".
+      // HTML-merkki, koska tyyli ei lataa kirjasimia tekstitasoille.
+      for (const m of nimet) m.remove();
+      nimet = features.map((f) => {
+        const el = document.createElement('div');
+        el.className = 'alue-nimi';
+        const p = f.properties as { posti_alue: string; nimi: string };
+        el.textContent = `${p.posti_alue} ${p.nimi}`;
+        const [lon, lat] = pointOnFeature(f as GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon>).geometry.coordinates;
+        return new maplibregl.Marker({ element: el }).setLngLat([lon, lat]).addTo(map);
+      });
       if (bbox) map.fitBounds(bbox, { padding: { top: 40, left: 40, right: 40, bottom: 260 }, duration: 0 });
     },
     center(): [number, number] {
