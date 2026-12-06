@@ -472,7 +472,17 @@ Säilytys: raakadataa säilytetään oletuksena 30 vuorokautta, ja säilytysaika
 
 Toiminnallisuuden ja näkymävalitsimen neljännen kohdan nimi on Läheisyys, eli valitsin on "Kartta | Virta | Viimeisimmät | Läheisyys". **Päätös 5.12.2026.** Neljännen kohdan nimi Läheisyys kirjataan tietomalliin ja issueen. Läheisyysnäkymän suunnitelma on issuessa [Bluetooth-läheisyysnäkymä](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/15). Laitteen havainnot kootaan 60 sekunnin ikkunoihin taulusta `ble_scan`. Laitteen joukko on niiden ikkunoiden joukko, joissa laite näkyi.
 
-**Päätös 6.12.2026.** Läheisyysnäkymä näyttää koko raakadatan säilytysajan havainnot eikä vain 60 minuuttia. Aika-akselin mittakaava pysyy minuutissa yksikköä kohden, ruudukossa on viiva tunnin välein, ja kamera aloittaa uusimman hetken tulevaisuuden puolelta katse menneisyyteen. Yksi sormi siirtää näkymää vaakatasossa x- ja z-suunnassa. Kahden sormen veto kääntää kulmaa ylös, alas ja sivuille vedon suuntaan, nipistys zoomaa ja kiertoele kääntää näkymää pystyakselin ympäri. **Peruste.** Tunnin ikkunassa ei aina synny klustereita, jolloin näkymä jää harmaaksi, vaikka säilytetty data riittäisi klusterointiin.
+**Päätös 6.12.2026.** Läheisyysnäkymä näyttää koko raakadatan säilytysajan havainnot eikä vain 60 minuuttia. Aika-akselin mittakaava pysyy minuutissa yksikköä kohden, ruudukossa on viiva tunnin välein, ja kamera aloittaa uusimman hetken tulevaisuuden puolelta katse menneisyyteen. **Peruste.** Tunnin ikkunassa ei aina synny klustereita, jolloin näkymä jää harmaaksi, vaikka säilytetty data riittäisi klusterointiin.
+
+**Päätös 6.12.2026.** Näkymän kosketuseleet ovat seuraavat. **Peruste.** Käyttäjä hyväksyi eleet puhelimessa testiversiossa 33.
+- Yksi sormi siirtää näkymää vaakatasossa x- ja z-suunnassa.
+- Kahden sormen veto kääntää kulmaa ylös, alas ja sivuille vedon suuntaan.
+- Nipistys zoomaa.
+- Kahden sormen kiertoele kääntää näkymää pystyakselin ympäri sormien suuntaan.
+- Kaksoisnapautus palauttaa aloituskulman.
+- Napautus pallon kohdalla näyttää laitteen tiedot ja havainnon päivän ja kellonajan.
+
+Näkymässä X on aika minuutteina, Y RSSI:n mediaani ja Z laite klustereittain. Mukana kulkeneet laitteet ovat valkoisia, Jaccard-klusterit värillisiä ja klusterittomat harmaita. Puhelimen liike on vihreä viiva. Yläreunan rivi kertoo laitteiden määrän, mukana kulkeneiden ja klustereissa olevien määrän sekä näytetyn ajan päivinä.
 
 Kahden laitteen Jaccard-luku on yhteisten ikkunoiden määrä jaettuna niiden ikkunoiden määrällä, joissa jompikumpi näkyi: `|A∩B| / |A∪B|`. Arvo on 0, kun laitteet eivät näkyneet koskaan samaan aikaan, ja 1, kun ne näkyivät aina yhdessä. Esimerkki: kuulokkeet näkyvät minuutteina 1–10 ja kello minuutteina 3–12, jolloin yhteisiä ikkunoita on 8, kaikkia 12 ja Jaccard-luku on 0,67.
 
