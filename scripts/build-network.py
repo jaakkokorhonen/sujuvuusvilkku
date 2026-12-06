@@ -102,6 +102,12 @@ for mu in MUNIS:
         elif e['type'] == 'way' and e['id'] not in ways: ways[e['id']] = e; way_muni[e['id']] = mu
     del d
 ways = list(ways.values())
+# Risteykset lasketaan kaikista teistä ennen rajausta, jotta tie katkeaa samoista
+# solmuista jokaisen alueen tiedostossa. Segmentti on risteysväli, eikä sitä katkaista
+# alueen rajalla, tietomalli.md Segmentti tieverkossa, issue 29.
+uses = collections.Counter()
+for w in ways:
+    for n in set(w['nodes']): uses[n] += 1
 if POLYGON:
     from shapely.geometry import shape as _shape
     from shapely.prepared import prep as _p
@@ -115,9 +121,6 @@ if POLYGON:
 ids_ = list(lonlat); xs, ys = fwd.transform([lonlat[i][0] for i in ids_], [lonlat[i][1] for i in ids_])
 nodes = dict(zip(ids_, zip(xs, ys))); del ids_, xs, ys
 log('OSM ways', len(ways), 'nodes', len(nodes))
-uses = collections.Counter()
-for w in ways:
-    for n in set(w['nodes']): uses[n] += 1
 pieces = []
 for w in ways:
     ids = [n for n in w['nodes'] if n in nodes]
