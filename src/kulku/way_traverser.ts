@@ -12,17 +12,15 @@
 //    lähimpänä on eniten pisteitä.
 // 3. Vain seurattavan segmentin loppusolmulle on kulku.js:n tasoitin ja
 //    ohitusarvio. Kun seurattava vaihtuu, uuden loppusolmun tasoittimelle
-//    syötetään muistin pisteet risteyksen ohitusajan jälkeen. Muisti on pisteet
-//    puolen tasoitusikkunan ajalta ennen risteyksen ohitusaikaa ja kaikki sen
-//    jälkeiset.
-// 4.–5. Kun pää on ylitetty, odotetaan vielä kolme pistettä, annetaan
-//    kulku.js:n segment analystille reitiksi segmentin alku- ja loppusolmu ja
-//    syötetään sille muistin pisteet. Kuljettu segmentti nopeuksineen
-//    palautetaan. Sen loppusolmu on seuraava risteys.
-// 6. Viimeistä risteystä seuraava segmentti ei valmistu.
+//    syötetään kaikki muistin pisteet. Muisti on pisteet puolen tasoitusikkunan
+//    ajalta ennen risteyksen ohitusaikaa ja kaikki sen jälkeiset.
+// 4.–5. Kun pään ohitus on havaittu ja sen jälkeen on tullut kolme uutta pistettä,
+//    segmentti valmistuu. Alku on risteyksen ohitusaika, loppu pään ohitusaika,
+//    ja keskinopeus lasketaan kulku.js:n calculateAverageSpeed-funktiolla.
+//    Loppusolmusta tulee seuraava risteys.
+// 6. Ensimmäinen segmentti ei tallennu, koska aloitusristeykselle ei ole ohitusaikaa,
+//    eikä viimeistä risteystä seuraava segmentti valmistu.
 import type { KulkuFix } from './fix';
-/** Kulku.js:n tasoittimen ikkuna, alkuperäinen src/linestring_traverser.js:29, haphut 2015. */
-const SMOOTHING_WINDOW_IN_SECONDS = 50;
 import { createNodePassingEstimator } from './node_passing';
 import { calculateAverageSpeed } from './average_speed';
 import { createSmoother, type Smoothed } from './smoother';
@@ -31,20 +29,24 @@ import { calculateDistanceInMeters } from './util';
 import { allowsMode, nodeIdOf, segmentPoints, type CompactNetwork } from '../network';
 import type { Mode } from '../types';
 
+/**
+ * Kulku.js:n tasoittimen ja ohitusarvion ikkuna, s. Arvo on alkuperäisen kulku.js-repon
+ * (github.com/okffi/kulku.js) tiedostosta src/linestring_traverser.js:29, haphut 2015.
+ */
+const SMOOTHING_WINDOW_IN_SECONDS = 50;
+
 /** Pisteitä, jotka odotetaan pään ylityksen jälkeen ennen tallennusta. Kohta 5. */
 const FIXES_AFTER_END = 3;
 
-
-
 /**
- * Kuljettu segmentti kulku.js:n segment analystin muodossa. node on
- * tieverkkotiedoston solmu. AVOIN: tyypin nimi ei tule lähteestä. Se on
- * nimetty kuten KulkuFix, koska sovelluksen rivityyppi on Segment.
+ * Kuljettu segmentti: alku- ja loppusolmu ohitusaikoineen ja keskinopeus. node on
+ * tieverkkotiedoston solmu. Tyypin nimi on valittu kuten KulkuFix, koska sovelluksen
+ * rivityyppi on Segment.
  */
 export interface KulkuSegment {
   start: { node: string; timestamp: Date };
   end: { node: string; timestamp: Date };
-  /** Segment analystin keskinopeus, m/s. */
+  /** Keskinopeus ohitusajoista, m/s, kulku.js:n calculateAverageSpeed. */
   averageSpeed: number;
 }
 
@@ -55,8 +57,9 @@ interface Followed {
 }
 
 /**
- * Tasoittimen ikkuna kulkutavoittain, s. Kulku.js:n 50 s on tehty polkupyörälle, ja auto on nopeampi.
- * Käyttäjän päätös 6.12.2026: "ni autolla kokeillaanpas 7 sekunnilla".
+ * Tasoittimen ja ohitusarvion ikkuna kulkutavoittain, s. Kulku.js:n 50 s on tehty polkupyörälle,
+ * ja auto on nopeampi. Käyttäjän päätökset 6.12.2026: "ni autolla kokeillaanpas 7 sekunnilla" ja
+ * "Kaikki ja 7 s" (myös ohitusarvion interpolointi-ikkuna).
  */
 const smoothingWindowInSeconds = (mode: Mode) => (mode === 'car' ? 7 : SMOOTHING_WINDOW_IN_SECONDS);
 
@@ -122,8 +125,8 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
 
   let junction = -1;
   /**
-   * Risteyksen ohitusaika. AVOIN: aloitusristeykselle ei ole ohitusaikaa, joten
-   * kaikki pisteet ensimmäisestä alkaen ovat sen jälkeisiä ja muistissa.
+   * Risteyksen ohitusaika. Aloitusristeykselle ei ole ohitusaikaa, joten ensimmäinen
+   * segmentti ei tallennu (katso analyse), ja kaikki pisteet ovat muistissa.
    */
   let junctionTime: Date | null = null;
   let memory: KulkuFix[] = [];
@@ -178,7 +181,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     const f: Followed = {
       o: best,
       smooth: createSmoother(smoothingWindow),
-      estimatePassingTime: createNodePassingEstimator(),
+      estimatePassingTime: createNodePassingEstimator(smoothingWindow),
     };
     followed = f;
     endPassed = null;
@@ -194,7 +197,7 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
    * ohitusaika ja loppuohitus pään ohitusaika, ja keskinopeus lasketaan kulku.js:n
    * calculateAverageSpeed-funktiolla. Aloitusristeykselle ei ole ohitusaikaa, joten ensimmäinen
    * segmentti ei valmistu. Tarkoituksellinen: ensimmäinen segmentti kertoisi, mistä kulku alkoi.
-   * Käyttäjä 6.12.2026: "se on ydinjuttu että ei tuoteta henkilötietoa". Käyttäjän päätös 6.12.2026: analystin toinen ohitustunnistus poistettiin.
+   * Käyttäjä 6.12.2026: "se on ydinjuttu että ei tuoteta henkilötietoa".
    */
   const analyse = (o: number, passedAt: Date): KulkuSegment[] => {
     if (!junctionTime) return [];

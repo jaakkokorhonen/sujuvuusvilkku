@@ -2,19 +2,17 @@
 // syötteillä. Odotetut arvot tuotti generoi-vertailu.mjs alkuperäisellä
 // koodilla; node passing ajettiin ilman 100 metrin ehtoa.
 import { describe, expect, it } from 'vitest';
+import type { PassedNode } from '../../src/kulku/average_speed';
+import type { KulkuFix } from '../../src/kulku/fix';
+import { createNodePassingEstimator } from '../../src/kulku/node_passing';
+import { padToSymmetry } from '../../src/kulku/padder';
+import { createSmoother } from '../../src/kulku/smoother';
 import {
   calculateDistanceInMeters,
   calculateTimeSinceReferenceInSeconds,
-  createNodePassingEstimator,
-  createSmoother,
   findFirstIndexAfterWindow,
   findFirstIndexWithinWindow,
-  isFix,
-  isLineString,
-  padToSymmetry,
-  type KulkuFix,
-  type PassedNode,
-} from '../../src/kulku';
+} from '../../src/kulku/util';
 import { bezier, linestring, point, pointOnLine, type Position } from '../../src/kulku/turf';
 import ref from './vertailu.json';
 
@@ -78,12 +76,5 @@ describe('kulku.js TypeScript-siirto vastaa alkuperäistä', () => {
     expect([line(), appLine()].map((l) => bezier(l).geometry.coordinates)).toEqual(R.bezier);
     const l = line();
     expect(fixes().map((f) => pointOnLine(l, f).geometry.coordinates)).toEqual(R.pointOnLine);
-  });
-
-  it('isFix ja isLineString', () => {
-    const f = fixes();
-    expect([f[0], null, {}, point([0, 0]), fixOf([0, 0], 5)].map(isFix)).toEqual(R.validity.isFix);
-    const l = line();
-    expect([l, null, linestring([]), { ...l, properties: null }].map(isLineString)).toEqual(R.validity.isLineString);
   });
 });

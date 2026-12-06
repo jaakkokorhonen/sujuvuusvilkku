@@ -1,5 +1,5 @@
 // Jakso: peräkkäin kuljetut segmentit yhtenä tallennettavana sarjana.
-// kayttotapaukset.md, "Osuuksien muodostus tieosuuksista", kohdat 8–9, ja
+// kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohdat 8–9, ja
 // tietomalli.md, "Jakso".
 
 /**
@@ -33,27 +33,25 @@ function speedClass(speedMps: number): number {
 
 /**
  * Kerää kuljettuja segmenttejä jaksoon. add palauttaa tallennettavat rivit,
- * kun jakso valmistuu eli segmentin nopeusluokka eroaa jakson luokasta.
+ * kun jakso valmistuu eli segmentin nopeusluokka eroaa edellisen segmentin luokasta.
  */
 export function createJakso<T>(speedOf: (row: T) => number, startOf: (row: T) => number, endOf: (row: T) => number) {
   let rows: T[] = [];
-  // Speksi ei kerro jakson luokkaa sen alkaessa: jakso saa ensimmäisen segmenttinsä luokan.
-  let cls = 0;
   const finish = (): T[] => {
     const done = rows;
     rows = [];
     if (!done.length) return [];
     // Alle 3 km/h on oma luokkansa, joka päättää jakson, eikä sen jaksoa
     // tallenneta. Tarkoituksellinen, päätös 5.12.2026.
-    if (cls < 0) return [];
+    if (speedClass(speedOf(done[done.length - 1])) < 0) return [];
     const seconds = (endOf(done[done.length - 1]) - startOf(done[0])) / 1000;
     return seconds >= MIN_FLUENCY_DURATION_S ? done : [];
   };
   return {
     add(row: T): T[] {
       const c = speedClass(speedOf(row));
-      const out = rows.length && c !== cls ? finish() : [];
-      if (!rows.length) cls = c;
+      // Jakso katkeaa, kun luokka eroaa edellisen segmentin luokasta. Käyttäjä 6.12.2026: "no pitäiskö se kahdeksas poistaa?".
+      const out = rows.length && c !== speedClass(speedOf(rows[rows.length - 1])) ? finish() : [];
       rows.push(row);
       return out;
     },

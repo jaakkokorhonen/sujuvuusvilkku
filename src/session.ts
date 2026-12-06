@@ -39,15 +39,15 @@ export function startRecorder(
   let stopped = false;
   const save = async (done: KulkuSegment[]) => {
     if (done.length) {
-        await store.add(
-          done.map((s) => ({
-            start: { node: s.start.node },
-            end: { node: s.end.node, timestamp: s.end.timestamp.getTime() },
-            averageSpeed: s.averageSpeed,
-            mode,
-          })),
-        );
-      }
+      await store.add(
+        done.map((s) => ({
+          start: { node: s.start.node },
+          end: { node: s.end.node, timestamp: s.end.timestamp.getTime() },
+          averageSpeed: s.averageSpeed,
+          mode,
+        })),
+      );
+    }
   };
   return {
     async push(fix) {
@@ -56,10 +56,9 @@ export function startRecorder(
       if (onSegment) done.forEach(onSegment);
       await save(done.flatMap((s) => jakso.add(s)));
     },
-    // Keskeneräisen jakson valmistuneet segmentit tallennetaan, kun tallennus
-    // lopetetaan tai kulkutapa vaihdetaan. Kesken oleva segmentti ei tallennu.
-    // Hylkäystilanteessa ajetaan edellisen jakson tallentamisen toiminnallisuus. Päätös 5.12.2026,
-    // kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Loppu.
+    // Keskeneräisen jakson valmistuneet segmentit tallennetaan jakson tavallisilla säännöillä,
+    // kun tallennus lopetetaan tai kulkutapa vaihdetaan. Kesken oleva segmentti ei tallennu.
+    // Päätös 5.12.2026, kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Loppu.
     async stop() {
       if (stopped) return;
       stopped = true;
