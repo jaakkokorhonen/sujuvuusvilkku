@@ -354,7 +354,9 @@ def out(p, line, seq, changed):
     if changed: ll = list(zip(*inv.transform(*zip(*line.coords))))
     else: ll = [lonlat[n] for n in seq]
     blob = struct.pack('<%di' % (2 * len(ll)), *[round(v * 1e7) for xy in ll for v in xy])
-    batch.append((p['start_node'], p['end_node'], blob, ','.join([p['tags']] + [q for q in p['liikkumismuodot'].split(',') if q]), p['nopeusrajoitus']))
+    # Päätös 6.12.2026, tietomalli.md kenttä tags: taajama-alueella olevan segmentin listan loppuun lisätään taajama.
+    taaj = ['taajama'] if taajama.contains(line.interpolate(0.5, normalized=True)) else []
+    batch.append((p['start_node'], p['end_node'], blob, ','.join([p['tags']] + [q for q in p['liikkumismuodot'].split(',') if q] + taaj), p['nopeusrajoitus']))
     if len(batch) >= 50000: db.executemany('INSERT INTO segment VALUES (?,?,?,?,?)', batch); batch.clear()
     C_TAG[(MUNI, p['tags'])] += 1; C_MODE[(MUNI, p['liikkumismuodot'])] += 1; C_TOT[MUNI] += 1
     if p['nopeusrajoitus_lahde']: C_SRC[(MUNI, p['nopeusrajoitus_lahde'])] += 1
