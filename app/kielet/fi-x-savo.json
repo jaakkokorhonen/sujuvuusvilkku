@@ -6,25 +6,46 @@
     "tallennusPois": "Tallennus om pois päältä.",
     "paikallaan": "Ollaan paekallaan",
     "ladataanTieverkkoa": "Laajataan tieverkkoo…",
+    "latausEpaonnistui": "Alueitten {{numerot}} lataus männi pieleen. Lataus yritetään uuvestaan, ku valinta tallennetaan.",
+    "ladataanAluetta": "Laajataan aluetta {{numero}}…",
+    "alueetLadattu": "Alueet käötössä: {{numerot}}",
+    "valitseAlueet": "Valitte postinumeroalueet valikosta.",
     "segmentitPoistettu": "Segmentit männiit.",
     "raakadataPoistettu": "Raakadata männi.",
     "asetuksiaEiAvattu": "Assetuksii ei suatu auki.",
     "keruuEiKaynnistynyt": "Raakadatan keruu ei lähteny käöntiin: {{virhe}}",
     "sijaintiaEiSaatu": "Sijaintii ei suatu: {{virhe}}",
     "kaynnistysEpaonnistui": "Käönnistys männiin pieleen: {{virhe}}",
+    "raakadataaEiKerata": "Raakadataa ei kerätä: {{lahteet}}.",
     "lupaEvatty": "Lupoo ei annettu: {{luvat}}.",
     "mikrofoninLupaEvatty": "Mikrofonin lupoo ei annettu"
   },
+  "lupa": {
+    "liikkuminen": "liikkumisen tunnistus",
+    "bluetooth": "Bluetooth-skannaus"
+  },
   "valikko": {
+    "nimi": "Valikko",
     "aloita": "Aloteta tallennus",
     "lopeta": "Lopetetaan tallennus",
     "sijaintiasetukset": "Sijaentiassetukset",
+    "postinumerot": "Postinumeroalueet",
+    "raakadata": "Raakadata",
     "poistaSegmentit": "Poesta segmentit",
-    "dataVainPuhelimessa": "Kaekki data om vuan tässä puhelimessa."
+    "kieli": "Kieli",
+    "dataVainPuhelimessa": "Kaekki data om vuan tässä puhelimessa.",
+    "versio": "Versio {{versio}}"
   },
   "nakyma": {
+    "nimi": "Näkymä",
     "Kartta": "Kartta",
-    "kartta": "Kartta nopeuksista segmenteittäen"
+    "Virta": "Virta",
+    "Viimeisimmät": "Viimeisimmät",
+    "Läheisyys": "Läheesyys",
+    "kartta": "Kartta nopeuksista segmenteittäen",
+    "loki": "Raakadataloki",
+    "viimeisimmat": "Viimeisimmät rivit lähteittäen",
+    "laheisyys": "Bluetooth-laitteitten läheesyys"
   },
   "kulkutapa": {
     "nimi": "Tallennettava kulukutapa",
@@ -32,36 +53,93 @@
     "walk": "Kävely",
     "running": "Juoksu",
     "bicycle": "Pyöräily",
-    "car": "Autoilu"
+    "car": "Autoilu",
+    "tunnistettu": "tunnistettu"
+  },
+  "segmentit": {
+    "maarat": "{{maarat}} segmenttiä"
+  },
+  "selite": {
+    "nopeus": "Nopeus, km/h"
   },
   "kartta": {
     "omatSegmentit": "Näötä omat segmentit"
   },
   "vahvistus": {
+    "peru": "Peru",
     "poista": "Poesta",
     "poistaSegmentit": "Poestetaanko kaekki tallennetut segmentit? Raakadata pysyy. Poestoo ei suaha takasin.",
     "poistaRaakadata": "Poestetaanko kaekki raakadata? Segmentit ja assetukset pysyy. Poestoo ei suaha takasin."
   },
   "raakadata": {
+    "otsikko": "Raakadata",
     "sailytysaika": "Säelytysaeka",
     "paivaa": "päevee",
     "tuntia": "tuntii",
     "aani": "Äänitallenteen säelytys",
     "video": "Kojelautakameran säelytys",
-    "poista": "Poesta raakadata"
+    "huom": "Segmenttien muodostus ja kulkutavan tunnistus toemii valinnoista riippumatta.",
+    "poista": "Poesta raakadata",
+    "muuta": "Muuta",
+    "naytetaan": "Näötetään: {{n}}/{{kaikki}} lähdettä · ",
+    "uudetRivit": "↑ {{n}} uutta riviä",
+    "eiKerata": "ei kerätä",
+    "eiRiveja": "ei rivejä",
+    "sekuntiaSitten": "{{s}} s sitte",
+    "minuuttiaSitten": "{{min}} min sitte",
+    "tuntiaSitten": "{{h}} h {{min}} min sitte"
   },
   "ryhma": {
-    "Sijainti": "Sijaenti"
+    "Sijainti": "Sijaenti",
+    "GNSS": "GNSS",
+    "Bluetooth": "Bluetooth",
+    "Anturit": "Anturit",
+    "Liikkumisen tunnistus": "Liikkumisen tunnistus",
+    "Ääni": "Ääni"
   },
   "lahde": {
-    "fused": "Yhistetty sijaenti"
+    "fused": "Yhistetty sijaenti",
+    "location": "Sijaentit lähteittäen",
+    "gnss_clock": "Kellotiedot",
+    "gnss_measurement": "Satelliittimittaukset",
+    "gnss_agc": "Vahvistuksensäätö",
+    "ble_scan": "Vastaanotetut mainokset",
+    "ble_record": "Mainosten sisältö",
+    "sensor_event TYPE_ACCELEROMETER": "Kiihtyvyysanturi",
+    "sensor_event TYPE_GYROSCOPE": "Gyroskooppi",
+    "step_detector": "Askeltunnistin",
+    "step_counter": "Askelmittari",
+    "activity_transition": "Vaihdokset",
+    "activity_recognition": "Arviot",
+    "leg": "Osamatkat",
+    "mode_switch": "Kulkutavan vaehot",
+    "audio_classifier": "Äänen luokittelu",
+    "audio_record": "Äänitallenne"
+  },
+  "postinumero": {
+    "otsikko": "Postinumeroalueet",
+    "kentta": "Postinumerot",
+    "huom": "Valittujen alueitten pohjakartta ja tieverkko laajataan GitHubista puhelimeen. Lataus kertoo palvelimelle postinumeron.",
+    "tuntematon": "Tuntematon postinumero: {{numerot}}"
   },
   "yleinen": {
-    "valmis": "Valamis"
+    "valmis": "Valamis",
+    "peru": "Peru"
+  },
+  "kieli": {
+    "otsikko": "Kieli"
   },
   "ilmoitus": {
     "tallennusOtsikko": "Sujuvuusvilkku tallentaa reissuu",
     "tallennusTeksti": "Sijainti tallentuu vuan tähän puhelimeen.",
     "sijaintilupaPuuttuu": "Sijaintilupoo ei oo. Salli sijainti assetuksista."
+  },
+  "laheisyys": {
+    "info": "{{n}} laitetta · mukana {{mukana}} · klustereissa {{klustereissa}} · 60 min",
+    "tyhja": "Ei Bluetooth-havaentoja viimesen 60 minuutin aijalta.",
+    "eiKlusteria": "ei klusteria",
+    "mukanaKulkeneet": "mukana kulukenneet",
+    "klusteri": "klusteri {{c}}",
+    "tieto": "{{klusteri}} · klo {{aika}} · {{havaintoja}} havaentoo · {{dbm}} dBm · nähty {{min}} min · mukana {{m}} m"
   }
 }
