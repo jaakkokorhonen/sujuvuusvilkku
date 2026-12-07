@@ -49,7 +49,7 @@ Sovellus toimii kokonaan puhelimessa ilman omaa palvelinta. Sujuvuus lasketaan v
 
 **Päätös 5.12.2026.** Mallia tarkennetaan seuraavasti.
 
-- Risteyksestä valitaan GPS-dataa lähinnä oleva tienpätkä, ja jos niitä on useampi, valitaan se, jonka lähellä on enemmän pisteitä. Kun tienpätkä loppuu, johon siihen mennessä nauhoitetut pisteet sopivat parhaiten, odotetaan vielä kolme pistettä ja sitten tienpätkä tallennetaan nopeuksineen tietokantaan.
+- Risteyksestä valitaan GPS-dataa lähinnä oleva tienpätkä, ja jos niitä on useampi, valitaan se, jonka lähellä on enemmän pisteitä. Kun tienpätkän, johon siihen mennessä nauhoitetut pisteet sopivat parhaiten, loppusolmun ohitus on tunnistettu, tienpätkä tallennetaan nopeuksineen heti. **Päätös 7.12.2026.** Loppusolmun ohitukseen luotetaan, eikä ohituksen jälkeen odoteta pisteitä. **Peruste.** Käyttäjän päätös, että loppusolmun ohituksen tunnistukseen voi luottaa. Tämä korvaa 5.12.2026 kirjatun kolmen pisteen odotuksen.
 - Kun seurataan yhtä tienpätkää, sitä voidaan verrata toiseen ja päättää, kumpaa ollaan seuraamassa.
 - Pisteet ovat risteyksen kohdalla muistissa.
 - Vertailtavalle tienpätkälle ei tarvitse syöttää pisteitä. Pisteet syötetään, kun yksi kuvio on valikoitunut seurattavaksi ja sen pää on ylitetty.
