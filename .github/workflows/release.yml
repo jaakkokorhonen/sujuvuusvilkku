@@ -1,7 +1,7 @@
 # Julkaisu versiotagista. Suunnitelma: julkaisu.md.
 #
 # Pohjakartta ja tieverkko eivät ole sovelluksessa: puhelin lataa ne postinumeroalueittain
-# erillisistä GitHub Releaseista pohjakartat-<päiväys> ja tieverkot-<päiväys>, issue 29. Työnkulku ei rakenna niitä.
+# erillisistä GitHub Releaseista pohjakartat-v<versio> ja tieverkot-v<versio>, issue 29. Työnkulku ei rakenna niitä.
 #
 # Tagi vX.Y.Z käynnistää koko julkaisun ja luo GitHub Releasen. Käsin
 # käynnistettynä (workflow_dispatch) työnkulku rakentaa kaiken mutta ei julkaise.
@@ -236,7 +236,7 @@ jobs:
           VERSION_NAME: ${{ needs.versio.outputs.name }}
         run: |
           cat > notes.md <<NOTES
-          Pohjakartta ja tieverkko ladataan postinumeroalueittain julkaisuista pohjakartat-20261206 ja tieverkot-20261206.
+          Pohjakartta ja tieverkko ladataan postinumeroalueittain julkaisuista pohjakartat-v$VERSION_NAME ja tieverkot-v$VERSION_NAME.
 
           Kartta- ja tieverkkodata © OpenStreetMapin tekijät, ODbL.
           NOTES

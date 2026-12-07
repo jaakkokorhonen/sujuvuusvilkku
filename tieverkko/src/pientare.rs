@@ -238,8 +238,8 @@ pub struct Sidewalks {
 }
 
 /// Jalkakäytävien säännöt, tietomalli.md, Segmenttien rakennussäännöt. `width_cm` on
-/// Digiroadin leveys; rinnakkaisen jalkakäytävän testi tehdään vain tunnetulla leveydellä
-/// ajoradan reunasta, joka on leveyden puolikas keskiviivasta. `offset(g, d)` siirtää viivaa
+/// Digiroadin leveys; rinnakkaisen jalkakäytävän testi tehdään ajoradan reunasta, joka on
+/// leveyden puolikas keskiviivasta. Tagatulla tiellä ilman leveyttä testi tehdään keskiviivasta. `offset(g, d)` siirtää viivaa
 /// d metriä vasemmalle.
 pub fn sidewalks(osm_id: i64, t: &Tags, centre: &[Pt], width_cm: Option<f64>, no_foot: bool, foot: &FootIndex, offset: impl Fn(&[Pt], f64) -> Vec<Pt>) -> Sidewalks {
     let h = tag(t, "highway");
@@ -269,10 +269,9 @@ pub fn sidewalks(osm_id: i64, t: &Tags, centre: &[Pt], width_cm: Option<f64>, no
             }
             s.walk_elsewhere = true;
             // tagattu jalkakäytävä, joka on myös piirretty erikseen, ei generoida toista kertaa
-            if let Some(w) = width {
-                if parallel(side, w) {
-                    continue;
-                }
+            // ilman tunnettua leveyttä testi tehdään keskiviivasta, päätös 6.12.2026
+            if parallel(side, width.unwrap_or(0.0)) {
+                continue;
             }
             s.built_sides.push(side.to_string());
         } else if sw == "separate" {
