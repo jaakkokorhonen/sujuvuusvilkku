@@ -316,9 +316,11 @@ Sallitut `highway`-arvot ja pääsysuodatin tulevat OSRM-profiileista [foot.lua]
 
 | Kulkutapa | Luettava tagi, ensimmäinen osuma voittaa | Estävät arvot |
 |---|---|---|
-| kävely | `foot`, `access` | `no`, `agricultural`, `forestry`, `delivery`, `use_sidepath` |
-| pyöräily | `bicycle`, `vehicle`, `access` | sama kuin kävelyllä |
+| kävely | `foot`, `access` | `no`, `delivery`, `use_sidepath`, viljelykaudella `agricultural` |
+| pyöräily | `bicycle`, `vehicle`, `access` | `no`, `agricultural`, `forestry`, `delivery`, `use_sidepath` |
 | autoilu | OSRM:n `access_tags`-hierarkia, [car.lua](https://github.com/Project-OSRM/osrm-backend/blob/master/profiles/car.lua) | `no`, `agricultural`, `forestry`, `emergency`, `psv`, `taxi`, `bus`, `foot`, `restricted`, `military`, `official`, `customers`, `delivery`, `destination`, `permit`, `residents` ja muut samassa tiedostossa |
+
+**Päätös 8.12.2026.** Arvo `forestry` ei estä kävelyä, ja `agricultural` estää kävelyn vain viljelykaudella. **Peruste.** Käyttäjä: "ei forestry estä kävelemistä suomessa" ja "agricultural vain viljelykaudella". Pyöräilyn estävät arvot pysyvät ennallaan. Avoin kohta: miten viljelykausi toteutetaan, kun aluetiedosto on sama koko sovellusversion ajan. Vuodenaikaan sidottu talvikausi on issue 31.
 
 Tämä on lähtökohta, jota tarkistetaan toteumadatalla, ks. [issue 36](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/36). Säännöt ovat tieverkon rakennuksessa `tieverkko/src/osm.rs`, funktio `allowed_modes`: segmentin liikkumismuodot ovat osion Liikkumismuodot tageista muodot, joista poistetaan ne, joita tämän osion taulukot eivät salli. Tie, jolla ei ole yhtään sallittua kulkutapaa, jää pois. Ristiriidassa osio Liikkumismuodot tageista voittaa, kuten päätöksessä, jonka mukaan noudatetaan liikkumismuotojen sääntöä: osion Liikkumismuodot tageista pyörätien kävely ja `bridleway`-tien pyöräily sallitaan, vaikka OSRM:n listoissa niitä ei ole. Lähteiden haku `scripts/hae-lahteet.py` hakee tiet, joiden `highway` on jonkin kulkutavan sallituissa arvoissa, ilman pääsysuodatinta. **Päätös 5.12.2026.** Tämä toteutetaan ensin.
 
