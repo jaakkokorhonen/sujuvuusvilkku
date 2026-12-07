@@ -8,26 +8,49 @@
 // tiiviiksi verkoksi (src/network.ts), jotta se mahtuu puhelimen muistiin.
 import initSqlJs from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
-import { fromSqlite, type CompactNetwork, type SqlDatabase } from '../src/index';
+import { findSegment, fromSqlite, type CompactNetwork, type Mode, type SqlDatabase } from '../src/index';
+
+/** Alueen tieverkkotiedosto ja sen postinumero. */
+export interface AlueTiedosto {
+  postinumero: string;
+  bytes: Uint8Array;
+}
+
+/** Kunkin segmentin aluetiedoston postinumero segmentin indeksin mukaan, vientiä varten. */
+const segmenttienAlueet = new WeakMap<CompactNetwork, string[]>();
 
 /**
  * Lukee ladattujen postinumeroalueiden tieverkot yhdeksi verkoksi, issue 29.
- * Rajan ylittävä segmentti on katkaistu rajalla, ja kukin pala on vain yhden alueen tiedostossa.
- * Saman segmentin toisto otetaan silti vain kerran.
+ * Rajan ylittävä segmentti on katkaistu rajalla, ja kukin pala on vain yhden alueen tiedostossa,
+ * tieverkko/src/alueet.rs. Saman segmentin toisto otetaan silti vain kerran.
+ * Jokaiselle segmentille pidetään sen aluetiedoston postinumero, jonka vienti lukee.
  */
-export async function loadNetwork(files: Uint8Array[], onProgress?: (text: string) => void): Promise<CompactNetwork> {
+export async function loadNetwork(files: AlueTiedosto[], onProgress?: (text: string) => void): Promise<CompactNetwork> {
   const SQL = await initSqlJs({ locateFile: () => wasmUrl });
   onProgress?.('Luetaan tieverkkoa…');
-  const dbs = files.filter((b) => new TextDecoder().decode(b.slice(0, 15)) === 'SQLite format 3').map((b) => new SQL.Database(b));
+  const valid = files.filter((f) => new TextDecoder().decode(f.bytes.slice(0, 15)) === 'SQLite format 3');
+  const dbs = valid.map((f) => new SQL.Database(f.bytes));
   try {
-    return fromSqlite(merged(dbs));
+    const alueet: string[] = [];
+    const net = fromSqlite(merged(dbs, (i) => alueet.push(valid[i].postinumero)));
+    segmenttienAlueet.set(net, alueet);
+    return net;
   } finally {
     for (const db of dbs) db.close();
   }
 }
 
-/** Yhdistää tiedostojen rivit yhdeksi kyselyksi ja jättää saman segmentin toiston pois. */
-function merged(dbs: SqlDatabase[]): SqlDatabase {
+/** Kuljetun segmentin aluetiedoston postinumero, tai null, jos segmenttiä ei ole puhelimen tieverkossa. */
+export function segmentinAlue(net: CompactNetwork, startNode: string, endNode: string, mode: Mode): string | null {
+  const s = findSegment(net, startNode, endNode, mode);
+  return s === undefined ? null : (segmenttienAlueet.get(net)?.[s] ?? null);
+}
+
+/**
+ * Yhdistää tiedostojen rivit yhdeksi kyselyksi ja jättää saman segmentin toiston pois.
+ * onRow saa jokaisen annetun rivin tiedoston indeksin rivien järjestyksessä.
+ */
+function merged(dbs: SqlDatabase[], onRow: (file: number) => void): SqlDatabase {
   return {
     prepare(sql) {
       const seen = new Set<string>();
@@ -41,6 +64,7 @@ function merged(dbs: SqlDatabase[]): SqlDatabase {
               const key = `${r[0]},${r[1]},${r[3]},${(r[2] as Uint8Array).join(',')}`;
               if (seen.has(key)) continue;
               seen.add(key);
+              onRow(i);
               return true;
             }
           return false;

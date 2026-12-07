@@ -16,7 +16,7 @@ import {
 } from '../src/index';
 import { watchLocation, openLocationSettings, updateNotification } from './location';
 import { createMap, MODE_STYLE, scalePosition, SPEED_SCALE } from './map';
-import { loadNetwork } from './network';
+import { loadNetwork, type AlueTiedosto } from './network';
 import { alueRivi, lahialueet, loadAlueet, parsePostinumerot, savePostinumerot, savedPostinumerot, type Alue } from './postinumerot';
 import { puuttuvat, synkronoi, tiedosto } from './alueet';
 import { createSqliteStore } from './sqlite-store';
@@ -330,16 +330,16 @@ async function showVersion() {
  */
 async function loadSelectedAreas(alueet: Alue[]) {
   const numerot = alueet.map((a) => a.postiAlue);
-  const dbs: Uint8Array[] = [];
+  const dbs: AlueTiedosto[] = [];
   const pohjakartat: { postinumero: string; bytes: Uint8Array }[] = [];
   for (const n of numerot) {
     const db = await tiedosto(n, '.db');
     const pm = await tiedosto(n, '.pmtiles');
-    if (db) dbs.push(db);
+    if (db) dbs.push({ postinumero: n, bytes: db });
     if (pm) pohjakartat.push({ postinumero: n, bytes: pm });
   }
   const net = await loadNetwork(dbs, (text) => status(text));
-  setNopeusrajoitukset(dbs);
+  setNopeusrajoitukset(dbs.map((d) => d.bytes));
   return { net, pohjakartat };
 }
 

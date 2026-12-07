@@ -154,6 +154,12 @@ const segmentIndex = new WeakMap<CompactNetwork, Map<string, number[]>>();
  * jonka tags sallii liikkumismuodon. Tietomalli.md, Segmentti tieverkossa.
  */
 export function segmentCoordinates(net: CompactNetwork, startNode: string, endNode: string, mode: Mode): [number, number][] | null {
+  const s = findSegment(net, startNode, endNode, mode);
+  return s === undefined ? null : segmentPoints(net, s);
+}
+
+/** Kuljetun segmentin (alkusolmu, loppusolmu, liikkumismuoto) indeksi tiiviissä verkossa, valittu kuten segmentCoordinates. */
+export function findSegment(net: CompactNetwork, startNode: string, endNode: string, mode: Mode): number | undefined {
   let m = segmentIndex.get(net);
   if (!m) {
     m = new Map();
@@ -165,6 +171,5 @@ export function segmentCoordinates(net: CompactNetwork, startNode: string, endNo
     }
     segmentIndex.set(net, m);
   }
-  const s = (m.get(`${startNode} ${endNode}`) ?? []).find((i) => allowsMode(net, i, mode));
-  return s === undefined ? null : segmentPoints(net, s);
+  return (m.get(`${startNode} ${endNode}`) ?? []).find((i) => allowsMode(net, i, mode));
 }
