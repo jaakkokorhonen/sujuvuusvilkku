@@ -118,14 +118,13 @@ Sitten jokaisesta tieverkosta lasketaan päällekkäiset segmentit, samaan solmu
 
 ```sh
 python3 -I scripts/vertaa-alueet.py VANHA_KANSIO alueet
-node scripts/vertaa-gps.mts JALKI.json VANHA_KANSIO alueet
 npm run network
 npm test
 ```
 
 **Päätetty 7.12.2026, toteutus kesken.** Tarkistukset ja vertailu tulevat Rust-ohjelman alikomennoiksi, käyttäjä "toteuta 1-5", kohdat 2 ja 3. Vertailun tulos on pelkkä taulukko, ja `scripts/piirra-erot.py` poistuu. **Peruste.** Käyttäjä: "niin se on käyttäjää varten, mutta ei näillä sovelluksilla ole käyttäjää". `scripts/vertaa-gps.mts` poistuu. **Peruste.** Käyttäjä: "ei se toimi. koska meidän tieverkot ei ole toimineet clientillä. sen voi poistaa". Vertailu edelliseen muodostukseen on siksi regressiotesti eikä hyväksyntä. Avoin kohta: millä tieverkko hyväksytään, katso sessiorepon loydokset/tieverkon-muodostus/kayttotapaukset.md.
 
-**Miksi.** Tieverkot käännettiin 7.12.2026 uudelleen kahden metatietovirheen takia, koska korjaus ei ollut mukana. Korjausten tarkistus estää saman. Päällekkäinen segmentti näyttäisi saman kadun kahdesti ja jakaisi matkan kahdelle riville. Silmukka saa saman alku- ja loppusolmun, jolloin solmupari ei yksilöi segmenttiä ja nopeus piirtyy väärään paikkaan. Taajaman yli 200 metrin segmentti piilottaa ruuhkan. Vertailu näyttää, muuttuiko segmenttimäärä selittämättä, ja GPS-jälki näyttää, tunnistaako uusi verkko saman matkan. Yksikkötestit löysivät 7.12.2026 virheen, jota vertailu vanhaan ei löytänyt, koska molemmissa oli sama virhe.
+**Miksi.** Tieverkot käännettiin 7.12.2026 uudelleen kahden metatietovirheen takia, koska korjaus ei ollut mukana. Korjausten tarkistus estää saman. Päällekkäinen segmentti näyttäisi saman kadun kahdesti ja jakaisi matkan kahdelle riville. Silmukka saa saman alku- ja loppusolmun, jolloin solmupari ei yksilöi segmenttiä ja nopeus piirtyy väärään paikkaan. Taajaman yli 200 metrin segmentti piilottaa ruuhkan. Vertailu näyttää, muuttuiko segmenttimäärä selittämättä. Yksikkötestit löysivät 7.12.2026 virheen, jota vertailu vanhaan ei löytänyt, koska molemmissa oli sama virhe.
 
 Sessiorepon tarkistustiedostoissa jokaisesta alueesta on yksi rivi, esimerkiksi `00430.db 9394 päällekkäisiä 0 silmukoita 0 taajama>200m 0 rajasolmullisia 435 pisin taajama 199.6`. Ehdot ovat seuraavat. Päällekkäisiä on nolla, eli kahdella saman kulkutavan rivillä ei ole samaa alku- ja loppusolmua. Silmukoita on nolla, eli yksikään segmentti ei ala ja pääty samaan solmuun. Taajaman yli 200 metrin segmenttejä on nolla, ja pisin taajamasegmentti on alle 200 metriä. Rajasolmullisten segmenttien määrä raportoidaan, ja Uudenmaan ja Varsinais-Suomen yhteenvedossa niitä oli 164 437 ja segmenttejä 2 895 561. Rovaniemellä vastakkaisten suuntien taajamaketjuissa eri välisolmuja on nolla. Korjausten tarkistukselle on konkreettinen esimerkki. Alueen 00430 nykyisessä tiedostossa on meta-rivi `mml`, vaikka alueella ei ole maastotietokannan kohteita, koska haaran issue53 korjaus ei ollut mukana.
 
