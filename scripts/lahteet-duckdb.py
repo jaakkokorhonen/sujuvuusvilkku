@@ -57,7 +57,7 @@ MML_ID = 10**15  # uusien solmujen ja teiden tunnisteiden alku, avoin kysymys ti
 mml = sorted(glob.glob(str(TV / 'mml' / '*-tieviiva.json')))
 if mml:
     P = "ST_Transform({}, 'EPSG:4326', 'EPSG:3067', always_xy := true)"
-    run(con, 'mml', f"""CREATE TEMP TABLE mml AS SELECT row_number() OVER () rid, mtk_id, kohdeluokka kl, ST_Force2D(geom) g FROM ({read_all(mml)})
+    run(con, 'mml', f"""CREATE TEMP TABLE mml AS SELECT row_number() OVER (ORDER BY mtk_id, kohdeluokka) rid, mtk_id, kohdeluokka kl, ST_Force2D(geom) g FROM ({read_all(mml)})
       WHERE kohdeluokka IN (12313, 12316) AND ST_X(ST_StartPoint(ST_Force2D(geom))) BETWEEN {BBOX[0]} AND {BBOX[1]} AND ST_Y(ST_StartPoint(ST_Force2D(geom))) BETWEEN {BBOX[2]} AND {BBOX[3]}""")
     run(con, 'mml osm-viivat', f"""CREATE TEMP TABLE ow AS SELECT w.id, {P.format('ST_MakeLine(list(ST_Point(n.lon, n.lat) ORDER BY u.i))')} g
       FROM osm_way w, unnest(w.nodes) WITH ORDINALITY u(nid, i) JOIN osm_node n ON n.id = u.nid GROUP BY w.id HAVING count(*) > 1""")
