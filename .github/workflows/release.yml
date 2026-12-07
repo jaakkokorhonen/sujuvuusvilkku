@@ -45,6 +45,11 @@ jobs:
   android:
     needs: [versio]
     runs-on: ubuntu-latest
+    # Alkuperätodistus, issue 45: id-token allekirjoittaa todistuksen ja attestations tallentaa sen GitHubiin.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -98,6 +103,19 @@ jobs:
           mkdir out
           cp android/app/build/outputs/apk/release/*.apk "out/sujuvuusvilkku-$v.apk"
           cp android/app/build/outputs/bundle/release/*.aab "out/sujuvuusvilkku-$v.aab"
+      # SLSA Build -tason 1 alkuperätodistus APK:lle ja AAB:lle, issue 45. Todistus kertoo commitin, tagin,
+      # työnkulun ja käännösympäristön. Tiedosto liitetään julkaisuun, ja sen voi tarkistaa komennolla
+      # gh attestation verify <apk> --repo jaakkokorhonen/sujuvuusvilkku. Kiinnitetty commit-tiivisteeseen, issue 46.
+      - id: todistus
+        if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            out/*.apk
+            out/*.aab
+      - name: Todistus julkaisun liitteeksi
+        if: github.ref_type == 'tag'
+        run: cp "${{ steps.todistus.outputs.bundle-path }}" "out/sujuvuusvilkku-${{ needs.versio.outputs.name }}.intoto.jsonl"
       - uses: actions/upload-artifact@v4
         with:
           name: android
