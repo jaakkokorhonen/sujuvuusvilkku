@@ -135,7 +135,13 @@ export async function createMap(container: HTMLElement) {
   map.addSource('postinumeroalueet', {
     type: 'geojson',
     data: { type: 'FeatureCollection', features: [] },
-    attribution: 'Postinumeroalueet © Tilastokeskus, CC BY 4.0',
+    // Lähdemaininnat kiinteänä listana julkaistuista lähteistä. Tieverkkotiedoston meta-rivejä ei lueta, koska
+    // niissä on rivit mml ja helsinki myös alueilla, joita aineisto ei koske, issue 53.
+    attribution: [
+      'Tieverkko: Source: Fintraffic, Digiroad, digitraffic.fi, CC BY 4.0',
+      'Helsingin kaupunki, CC BY 4.0',
+      'Postinumeroalueet © Tilastokeskus, CC BY 4.0',
+    ].join(' · '),
   });
   map.addLayer(
     { id: 'postinumeroalueet', type: 'line', source: 'postinumeroalueet', paint: { 'line-color': '#ffffff', 'line-width': 1.5, 'line-opacity': 0.7 } },
@@ -191,7 +197,7 @@ export async function createMap(container: HTMLElement) {
       for (const { postinumero: n, bytes } of alueet) {
         const key = `alue-${n}`;
         protocol.add(new PMTiles(memorySource(key, bytes)));
-        map.addSource(`pohja-${n}`, { type: 'vector', url: `pmtiles://${key}`, attribution: '© OpenStreetMap' });
+        map.addSource(`pohja-${n}`, { type: 'vector', url: `pmtiles://${key}`, attribution: '© OpenStreetMapin tekijät, ODbL' });
         for (const l of BASE_LAYERS) map.addLayer({ ...l, id: `${n}-${l.id}`, source: `pohja-${n}` } as maplibregl.LayerSpecification, 'postinumeroalueet');
         pohjat.push(n);
       }

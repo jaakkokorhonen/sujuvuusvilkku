@@ -108,6 +108,10 @@ Semanttinen versiointi tageilla `vMAJOR.MINOR.PATCH`. Nykyinen versio on 0.1.0, 
 
 Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun kuvauksessa. Silloin jokaisesta julkaisusta tiedetään, minkä päivän OSM-datalla se tehtiin.
 
+## Lähdemaininnat
+
+**Päätös 7.12.2026.** Lähdemaininnat ovat kunnossa sovelluksessa ja julkaisussa. **Peruste.** Käyttäjän päätös. Sovelluksen kartta, `app/map.ts`, ja julkaisun kuvaus, `release.yml`, mainitsevat OpenStreetMapin ODbL, Fintrafficin Digiroadin CC BY 4.0, Helsingin kaupungin CC BY 4.0 ja Tilastokeskuksen postinumeroalueet CC BY 4.0. Lista on kiinteä, koska tieverkkotiedoston meta-rivit mml ja helsinki ovat myös alueilla, joita aineisto ei koske, issue 53. Jos tieverkkotiedostoa jaetaan erikseen, ODbL:n jakoehdot koskevat sitä.
+
 ## Poikkeaman käsittely
 
 **Päätös 7.12.2026.** Poikkeamille on lyhyt ohje, ja todisteita ei kerätä. **Peruste.** Käyttäjän valinta "Lyhyt ohje" koventamisen katselmoinnissa. Data on ephemeraalista, ja sovellus on yksityiskäytössä.
@@ -125,7 +129,6 @@ Poikkeama tarkoittaa, että julkaisuketjuun on päässyt jotain, mitä omistaja 
 1. **Jakelukanavat.** Pelkkä GitHub Release, vai myös Google Play ja TestFlight tai App Store.
 2. **Tilit.** Kauppajakelu vaatii Apple Developer -jäsenyyden ja Google Play Console -tilin. **Päätös 4.12.2026.** Sovelluksen tunniste on `fi.sujuvuusvilkku.app`.
 3. **Lisenssi ja App Store.** Repon lisenssi on AGPL-3.0. Free Software Foundation katsoi vuonna 2010, että App Storen käyttöehtojen rajoitukset eivät sovi yhteen GPL:n kanssa, ja VLC poistettiin App Storesta GPL-valituksen jälkeen vuonna 2011 ([VideoLAN-kehittäjien lista, FSF:n kanta](https://mailman.videolan.org/pipermail/vlc-devel/2010-November/077044.html), [Computerworld](https://www.computerworld.com/article/1347653/gplv2-blocks-vlc-from-apple-s-app-store.html)). AGPL:stä ja App Storen nykyisistä ehdoista ei löytynyt lähdettä. Tämä on juridinen kysymys, joka pitää selvittää ennen App Store -jakelua.
-4. **Lähdemaininnat.** Tieverkko ja pohjakartta ovat ODbL-lisensoitua OSM-dataa, ja jos tieverkkotiedostoa jaetaan erikseen, ODbL:n jakoehdot koskevat sitä. Tieverkossa on lisäksi Digiroadin ja Maanmittauslaitoksen maastotietokannan dataa, joiden CC BY 4.0 -lähdemerkinnät ovat tietomalli.md:ssä. Sovelluksen kartta näyttää vain maininnat OpenStreetMap ja Tilastokeskus, ja julkaisun kuvaus mainitsee vain OpenStreetMapin. Avoin: Digiroadin ja maastotietokannan maininta sovellukseen ja julkaisun kuvaukseen.
-5. **Tiedostojen koko.** Uudenmaan ja Varsinais-Suomen 580 alueen pohjakartat ovat yhteensä 1,0 Gt ja tieverkot 278 Mt, mitattu 6.12.2026. Alueen 00430 pohjakartta on 2,4 Mt ja tieverkko 1,0 Mt. Rovaniemen 47 alueen pohjakartat ovat 39 Mt ja tieverkot 33 Mt, mitattu 7.12.2026. Releaset `pohjakartat-v<versio>` ja `tieverkot-v<versio>` tehdään jokaista sovellusversiota varten.
-6. **Rovaniemi ei ole tässä julkaisussa.** Tiedoksi: Rovaniemi jätettiin käyttäjän päätöksellä pois tästä julkaisusta. Sovelluksen aluelista `public/postinumerot.geojson` sisältää vain Uudenmaan ja Varsinais-Suomen 580 aluetta, joten Rovaniemen alueita ei voi valita eikä lähialueen lataus lataa niitä, vaikka niiden tiedostot on rakennettu.
-7. **Avoin: iOS-julkaisu.** Työnkulku ajaa iOS-käännöksen vain, jos muuttuja `IOS_RELEASE` on `true`. Tätä ei ole sovittu käyttäjän kanssa.
+4. **Tiedostojen koko.** Uudenmaan ja Varsinais-Suomen 580 alueen pohjakartat ovat yhteensä 1,0 Gt ja tieverkot 278 Mt, mitattu 6.12.2026. Alueen 00430 pohjakartta on 2,4 Mt ja tieverkko 1,0 Mt. Rovaniemen 47 alueen pohjakartat ovat 39 Mt ja tieverkot 33 Mt, mitattu 7.12.2026. Releaset `pohjakartat-v<versio>` ja `tieverkot-v<versio>` tehdään jokaista sovellusversiota varten.
+5. **Rovaniemi ei ole tässä julkaisussa.** Tiedoksi: Rovaniemi jätettiin käyttäjän päätöksellä pois tästä julkaisusta. Sovelluksen aluelista `public/postinumerot.geojson` sisältää vain Uudenmaan ja Varsinais-Suomen 580 aluetta, joten Rovaniemen alueita ei voi valita eikä lähialueen lataus lataa niitä, vaikka niiden tiedostot on rakennettu.
+6. **Avoin: iOS-julkaisu.** Työnkulku ajaa iOS-käännöksen vain, jos muuttuja `IOS_RELEASE` on `true`. Tätä ei ole sovittu käyttäjän kanssa.
