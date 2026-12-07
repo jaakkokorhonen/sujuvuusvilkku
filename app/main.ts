@@ -23,7 +23,7 @@ import { createSqliteStore } from './sqlite-store';
 import { Preferences } from '@capacitor/preferences';
 import { renderLaheisyys } from './laheisyys';
 import { parseView, VIEW_KEY, VIEWS, type View } from './raakadata-asetukset';
-import { Raakadata, setDashcam, storeFused, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection, storeModeSwitch, type StatusAction } from './raakadata';
+import { Raakadata, setDashcam, storeFused, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection, storeModeSwitch, paivitaOngelmat } from './raakadata';
 import { naytaSegmentti, setNopeusnaytto, setNopeusrajoitukset } from './nopeusnaytto';
 import { alustaKieli, kieliMuuttui, KIELET, nykyinenKieli, t, valitseKieli } from './kieli';
 import './style.css';
@@ -50,18 +50,10 @@ let map: Awaited<ReturnType<typeof createMap>>;
 // Odottava automaattipäivitys voittaa muut tilaviestit, jotta esim. tieverkon lataus ei peitä sitä.
 let updateStatus = '';
 
-function status(text: string, isError = false, action?: StatusAction) {
+function status(text: string, isError = false) {
   const el = $('tila');
   el.textContent = updateStatus && !isError ? updateStatus : text;
   el.classList.toggle('virhe', isError);
-  if (action) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'tila-painike';
-    b.textContent = action.label;
-    b.addEventListener('click', action.run);
-    el.append(' ', b);
-  }
 }
 
 function saveRecordingState(on: boolean) {
@@ -119,7 +111,7 @@ async function startRecording() {
     await refreshNotification();
     if (Capacitor.isNativePlatform()) transitionListener = await Raakadata.addListener('activity_transition', onActivityTransition);
     try {
-      await startCollection((text, action) => status(text, true, action));
+      await startCollection();
       await setPaikalla();
       // Issue 24: tallennus alkaa autoilulla, joten kamera käynnistyy. Luvat kysytään keruun käynnistyksessä.
       setDashcam(selectedMode === 'car');
@@ -622,7 +614,9 @@ async function main() {
   else status(t('tila.valmis'));
   openMenuIfIdle();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') openMenuIfIdle();
+    if (document.visibilityState !== 'visible') return;
+    openMenuIfIdle();
+    paivitaOngelmat().catch((e) => console.error('ongelmat', e));
   });
 }
 

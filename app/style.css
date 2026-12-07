@@ -11,6 +11,8 @@ button:disabled{opacity:.5}
 .otsake{flex:1}
 h1{font-size:17px;margin:0}
 .tilarivi{margin:0;font-size:13px;color:var(--mute)}
+.ongelma{margin:2px 0 0;font-size:13px;color:var(--err)}
+.ongelma.rajoitettu{color:var(--mute)}
 #tila.virhe{color:var(--err)}
 #nakyma{display:block;font-size:12px}
 .valikko{position:relative}

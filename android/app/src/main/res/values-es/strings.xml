@@ -22,8 +22,5 @@
     <string name="paivitetty_teksti">Sujuvuusvilkku actualizada, toca para seguir grabando</string>
     <string name="kamera_kanava">Inicio de la cámara del salpicadero</string>
     <string name="kamera_kaynnistyy">La cámara del salpicadero se está iniciando</string>
-    <string name="ongelma_mikrofoni">El micrófono se inicia cuando la app está visible</string>
-    <string name="ongelma_virransaasto">El GPS se apaga con la pantalla porque el ahorro de batería está activado</string>
-    <string name="ongelma_bluetooth_pois">Bluetooth desactivado</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Grabación del trayecto</string>
 </resources>
