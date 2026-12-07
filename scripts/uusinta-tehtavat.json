@@ -2,7 +2,7 @@
  "tasks": [
   {
    "id": "U1",
-   "name": "tieverkot: scripts/rakenna-tieverkot.sh, mitattu 6.12.2026 noin 13 min",
+   "name": "tieverkot: scripts/rakenna-tieverkot.sh, Rust, mitattu 7.12.2026 noin 2,5 min",
    "kind": "script",
    "repo": "jaakkokorhonen/sujuvuusvilkku",
    "duration_min": 13,
