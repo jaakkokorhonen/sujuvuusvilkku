@@ -1,0 +1,216 @@
+//! OSM-tiet ja -solmut lähdetietokannasta, risteysvälien palat, renkaiden katkaisu,
+//! tagit, kulkutavat ja taajama-alue. tietomalli.md osiot Solmu, Tagit, Segmentti tieverkossa
+//! ja Tieverkon sallitut tiet ja pääsysuodatin.
+use crate::harm::Map;
+use geos::{Geom, Geometry, PreparedGeometry};
+use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
+
+pub type Tags = HashMap<String, String>;
+
+pub struct Way {
+    pub id: i64,
+    pub nodes: Vec<i64>,
+    pub tags: Tags,
+}
+
+pub struct Osm {
+    pub ways: Vec<Way>,
+    /// ETRS-TM35FIN-metrit
+    pub nodes_map: Map<(f64, f64)>,
+    pub lonlat: Map<(f64, f64)>,
+    /// tiet, joissa solmu on, solmun mukaan
+    pub uses: Map<u32>,
+    /// (tien indeksi ways-listassa, solmut)
+    pub pieces: Vec<(usize, Vec<i64>)>,
+    pub cross_ways: HashSet<i64>,
+    pub osm_base: String,
+    pub fwd: proj::Proj,
+    pub inv_proj: proj::Proj,
+}
+
+fn set(s: &str) -> HashSet<&'static str> { s.split(' ').map(|x| -> &'static str { Box::leak(x.to_string().into_boxed_str()) }).collect() }
+pub static TAGS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| set("motorway trunk primary secondary tertiary unclassified residential living_street pedestrian footway cycleway road path shoulder private service track steps bridleway busway via_ferrata motorway_link trunk_link primary_link secondary_link tertiary_link cycle_lane crossing"));
+pub static VEHICLE: LazyLock<HashSet<&'static str>> = LazyLock::new(|| set("motorway trunk primary secondary tertiary unclassified residential road service living_street motorway_link trunk_link primary_link secondary_link tertiary_link winter_road ice_road"));
+pub static NONMOTOR: LazyLock<HashSet<&'static str>> = LazyLock::new(|| set("footway cycleway path pedestrian steps track bridleway crossing platform"));
+static ALLOWED_WALK: LazyLock<HashSet<&'static str>> = LazyLock::new(|| set("primary primary_link secondary secondary_link tertiary tertiary_link unclassified residential living_street service track path steps pedestrian platform footway"));
+static ALLOWED_BIKE: LazyLock<HashSet<&'static str>> = LazyLock::new(|| set("cycleway primary primary_link secondary secondary_link tertiary tertiary_link residential unclassified living_street service track path footway pedestrian steps"));
+static ALLOWED_CAR: LazyLock<HashSet<&'static str>> = LazyLock::new(|| set("motorway motorway_link trunk trunk_link primary primary_link secondary secondary_link tertiary tertiary_link unclassified residential living_street service winter_road ice_road"));
+const BLOCK_FOOT: &[&str] = &["no", "agricultural", "forestry", "delivery", "use_sidepath"];
+const BLOCK_CAR: &[&str] = &["no", "agricultural", "forestry", "emergency", "psv", "taxi", "share_taxi", "minibus", "bus", "foot", "emergency_vehicle", "restricted", "military", "official", "customers", "delivery", "destination", "permit", "residents"];
+
+/// Sallitut kulkutavat tien tageista: OSRM-profiilien tiet ja pääsytagit, ensimmäinen osuma voittaa.
+pub fn allowed_modes(t: &Tags) -> HashSet<&'static str> {
+    let h = t.get("highway").map(|s| s.as_str()).unwrap_or("");
+    let mut extra = HashSet::new();
+    if h == "cycleway" && matches!(t.get("foot").map(|s| s.as_str()), Some("yes") | Some("designated")) { extra.insert("walk"); }
+    if h == "bridleway" {
+        extra.insert("walk");
+        if matches!(t.get("bicycle").map(|s| s.as_str()), Some("yes") | Some("designated")) { extra.insert("bicycle"); }
+    }
+    let mut out = HashSet::new();
+    let spec: [(&str, &HashSet<&str>, &[&str], &[&str]); 3] = [
+        ("walk", &ALLOWED_WALK, &["foot", "access"], BLOCK_FOOT),
+        ("bicycle", &ALLOWED_BIKE, &["bicycle", "vehicle", "access"], BLOCK_FOOT),
+        ("car", &ALLOWED_CAR, &["motorcar", "motor_vehicle", "vehicle", "access"], BLOCK_CAR),
+    ];
+    for (m, allowed, keys, block) in spec {
+        if !allowed.contains(h) && !extra.contains(m) { continue; }
+        let v = keys.iter().find_map(|k| t.get(*k));
+        if let Some(v) = v { if block.contains(&v.as_str()) { continue; } }
+        out.insert(m);
+    }
+    if out.contains("walk") { out.insert("running"); }
+    out
+}
+
+pub fn oneway(t: &Tags) -> i32 {
+    let g = |k: &str| t.get(k).map(|s| s.as_str()).unwrap_or("");
+    if matches!(g("highway"), "footway" | "pedestrian" | "path" | "steps") || g("footway") == "sidewalk" { return 0; }
+    if matches!(g("oneway"), "yes" | "1" | "true") { return 1; }
+    if g("oneway") == "-1" { return -1; }
+    if g("junction") == "roundabout" && g("oneway") != "no" { return 1; }
+    0
+}
+
+pub fn tag_of(t: &Tags) -> String {
+    let g = |k: &str| t.get(k).map(|s| s.as_str()).unwrap_or("");
+    if g("access") == "private" { return "private".into(); }
+    if g("footway") == "crossing" || g("cycleway") == "crossing" || g("path") == "crossing" { return "crossing".into(); }
+    g("highway").to_string()
+}
+
+/// OSM width metreinä: ensimmäinen luku, pilkku desimaalierottimena sallittu.
+pub fn width_m(t: &Tags) -> Option<f64> {
+    t.get("width")?.replace(',', ".").split_whitespace().next()?.parse().ok()
+}
+
+impl Osm {
+    pub fn coords(&self, ids: &[i64]) -> Vec<f64> {
+        ids.iter().flat_map(|n| { let p = self.nodes_map[n]; [p.0, p.1] }).collect()
+    }
+    /// ETRS-TM35FIN -> lon,lat
+    pub fn inv(&self, c: &[f64]) -> Vec<f64> {
+        let mut v: Vec<(f64, f64)> = c.chunks(2).map(|p| (p[0], p[1])).collect();
+        self.inv_proj.convert_array(&mut v).unwrap();
+        v.into_iter().flat_map(|p| [p.0, p.1]).collect()
+    }
+}
+
+/// Risteykset kaikista teistä: solmu, joka on useammalla kuin yhdellä tiellä tai jonka sama tie kulkee
+/// kahdesti. Suljetun tien viimeinen solmu on sama kuin ensimmäinen, eikä sitä lasketa toiseen kertaan.
+/// Ilman toista ehtoa omaan välisolmuunsa päättyvä tie jäi silmukaksi, jonka alku- ja loppusolmu ovat samat.
+pub fn node_uses(ways: &[Way]) -> Map<u32> {
+    let mut uses: Map<u32> = Map::default();
+    for w in ways {
+        let n = if w.nodes.len() > 1 && w.nodes.first() == w.nodes.last() { w.nodes.len() - 1 } else { w.nodes.len() };
+        for &x in &w.nodes[..n] { *uses.entry(x).or_insert(0) += 1; }
+    }
+    uses
+}
+
+pub fn load(con: &duckdb::Connection) -> Osm {
+    let fwd = proj::Proj::new_known_crs("EPSG:4326", "EPSG:3067", None).unwrap();
+    let inv_proj = proj::Proj::new_known_crs("EPSG:3067", "EPSG:4326", None).unwrap();
+    let osm_base: String = con.query_row("SELECT value FROM lahde_meta WHERE key = 'osm_base'", [], |r| r.get(0)).unwrap();
+    let meta = |k: &str| con.query_row("SELECT value FROM lahde_meta WHERE key = ?", [k], |r| r.get::<_, String>(0)).ok();
+    let _ = crate::alueet::LAHDE.set((meta("area"), meta("digiroad"), meta("mml")));
+    let mut lonlat: Map<(f64, f64)> = Map::default();
+    let mut st = con.prepare("SELECT id, lon, lat FROM osm_node").unwrap();
+    let mut ids = vec![];
+    let mut pts = vec![];
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?))).unwrap() {
+        let (i, x, y) = r.unwrap();
+        lonlat.insert(i, (x, y));
+        ids.push(i);
+        pts.push((x, y));
+    }
+    fwd.convert_array(&mut pts).unwrap();
+    let mut nodes_map: Map<(f64, f64)> = Map::default();
+    for (i, p) in ids.into_iter().zip(pts) { nodes_map.insert(i, p); }
+    let mut ways = vec![];
+    let mut st = con.prepare("SELECT id, nodes::VARCHAR, to_json(tags)::VARCHAR FROM osm_way ORDER BY id").unwrap();
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?))).unwrap() {
+        let (id, n, t) = r.unwrap();
+        let nodes: Vec<i64> = n.trim_matches(|c| c == '[' || c == ']').split(',').filter_map(|x| x.trim().parse().ok()).collect();
+        let tags: Tags = t.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        ways.push(Way { id, nodes, tags });
+    }
+    let uses = node_uses(&ways);
+    let mut pieces: Vec<(usize, Vec<i64>)> = vec![];
+    for (wi, w) in ways.iter().enumerate() {
+        let ids: Vec<i64> = w.nodes.iter().cloned().filter(|n| nodes_map.contains_key(n)).collect();
+        if ids.len() < 2 { continue; }
+        let mut cur = vec![ids[0]];
+        for k in 1..ids.len() {
+            cur.push(ids[k]);
+            if k == ids.len() - 1 || uses[&ids[k]] > 1 { pieces.push((wi, std::mem::replace(&mut cur, vec![ids[k]]))); }
+        }
+    }
+    // Renkaiden ja saman solmuparin palojen katkaisu: silmukka kolmeen, rinnakkainen pala kahteen osaan.
+    let pkey = |s: &[i64]| { let (a, b) = (s[0], *s.last().unwrap()); if a < b { (a, b) } else { (b, a) } };
+    loop {
+        let mut pc: HashMap<(i64, i64), u32> = HashMap::new();
+        for (_, s) in &pieces { *pc.entry(pkey(s)).or_insert(0) += 1; }
+        let mut new = Vec::with_capacity(pieces.len());
+        let mut splits = 0;
+        for (wi, s) in pieces {
+            let lp = s[0] == *s.last().unwrap();
+            if s.len() < 3 || !(lp || pc[&pkey(&s)] > 1) { new.push((wi, s)); continue; }
+            let mut cum = vec![0.0];
+            for k in 1..s.len() { let (a, b) = (nodes_map[&s[k - 1]], nodes_map[&s[k]]); cum.push(cum[k - 1] + ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()); }
+            let tot = *cum.last().unwrap();
+            let nearest = |tg: f64, a: usize, b: usize| { let mut best = a; for k in a + 1..=b { if (cum[k] - tg).abs() < (cum[best] - tg).abs() { best = k; } } best };
+            if lp && s.len() >= 4 {
+                let b1 = nearest(tot / 3.0, 1, s.len() - 3);
+                let b2 = nearest(2.0 * tot / 3.0, b1 + 1, s.len() - 2);
+                new.push((wi, s[..=b1].to_vec())); new.push((wi, s[b1..=b2].to_vec())); new.push((wi, s[b2..].to_vec()));
+            } else {
+                let b = nearest(tot / 2.0, 1, s.len() - 2);
+                new.push((wi, s[..=b].to_vec())); new.push((wi, s[b..].to_vec()));
+            }
+            splits += 1;
+        }
+        pieces = new;
+        if splits == 0 { break; }
+    }
+    let cross_ways = ways.iter().filter(|w| {
+        let g = |k: &str| w.tags.get(k).map(|s| s.as_str());
+        g("footway") == Some("crossing") || g("cycleway") == Some("crossing")
+            || (matches!(g("highway"), Some("footway") | Some("cycleway") | Some("path")) && w.tags.contains_key("crossing"))
+    }).map(|w| w.id).collect();
+    Osm { ways, nodes_map, lonlat, uses, pieces, cross_ways, osm_base, fwd, inv_proj }
+}
+
+/// Taajama-alueet ETRS-TM35FIN-koordinaateissa, tietomalli.md Nopeusrajoitus.
+pub struct Taajama { prep: PreparedGeometry<'static> }
+
+impl Taajama {
+    pub fn load(con: &duckdb::Connection, fwd: &proj::Proj) -> Taajama {
+        let mut st = con.prepare("SELECT ST_AsWKB(geom) FROM taajama ORDER BY OGC_FID, rowid").unwrap();
+        let gs: Vec<Geometry> = st.query_map([], |r| r.get::<_, Vec<u8>>(0)).unwrap().map(|b| Geometry::new_from_wkb(&b.unwrap()).unwrap()).collect();
+        let coll = Geometry::create_geometry_collection(gs).unwrap();
+        let u = coll.unary_union().unwrap();
+        let t = u.transform_xy(|x, y| { let p = fwd.convert((x, y)).unwrap(); Some((p.0, p.1)) }).unwrap();
+        let g: &'static Geometry = Box::leak(Box::new(t));
+        Taajama { prep: g.to_prepared_geom().unwrap() }
+    }
+    pub fn contains(&self, x: f64, y: f64) -> bool {
+        self.prep.contains(&Geometry::create_point(geos::CoordSeq::new_from_vec(&[&[x, y]]).unwrap()).unwrap()).unwrap()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Regressio: OSM-tie 32654393 Rovaniemellä päättyy omaan välisolmuunsa 367111517, ja alueen 96460
+    /// tieverkkoon tuli segmentti, jonka alku- ja loppusolmu olivat 367111517.
+    #[test]
+    fn omaan_valisolmuunsa_paattyvan_tien_solmu_on_risteys() {
+        let nodes = vec![367111515, 12923550001, 6050805837, 367111516, 367111517, 367111518, 6050805829, 6050805830, 6050805831, 6050805832, 6050805833, 6050805834, 6050805835, 6050805836, 367111517];
+        let uses = node_uses(&[Way { id: 32654393, nodes, tags: Tags::default() }]);
+        assert_eq!(uses[&367111517], 2);
+        assert_eq!(uses[&367111518], 1);
+    }
+}

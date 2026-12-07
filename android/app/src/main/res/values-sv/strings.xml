@@ -1,0 +1,26 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="paivitys_paivitetty">uppdaterad</string>
+    <string name="paivitys_tarkistetaan">kontrollerar</string>
+    <string name="paivitys_ei_julkaisua">ingen release</string>
+    <string name="paivitys_ajan_tasalla">aktuell</string>
+    <string name="paivitys_ladattu">uppdatering hämtad %1$s</string>
+    <string name="paivitys_apk_puuttuu">APK saknas i releasen</string>
+    <string name="paivitys_ladataan">hämtar %1$s</string>
+    <string name="paivitys_tiiviste">kontrollsumman stämmer inte</string>
+    <string name="paivitys_tarkistus_epaonnistui">kontrollen misslyckades</string>
+    <string name="paivitys_paivitetaan">Uppdaterar till version %1$s…</string>
+    <string name="paivitys_odottaa_ehtoa">installationen väntar på villkoret under inspelning</string>
+    <string name="paivitys_asennetaan">installerar %1$s</string>
+    <string name="paivitys_asennus_epaonnistui">installationen misslyckades</string>
+    <string name="paivitys_odottaa_vahvistusta">väntar på bekräftelse</string>
+    <string name="paivitys_ei_tarkistettu">inte kontrollerad</string>
+    <string name="paivitys_kanava">Uppdateringar</string>
+    <string name="paivitys_valmis_otsikko">Uppdateringen av Sujuvuusvilkku är klar</string>
+    <string name="paivitys_valmis_teksti">Tryck för att installera uppdateringen</string>
+    <string name="paivitetty_otsikko">Sujuvuusvilkku uppdaterad</string>
+    <string name="paivitetty_teksti">Sujuvuusvilkku uppdaterad, tryck för att fortsätta inspelningen</string>
+    <string name="kamera_kanava">Start av instrumentbrädeskamera</string>
+    <string name="kamera_kaynnistyy">Instrumentbrädeskameran startar</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Inspelning av resa</string>
+</resources>

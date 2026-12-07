@@ -1,6 +1,6 @@
 {
   "name": "sujuvuus-paikallinen",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,15 +8,15 @@
     "typecheck": "tsc --noEmit",
     "dev": "vite",
     "build": "vite build",
-    "network": "node scripts/build-network.mjs --pbf finland-latest.osm.pbf",
+    "network": "cd tieverkko && DUCKDB_LIB_DIR=$(brew --prefix)/lib cargo build -q --release && cd .. && tieverkko/target/release/tieverkko lahteet.duckdb --polygon scripts/kehitys-alue.geojson test/tieverkkoSQLite.db",
     "sync": "vite build && cap sync",
     "postinstall": "patch-package",
     "build:debug": "vite build --mode development"
   },
   "devDependencies": {
-    "@capacitor/android": "^9.0.0",
-    "@capacitor/cli": "^9.0.0",
-    "@capacitor/ios": "^9.0.0",
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/cli": "^9.1.0",
+    "@capacitor/ios": "^9.1.0",
     "@types/sql.js": "^1.16.1",
     "patch-package": "^8.0.1",
     "typescript": "^7.0.2",
@@ -26,11 +26,18 @@
   "dependencies": {
     "@capacitor-community/background-geolocation": "^1.3.2",
     "@capacitor-community/sqlite": "^8.1.1",
-    "@capacitor/core": "^9.0.0",
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/filesystem": "^9.0.0",
     "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/preferences": "^9.0.2",
     "@protomaps/basemaps": "^5.7.2",
+    "@turf/point-on-feature": "^7.5.1",
+    "@turf/point-to-polygon-distance": "^7.5.1",
+    "@types/three": "^0.170.0",
+    "i18next": "^27.2.11",
     "maplibre-gl": "^6.21.0",
     "pmtiles": "^4.5.0",
-    "sql.js": "^1.17.0"
+    "sql.js": "^1.17.0",
+    "three": "^0.170.0"
   }
 }

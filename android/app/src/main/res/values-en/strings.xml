@@ -1,0 +1,26 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="paivitys_paivitetty">updated</string>
+    <string name="paivitys_tarkistetaan">checking</string>
+    <string name="paivitys_ei_julkaisua">no release</string>
+    <string name="paivitys_ajan_tasalla">up to date</string>
+    <string name="paivitys_ladattu">update downloaded %1$s</string>
+    <string name="paivitys_apk_puuttuu">APK missing from release</string>
+    <string name="paivitys_ladataan">downloading %1$s</string>
+    <string name="paivitys_tiiviste">checksum mismatch</string>
+    <string name="paivitys_tarkistus_epaonnistui">check failed</string>
+    <string name="paivitys_paivitetaan">Updating to version %1$s…</string>
+    <string name="paivitys_odottaa_ehtoa">installation waits for the recording-time condition</string>
+    <string name="paivitys_asennetaan">installing %1$s</string>
+    <string name="paivitys_asennus_epaonnistui">installation failed</string>
+    <string name="paivitys_odottaa_vahvistusta">waiting for confirmation</string>
+    <string name="paivitys_ei_tarkistettu">not checked</string>
+    <string name="paivitys_kanava">Updates</string>
+    <string name="paivitys_valmis_otsikko">Sujuvuusvilkku update ready</string>
+    <string name="paivitys_valmis_teksti">Tap to install the update</string>
+    <string name="paivitetty_otsikko">Sujuvuusvilkku updated</string>
+    <string name="paivitetty_teksti">Sujuvuusvilkku updated, tap to continue recording</string>
+    <string name="kamera_kanava">Dashcam start</string>
+    <string name="kamera_kaynnistyy">Dashcam starting</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Trip recording</string>
+</resources>

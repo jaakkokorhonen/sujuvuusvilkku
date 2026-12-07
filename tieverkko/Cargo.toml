@@ -1,0 +1,18 @@
+[package]
+name = "tieverkko"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+duckdb = "1"
+rstar = "0.12"
+geos = { version = "10", features = ["v3_11_0"] }
+proj = "0.30"
+rusqlite = { version = "0.32", features = ["bundled"] }
+rayon = "1"
+blake2 = "0.10"
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+codegen-units = 16

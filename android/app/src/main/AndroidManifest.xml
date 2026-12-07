@@ -7,7 +7,8 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/AppTheme">
+        android:theme="@style/AppTheme"
+        android:requestLegacyExternalStorage="true">
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
@@ -24,6 +25,54 @@
 
         </activity>
 
+        <!-- Nopeusrajoitusnäyttö lukitusnäytön päällä autoilun ajan, issue 25. Oma tehtävä, jotta
+             takaisin vie lukitusnäytölle eikä sovellukseen. -->
+        <activity
+            android:name=".NopeusActivity"
+            android:theme="@style/AppTheme.NoActionBar"
+            android:launchMode="singleTask"
+            android:taskAffinity="fi.sujuvuusvilkku.app.nopeus"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:exported="false" />
+
+        <!-- Activity Recognitionin vaihdokset ja arviot PendingIntentistä, issue 13 vaihe 7. -->
+        <receiver
+            android:name=".ActivityReceiver"
+            android:exported="false" />
+
+        <!-- Testiversion automaattipäivitys, kayttotapaukset.md "Automaattipäivitys". -->
+        <receiver
+            android:name=".PaivitysAsennusReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".PaivitettyReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Mikrofoni: äänen luokittelu ja äänitallenne, issues 18 ja 19. -->
+        <service
+            android:name=".MicrophoneService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <!-- Kojelautakamera, issue 24: koko näytön ilmoituksen näkymä lukitusnäytön päällä ja etualapalvelu. -->
+        <activity
+            android:name=".KojelautakameraActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+        <service
+            android:name=".KojelautakameraService"
+            android:exported="false"
+            android:foregroundServiceType="camera|microphone" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -38,4 +87,26 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Raakadata, issue 13 vaihe 6 ja tietomalli.md "Raakadata". -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Ei merkintää neverForLocation, koska skannauksesta päätellään sijaintia. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <!-- Android 11 ja vanhemmat: skannaus vaatii vanhat luvat, Bluetooth permissions -ohje. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+    <!-- Automaattipäivitys: itsepäivitys ilman vahvistusta ja asennusistunto. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Äänen luokittelu, issue 18: mikrofoni ja etualapalvelun tyyppi microphone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Kojelautakamera, issue 24: kamera, sen etualapalvelun tyyppi ja käynnistys koko näytön ilmoituksella. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Viennin tallennus Lataukset-kansioon Android 9:ssä ja 10:ssä. Filesystem-liitännäinen kysyy molempia
+         lupia yhdessä, joten myös lukulupa on mukana. Android 10 tarvitsee lisäksi requestLegacyExternalStorage-asetuksen. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 </manifest>

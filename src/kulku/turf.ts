@@ -1,6 +1,6 @@
 // Tarkat vastineet niille turf 1.x -paketeille, joita kulku.js käytti:
 // turf-point 2.0, turf-linestring 1.0, turf-distance 1.0, turf-bearing,
-// turf-destination, turf-explode 1.0, turf-point-on-line 1.0 ja turf-bezier 1.0
+// turf-destination, turf-point-on-line 1.0 ja turf-bezier 1.0
 // (Leszek Rybickin BezierSpline). Laskukaavat ja vakiot, kuten maan säde 6373 km,
 // ovat samat kuin alkuperäisissä paketeissa, koska uudemmat @turf-paketit
 // laskevat eri säteellä ja eri algoritmeilla.
@@ -134,15 +134,6 @@ function destination(point1: PointFeature<unknown>, dist: number, bearingDeg: nu
   return point([toDeg(longitude2), toDeg(latitude2)]);
 }
 
-// turf-explode 1.0 LineString-syötteelle (turf-meta coordEach): jokainen
-// koordinaatti pisteeksi, joka jakaa koordinaattitaulukon alkuperäisen kanssa.
-export function explode(layer: LineStringFeature<unknown>): { type: 'FeatureCollection'; features: PointFeature[] } {
-  const points: PointFeature[] = [];
-  const coords = layer.geometry.coordinates;
-  for (let j = 0; j < coords.length; j++) points.push(point(coords[j]));
-  return { type: 'FeatureCollection', features: points };
-}
-
 type Intersection = [number, number] | false;
 
 // turf-point-on-line 1.0 lineIntersects
@@ -266,7 +257,6 @@ class Spline {
   stepLength: number;
   length: number;
   delay = 0;
-  steps: number[];
 
   constructor(options: { points?: { x: number; y: number; z?: number }[]; duration?: number; sharpness?: number; stepLength?: number }) {
     this.points = (options.points || []) as XYZ[];
@@ -300,24 +290,6 @@ class Spline {
       ]);
     }
     this.controls.push([this.points[this.length - 1], this.points[this.length - 1]]);
-    this.steps = this.cacheSteps(this.stepLength);
-  }
-
-  cacheSteps(mindist: number): number[] {
-    const steps: number[] = [];
-    let laststep = this.pos(0);
-    steps.push(0);
-    for (let t = 0; t < this.duration; t += 10) {
-      const step = this.pos(t);
-      const dist = Math.sqrt(
-        (step.x - laststep.x) * (step.x - laststep.x) + (step.y - laststep.y) * (step.y - laststep.y) + (step.z - laststep.z) * (step.z - laststep.z),
-      );
-      if (dist > mindist) {
-        steps.push(t);
-        laststep = step;
-      }
-    }
-    return steps;
   }
 
   pos(time: number): XYZ {
@@ -350,8 +322,8 @@ export function bezier<P>(line: LineStringFeature<P>, resolution?: number, sharp
   const pts = line.geometry.coordinates.map((pt) => ({ x: pt[0], y: pt[1] }));
   const spline = new Spline({ points: pts, duration: resolution, sharpness });
   for (let i = 0; i < spline.duration; i += 10) {
-    const pos = spline.pos(i);
     if (Math.floor(i / 100) % 2 === 0) {
+      const pos = spline.pos(i);
       lineOut.geometry.coordinates.push([pos.x, pos.y]);
     }
   }

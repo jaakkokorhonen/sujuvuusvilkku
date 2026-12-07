@@ -4,7 +4,7 @@
 import type { FluencyEntry, Mode, Segment } from './types';
 
 /** Sujuvuuden avain segmentin alku- ja loppusolmusta. */
-export const segmentKey = (startNode: string, endNode: string) => `${startNode} ${endNode}`;
+const segmentKey = (startNode: string, endNode: string) => `${startNode} ${endNode}`;
 
 export function createFluencyMap(mode: Mode) {
   const sums = new Map<string, { startNode: string; endNode: string; sum: number; count: number }>();
@@ -32,8 +32,8 @@ export function createFluencyMap(mode: Mode) {
     },
     /**
      * Järjestetty vanhimmasta viimeksi kuljettuun, jotta kartta
-     * piirtää viimeksi kuljetun suunnan päälle. Käyttäjä 5.12.2026: "oletuksena
-     * kartalle piirretään viimeisin reitti päälle".
+     * piirtää viimeksi kuljetun suunnan päälle. Päätös 5.12.2026, kayttajapolut.md, osio Oman sujuvuuden
+     * katselu.
      */
     entries(): { startNode: string; endNode: string; entry: FluencyEntry }[] {
       return [...sums.values()].map((s) => ({ startNode: s.startNode, endNode: s.endNode, entry: entry(s) }));

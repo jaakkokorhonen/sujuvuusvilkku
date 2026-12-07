@@ -1,8 +1,11 @@
 // kulku.js - Mobility data processing. Copyright (C) 2015 haphut <haphut@gmail.com>.
 // TypeScript-siirto tiedostosta src/node_passing.js. Lisenssi GNU AGPL 3 tai myöhempi,
 // https://github.com/okffi/kulku.js.
-import { cloneDeep } from './lodash';
-import type { Smoothed } from './smoother';
+/** Etäisyys solmuun ja sen aikaleima ohitusarvion syötteenä. */
+export interface Smoothed {
+  distance: number;
+  timestamp: Date;
+}
 import { bezier, linestring, type LineStringFeature } from './turf';
 import { calculateTimeSinceReferenceInSeconds, findFirstIndexAfterWindow, findFirstIndexWithinWindow } from './util';
 
@@ -52,8 +55,8 @@ const updateStorage = (storage: Storage, smoothed: Smoothed[]): Storage => {
 const isMinimumPassed = (storage: Storage): boolean => {
   // FIXME: move to general config elsewhere
   const N_POINTS_AFTER_MIN = 4;
-  const CLOSE_ENOUGH_IN_METERS = 50;
-  const FAR_ENOUGH_IN_METERS = 2 * CLOSE_ENOUGH_IN_METERS;
+  // Poistettu alkuperäisen ehto latestSmoothedDistance > FAR_ENOUGH_IN_METERS eli 100 m.
+  // Käyttäjän päätös 6.12.2026: "no 100 metrin ehto voidaan poistaa".
   const MINIMUM_DISTANCE_MULTIPLIER = 2;
 
   const storedSmoothed = storage.smoothed;
@@ -69,8 +72,7 @@ const isMinimumPassed = (storage: Storage): boolean => {
 
   return (
     storedLength - minIndex > N_POINTS_AFTER_MIN &&
-    latestSmoothedDistance > MINIMUM_DISTANCE_MULTIPLIER * minSmoothedDistance &&
-    latestSmoothedDistance > FAR_ENOUGH_IN_METERS
+    latestSmoothedDistance > MINIMUM_DISTANCE_MULTIPLIER * minSmoothedDistance
   );
 };
 
@@ -128,7 +130,7 @@ const findMinimumTimestamp = (lineString: LineStringFeature): Date | null => {
 
 const replaceTimestamps = (lineString: LineStringFeature, smoothed: Smoothed[]): LineStringFeature => {
   const referenceTimestamp = smoothed[0].timestamp;
-  const copy = cloneDeep(lineString);
+  const copy = { ...lineString, geometry: { ...lineString.geometry } };
   copy.geometry.coordinates = lineString.geometry.coordinates.map(([relTime, distance]) => [referenceTimestamp.getTime() * 1e-3 + relTime, distance]);
   return copy;
 };
@@ -138,6 +140,8 @@ const replaceTimestamps = (lineString: LineStringFeature, smoothed: Smoothed[]):
  * curve, estimate the time for when the distance reaches minimum.
  */
 const estimateMinimumTime = (smoothed: Smoothed[]): Date | null => {
+  // Yhdestä pisteestä ei saa käyrää, joten ohitusta ei tunnisteta. Käyttäjän päätös 6.12.2026.
+  if (smoothed.length < 2) return null;
   const lineString = transformSmoothedToLineString(smoothed);
   const curve = interpolate(lineString);
   const correctedCurve = replaceTimestamps(curve, smoothed);

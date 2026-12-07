@@ -1,0 +1,191 @@
+{
+  "tila": {
+    "kaynnistetaan": "Startar…",
+    "valmis": "Klar.",
+    "tallennusPaalla": "Inspelning på",
+    "tallennusPois": "Inspelningen är avstängd.",
+    "paikallaan": "Stillastående",
+    "ladataanTieverkkoa": "Läser in vägnätet…",
+    "latausEpaonnistui": "Nedladdningen av områdena {{numerot}} misslyckades. Den görs om när valet sparas.",
+    "ladataanAluetta": "Laddar ner område {{numero}}…",
+    "alueetLadattu": "Områden i bruk: {{numerot}}",
+    "valitseAlueet": "Välj postnummerområden i menyn.",
+    "segmentitPoistettu": "Segmenten raderade.",
+    "raakadataPoistettu": "Rådata raderad.",
+    "asetuksiaEiAvattu": "Inställningarna kunde inte öppnas.",
+    "keruuEiKaynnistynyt": "Insamlingen av rådata startade inte: {{virhe}}",
+    "sijaintiaEiSaatu": "Platsen kunde inte hämtas: {{virhe}}",
+    "kaynnistysEpaonnistui": "Starten misslyckades: {{virhe}}",
+    "mikrofoninLupaEvatty": "Mikrofonbehörighet nekad"
+  },
+  "lupa": {
+    "liikkuminen": "aktivitetsigenkänning",
+    "bluetooth": "Bluetooth-sökning"
+  },
+  "valikko": {
+    "nimi": "Meny",
+    "aloita": "Starta inspelning",
+    "lopeta": "Stoppa inspelning",
+    "sijaintiasetukset": "Platsinställningar",
+    "postinumerot": "Postnummerområden",
+    "raakadata": "Rådata",
+    "poistaSegmentit": "Radera segment",
+    "kieli": "Språk",
+    "dataVainPuhelimessa": "All data finns bara i den här telefonen.",
+    "versio": "Version {{versio}}",
+    "vienti": "Exportera visualisering"
+  },
+  "nakyma": {
+    "nimi": "Vy",
+    "Kartta": "Karta",
+    "Virta": "Flöde",
+    "Viimeisimmät": "Senaste",
+    "Läheisyys": "Närhet",
+    "kartta": "Karta över hastigheter per segment",
+    "loki": "Rådatalogg",
+    "viimeisimmat": "Senaste rader per källa",
+    "laheisyys": "Närhet till Bluetooth-enheter"
+  },
+  "kulkutapa": {
+    "nimi": "Färdsätt som spelas in",
+    "still": "Stilla",
+    "walk": "Gång",
+    "running": "Löpning",
+    "bicycle": "Cykling",
+    "car": "Bil",
+    "tunnistettu": "identifierat"
+  },
+  "segmentit": {
+    "maarat": "{{maarat}} segment"
+  },
+  "selite": {
+    "nopeus": "Hastighet, km/h"
+  },
+  "kartta": {
+    "omatSegmentit": "Visa egna segment"
+  },
+  "vahvistus": {
+    "peru": "Avbryt",
+    "poista": "Radera",
+    "poistaSegmentit": "Radera alla sparade segment? Rådata behålls. Raderingen kan inte ångras.",
+    "poistaRaakadata": "Radera all rådata? Segment och inställningar behålls. Raderingen kan inte ångras."
+  },
+  "raakadata": {
+    "otsikko": "Rådata",
+    "sailytysaika": "Lagringstid",
+    "paivaa": "dagar",
+    "tuntia": "timmar",
+    "aani": "Lagring av ljudinspelning",
+    "video": "Lagring av instrumentbrädeskamera",
+    "huom": "Segmentbildning och färdsättsigenkänning fungerar oberoende av valen.",
+    "poista": "Radera rådata",
+    "muuta": "Ändra",
+    "naytetaan": "Visas: {{n}}/{{kaikki}} källor · ",
+    "uudetRivit": "↑ {{n}} nya rader",
+    "eiKerata": "samlas inte in",
+    "eiRiveja": "inga rader",
+    "sekuntiaSitten": "för {{s}} s sedan",
+    "minuuttiaSitten": "för {{min}} min sedan",
+    "tuntiaSitten": "för {{h}} h {{min}} min sedan"
+  },
+  "ryhma": {
+    "Sijainti": "Plats",
+    "GNSS": "GNSS",
+    "Bluetooth": "Bluetooth",
+    "Anturit": "Sensorer",
+    "Liikkumisen tunnistus": "Aktivitetsigenkänning",
+    "Ääni": "Ljud",
+    "Laite": "Enhet"
+  },
+  "lahde": {
+    "fused": "Sammanslagen plats",
+    "location": "Platser per källa",
+    "gnss_clock": "Klockdata",
+    "gnss_measurement": "Satellitmätningar",
+    "gnss_agc": "Förstärkningsreglering",
+    "ble_scan": "Mottagna annonseringar",
+    "ble_record": "Annonseringarnas innehåll",
+    "sensor_event TYPE_ACCELEROMETER": "Accelerometer",
+    "sensor_event TYPE_GYROSCOPE": "Gyroskop",
+    "step_detector": "Stegdetektor",
+    "step_counter": "Stegräknare",
+    "activity_transition": "Övergångar",
+    "activity_recognition": "Uppskattningar",
+    "leg": "Delsträckor",
+    "mode_switch": "Byten av färdsätt",
+    "audio_classifier": "Ljudklassificering",
+    "audio_record": "Ljudinspelning",
+    "battery_changed": "Batteri",
+    "battery_property": "Batterimätare",
+    "thermal_status": "Termisk strypning"
+  },
+  "postinumero": {
+    "otsikko": "Postnummerområden",
+    "kentta": "Postnummer",
+    "huom": "Baskartan och vägnätet för de valda områdena laddas ner från GitHub till telefonen. Nedladdningen visar postnumret för servern.",
+    "tuntematon": "Okänt postnummer: {{numerot}}"
+  },
+  "yleinen": {
+    "valmis": "Klar",
+    "peru": "Avbryt"
+  },
+  "kieli": {
+    "otsikko": "Språk"
+  },
+  "ilmoitus": {
+    "tallennusOtsikko": "Sujuvuusvilkku spelar in resan",
+    "tallennusTeksti": "Platsen sparas bara i den här telefonen.",
+    "sijaintilupaPuuttuu": "Platsbehörighet saknas. Tillåt plats i inställningarna."
+  },
+  "laheisyys": {
+    "info": "{{n}} enheter · med {{mukana}} · i kluster {{klustereissa}} · {{paivat}} d",
+    "tyhja": "Inga Bluetooth-observationer de senaste {{paivat}} dagarna.",
+    "eiKlusteria": "inget kluster",
+    "mukanaKulkeneet": "medföljande",
+    "klusteri": "kluster {{c}}",
+    "tieto": "{{klusteri}} · kl. {{aika}} · {{havaintoja}} observationer · {{dbm}} dBm · sedd {{min}} min · med {{m}} m"
+  },
+  "ongelma": {
+    "lahde": {
+      "luvat": "Behörigheter",
+      "sijainti": "Plats",
+      "gnss": "GNSS-mätningar",
+      "anturit": "Sensorer",
+      "liikkuminen": "Aktivitetsigenkänning",
+      "bluetooth": "Bluetooth",
+      "mikrofoni": "Mikrofon",
+      "aanitallenne": "Ljudinspelning",
+      "kaatuminen": "Senaste krasch"
+    },
+    "tila": {
+      "ei": "samlas inte in",
+      "rajoitettu": "samlas in begränsat"
+    },
+    "syy": {
+      "virransaasto": "energisparläget stänger av GPS när skärmen är släckt",
+      "nakyvyys": "startar när appen är synlig",
+      "pois": "Bluetooth är avstängt",
+      "lupa": "behörighet saknas"
+    },
+    "toiminto": {
+      "virransaasto": "Inställningar för energisparläge",
+      "luvat": "Appens behörigheter",
+      "sijainti": "Platsinställningar",
+      "bluetooth": "Bluetooth-inställningar",
+      "kuittaa": "Kvittera"
+    }
+  },
+  "vienti": {
+    "hitaat": "{{maara}} passager utelämnades eftersom man hade stannat i dem, under 3 km/h.",
+    "otsikko": "Export av visualisering",
+    "ohje": "Tryck på ett område för att ta med det i exporten eller utesluta det. Området där du är nu är uteslutet.",
+    "tallenna": "Spara och skicka",
+    "maara": "{{kohteet}} linjer i exporten",
+    "pois": "{{maara}} segment utesluts eftersom vägnätet för deras område inte finns i telefonen.",
+    "eiUusia": "Inga nya segment sedan förra exporten.",
+    "sijaintiaEiSaatu": "Platsen kunde inte hämtas, så det nuvarande området uteslöts inte. Kontrollera områdesvalet innan du sparar.",
+    "tallennettu": "Sparad: {{polku}}",
+    "tallennusEpaonnistui": "Det gick inte att spara: {{virhe}}",
+    "eiLupaa": "Filen kan inte sparas utan lagringsbehörighet."
+  }
+}

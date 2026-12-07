@@ -1,0 +1,191 @@
+{
+  "tila": {
+    "kaynnistetaan": "Starting…",
+    "valmis": "Ready.",
+    "tallennusPaalla": "Recording on",
+    "tallennusPois": "Recording off.",
+    "paikallaan": "Stationary",
+    "ladataanTieverkkoa": "Loading road network…",
+    "latausEpaonnistui": "Download of areas {{numerot}} failed. It is retried when the selection is saved.",
+    "ladataanAluetta": "Downloading area {{numero}}…",
+    "alueetLadattu": "Areas in use: {{numerot}}",
+    "valitseAlueet": "Choose postal code areas from the menu.",
+    "segmentitPoistettu": "Segments deleted.",
+    "raakadataPoistettu": "Raw data deleted.",
+    "asetuksiaEiAvattu": "Could not open settings.",
+    "keruuEiKaynnistynyt": "Raw data collection did not start: {{virhe}}",
+    "sijaintiaEiSaatu": "Could not get location: {{virhe}}",
+    "kaynnistysEpaonnistui": "Startup failed: {{virhe}}",
+    "mikrofoninLupaEvatty": "Microphone permission denied"
+  },
+  "lupa": {
+    "liikkuminen": "activity recognition",
+    "bluetooth": "Bluetooth scanning"
+  },
+  "valikko": {
+    "nimi": "Menu",
+    "aloita": "Start recording",
+    "lopeta": "Stop recording",
+    "sijaintiasetukset": "Location settings",
+    "postinumerot": "Postcode areas",
+    "raakadata": "Raw data",
+    "poistaSegmentit": "Delete segments",
+    "kieli": "Language",
+    "dataVainPuhelimessa": "All data stays on this phone.",
+    "versio": "Version {{versio}}",
+    "vienti": "Export visualisation"
+  },
+  "nakyma": {
+    "nimi": "View",
+    "Kartta": "Map",
+    "Virta": "Stream",
+    "Viimeisimmät": "Latest",
+    "Läheisyys": "Proximity",
+    "kartta": "Map of speeds by segment",
+    "loki": "Raw data log",
+    "viimeisimmat": "Latest rows by source",
+    "laheisyys": "Proximity of Bluetooth devices"
+  },
+  "kulkutapa": {
+    "nimi": "Travel mode to record",
+    "still": "Still",
+    "walk": "Walking",
+    "running": "Running",
+    "bicycle": "Cycling",
+    "car": "Driving",
+    "tunnistettu": "detected"
+  },
+  "segmentit": {
+    "maarat": "{{maarat}} segments"
+  },
+  "selite": {
+    "nopeus": "Speed, km/h"
+  },
+  "kartta": {
+    "omatSegmentit": "Show my segments"
+  },
+  "vahvistus": {
+    "peru": "Cancel",
+    "poista": "Delete",
+    "poistaSegmentit": "Delete all saved segments? Raw data is kept. This cannot be undone.",
+    "poistaRaakadata": "Delete all raw data? Segments and settings are kept. This cannot be undone."
+  },
+  "raakadata": {
+    "otsikko": "Raw data",
+    "sailytysaika": "Retention",
+    "paivaa": "days",
+    "tuntia": "hours",
+    "aani": "Audio recording retention",
+    "video": "Dashcam retention",
+    "huom": "Segments and travel mode detection work regardless of these choices.",
+    "poista": "Delete raw data",
+    "muuta": "Change",
+    "naytetaan": "Showing: {{n}}/{{kaikki}} sources · ",
+    "uudetRivit": "↑ {{n}} new rows",
+    "eiKerata": "not collected",
+    "eiRiveja": "no rows",
+    "sekuntiaSitten": "{{s}} s ago",
+    "minuuttiaSitten": "{{min}} min ago",
+    "tuntiaSitten": "{{h}} h {{min}} min ago"
+  },
+  "ryhma": {
+    "Sijainti": "Location",
+    "GNSS": "GNSS",
+    "Bluetooth": "Bluetooth",
+    "Anturit": "Sensors",
+    "Liikkumisen tunnistus": "Activity recognition",
+    "Ääni": "Audio",
+    "Laite": "Device"
+  },
+  "lahde": {
+    "fused": "Fused location",
+    "location": "Locations by source",
+    "gnss_clock": "Clock data",
+    "gnss_measurement": "Satellite measurements",
+    "gnss_agc": "Gain control",
+    "ble_scan": "Received advertisements",
+    "ble_record": "Advertisement content",
+    "sensor_event TYPE_ACCELEROMETER": "Accelerometer",
+    "sensor_event TYPE_GYROSCOPE": "Gyroscope",
+    "step_detector": "Step detector",
+    "step_counter": "Step counter",
+    "activity_transition": "Transitions",
+    "activity_recognition": "Estimates",
+    "leg": "Legs",
+    "mode_switch": "Travel mode changes",
+    "audio_classifier": "Audio classification",
+    "audio_record": "Audio recording",
+    "battery_changed": "Battery",
+    "battery_property": "Battery gauge",
+    "thermal_status": "Thermal throttling"
+  },
+  "postinumero": {
+    "otsikko": "Postcode areas",
+    "kentta": "Postcodes",
+    "huom": "The base map and road network of the chosen areas are downloaded from GitHub to the phone. The download tells the server the postal code.",
+    "tuntematon": "Unknown postcode: {{numerot}}"
+  },
+  "yleinen": {
+    "valmis": "Done",
+    "peru": "Cancel"
+  },
+  "kieli": {
+    "otsikko": "Language"
+  },
+  "ilmoitus": {
+    "tallennusOtsikko": "Sujuvuusvilkku is recording your trip",
+    "tallennusTeksti": "Location is stored only on this phone.",
+    "sijaintilupaPuuttuu": "Location permission missing. Allow location in settings."
+  },
+  "laheisyys": {
+    "info": "{{n}} devices · carried {{mukana}} · in clusters {{klustereissa}} · {{paivat}} d",
+    "tyhja": "No Bluetooth observations in the last {{paivat}} days.",
+    "eiKlusteria": "no cluster",
+    "mukanaKulkeneet": "carried along",
+    "klusteri": "cluster {{c}}",
+    "tieto": "{{klusteri}} · at {{aika}} · {{havaintoja}} observations · {{dbm}} dBm · seen {{min}} min · carried {{m}} m"
+  },
+  "ongelma": {
+    "lahde": {
+      "luvat": "Permissions",
+      "sijainti": "Location",
+      "gnss": "GNSS measurements",
+      "anturit": "Sensors",
+      "liikkuminen": "Activity recognition",
+      "bluetooth": "Bluetooth",
+      "mikrofoni": "Microphone",
+      "aanitallenne": "Audio recording",
+      "kaatuminen": "Previous crash"
+    },
+    "tila": {
+      "ei": "not collected",
+      "rajoitettu": "collected with limits"
+    },
+    "syy": {
+      "virransaasto": "battery saver turns GPS off while the screen is off",
+      "nakyvyys": "starts when the app is visible",
+      "pois": "Bluetooth is off",
+      "lupa": "permission missing"
+    },
+    "toiminto": {
+      "virransaasto": "Battery saver settings",
+      "luvat": "App permissions",
+      "sijainti": "Location settings",
+      "bluetooth": "Bluetooth settings",
+      "kuittaa": "Dismiss"
+    }
+  },
+  "vienti": {
+    "hitaat": "{{maara}} passes were left out because they were stops, below 3 km/h.",
+    "otsikko": "Visualisation export",
+    "ohje": "Tap an area to include it in the export or leave it out. The area you are in now is left out.",
+    "tallenna": "Save and send",
+    "maara": "{{kohteet}} lines in the export",
+    "pois": "{{maara}} segments are left out because the road network of their area is not on the phone.",
+    "eiUusia": "No new segments since the previous export.",
+    "sijaintiaEiSaatu": "Location not available, so the current area was not left out. Check the area selection before saving.",
+    "tallennettu": "Saved: {{polku}}",
+    "tallennusEpaonnistui": "Saving failed: {{virhe}}",
+    "eiLupaa": "The file cannot be saved without storage permission."
+  }
+}

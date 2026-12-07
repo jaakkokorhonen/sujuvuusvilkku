@@ -42,16 +42,22 @@ describe('Oman sujuvuuden katselu', () => {
     expect(computeFluency(list, 'car').map((f) => kmh(f.entry.speed))).toEqual([expect.closeTo(40, 6)]);
   });
 
-  it('alle 6 sekunnissa kuljettu jakso jää tallentamatta', () => {
+  it('juoksu kertyy omaan karttaansa erillään kävelystä', () => {
+    const list = [segment('1', '2', 5, 'walk'), segment('1', '2', 11, 'running')];
+    expect(computeFluency(list, 'running').map((f) => kmh(f.entry.speed))).toEqual([expect.closeTo(11, 6)]);
+    expect(computeFluency(list, 'walk').map((f) => kmh(f.entry.speed))).toEqual([expect.closeTo(5, 6)]);
+  });
+
+  it('alle 3 sekunnissa kuljettu jakso jää tallentamatta', () => {
     // Segmentti: nopeus km/h, alku ja loppu sekunteina.
     const jakso = createJakso<[number, number, number]>((r) => r[0] / 3.6, (r) => r[1] * 1000, (r) => r[2] * 1000);
-    expect(jakso.add([20, 0, 3])).toEqual([]);
-    expect(jakso.add([20, 3, 5])).toEqual([]);
-    // Nopeusluokka vaihtuu: 5 sekunnin jakso hylätään.
-    expect(jakso.add([10, 5, 9])).toEqual([]);
-    expect(jakso.add([10, 9, 12])).toEqual([]);
-    // Nopeusluokka vaihtuu: 7 sekunnin jakso tallentuu kokonaan.
-    expect(jakso.add([20, 12, 20])).toEqual([[10, 5, 9], [10, 9, 12]]);
+    expect(jakso.add([20, 0, 1])).toEqual([]);
+    expect(jakso.add([20, 1, 2.5])).toEqual([]);
+    // Nopeusluokka vaihtuu: 2,5 sekunnin jakso hylätään.
+    expect(jakso.add([10, 2.5, 4])).toEqual([]);
+    expect(jakso.add([10, 4, 6])).toEqual([]);
+    // Nopeusluokka vaihtuu: 3,5 sekunnin jakso tallentuu kokonaan.
+    expect(jakso.add([20, 6, 9])).toEqual([[10, 2.5, 4], [10, 4, 6]]);
   });
 
   it('keskeneräinen jakso tallentuu, kun tallennus lopetetaan tai kulkutapa vaihdetaan', () => {

@@ -1,12 +1,30 @@
+---
+title: "Julkaisu GitHubista"
+tags:
+  - general
+category: sujuvuusvilkku
+type: guide
+status: draft
+version: "1.0"
+review_owner: jaakkokorhonen
+review_interval_days: 90
+last_reviewed: "2026-12-07"
+next_review: "2027-03-07"
+changelog:
+  - date: "2026-12-07"
+    change: Frontmatter lisätty
+classification: public
+---
+
 # Julkaisu GitHubista
 
-Suunnitelma sille, miten Sujuvuusvilkku käännetään ja julkaistaan GitHub-reposta https://github.com/jaakkokorhonen/sujuvuusvilkku. Suunnitelma on katselmoitavaksi tarkoitettu ehdotus. Mitään sen valinnoista käyttäjä ei ole päättänyt.
+Suunnitelma sille, miten Sujuvuusvilkku käännetään ja julkaistaan GitHub-reposta https://github.com/jaakkokorhonen/sujuvuusvilkku. Käyttäjän päättämät valinnat on merkitty päätöksiksi, ja muut kohdat ovat katselmoitavia ehdotuksia.
 
-Työnkulut on kirjoitettu: [.github/workflows/ci.yml](.github/workflows/ci.yml) ja [.github/workflows/release.yml](.github/workflows/release.yml). Molempia on ajettu GitHubissa, ja testiversiot v0.0.1-testi.1–11 on julkaistu niillä.
+Työnkulut on kirjoitettu: [.github/workflows/ci.yml](.github/workflows/ci.yml) ja [.github/workflows/release.yml](.github/workflows/release.yml). Molempia on ajettu GitHubissa, ja testiversiot v0.0.1-testi.1–37 on julkaistu niillä.
 
 ## Periaate
 
-Julkaisu käynnistyy versiotagista. Tieverkko ja pohjakartta ovat valmiita tiedostoja repossa, ja julkaisutyönkulku kääntää vain sovelluksen GitHub Actionsissa. Kehityskoneella ei tarvita Xcodea, Android Studiota eikä allekirjoitusavaimia.
+Julkaisu käynnistyy versiotagista. Tieverkko ja pohjakartta ovat valmiita tiedostoja omissa GitHub Releaseissaan, ja julkaisutyönkulku kääntää vain sovelluksen GitHub Actionsissa. Kehityskoneella ei tarvita Xcodea, Android Studiota eikä allekirjoitusavaimia.
 
 ## Vaiheet
 
@@ -30,14 +48,30 @@ Kun `main`-haaraan lisätään tagi muotoa `v0.1.0`, työnkulku `.github/workflo
 | Android | ubuntu | APK ja AAB, testiversiot debug-avaimella ja muut julkaisuavaimella. `npx cap sync android` ja Gradlen `assembleRelease` ja `bundleRelease`. |
 | iOS | macos | Allekirjoitettu IPA. `npx cap sync ios`, `xcodebuild archive` ja `exportArchive`. |
 
-Tieverkko `public/assets/databases/tieverkkoSQLite.db` ja pohjakartta `public/kartta.pmtiles` ovat valmiita tiedostoja repossa, eikä työnkulku rakenna kumpaakaan. Käyttäjä päätti 4.12.2026: "tieverkko on nyt se mikä on, ei sille tule mitään työnkulkua". Pohjakartta on Protomapsin koosteen 20261203 ote, joka rajattiin Helsingin, Espoon, Vantaan ja Kemiönsaaren kuntarajoihin tiedostolla `scripts/pohjakartta-alue.geojson` ja tasoille 0–12, ja vietiin repoon valmiina. Käyttäjä päätti 5.12.2026: "rajaa pohjakartta tasolle 12". Protomapsin [Roads.java](https://github.com/protomaps/basemaps/blob/main/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java) antaa asuinkaduille ja luokittelemattomille teille alimmaksi tasoksi 12. Ylemmät tasot lisäisivät vain huoltoteitä, polkuja, jalkakäytäviä ja yksityisteitä, jotka sovellus näyttää omina nopeusviivoinaan siellä, missä on kuljettu. Kartta suurentuu tason 12 yli, koska MapLibre venyttää tason 12 tiiliä. Käyttäjä hyväksyi 4.12.2026 pohjakartan viennin repoon ja pohjakarttatyön poistamisen julkaisutyönkulusta. Android- ja iOS-työt saavat pohjakartan checkoutista.
+Pohjakartta ja tieverkko eivät ole sovelluksessa, eikä työnkulku rakenna niitä. Puhelin lataa ne postinumeroalueittain, issue 29.
+
+**Lähde.** Jokaista sovellusversiota varten on kaksi GitHub Releasea, `pohjakartat-v<versio>` ja `tieverkot-v<versio>`. Niiden liitteinä ovat tiedostot `<postinumero>.pmtiles` ja `<postinumero>.db`. Versio on sovelluksen versio, joka muodostetaan tagista ilman v-kirjainta. Esimerkiksi tagin `v0.1.0` tieverkko alueelle 00430 on osoitteessa `https://github.com/jaakkokorhonen/sujuvuusvilkku/releases/download/tieverkot-v0.1.0/00430.db`. Kehityksessä ympäristömuuttuja `VITE_ALUEET_URL` korvaa releaset.
+
+**Milloin lataus tapahtuu.** Kun käyttäjä tallentaa postinumerovalinnan, puhelin lataa valitut alueet, joilta puuttuu sovelluksen nykyisen version tiedosto. Tallennuksen aikana kulkutavan vaihto ja postinumeroalueen rajalle päättyvä segmentti käynnistävät tarkistuksen. Siinä puhelin lataa nykyisen alueen ja alle 1 km:n päässä olevat alueet, joilta puuttuu sovelluksen nykyisen version tiedosto. Sovelluksen avaus ei lataa mitään. Katso kayttotapaukset.md, kohdat Postinumeroalueittainen lataus, Lähialueen automaattinen lataus ja Alueiden päivitys.
+
+**Minne tiedosto tallentuu.** Tiedosto tallentuu sovelluksen datakansion kansioon `alueet` nimellä, jossa on versio, esimerkiksi `alueet/00430-tieverkot-v0.1.0.db` ja `alueet/00430-pohjakartat-v0.1.0.pmtiles`. Lataus menee ensin nimeen, joka päättyy `.osa`, ja tiedosto saa lopullisen nimensä vasta onnistuneen latauksen jälkeen. Sen jälkeen alueen vanha versio poistetaan. Siihen asti sovellus käyttää vanhaa tiedostoa. Koodi on tiedostossa `app/alueet.ts`.
+
+**Miten sovellus päättää, mitä ladataan.** Sovellus vertaa puhelimen tiedostonimen versiota omaan versioonsa. Valinnan tallennus lataa kaikki valitut alueet, joilta nykyinen versio puuttuu. Lähialueen tarkistus lataa vain nykyisen alueen ja alle 1 km:n päässä olevat alueet. Jos releasessa ei ole alueen tiedostoa, vanha tiedosto pysyy käytössä.
+
+**Miten julkaisija päivittää verkot.** Pohjakartta rajataan komennolla `pmtiles extract --region=<alueen raja> --maxzoom=12`, joka ottaa mukaan jokaisen aluetta leikkaavan tiilen tasoilla 0–12. Tiilet ovat kokonaisia, joten pienen zoomaustason tiilet kattavat paljon laajemman alueen kuin postinumeroalue. Esimerkiksi alueen 00430 pohjakartassa on 19 tiiltä tasoilla 0–12, ja Helsingin leveysasteella tason 6 tiili on noin 311 km ja tason 12 tiili noin 4,9 km leveä, tarkistettu releasesta `pohjakartat-v0.0.1-testi.37` 7.12.2026. Julkaisija rakentaa pohjakartat skriptillä `scripts/rakenna-alueet.sh` ja tieverkot skriptillä `scripts/rakenna-tieverkot.sh` Rust-ohjelmalla ja julkaisee ne releaseihin `pohjakartat-v<versio>` ja `tieverkot-v<versio>` ennen kuin julkaisee saman version sovelluksen tagista. Kun puhelin saa uuden sovellusversion, se lataa uudet tiedostot alueilla, joilla käyttäjä tallentaa.
+
+Aluetiedostot ovat tuotetta, joten ne julkaistaan GitHubissa. **Päätös 6.12.2026.** Aluetiedostot julkaistaan GitHubissa. **Peruste.** Ne ovat tuotetta. Kahteen releaseen jaetaan, koska yhteen releaseen mahtuu enintään 1000 liitettä, [GitHubin ohje](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), ja tiedostoja on 1 254 eli 627 alueelle pohjakartta ja tieverkko. Rakennusaineisto ja välitiedostot ovat Gitean sessiorepossa. Pohjakartat rakentaa `scripts/rakenna-alueet.sh` ja tieverkot `scripts/rakenna-tieverkot.sh`, katso README. Pohjakartta on Protomapsin koosteen 20261203 ote tasoille 0–12. **Päätös 5.12.2026.** Pohjakartta rajataan tasolle 12. **Peruste.** Protomapsin [Roads.java](https://github.com/protomaps/basemaps/blob/main/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java) antaa asuinkaduille ja luokittelemattomille teille alimmaksi tasoksi 12. Kartta suurentuu tason 12 yli, koska MapLibre venyttää tason 12 tiiliä. **Päätös 4.12.2026.** Tieverkolle ei tule työnkulkua.
 
 Lopuksi työnkulku luo GitHub Releasen, johon liitetään:
 
 - APK suoraan asennettavaksi Android-puhelimeen
 - AAB Google Playta varten
+- alkuperätodistus `sujuvuusvilkku-<versio>.intoto.jsonl`, joka kertoo, mistä commitista, tagista ja työnkulusta APK ja AAB käännettiin. GitHub allekirjoittaa todistuksen, mikä täyttää SLSA Build -tasot 1 ja 2, issuet 45 ja 46. Allekirjoitetun todistuksen voi tarkistaa komennolla `gh attestation verify sujuvuusvilkku-<versio>.apk --repo jaakkokorhonen/sujuvuusvilkku`.
+- ohjelmistoluettelot CycloneDX-muodossa, issue 46: `sujuvuusvilkku-<versio>-android.cdx.json` kattaa julkaisuversion ajonaikaiset Gradle-riippuvuudet CycloneDX:n Gradle-liitännäisellä, ja `sujuvuusvilkku-<versio>-web.cdx.json` kattaa npm-riippuvuudet ilman kehitystyökaluja komennolla `npm sbom`. Lähdekoodista käännetty x264 ei ole kummassakaan luettelossa.
+- `versio.json`, josta automaattipäivitys lukee versiokoodin, versionimen, APK:n nimen ja sen SHA-256-tiivisteen
+- `yhteensopivuus.html`, jonka puhelimen käyttäjä avaa Chromessa ja näkee ilman asennusta, sopiiko puhelin
+- R8:n hakutaulukko `sujuvuusvilkku-<versio>-mapping.txt`, jolla julkaisuversion kaatumispinon voi purkaa
 - IPA TestFlightia tai App Storea varten
-- tieverkko ja pohjakartta erillisinä liitteinä repon tiedostoista, jotta ne voi tarkistaa. Julkaisun kuvauksessa pohjakartan päiväys 20261203 on kiinteä teksti.
 - muutosloki edellisestä tagista
 
 ### 3. Allekirjoitus
@@ -57,24 +91,44 @@ Keystore luodaan kerran ja säilytetään myös repon ulkopuolella. Jos se katoa
 
 ### Testiversioiden allekirjoitus
 
-Ilman julkaisuavainta APK ja AAB allekirjoitetaan repossa olevalla kiinteällä debug-avaimella `android/app/debug.keystore`, jotta testiversiot asentuvat toistensa päälle. Käyttäjä päätti 4.12.2026: "debug" ja "Kiinteä debug-avain repossa on ok".
+Ilman julkaisuavainta APK ja AAB allekirjoitetaan repossa olevalla kiinteällä debug-avaimella `android/app/debug.keystore`, jotta testiversiot asentuvat toistensa päälle. **Päätös 4.12.2026.** Kiinteä debug-avain repossa on hyväksytty. **Päätös 6.12.2026.** Testitageissa WebView-debuggaus on päällä, varsinaisissa julkaisuissa ei. **Peruste.** Puhelimen raakadataa luetaan ja tallennin ajetaan uudelleen CDP:llä, ja kaikki versiot tulevat julkaisutyönkulusta. Testiversiot on jo allekirjoitettu julkisella debug-avaimella.
 
 ### 4. Jakelu
 
 - **Android:** APK GitHub Releasesta asennetaan suoraan. Google Playhin AAB voidaan viedä myöhemmin käsin tai työnkulun avulla.
 - **iOS:** IPA:ta ei voi asentaa GitHubista tavalliseen iPhoneen. Testaajille jakelu tapahtuu TestFlightin kautta, mikä vaatii Apple Developer -jäsenyyden.
 
+### 5. Manifesti ja luvat raakadatalle
+
+Raakadatan keruu lisää Androidin manifestiin luvat `ACTIVITY_RECOGNITION`, `BLUETOOTH_SCAN` ilman merkintää `neverForLocation`, Android 11:een asti `BLUETOOTH` ja `BLUETOOTH_ADMIN` ja `HIGH_SAMPLING_RATE_SENSORS` sekä asetuksen `android:allowBackup="false"`. Manifestissa ovat lisäksi äänen luokittelun ja äänitallenteen `RECORD_AUDIO` ja `FOREGROUND_SERVICE_MICROPHONE`, kojelautakameran `CAMERA`, `FOREGROUND_SERVICE_CAMERA` ja `USE_FULL_SCREEN_INTENT`, automaattipäivityksen `UPDATE_PACKAGES_WITHOUT_USER_ACTION` ja `REQUEST_INSTALL_PACKAGES`, aluetiedostojen latauksen `INTERNET` sekä viennin tallennuksen `READ_EXTERNAL_STORAGE` ja `WRITE_EXTERNAL_STORAGE`, joiden `maxSdkVersion` on 29. Keruun toteuttaa oma natiivi Capacitor-liitännäinen, ja asetukset tallennetaan liitännäisellä `@capacitor/preferences`. Nämä on toteutettu. Raakadataa ei liitetä julkaisuun, koska se syntyy vain käyttäjän omassa puhelimessa.
+
 ## Versiointi
 
-Ehdotus: semanttinen versiointi tageilla `vMAJOR.MINOR.PATCH`. Tagista johdetaan Androidin `versionName` ja iOS:n `CFBundleShortVersionString`. Androidin `versionCode` ja iOS:n `CFBundleVersion` ovat työnkulun ajonumero, koska kauppojen pitää nähdä kasvava numero.
+Semanttinen versiointi tageilla `vMAJOR.MINOR.PATCH`. Nykyinen versio on 0.1.0, ja sen testiversiot julkaistaan tageilla `v0.1.0-testi.N`. Testiversiot `v0.0.1-testi.N` edelsivät sitä. Versionimi tulee aina tagista ilman v-kirjainta. Julkaisutyönkulku antaa sen Androidin käännökselle ympäristömuuttujassa `APP_VERSION_NAME` ja web-käännökselle muuttujassa `VITE_APP_VERSION`, jonka `app/alueet.ts` lukee. Ilman niitä `android/app/build.gradle` ja `app/alueet.ts` käyttävät arvoa `0.1.0-dev`. `package.json` ja iOS-projektin `MARKETING_VERSION` ovat 0.1.0. Tagista johdetaan Androidin `versionName` ja iOS:n `CFBundleShortVersionString`. Androidin `versionCode` ja iOS:n `CFBundleVersion` ovat työnkulun ajonumero plus 2000, koska kauppojen pitää nähdä kasvava numero. **Päätös 6.12.2026.** Kaikki sovellusversiot julkaistaan GitHubin kautta CI:n ja julkaisutyönkulun läpi. **Peruste.** Käyttäjän pyyntö, että kaikki julkaistaan GitHubin, CI:n ja julkaisuprosessin kautta. Lisäys 2000 tarvitaan, koska puhelimeen käsin asennetut kehitysversiot ehtivät versiokoodiin 1382, eikä Android asenna eikä itsepäivitys hyväksy pienempää versiokoodia. Puhelimeen asennetaan vain julkaisutyönkulun tekemä APK, joko sovelluksen itsepäivityksellä tai `adb install -r`:llä julkaisun liitteestä.
 
 Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun kuvauksessa. Silloin jokaisesta julkaisusta tiedetään, minkä päivän OSM-datalla se tehtiin.
+
+## Lähdemaininnat
+
+**Päätös 7.12.2026.** Lähdemaininnat ovat kunnossa sovelluksessa ja julkaisussa. **Peruste.** Käyttäjän päätös. Sovelluksen kartta, `app/map.ts`, ja julkaisun kuvaus, `release.yml`, mainitsevat OpenStreetMapin [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), Fintrafficin Digiroadin [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Helsingin kaupungin [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ja Tilastokeskuksen postinumeroalueet [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Lista on kiinteä, koska tieverkkotiedoston meta-rivit mml ja helsinki ovat myös alueilla, joita aineisto ei koske, issue 53. Jos tieverkkotiedostoa jaetaan erikseen, [ODbL](https://opendatacommons.org/licenses/odbl/1-0/):n jakoehdot koskevat sitä.
+
+## Poikkeaman käsittely
+
+**Päätös 7.12.2026.** Poikkeamille on lyhyt ohje, ja todisteita ei kerätä. **Peruste.** Käyttäjän valinta "Lyhyt ohje" koventamisen katselmoinnissa. Data on ephemeraalista, ja sovellus on yksityiskäytössä.
+
+Poikkeama tarkoittaa, että julkaisuketjuun on päässyt jotain, mitä omistaja ei tehnyt. Esimerkkejä ovat tuntematon tagi, julkaisu tai Actions-ajo, GitHubin turvahälytys tai kirjautuminen tilille tuntemattomasta paikasta. Ilmoitukset tulevat GitHubin puhelinilmoituksina.
+
+1. **Tunnukset.** Vaihda GitHubin salasana, kirjaudu ulos muista istunnoista ja poista tuntemattomat SSH-avaimet, henkilökohtaiset tunnukset ja OAuth-sovellukset. Jos repossa on Actions-salaisuuksia, kuten julkaisuavain, vaihda ne.
+2. **Julkaisu ja tagi.** Poista haitallinen GitHub-julkaisu ja sen tagi. Silloin muut puhelimet eivät enää lataa sitä.
+3. **Puhdas versio.** Julkaise puhdas versio uudella tagilla. Julkaisutyönkulku antaa sille suuremman versiokoodin, koska koodi on ajonumero plus 2000. Itsepäivitys asentaa vain suuremman versiokoodin, joten jo asentunutta haitallista versiota ei voi vetää takaisin. Puhdas versio korvaa sen seuraavassa tarkistuksessa, joka tehdään kerran tunnissa.
+4. **Puhelin.** Jos haitallinen versio ehti asentua, palauta puhelin tehdasasetuksiin. Raakadata katoaa samalla, mikä hyväksytään, koska data on ephemeraalista.
+5. **Opit.** Kirjaa tapahtuma ja syy sessiorepon tiedostoon lessons-learned.md.
 
 ## Avoimet kohdat
 
 1. **Jakelukanavat.** Pelkkä GitHub Release, vai myös Google Play ja TestFlight tai App Store.
-2. **Tilit.** Kauppajakelu vaatii Apple Developer -jäsenyyden ja Google Play Console -tilin. Sovelluksen tunniste on `fi.sujuvuusvilkku.app`. Käyttäjä päätti 4.12.2026: "fi.sujuvuusvilkku.app on ihan hyvä."
+2. **Tilit.** Kauppajakelu vaatii Apple Developer -jäsenyyden ja Google Play Console -tilin. **Päätös 4.12.2026.** Sovelluksen tunniste on `fi.sujuvuusvilkku.app`.
 3. **Lisenssi ja App Store.** Repon lisenssi on AGPL-3.0. Free Software Foundation katsoi vuonna 2010, että App Storen käyttöehtojen rajoitukset eivät sovi yhteen GPL:n kanssa, ja VLC poistettiin App Storesta GPL-valituksen jälkeen vuonna 2011 ([VideoLAN-kehittäjien lista, FSF:n kanta](https://mailman.videolan.org/pipermail/vlc-devel/2010-November/077044.html), [Computerworld](https://www.computerworld.com/article/1347653/gplv2-blocks-vlc-from-apple-s-app-store.html)). AGPL:stä ja App Storen nykyisistä ehdoista ei löytynyt lähdettä. Tämä on juridinen kysymys, joka pitää selvittää ennen App Store -jakelua.
-4. **OSM-datan lisenssi.** Tieverkko ja pohjakartta ovat ODbL-lisensoitua OSM-dataa. Sovelluksessa ja julkaisussa pitää näkyä lähdemaininta, ja jos tieverkkotiedostoa jaetaan erikseen, ODbL:n jakoehdot koskevat sitä.
-5. **Tiedostojen koko.** Pohjakartta on 12,3 Mt ja tieverkko 10,2 Mt.
+4. **Tiedostojen koko.** Uudenmaan ja Varsinais-Suomen 580 alueen pohjakartat ovat yhteensä 1,0 Gt ja tieverkot 278 Mt, mitattu 6.12.2026. Alueen 00430 pohjakartta on 2,4 Mt ja tieverkko 1,0 Mt. Rovaniemen 47 alueen pohjakartat ovat 39 Mt ja tieverkot 33 Mt, mitattu 7.12.2026. Releaset `pohjakartat-v<versio>` ja `tieverkot-v<versio>` tehdään jokaista sovellusversiota varten.
+5. **Rovaniemi ei ole tässä julkaisussa.** Tiedoksi: Rovaniemi jätettiin käyttäjän päätöksellä pois tästä julkaisusta. Sovelluksen aluelista `public/postinumerot.geojson` sisältää vain Uudenmaan ja Varsinais-Suomen 580 aluetta, joten Rovaniemen alueita ei voi valita eikä lähialueen lataus lataa niitä, vaikka niiden tiedostot on rakennettu.
 6. **Avoin: iOS-julkaisu.** Työnkulku ajaa iOS-käännöksen vain, jos muuttuja `IOS_RELEASE` on `true`. Tätä ei ole sovittu käyttäjän kanssa.

@@ -1,0 +1,9 @@
+# Actions on kiinnitetty commit-tiivisteisiin, issue 46. Dependabot päivittää tiivisteet ja versiokommentit.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    # Kohdehaara on main. Se vaihdettiin samaan mergeen, jossa raakadata viedään mainiin, koska haara poistetaan sen jälkeen.
+    target-branch: main
+    schedule:
+      interval: weekly

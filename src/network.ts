@@ -4,25 +4,54 @@
 // OSM-tunniste ja koordinaatit järjestyksessä. Päätesolmuilla on sisäinen
 // indeksi 0..n-1, ja niiden koordinaatit ovat segmentin ensimmäinen ja viimeinen
 // koordinaatti. Risteys tunnistetaan yhteisestä päätesolmun tunnisteesta.
+// Segmentit ovat suunnattuja: segmenttiä kuljetaan vain alkusolmusta
+// loppusolmuun, ja kaksisuuntaisella tiellä on oma segmentti kumpaankin
+// suuntaan. Päätös 5.12.2026, kayttotapaukset.md, osio Osuuksien muodostus segmenteistä, kohta Seurattava segmentti.
 // Tietomalli: tietomalli.md, "Solmu" ja "Segmentti tieverkossa".
-import type { Graph } from './types';
+import type { Mode } from './types';
+
+/**
+ * Liikkumismuodon bitti kentässä segmentModes. Tieverkkotiedoston `tags` on
+ * pilkuin erotettu lista: ensin segmentin tagi, sitten liikkumismuodot, kukin
+ * millä tahansa tietomalli.md:n Tagit-taulukon viidestä kielestä.
+ */
+const MODE_WORDS: Record<Mode, string[]> = {
+  car: ['car', 'autoilu', 'bilkorning', 'coche', 'autoelu'],
+  bicycle: ['bicycle', 'pyoraily', 'cykling', 'bicicleta', 'pyoraely'],
+  walk: ['walk', 'kavely', 'gang', 'a_pie'],
+  running: ['running', 'juoksu', 'lopning', 'carrera'],
+};
+const MODE_BIT: Record<Mode, number> = { car: 1, bicycle: 2, walk: 4, running: 8 };
+const WORD_BIT = new Map(Object.entries(MODE_WORDS).flatMap(([m, ws]) => ws.map((w) => [w, MODE_BIT[m as Mode]] as const)));
+
+/** Tags-listan liikkumismuodot bitteinä. */
+export function modeBits(tags: string): number {
+  let b = 0;
+  for (const t of tags.split(',')) b |= WORD_BIT.get(t.trim()) ?? 0;
+  return b;
+}
+
+/** Salliiko segmentti s liikkumismuodon. */
+export const allowsMode = (net: CompactNetwork, s: number, mode: Mode): boolean => (net.segmentModes[s] & MODE_BIT[mode]) !== 0;
 
 export interface CompactNetwork {
   /** Päätesolmujen määrä. Välisolmuja ei ole solmuina. */
   nodeCount: number;
   segmentCount: number;
-  /** Päätesolmun tunniste tieverkkotiedostossa: merkkijonot (testit) tai OSM-numerot. */
-  nodeIds: string[] | Float64Array;
+  /** Päätesolmun OSM-tunniste tieverkkotiedostossa. */
+  nodeIds: Float64Array;
   /** Päätesolmun koordinaatit segmentin ensimmäisestä tai viimeisestä koordinaatista. */
   lon: Float64Array;
   lat: Float64Array;
-  /** Segmentin alku- ja loppusolmun indeksit. */
+  /** Suunnatun segmentin alku- ja loppusolmun indeksit kulkusuunnassa. */
   segmentStart: Int32Array;
   segmentEnd: Int32Array;
   /** Segmentin i pisteet järjestyksessä ovat segmentOffsets[i] .. segmentOffsets[i + 1]). */
   segmentOffsets: Int32Array;
   /** Pisteen k pituusaste on coords[2k] ja leveysaste coords[2k + 1]. */
   coords: Float64Array;
+  /** Segmentin sallimat liikkumismuodot bitteinä, katso modeBits. */
+  segmentModes: Uint8Array;
 }
 
 interface RawSegment<Id> {
@@ -30,14 +59,15 @@ interface RawSegment<Id> {
   end: Id;
   /** Koordinaatit lon, lat, lon, lat… järjestyksessä. */
   coords: ArrayLike<number>;
+  modes: number;
 }
 
-function build<Id extends string | number>(segments: RawSegment<Id>[], makeIds: (ids: Id[]) => string[] | Float64Array): CompactNetwork {
-  const index = new Map<Id, number>();
-  const ids: Id[] = [];
+function build(segments: RawSegment<number>[]): CompactNetwork {
+  const index = new Map<number, number>();
+  const ids: number[] = [];
   const lonList: number[] = [];
   const latList: number[] = [];
-  const nodeOf = (id: Id, lon: number, lat: number) => {
+  const nodeOf = (id: number, lon: number, lat: number) => {
     let i = index.get(id);
     if (i === undefined) {
       i = ids.length;
@@ -52,49 +82,29 @@ function build<Id extends string | number>(segments: RawSegment<Id>[], makeIds: 
   const coords = new Float64Array(segments.reduce((s, g) => s + g.coords.length, 0));
   const segmentStart = new Int32Array(segments.length);
   const segmentEnd = new Int32Array(segments.length);
+  const segmentModes = new Uint8Array(segments.length);
   let k = 0;
   segments.forEach((g, i) => {
     const c = g.coords;
     segmentOffsets[i] = k / 2;
     segmentStart[i] = nodeOf(g.start, c[0], c[1]);
     segmentEnd[i] = nodeOf(g.end, c[c.length - 2], c[c.length - 1]);
+    segmentModes[i] = g.modes;
     for (let j = 0; j < c.length; j++) coords[k++] = c[j];
   });
   segmentOffsets[segments.length] = k / 2;
   return {
     nodeCount: ids.length,
     segmentCount: segments.length,
-    nodeIds: makeIds(ids),
+    nodeIds: Float64Array.from(ids),
     lon: Float64Array.from(lonList),
     lat: Float64Array.from(latList),
     segmentStart,
     segmentEnd,
     segmentOffsets,
     coords,
+    segmentModes,
   };
-}
-
-/**
- * Rakentaa tiiviin verkon testien Graph-oliosta. Tiet pilkotaan segmenteiksi
- * samalla pilkkomissäännöllä kuin scripts/build-network.mjs: tie katkaistaan
- * jokaisessa solmussa, joka esiintyy useammassa tiessä, sekä tien päässä.
- * Välisolmujen tunnisteet jäävät pois kuten tieverkkotiedostossa.
- */
-export function fromGraph(graph: Graph): CompactNetwork {
-  const uses = new Map<string, number>();
-  for (const w of graph.ways) for (const n of new Set(w.nodes)) uses.set(n, (uses.get(n) ?? 0) + 1);
-  const segments: RawSegment<string>[] = [];
-  for (const w of graph.ways) {
-    let current = [w.nodes[0]];
-    for (let k = 1; k < w.nodes.length; k++) {
-      current.push(w.nodes[k]);
-      if (k === w.nodes.length - 1 || uses.get(w.nodes[k])! > 1) {
-        segments.push({ start: current[0], end: current[current.length - 1], coords: current.flatMap((n) => graph.nodes[n]) });
-        current = [w.nodes[k]];
-      }
-    }
-  }
-  return build(segments, (ids) => ids);
 }
 
 /** sql.js-tietokannan se osa, jota rakentaja käyttää. */
@@ -116,13 +126,13 @@ export function decodeGeometry(blob: Uint8Array): Float64Array {
 /** Rakentaa tiiviin verkon tieverkon SQLite-tiedostosta (taulu segment). */
 export function fromSqlite(db: SqlDatabase): CompactNetwork {
   const segments: RawSegment<number>[] = [];
-  const rows = db.prepare('SELECT start_node, end_node, geometry FROM segment');
+  const rows = db.prepare('SELECT start_node, end_node, geometry, tags FROM segment');
   while (rows.step()) {
     const r = rows.get();
-    segments.push({ start: Number(r[0]), end: Number(r[1]), coords: decodeGeometry(r[2] as Uint8Array) });
+    segments.push({ start: Number(r[0]), end: Number(r[1]), coords: decodeGeometry(r[2] as Uint8Array), modes: modeBits(String(r[3])) });
   }
   rows.free();
-  return build(segments, (ids) => Float64Array.from(ids));
+  return build(segments);
 }
 
 /** Päätesolmun tunniste tieverkkotiedostossa merkkijonona. */
@@ -135,19 +145,31 @@ export function segmentPoints(net: CompactNetwork, s: number): [number, number][
   return out;
 }
 
-const segmentIndex = new WeakMap<CompactNetwork, Map<string, number>>();
+const segmentIndex = new WeakMap<CompactNetwork, Map<string, number[]>>();
 
-/** Segmentin koordinaatit [lon, lat] alku- ja loppusolmun järjestyksessä, tai null jos segmenttiä ei ole. */
-export function segmentCoordinates(net: CompactNetwork, startNode: string, endNode: string): [number, number][] | null {
+/**
+ * Kuljetun segmentin (alkusolmu, loppusolmu, liikkumismuoto) koordinaatit
+ * [lon, lat] kulkusuuntaan, tai null jos sitä ei ole. Samalla solmuparilla voi
+ * olla useampi segmentti, esimerkiksi ajorata ja pyöräkaista; valitaan se,
+ * jonka tags sallii liikkumismuodon. Tietomalli.md, Segmentti tieverkossa.
+ */
+export function segmentCoordinates(net: CompactNetwork, startNode: string, endNode: string, mode: Mode): [number, number][] | null {
+  const s = findSegment(net, startNode, endNode, mode);
+  return s === undefined ? null : segmentPoints(net, s);
+}
+
+/** Kuljetun segmentin (alkusolmu, loppusolmu, liikkumismuoto) indeksi tiiviissä verkossa, valittu kuten segmentCoordinates. */
+export function findSegment(net: CompactNetwork, startNode: string, endNode: string, mode: Mode): number | undefined {
   let m = segmentIndex.get(net);
   if (!m) {
     m = new Map();
-    for (let s = 0; s < net.segmentCount; s++) m.set(`${nodeIdOf(net, net.segmentStart[s])} ${nodeIdOf(net, net.segmentEnd[s])}`, s);
+    for (let s = 0; s < net.segmentCount; s++) {
+      const key = `${nodeIdOf(net, net.segmentStart[s])} ${nodeIdOf(net, net.segmentEnd[s])}`;
+      const list = m.get(key) ?? [];
+      list.push(s);
+      m.set(key, list);
+    }
     segmentIndex.set(net, m);
   }
-  const forward = m.get(`${startNode} ${endNode}`);
-  const s = forward ?? m.get(`${endNode} ${startNode}`);
-  if (s === undefined) return null;
-  const out = segmentPoints(net, s);
-  return forward === undefined ? out.reverse() : out;
+  return (m.get(`${startNode} ${endNode}`) ?? []).find((i) => allowsMode(net, i, mode));
 }

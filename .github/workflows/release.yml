@@ -1,7 +1,7 @@
 # Julkaisu versiotagista. Suunnitelma: julkaisu.md.
 #
-# Tieverkko public/assets/databases/tieverkkoSQLite.db ja pohjakartta
-# public/kartta.pmtiles ovat valmiita tiedostoja repossa, eikä työnkulku rakenna niitä.
+# Pohjakartta ja tieverkko eivät ole sovelluksessa: puhelin lataa ne postinumeroalueittain
+# erillisistä GitHub Releaseista pohjakartat-v<versio> ja tieverkot-v<versio>, issue 29. Työnkulku ei rakenna niitä.
 #
 # Tagi vX.Y.Z käynnistää koko julkaisun ja luo GitHub Releasen. Käsin
 # käynnistettynä (workflow_dispatch) työnkulku rakentaa kaiken mutta ei julkaise.
@@ -37,27 +37,42 @@ jobs:
     steps:
       - id: v
         run: |
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then name="${GITHUB_REF_NAME#v}"; else name="0.0.0-${GITHUB_SHA::7}"; fi
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then name="${GITHUB_REF_NAME#v}"; else name="0.1.0-${GITHUB_SHA::7}"; fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "code=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          # Käsin asennetut kehitysversiot ovat edenneet versiokoodiin 1382 asti, julkaisu.md, osio Versiointi.
+          echo "code=$((GITHUB_RUN_NUMBER + 2000))" >> "$GITHUB_OUTPUT"
 
   android:
     needs: [versio]
     runs-on: ubuntu-latest
+    # Alkuperätodistus, issue 45: id-token allekirjoittaa todistuksen ja attestations tallentaa sen GitHubiin.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Työnkulku ei pushaa, joten git-tunnusta ei jätetä levylle, issue 46.
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 21
       - run: npm ci
       - run: npm test
+      # Aluetiedostojen versio on sovelluksen versio, app/alueet.ts.
       - run: npm run build
+        env:
+          VITE_APP_VERSION: ${{ needs.versio.outputs.name }}
       - run: npx cap sync android
+        env:
+          # Testitagit vX.Y.Z-testi.N: WebView-debuggaus päälle, jotta puhelimen dataa voi lukea CDP:llä.
+          WEBVIEW_DEBUG: ${{ contains(github.ref_name, '-testi') }}
       - name: Allekirjoitusavain
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -91,7 +106,34 @@ jobs:
           mkdir out
           cp android/app/build/outputs/apk/release/*.apk "out/sujuvuusvilkku-$v.apk"
           cp android/app/build/outputs/bundle/release/*.aab "out/sujuvuusvilkku-$v.aab"
-      - uses: actions/upload-artifact@v4
+          # R8:n hakutaulukko kaatumispinojen purkuun, koventaminen.md kohta 9 ja issue 46.
+          cp android/app/build/outputs/mapping/release/mapping.txt "out/sujuvuusvilkku-$v-mapping.txt"
+      # Ohjelmistoluettelot julkaisun liitteiksi CycloneDX-muodossa, issue 46. Android-luettelo kattaa
+      # julkaisuversion ajonaikaiset Gradle-riippuvuudet, android/app/build.gradle. Web-luettelo kattaa
+      # npm-riippuvuudet ilman kehitystyökaluja. Repon työkalut, kuten tieverkko/Cargo.lock, eivät ole mukana.
+      - name: Ohjelmistoluettelot
+        env:
+          APP_VERSION_NAME: ${{ needs.versio.outputs.name }}
+          APP_VERSION_CODE: ${{ needs.versio.outputs.code }}
+        run: |
+          v=${{ needs.versio.outputs.name }}
+          (cd android && ./gradlew --no-daemon :app:cyclonedxDirectBom)
+          cp android/app/build/reports/cyclonedx-direct/bom.json "out/sujuvuusvilkku-$v-android.cdx.json"
+          npm sbom --omit dev --sbom-format cyclonedx > "out/sujuvuusvilkku-$v-web.cdx.json"
+      # Allekirjoitettu alkuperätodistus APK:lle ja AAB:lle, SLSA Build tasot 1 ja 2, issuet 45 ja 46. Todistus kertoo commitin, tagin,
+      # työnkulun ja käännösympäristön. Tiedosto liitetään julkaisuun, ja sen voi tarkistaa komennolla
+      # gh attestation verify <apk> --repo jaakkokorhonen/sujuvuusvilkku. Kiinnitetty commit-tiivisteeseen, issue 46.
+      - id: todistus
+        if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            out/*.apk
+            out/*.aab
+      - name: Todistus julkaisun liitteeksi
+        if: github.ref_type == 'tag'
+        run: cp "${{ steps.todistus.outputs.bundle-path }}" "out/sujuvuusvilkku-${{ needs.versio.outputs.name }}.intoto.jsonl"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android
           path: out/
@@ -102,15 +144,20 @@ jobs:
     if: vars.IOS_RELEASE == 'true'
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Työnkulku ei pushaa, joten git-tunnusta ei jätetä levylle, issue 46.
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_APP_VERSION: ${{ needs.versio.outputs.name }}
       - run: npx cap sync ios
-      - uses: apple-actions/import-codesign-certs@v3
+      - uses: apple-actions/import-codesign-certs@63fff01cd422d4b7b855d40ca1e9d34d2de9427d # v3
         with:
           p12-file-base64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
           p12-password: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
@@ -162,7 +209,7 @@ jobs:
           mkdir -p ~/private_keys
           echo "$ASC_KEY" | base64 -d > ~/private_keys/"AuthKey_${ASC_KEY_ID}.p8"
           xcrun altool --upload-app -t ios -f out/*.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ios
           path: out/
@@ -175,23 +222,33 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Työnkulku ei pushaa, joten git-tunnusta ei jätetä levylle, issue 46.
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: artefaktit
       - name: Luo GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_CODE: ${{ needs.versio.outputs.code }}
+          VERSION_NAME: ${{ needs.versio.outputs.name }}
         run: |
-          osm=$(sqlite3 public/assets/databases/tieverkkoSQLite.db "SELECT value FROM meta WHERE key = 'osm_base'")
           cat > notes.md <<NOTES
-          Alue: Helsinki, Espoo, Vantaa ja Kemiönsaari.
-          Tieverkko: OpenStreetMap-data ajalta $osm.
-          Pohjakartta: Protomapsin kooste 20261203.
+          Pohjakartta ja tieverkko ladataan postinumeroalueittain julkaisuista pohjakartat-v$VERSION_NAME ja tieverkot-v$VERSION_NAME.
 
-          Kartta- ja tieverkkodata © OpenStreetMapin tekijät, ODbL.
+          Kartta- ja tieverkkodata © OpenStreetMapin tekijät, [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+          Tieverkon ominaisuudet: Source: Fintraffic, Digiroad, digitraffic.fi, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+          Kevyen liikenteen väylien leveydet: Helsingin kaupunki, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+          Postinumeroalueet © Tilastokeskus, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
           NOTES
-          files=(artefaktit/android/* public/assets/databases/tieverkkoSQLite.db public/kartta.pmtiles)
+          # versio.json kertoo automaattipäivitykselle versionumeron ja APK:n tiivisteen (kayttotapaukset.md, Automaattipäivitys).
+          apk=$(ls artefaktit/android/*.apk)
+          printf '{"versionCode":%s,"versionName":"%s","apk":"%s","sha256":"%s"}\n' \
+            "$VERSION_CODE" "$VERSION_NAME" "$(basename "$apk")" "$(sha256sum "$apk" | cut -d' ' -f1)" > versio.json
+          # yhteensopivuus.html: puhelimen käyttäjä avaa sen Chromessa ja näkee, sopiiko puhelin, ilman asennusta.
+          files=(artefaktit/android/* versio.json scripts/yhteensopivuus.html)
           if [[ -d artefaktit/ios ]]; then files+=(artefaktit/ios/*); fi
           # Väliviivallinen tagi, kuten v0.0.1-testi.1, on esijulkaisu.
           pre=(); if [[ "$GITHUB_REF_NAME" == *-* ]]; then pre=(--prerelease); fi

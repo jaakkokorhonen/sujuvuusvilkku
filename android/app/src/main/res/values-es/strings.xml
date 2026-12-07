@@ -1,0 +1,26 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="paivitys_paivitetty">actualizada</string>
+    <string name="paivitys_tarkistetaan">comprobando</string>
+    <string name="paivitys_ei_julkaisua">sin versión publicada</string>
+    <string name="paivitys_ajan_tasalla">actualizada</string>
+    <string name="paivitys_ladattu">actualización descargada %1$s</string>
+    <string name="paivitys_apk_puuttuu">falta el APK en la versión</string>
+    <string name="paivitys_ladataan">descargando %1$s</string>
+    <string name="paivitys_tiiviste">la suma de verificación no coincide</string>
+    <string name="paivitys_tarkistus_epaonnistui">la comprobación falló</string>
+    <string name="paivitys_paivitetaan">Actualizando a la versión %1$s…</string>
+    <string name="paivitys_odottaa_ehtoa">la instalación espera la condición durante la grabación</string>
+    <string name="paivitys_asennetaan">instalando %1$s</string>
+    <string name="paivitys_asennus_epaonnistui">la instalación falló</string>
+    <string name="paivitys_odottaa_vahvistusta">esperando confirmación</string>
+    <string name="paivitys_ei_tarkistettu">sin comprobar</string>
+    <string name="paivitys_kanava">Actualizaciones</string>
+    <string name="paivitys_valmis_otsikko">Actualización de Sujuvuusvilkku lista</string>
+    <string name="paivitys_valmis_teksti">Toca para instalar la actualización</string>
+    <string name="paivitetty_otsikko">Sujuvuusvilkku actualizada</string>
+    <string name="paivitetty_teksti">Sujuvuusvilkku actualizada, toca para seguir grabando</string>
+    <string name="kamera_kanava">Inicio de la cámara del salpicadero</string>
+    <string name="kamera_kaynnistyy">La cámara del salpicadero se está iniciando</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Grabación del trayecto</string>
+</resources>

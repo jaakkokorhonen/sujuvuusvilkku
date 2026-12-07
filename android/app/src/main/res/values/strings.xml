@@ -2,7 +2,27 @@
 <resources>
     <string name="app_name">Sujuvuusvilkku</string>
     <string name="title_activity_main">Sujuvuusvilkku</string>
-    <string name="package_name">fi.sujuvuusvilkku.app</string>
-    <string name="custom_url_scheme">fi.sujuvuusvilkku.app</string>
+    <string name="paivitys_paivitetty">päivitetty</string>
+    <string name="paivitys_tarkistetaan">tarkistetaan</string>
+    <string name="paivitys_ei_julkaisua">ei julkaisua</string>
+    <string name="paivitys_ajan_tasalla">ajan tasalla</string>
+    <string name="paivitys_ladattu">päivitys ladattu %1$s</string>
+    <string name="paivitys_apk_puuttuu">APK puuttuu julkaisusta</string>
+    <string name="paivitys_ladataan">ladataan %1$s</string>
+    <string name="paivitys_tiiviste">tiiviste ei täsmää</string>
+    <string name="paivitys_tarkistus_epaonnistui">tarkistus epäonnistui</string>
+    <string name="paivitys_paivitetaan">Päivitetään versioon %1$s…</string>
+    <string name="paivitys_odottaa_ehtoa">asennus odottaa tallennuksen aikaista ehtoa</string>
+    <string name="paivitys_asennetaan">asennetaan %1$s</string>
+    <string name="paivitys_asennus_epaonnistui">asennus epäonnistui</string>
+    <string name="paivitys_odottaa_vahvistusta">odottaa vahvistusta</string>
+    <string name="paivitys_ei_tarkistettu">ei tarkistettu</string>
+    <string name="paivitys_kanava">Päivitykset</string>
+    <string name="paivitys_valmis_otsikko">Sujuvuusvilkun päivitys valmis</string>
+    <string name="paivitys_valmis_teksti">Napauta asentaaksesi päivityksen</string>
+    <string name="paivitetty_otsikko">Sujuvuusvilkku päivitetty</string>
+    <string name="paivitetty_teksti">Sujuvuusvilkku päivitetty, napauta jatkaaksesi tallennusta</string>
+    <string name="kamera_kanava">Kojelautakameran käynnistys</string>
+    <string name="kamera_kaynnistyy">Kojelautakamera käynnistyy</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Matkan tallennus</string>
 </resources>
