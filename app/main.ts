@@ -51,9 +51,14 @@ let map: Awaited<ReturnType<typeof createMap>>;
 // Odottava automaattipäivitys voittaa muut tilaviestit, jotta esim. tieverkon lataus ei peitä sitä.
 let updateStatus = '';
 
-function status(text: string, isError = false) {
+// Käännetty viesti annetaan funktiona, jotta kielenvaihto voi kirjoittaa sen uudelleen uudella kielellä.
+// Poikkeuksen viesti annetaan tekstinä, koska sille ei ole käännöstä.
+let viimeTila: { text: string | (() => string); isError: boolean } = { text: '', isError: false };
+
+function status(text: string | (() => string), isError = false) {
+  viimeTila = { text, isError };
   const el = $('tila');
-  el.textContent = updateStatus && !isError ? updateStatus : text;
+  el.textContent = updateStatus && !isError ? updateStatus : typeof text === 'function' ? text() : text;
   el.classList.toggle('virhe', isError);
 }
 
@@ -118,10 +123,10 @@ async function startRecording() {
       setDashcam(selectedMode === 'car');
       setNopeusnaytto(selectedMode === 'car');
     } catch (e) {
-      status(t('tila.keruuEiKaynnistynyt', { virhe: (e as Error).message }), true);
+      status(() => t('tila.keruuEiKaynnistynyt', { virhe: (e as Error).message }), true);
     }
   } catch (e) {
-    status(t('tila.sijaintiaEiSaatu', { virhe: (e as Error).message }), true);
+    status(() => t('tila.sijaintiaEiSaatu', { virhe: (e as Error).message }), true);
     await stopRecording();
   }
 }
@@ -144,7 +149,7 @@ async function stopRecording() {
   recording = false;
   saveRecordingState(false);
   setRecordingUi(false);
-  status(t('tila.tallennusPois'));
+  status(() => t('tila.tallennusPois'));
   await showFluency();
 }
 
@@ -241,7 +246,7 @@ function onActivityTransition(e: { activityType: number; transitionType: number 
       if (selectedMode !== 'still') switchMode('still', 'activity_recognition');
       // switchMode tyhjentää tilarivin jonossa, joten teksti asetetaan sen jälkeen.
       queue = queue.then(() => {
-        if (recognized === null) status(t(STILL_TEXT));
+        if (recognized === null) status(() => t(STILL_TEXT));
       });
       return;
     }
@@ -357,7 +362,7 @@ async function applySelection(numerot: string[], paivitettavat = numerot) {
   const alueet = numerot.map((n) => kaikkiAlueet.get(n)!);
   // Valinnan tallennus lataa alueet, joilla ei ole nykyisen version tiedostoa. Lähialueen tarkistus
   // päivittää vain lähialueet, ja muut valitut alueet ladataan vain, jos niiltä puuttuu tiedosto. Päätökset 7.12.2026.
-  const virheet = await synkronoi(numerot, paivitettavat, (n) => status(t('tila.ladataanAluetta', { numero: n })));
+  const virheet = await synkronoi(numerot, paivitettavat, (n) => status(() => t('tila.ladataanAluetta', { numero: n })));
   const { net, pohjakartat } = await loadSelectedAreas(alueet);
   network = net;
   map.showPohjakartat(pohjakartat);
@@ -374,8 +379,8 @@ async function applySelection(numerot: string[], paivitettavat = numerot) {
   }
   await showFluency();
   showAlueet(alueet);
-  if (virheet.length) status(t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
-  else status(alueet.length ? t('tila.alueetLadattu', { numerot: numerot.join(', ') }) : t('tila.valitseAlueet'));
+  if (virheet.length) status(() => t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
+  else status(() => (alueet.length ? t('tila.alueetLadattu', { numerot: numerot.join(', ') }) : t('tila.valitseAlueet')));
 }
 
 let lahiLataus = false;
@@ -399,10 +404,10 @@ async function tarkistaAlueet(lon: number, lat: number) {
     const lahella = await puuttuvat(lahialueet(lon, lat, kaikkiAlueet.values(), 1));
     if (!lahella.length) return;
     const valitut = await savedPostinumerot();
-    const virheet = await synkronoi([...new Set([...valitut, ...lahella])], lahella, (n) => status(t('tila.ladataanAluetta', { numero: n })));
+    const virheet = await synkronoi([...new Set([...valitut, ...lahella])], lahella, (n) => status(() => t('tila.ladataanAluetta', { numero: n })));
     // Lataamaton alue lisätään valintaan vasta onnistuneen latauksen jälkeen. Epäonnistunut yritetään uudelleen seuraavassa tarkistuksessa.
     const lisattavat = lahella.filter((n) => !virheet.includes(n) && !valitut.includes(n));
-    if (virheet.length) status(t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
+    if (virheet.length) status(() => t('tila.latausEpaonnistui', { numerot: virheet.join(', ') }), true);
     if (lisattavat.length || virheet.length < lahella.length) await applySelection([...valitut, ...lisattavat], lahella);
   } finally {
     lahiLataus = false;
@@ -481,6 +486,7 @@ function setupKieli() {
     setRecordingUi(recording);
     void showVersion();
     if (map) void showFluency();
+    status(viimeTila.text, viimeTila.isError);
   });
 }
 
@@ -514,7 +520,7 @@ function setupMenu() {
 async function main() {
   await alustaKieli();
   // Tilarivi ei ole kaannaDomin listalla, koska sen viesti vaihtuu. Käynnistysteksti käännetään tässä kerran.
-  status(t('tila.kaynnistetaan'));
+  status(() => t('tila.kaynnistetaan'));
   setupKieli();
   renderLegend();
   void showVersion();
@@ -538,7 +544,7 @@ async function main() {
   // Painikkeen teksti valitulla kielellä, koska index.html:n teksti on suomeksi.
   setRecordingUi(recording);
   button.disabled = true;
-  status(t('tila.ladataanTieverkkoa'));
+  status(() => t('tila.ladataanTieverkkoa'));
   const kaikki = await loadAlueet();
   kaikkiAlueet = kaikki;
   const valitut = (await savedPostinumerot()).flatMap((n) => kaikki.get(n) ?? []);
@@ -547,7 +553,7 @@ async function main() {
   store = Capacitor.isNativePlatform() ? await createSqliteStore(() => refreshNotification()) : createStore();
   map = await createMap($('kartta'));
   map.showPohjakartat(pohjakartat);
-  if (!valitut.length) status(t('tila.valitseAlueet'));
+  if (!valitut.length) status(() => t('tila.valitseAlueet'));
 
   button.disabled = false;
   button.addEventListener('click', () => (recording ? stopRecording() : startRecording()));
@@ -566,19 +572,19 @@ async function main() {
       showAlueet((await savedPostinumerot()).flatMap((n) => kaikkiAlueet.get(n) ?? []));
     },
   });
-  $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status(t('tila.asetuksiaEiAvattu'), true)));
+  $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status(() => t('tila.asetuksiaEiAvattu'), true)));
   // Poista segmentit tyhjentää vain taulun segment. Raakadata ja asetukset säilyvät.
   $('poista-segmentit').addEventListener('click', () =>
     confirmAction(t('vahvistus.poistaSegmentit'), async () => {
       await store.clear();
       await showFluency();
-      status(t('tila.segmentitPoistettu'));
+      status(() => t('tila.segmentitPoistettu'));
     }),
   );
   await setupRaakadataDialog(() =>
     confirmAction(t('vahvistus.poistaRaakadata'), async () => {
       if (Capacitor.isNativePlatform()) await Raakadata.clear();
-      status(t('tila.raakadataPoistettu'));
+      status(() => t('tila.raakadataPoistettu'));
     }),
     (text) => status(text, true),
   );
@@ -628,7 +634,7 @@ async function main() {
   showAlueet(valitut);
   // Tallennus jatkuu, jos se oli päällä, kun sovellus viimeksi suljettiin.
   if (saved) await startRecording();
-  else status(t('tila.valmis'));
+  else status(() => t('tila.valmis'));
   openMenuIfIdle();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
@@ -637,4 +643,4 @@ async function main() {
   });
 }
 
-main().catch((e) => status(t('tila.kaynnistysEpaonnistui', { virhe: (e as Error).message }), true));
+main().catch((e) => status(() => t('tila.kaynnistysEpaonnistui', { virhe: (e as Error).message }), true));

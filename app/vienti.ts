@@ -30,7 +30,7 @@ export interface VientiYhteys {
   alueet: () => Map<string, Alue>;
   /** Tallennuksen viimeisin sijainti, jos tallennus on päällä. */
   sijainti: () => { longitude: number; latitude: number } | null;
-  status: (text: string, isError?: boolean) => void;
+  status: (text: string | (() => string), isError?: boolean) => void;
   /** Palauttaa kartan tavalliseen näkymään. */
   lopetus: () => Promise<void>;
   /** Vanhimman muistissa odottavan, tallentamattoman segmentin loppuaika, tai undefined. */
@@ -106,7 +106,7 @@ export function setupVienti(y: VientiYhteys) {
     // vientiin, joten sama rivi ei tule kahteen vientiin. Aluevalinta ei vaikuta kuittaukseen: valitsematta
     // jätetyn alueen rivit kuitataan samalla, kuten ennenkin.
     const rivit = (await y.store().getAll()).filter((r) => r.end.timestamp > edellinen && r.end.timestamp <= raja);
-    if (!rivit.length) return y.status(t('vienti.eiUusia'));
+    if (!rivit.length) return y.status(() => t('vienti.eiUusia'));
     const puuttuvat = rivit.filter((r) => segmentinAlue(net, r.start.node, r.end.node, r.mode) === null).length;
     const yhdistetty = yhdistaVientiin(rivit, edellinen);
     const kohteet = yhdistetty.rivit.flatMap((r) => {
@@ -160,15 +160,15 @@ export function setupVienti(y: VientiYhteys) {
     tallennaNappi.onclick = async () => {
       const mukana = piirra();
       if (!mukana.length) return;
-      if (!(await tallennuslupa())) return y.status(t('vienti.eiLupaa'), true);
+      if (!(await tallennuslupa())) return y.status(() => t('vienti.eiLupaa'), true);
       try {
         const polku = await tallenna(JSON.stringify({ type: 'FeatureCollection', features: mukana }));
         await Preferences.set({ key: EDELLINEN_KEY, value: String(raja) });
         await sulje?.();
-        y.status(t('vienti.tallennettu', { polku }));
+        y.status(() => t('vienti.tallennettu', { polku }));
         window.open(LATAUSSIVU, '_blank');
       } catch (e) {
-        y.status(t('vienti.tallennusEpaonnistui', { virhe: (e as Error).message }), true);
+        y.status(() => t('vienti.tallennusEpaonnistui', { virhe: (e as Error).message }), true);
       }
     };
   };
