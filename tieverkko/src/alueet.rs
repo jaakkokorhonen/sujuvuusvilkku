@@ -3,6 +3,7 @@
 //! alueen tiedostoon, jonka sisällä osan keskipiste on. Rajat luetaan rajakansion postinumerot-kansiosta.
 use crate::{geom, hash_node, Seg};
 use geos::{Geom, Geometry};
+use rayon::prelude::*;
 
 fn rajasolmu(a: i64, b: i64, j: usize) -> i64 {
     hash_node(&format!("raja {} {} {}", a.min(b), a.max(b), j))
@@ -34,7 +35,13 @@ pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &s
     std::fs::create_dir_all(out).unwrap();
     let dir = std::path::Path::new(rajat).join("postinumerot");
     let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
-    for alue in alueet {
+    // Segmenttien rajaavat suorakulmiot kerran; alue käy läpi vain ne, jotka osuvat sen suorakulmioon.
+    let bb: Vec<[f64; 4]> = segs.iter().map(|s| {
+        let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+        for p in s.ll.chunks(2) { b[0] = b[0].min(p[0]); b[1] = b[1].min(p[1]); b[2] = b[2].max(p[0]); b[3] = b[3].max(p[1]); }
+        b
+    }).collect();
+    alueet.par_iter().for_each(|alue| {
         let f = files.iter().find(|p| p.file_name().unwrap().to_string_lossy().starts_with(&format!("{alue}-"))).unwrap_or_else(|| panic!("aluetta ei löytynyt: {alue}"));
         let gj: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
         let feat = &gj["features"][0];
@@ -44,7 +51,9 @@ pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &s
         let boundary = poly.boundary().unwrap();
         let mut whole: Vec<&Seg> = vec![];
         let mut extra: Vec<Seg> = vec![];
-        for s in segs {
+        let (ex, ey, eX, eY) = { let e = poly.envelope().unwrap(); (e.get_x_min().unwrap(), e.get_y_min().unwrap(), e.get_x_max().unwrap(), e.get_y_max().unwrap()) };
+        for (s, b) in segs.iter().zip(&bb) {
+            if b[2] < ex || b[0] > eX || b[3] < ey || b[1] > eY { continue; }
             let n = s.ll.len() / 2;
             let hits = (0..n).filter(|&i| prep.contains(&point(s.ll[2 * i], s.ll[2 * i + 1])).unwrap()).count();
             if hits == 0 { continue; }
@@ -100,5 +109,6 @@ pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &s
         }
         tx.commit().unwrap();
         db.execute_batch("VACUUM").unwrap();
-    }
+        eprintln!("valmis {alue}");
+    });
 }
