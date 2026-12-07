@@ -117,7 +117,7 @@ Testit:
 - **Laukaisija:** tallennus kytketään päälle, ja käyttäjä avaa Raakadata-ikkunan tai vaihtaa näkymää valitsimella Kartta, Virta ja Viimeisimmät.
 - **Vaiheet:** keruu käynnistyy tallennuksen mukana ja jatkuu näytön sammuessa. Suodatin kytkee lähteitä pois ja päälle. Virta näyttää rivit sitä mukaa kuin ne tulevat, ja Viimeisimmät näyttää jokaisen lähteen uusimman rivin. Puhelimen tunnistama kulkutapa vaihtaa kulkutapapainikkeen valinnan, ja pieni piste painikkeessa näyttää tunnistetun tavan. Näyttö pysyy päällä, kun sovellus on auki.
 - **Ongelmat:** keruu katkeaa näytön sammuessa, lähde ei tuota rivejä, suodatin ei pysäytä lähdettä, kulkutavan automaattinen vaihto ei toimi todellisessa liikkeessa, tietomäärä kasvaa liian suureksi.
-- **Onnistuminen:** kaikki 12 taulua saavat rivejä, suodatin pysäyttää ja jatkaa lähdettä, ja näkymät toimivat.
+- **Onnistuminen:** kaikki 19 taulua saavat rivejä, suodatin pysäyttää ja jatkaa lähdettä, ja näkymät toimivat.
 - **Todiste:** rivimäärät puhelimen tiedostossa `raakadataSQLite.db` ja näyttökuvat näkymistä.
 
 Testit:
@@ -132,7 +132,7 @@ Testit:
 | Yksikkö | Virran rivit näytetään oikein: BLOB heksoina, aika paikallisena kellonaikana, desimaalit kolmella desimaalilla, taulun nimi ryhmän värillä ja sensor_event anturityypin mukaan. | Virta |
 | Yksikkö | Ikä ja nopeus näkyvät muodossa "0,4 s sitten · 18,0/s", nopeus on viimeisen 10 sekunnin rivimäärä jaettuna kymmenellä, ja yli minuutin ikä näytetään minuutteina tai tunteina. | Viimeisimmät |
 | Yksikkö | Tila on ei kerätä, ei rivejä, tuore tai yli 10 sekuntia vanha, eikä tapahtumista rivejä tuottavien lähteiden ikää näytetä oranssina. | Viimeisimmät |
-| Laite | Kaikki 12 taulua saavat rivejä ja jokainen lähde kerää, kun se on suodattimessa päällä. | Keruu lähteittäin |
+| Laite | Kaikki 19 taulua saavat rivejä ja jokainen lähde kerää, kun se on suodattimessa päällä. | Keruu lähteittäin |
 | Laite | Keruu jatkuu näytön ollessa sammutettuna, Bluetoothia lukuun ottamatta. | Taustakeruu |
 | Laite | Suodattimesta pois otettu lähde lakkaa tallentamasta, ja takaisin kytketty jatkaa. | Suodatin |
 | Laite | Valitsin vaihtaa näkymiä Kartta, Virta ja Viimeisimmät, ja valinta säilyy uudelleenkäynnistyksessä. | Näkymän valitsin |

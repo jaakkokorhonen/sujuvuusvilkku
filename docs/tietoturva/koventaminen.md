@@ -18,7 +18,7 @@ classification: public
 
 # Sovelluksen koventaminen
 
-Laadittu 7.12.2026. Pohjana on GitHubin raakadata-haaran commit 0bf5381, ja rivinumerot viittaavat siihen.
+Laadittu 7.12.2026. Pohjana on GitHubin raakadata-haaran commit 0bf5381. Rivinumerot on päivitetty 7.12.2026 commitin 5336373 mukaan.
 
 Havainnot on järjestetty käyttäjälle näkyvän vaikutuksen ja toistuvuuden mukaan. Mittaamaton tieto on merkitty sanalla Oletus.
 
@@ -48,7 +48,7 @@ Havainnot on järjestetty käyttäjälle näkyvän vaikutuksen ja toistuvuuden m
 
 ## 5. Kaatuminen toisessa puhelimessa
 
-- **Vaikutus ja toistuvuus.** Toisessa puhelimessa havaittiin kaatuminen, jonka syy jäi auki. Kaatumisen pino tallentuu `RaakadataCollector.java:236–240`, mutta R8-optimoinnin jälkeisen pinon purku vaatii mapping-tiedoston, katso kohta 9.
+- **Vaikutus ja toistuvuus.** Toisessa puhelimessa havaittiin kaatuminen, jonka syy jäi auki. Kaatumisen pino tallentuu `RaakadataCollector.java:268–272`, mutta R8-optimoinnin jälkeisen pinon purku vaatii mapping-tiedoston, katso kohta 9.
 - **Päätös 7.12.2026.** Ei toimenpiteitä. **Peruste.** Kaatuminen ei toistunut.
 
 ## 6. Aluetiedostojen lataus
@@ -60,7 +60,7 @@ Havainnot on järjestetty käyttäjälle näkyvän vaikutuksen ja toistuvuuden m
 
 ## 7. Itsepäivitys ja julkinen allekirjoitusavain
 
-- **Tilanne.** Testiversiot allekirjoitetaan repossa olevalla julkisella debug-avaimella, päätös 4.12.2026. Itsepäivitys hakee päivitykset vain omistajan hallitsemasta julkaisuosoitteesta, `Paivitys.java:50`, ja tarkistaa Android-asennuspaketin SHA-256-tiivisteen, `:200–224` ja `:324–325`. Tuotantotagi keskeytyy ilman julkaisuavainta, `release.yml:76`.
+- **Tilanne.** Testiversiot allekirjoitetaan repossa olevalla julkisella debug-avaimella, päätös 4.12.2026. Itsepäivitys hakee päivitykset vain omistajan hallitsemasta julkaisuosoitteesta, `Paivitys.java:50`, ja tarkistaa Android-asennuspaketin SHA-256-tiivisteen, `:200–224` ja `:324–325`. Tuotantotagi keskeytyy ilman julkaisuavainta, `release.yml:83–86`.
 - **Päätös 7.12.2026.** Julkinen debug-avain ei vaadi toimenpiteitä. **Peruste.** Kuka tahansa ei voi asentaa versiota sovelluksen päälle, koska omistaja hallitsee julkaisuosoitetta. Kaikki sovelluksen data on lyhytikäistä. Tietoturvan, suojaamisen ja juridiikan kannalta sovellus on digitaalinen kojelautakamera.
 - **Johtopäätös.** Julkinen avain ei avaa hyökkäyspolkua, koska vieras asennuspaketti ei tule itsepäivityksen kautta. Avaimen vaihto ei myöskään hävitä säilytettävää dataa, koska data on lyhytikäistä. Jäljelle jää julkaisuketjun kaappaus, joka on hyökkäyspolku 1 ja jota toimitusketjun osio käsittelee. Tuotantoversion avain tallennetaan GitHubin salaisuutena, katso soveltuvuuslausunnon kohta 8.24.
 - **Toimenpiteet.** Ei toimenpiteitä tähän kohtaan.
@@ -68,41 +68,43 @@ Havainnot on järjestetty käyttäjälle näkyvän vaikutuksen ja toistuvuuden m
 ## 8. WebView-debuggaus testitageissa
 
 - **Vaikutus ja toistuvuus.** Jokainen testitagin versio. Kun puhelin on USB-kaapelilla tietokoneessa ja kehittäjäasetukset ovat päällä, tietokone voi lukea ja muuttaa koko sovelluksen tilaa, raakadata mukaan lukien. Tämä on päätetty tarkoituksella, koska puhelimen tutkiminen tarvitsee sitä. Riski koskee vain testaajia.
-- **Koodi.** `capacitor.config.ts:9` ja `release.yml:67`.
+- **Koodi.** `capacitor.config.ts:9` ja `release.yml:75`.
 - **Ehdotus.** Ei muutosta testitageihin. Tuotantotagissa debuggaus pysyy pois päältä, mikä on jo nykyinen käytös. Tarkistus lisätään julkaisuun vasta, kun tuotantojulkaisu tehdään.
 
 ## 9. R8:n mapping-tiedostoa ei tallenneta
 
 - **Vaikutus ja toistuvuus.** Jokainen julkaisuversion kaatuminen. R8 on Androidin koodin pienentäjä, joka muuttaa luokkien nimet. Tallennettua pinoa ei voi purkaa ilman mapping-tiedostoa, joten syy jää arvailuksi.
-- **Koodi.** `android/app/build.gradle:87`, minifyEnabled. `release.yml:101` lataa vain asennuspaketin.
+- **Koodi.** `android/app/build.gradle:92`, minifyEnabled. Ennen korjausta julkaisu latasi vain asennuspaketin, nyt `release.yml:110` liittää mapping-tiedoston.
 - **Ehdotus.** `android/app/build/outputs/mapping/release/mapping.txt` liitetään julkaisutyönkulun artefaktiksi ja GitHub-julkaisuun. Tiedosto ei sisällä raakadataa.
 - **Tila.** Toteutettu raakadata-haaraan 7.12.2026, commit 88eb5a3, ja todennettu testitagilla v0.0.1-testi.37. Julkaisuun liitetään `sujuvuusvilkku-<versio>-mapping.txt`.
 
 ## 10. Riippuvuuksien lukitus
 
-- **Vaikutus ja toistuvuus.** Ei käyttäjälle näkyvää vaikutusta tähän mennessä. Väite, että versioita ei ole lukittu, pitää vain osittain. package.json käyttää 23 kertaa ^-merkintää, mutta julkaisu ajaa `npm ci` package-lock.jsonista `release.yml:58`, joten npm-versiot ovat lukittuja. Gradle-riippuvuudet ovat kiinteitä versioita, ja Androidin natiivikehityspaketti on kiinnitetty `build.gradle:41`. GitHub Actions on viitattu tageilla kuten `actions/checkout@v4` `release.yml:49`, ja tagi voi siirtyä.
+- **Vaikutus ja toistuvuus.** Ei käyttäjälle näkyvää vaikutusta tähän mennessä. Väite, että versioita ei ole lukittu, pitää vain osittain. package.json käyttää 23 kertaa ^-merkintää, mutta julkaisu ajaa `npm ci` package-lock.jsonista `release.yml:66`, joten npm-versiot ovat lukittuja. Gradle-riippuvuudet ovat kiinteitä versioita, ja Androidin natiivikehityspaketti on kiinnitetty `build.gradle:46`. GitHub Actions on viitattu tageilla kuten `actions/checkout@v4` `release.yml:54`, ja tagi voi siirtyä.
 - **Ehdotus.** Actions-viittaukset kiinnitetään commit-tiivisteisiin. Muu lukitus riittää nykyisellään.
 - **Tila.** Toteutettu raakadata-haaraan 7.12.2026, commit 88eb5a3, ja todennettu testitagilla v0.0.1-testi.37. Kaikki Actionit on kiinnitetty, ja `.github/dependabot.yml` päivittää tiivisteet viikoittain.
 
 ## 11. Yksityisyys, luvat, varmuuskopiointi ja verkko
 
 - **Varmuuskopiointi.** `AndroidManifest.xml:5` allowBackup on false, joten liikkumisdata ei siirry Googlen varmuuskopioon. Ei muutosta.
-- **Komponentit.** Vain pääaktiviteetti on exported `AndroidManifest.xml:18`. Muut palvelut ja vastaanottimet ovat exported false. Ei muutosta.
+- **Komponentit.** Vain pääaktiviteetti on exported `AndroidManifest.xml:19`. Muut palvelut ja vastaanottimet ovat exported false. Ei muutosta.
 - **FileProvider.** `res/xml/file_paths.xml` sallii external-path- ja cache-path-juuret. **Päätös 7.12.2026.** Ei toimenpiteitä. **Peruste.** External-pathia on käytetty ajoittain tietokantadumppeihin, eikä siinä näy erityistä hyökkäysvektoria.
-- **Luvat.** Luvat vastaavat kerättävää dataa. UPDATE_PACKAGES_WITHOUT_USER_ACTION ja REQUEST_INSTALL_PACKAGES `AndroidManifest.xml:98–99` liittyvät itsepäivitykseen, katso kohta 7.
-- **Verkkoliikenne.** Kaikki havaitut osoitteet ovat https-osoitteita. Selkokielistä liikennettä ei sallita manifestissa. Raakadataa ei lähetetä verkkoon. Koodista ei löytynyt vientipolkua, joka lähettäisi tai tallentaisi raakadataa sovelluksen ulkopuolelle.
+- **Luvat.** Luvat vastaavat kerättävää dataa. UPDATE_PACKAGES_WITHOUT_USER_ACTION ja REQUEST_INSTALL_PACKAGES `AndroidManifest.xml:99–100` liittyvät itsepäivitykseen, katso kohta 7.
+- **Verkkoliikenne.** Kaikki havaitut osoitteet ovat https-osoitteita. Julkaisuversion manifesti ei salli selkokielistä liikennettä. Debug-käännöksen `android/app/src/debug/res/xml/network_security_config.xml` sallii selkokielisen liikenteen osoitteeseen localhost aluetiedostojen lataukseen koneen palvelimelta adb reverse -yhteyden yli. Raakadataa ei lähetetä verkkoon eikä viedä sovelluksen ulkopuolelle.
+- **Vienti.** Käyttäjä voi viedä visualisoinnin, `app/vienti.ts`. Sovellus kirjoittaa GeoJSON-tiedoston jaettuun Lataukset-kansioon, josta mikä tahansa tallennustilan lukuluvan saanut sovellus voi lukea sen, ja avaa selaimessa sujuvuuskartta-repon lataussivun. Käyttäjä lähettää tiedoston itse, ja pull requestin hyväksymisen jälkeen tiedosto on julkinen. Tiedostossa ovat segmenttien viivat, kulkutapa, keskinopeus ja aikaikkuna eli kuukausi, viikonpäivä ja tunti, mutta ei päivämäärää, vuotta eikä raakadataa. Android 9 ja 10 kysyvät tallennukseen luvan `WRITE_EXTERNAL_STORAGE`, `AndroidManifest.xml:110–111`.
 - **Tietokannan salaus.** Raakadata on salaamaton tiedosto sovelluksen omassa kansiossa. Android suojaa kansion muilta sovelluksilta. Tämän lisäksi ei ehdoteta mitään ilman käyttäjän päätöstä.
 
 ## Hyökkäyspolut
 
 Lista perustuu koodiin. Todennäköisyydet ovat Oletus, koska hyökkäyksiä ei ole havaittu. Polut on järjestetty merkittävyyden mukaan.
 
-1. **Julkaisuketju.** Tämä on ainoa etänä toimiva polku, joka koodista löytyi. Jos GitHub-tili, repon kirjoitusoikeus tai julkaisutyönkulku kaapataan, hyökkääjä voi julkaista oman asennuspaketin. Itsepäivitys asentaa sen ilman käyttäjän toimia, koska sovelluksella on lupa UPDATE_PACKAGES_WITHOUT_USER_ACTION `AndroidManifest.xml:98`. Tiiviste tulee samasta julkaisusta kuin asennuspaketti, joten se ei suojaa tältä. Sama polku aukeaisi epäsuorasti, jos julkaisutyönkulun GitHub Actionin tagi siirrettäisiin. Actionit on sittemmin kiinnitetty commit-tiivisteisiin. npm-paketit asennetaan lukitustiedostosta, joten niiden riski on pienempi. Suojana ovat GitHub-tilin kaksivaiheinen tunnistautuminen ja Actions-viittausten kiinnitys commit-tiivisteisiin.
+1. **Julkaisuketju.** Tämä on ainoa etänä toimiva polku, joka koodista löytyi. Jos GitHub-tili, repon kirjoitusoikeus tai julkaisutyönkulku kaapataan, hyökkääjä voi julkaista oman asennuspaketin. Itsepäivitys asentaa sen ilman käyttäjän toimia, koska sovelluksella on lupa UPDATE_PACKAGES_WITHOUT_USER_ACTION `AndroidManifest.xml:99`. Tiiviste tulee samasta julkaisusta kuin asennuspaketti, joten se ei suojaa tältä. Sama polku aukeaisi epäsuorasti, jos julkaisutyönkulun GitHub Actionin tagi siirrettäisiin. Actionit on sittemmin kiinnitetty commit-tiivisteisiin. npm-paketit asennetaan lukitustiedostosta, joten niiden riski on pienempi. Suojana ovat GitHub-tilin kaksivaiheinen tunnistautuminen ja Actions-viittausten kiinnitys commit-tiivisteisiin.
 2. **Fyysinen pääsy avattuun puhelimeen.** Kun kehittäjäasetukset ja USB-debuggaus ovat päällä, testitagin WebView-debuggaus antaa tietokoneelle pääsyn sovelluksen tilaan ja raakadataan. Polku vaatii puhelimen hallussapidon. Varmuuskopiointi on pois päältä, joten adb backup ei toimi. **Päätös 7.12.2026.** USB-debuggaus on päällä vain tutkimuksen ajan.
 3. **Tietokantadumpit jaetussa tallennustilassa.** Puhelimen jaetussa tallennustilassa olevan dumpin voi lukea mikä tahansa sovellus, jolla on tallennustilan lukulupa. Polku on olemassa vain silloin, kun dumppeja tehdään.
 4. **Muut sovellukset samassa puhelimessa.** Muille sovelluksille näkyy vain pääaktiviteetti. Tarkistettu koodista 7.12.2026: vain MAIN- ja LAUNCHER-suodatin, ei syvälinkkejä, eikä sovelluksen koodi lue saapuvaa intenttiä. Laitetesti on penetraatiotestauksen suunnitelmassa. Palvelut, vastaanottimet ja FileProvider eivät näy muille sovelluksille.
-5. **Verkko.** Liikenne kulkee https-yhteydellä GitHubiin. Aluetiedostojen eheys nojaa https-yhteyteen ja GitHubiin, koska tiivistettä ei ole. Muuta verkkoliikennettä ei havaittu.
+5. **Verkko.** Liikenne kulkee https-yhteydellä GitHubiin. Aluetiedostojen eheys nojaa https-yhteyteen ja GitHubiin, koska tiivistettä ei ole. Debug-käännös sallii selkokielisen liikenteen osoitteeseen localhost. Muuta verkkoliikennettä ei havaittu.
 6. **Rootattu puhelin tai haittaohjelma pääkäyttäjän oikeuksin.** Se voi lukea salaamattoman tietokannan. Sovelluksen sisäinen keino ei suojaa tältä ilman salausta.
+7. **Viety visualisointi.** Viety tiedosto on jaetussa Lataukset-kansiossa muiden sovellusten luettavissa, ja lähetyksen jälkeen se on julkisena sujuvuuskartta-repossa. Tiedosto paljastaa, millä segmenteillä lähettäjä on kulkenut ja minä kuukautena, viikonpäivänä ja tuntina. Suojana ovat käyttäjän aluevalinta, viennin avaushetken alueen jättäminen oletuksena pois ja se, että päivämäärää ja vuotta ei viedä.
 
 ## Penetraatiotestauksen suunnitelma
 
@@ -144,7 +146,7 @@ Lähtötiedot:
 | Julkaisuketjun kaappaus, polku 1 | Pienennetty | Kaksivaiheinen tunnistautuminen GitHubiin ja Actions-viittausten kiinnitys commit-tiivisteisiin. Itsepäivitys asentaa ilman käyttäjän toimia, joten seuraus koskisi kaikkia asennuksia. Toteutettu 7.12.2026: kaksivaiheinen tunnistautuminen, rulesetit, kiinnitetyt Actionit ja allekirjoitettu alkuperätodistus. |
 | Fyysinen pääsy ja WebView-debuggaus, polku 2 | Hyväksytään testiversioissa | Debuggaus tarvitaan puhelimen tutkimiseen, ja se on päällä vain testitageissa. Polku vaatii puhelimen hallussapidon. |
 | Tietokantadumpit jaetussa tallennustilassa, polku 3 | Pienennetään | Dumpit poistetaan jaetusta tallennustilasta tutkimuksen jälkeen. Kopiot säilytetään salatulla kehityskoneella, katso 7.10. |
-| Saapuvat intentit ja syvälinkit, polku 4 | Hyväksytään | Tarkistettu koodista 7.12.2026. Pääaktiviteetilla on vain MAIN- ja LAUNCHER-suodatin, `AndroidManifest.xml:20–23`, eikä syvälinkkejä. MainActivity.java ei lue saapuvaa intenttiä, eikä sovelluksessa ole @capacitor/app-liitännäistä eikä appUrlOpen-kuuntelijaa. Oletus: Capacitorin BridgeActivity ei käsittele eksplisiittisen intentin dataa ilman tätä liitännäistä. Penetraatiotestaus todentaa sen laitteella. |
+| Saapuvat intentit ja syvälinkit, polku 4 | Hyväksytään | Tarkistettu koodista 7.12.2026. Pääaktiviteetilla on vain MAIN- ja LAUNCHER-suodatin, `AndroidManifest.xml:21–24`, eikä syvälinkkejä. MainActivity.java ei lue saapuvaa intenttiä, eikä sovelluksessa ole @capacitor/app-liitännäistä eikä appUrlOpen-kuuntelijaa. Oletus: Capacitorin BridgeActivity ei käsittele eksplisiittisen intentin dataa ilman tätä liitännäistä. Penetraatiotestaus todentaa sen laitteella. |
 | Salaamaton tietokanta rootatussa puhelimessa, polku 6 | Hyväksytään | Data on lyhytikäistä, ja Android eristää sovelluksen kansion. |
 | Ylikuumeneminen ja levyn täyttyminen, kohdat 1 ja 2 | Ratkaistu | Päätös 7.12.2026. Akku- ja lämpödata näkyy Tietovirta- ja Viimeiset-näkymissä, ja säilytysaikoja voi säätää. |
 | Pinon purku ilman mapping-tiedostoa, kohta 9 | Pienennetty | mapping.txt liitetään julkaisuun, commit 88eb5a3, todennettu testitagilla v0.0.1-testi.37. |
@@ -156,7 +158,7 @@ Lähtötiedot:
 | 5.12 Tiedon luokittelu | Osittain | Raakadata on liikkumisdataa: sijainti, Bluetooth, ääni ja video. Luokittelutunnistetta ei ole repossa, tarkistettu 7.12.2026. |
 | 5.15 Pääsynhallinta | Kyllä | GitHub-repolla ei ole muita kirjoittajia kuin omistaja, tarkistettu 7.12.2026. Lähdekoodin toinen kopio on vain omistajan kehityskoneella. |
 | 5.17 Todennustiedot | Kyllä | GitHub-tilillä kaksivaiheinen tunnistautuminen todennussovelluksella, joka on useammassa laitteessa, päätös 7.12.2026. Yhden laitteen menetys ei siis estä tilin käyttöä. Kehityskoneen gh-työkalun tunnus on macOS:n avainnipussa salatulla levyllä. |
-| 5.19 Toimittajasuhteiden tietoturva | Kyllä | GitHub on lähdekoodin, julkaisutyönkulun ja julkaisujen toimittaja. Google toimittaa kirjastot play-services-location ja MediaPipe tasks-audio, `android/app/build.gradle:100` ja `:104`. Karttadata on OpenStreetMapista. |
+| 5.19 Toimittajasuhteiden tietoturva | Kyllä | GitHub on lähdekoodin, julkaisutyönkulun ja julkaisujen toimittaja. Google toimittaa kirjastot play-services-location ja MediaPipe tasks-audio, `android/app/build.gradle:105` ja `:109`. Karttadata on OpenStreetMapista. |
 | 5.21 Tieto- ja viestintäteknisen toimitusketjun tietoturva | Kyllä | npm-paketit lukitustiedostosta `npm ci`, Gradle-riippuvuudet kiinteinä versioina, natiivikehityspaketti kiinnitetty. Actions-viittaukset kiinnitetty commit-tiivisteisiin ja Dependabot päivittää ne, commit 88eb5a3. Julkaisuun liitetään ohjelmistoluettelo. |
 | 5.23 Pilvipalvelujen tietoturva | Kyllä | GitHub ja GitHub Actions. Raakadata ei kulje pilvipalveluihin. |
 | 5.34 Yksityisyys ja henkilötietojen suoja | Kyllä | Sijainti, Bluetooth, ääni ja video jäävät puhelimeen. Raakadataa ei viedä GitHubiin. |
@@ -164,7 +166,7 @@ Lähtötiedot:
 | 8.8 Teknisten haavoittuvuuksien hallinta | Kyllä | **Päätös 7.12.2026.** Dependabot ja CodeQL otetaan käyttöön, ja löydökset katselmoidaan julkaisun yhteydessä. Dependabotin hälytykset ja tietoturvapäivitykset sekä CodeQL:n oletusasetus kielille actions, javascript-typescript ja java-kotlin kytketty 7.12.2026. Swift jätettiin pois, koska iOS nostetaan tasolle vasta Androidin jälkeen. |
 | 8.10 Tiedon poistaminen | Osittain | Raakadatan säilytys oletuksena 30 päivää, README.md rivi 8. Videon säilytys oletuksena 72 tuntia ja enintään 730 tuntia, `Kojelautakamera.java:29–31`. Kehityskoneella olevat kopiot säilytetään toistaiseksi, katso 7.10. |
 | 8.13 Varmuuskopiointi | Ei sovelleta | Data on lyhytikäistä. allowBackup on false, `AndroidManifest.xml:5`. Lähdekoodi on kahdessa paikassa, GitHubissa ja kehityskoneella. |
-| 8.24 Kryptografian käyttö | Osittain | Asennuspaketin SHA-256-tarkistus itsepäivityksessä. Testiversiot allekirjoitetaan julkisella debug-avaimella, päätös 4.12.2026. Julkaisuavainta ei ole: repossa ei ole yhtään Actions-salaisuutta, tarkistettu 7.12.2026. Tuotantotagi keskeytyy ilman avainta, `release.yml:76`. **Päätös 7.12.2026.** iOS nostetaan samalle tasolle, kun Android on saavuttanut tason 2. Päätös 7.12.2026: tuotantoversion julkaisuavain on GitHub Actionsin salaisuus, varmuuskopio on salasanahallinnassa, ja jatkuva integraatio allekirjoittaa tuotantotagin. Toteutus: avain luodaan keytoolilla vasta ennen ensimmäistä tuotantotagia ja tallennetaan base64-muotoisena salaisuuteen ANDROID_KEYSTORE_BASE64 salasanoineen. Työnkulku käyttää salaisuutta jo, `release.yml:70–82`. |
+| 8.24 Kryptografian käyttö | Osittain | Asennuspaketin SHA-256-tarkistus itsepäivityksessä. Testiversiot allekirjoitetaan julkisella debug-avaimella, päätös 4.12.2026. Julkaisuavainta ei ole: repossa ei ole yhtään Actions-salaisuutta, tarkistettu 7.12.2026. Tuotantotagi keskeytyy ilman avainta, `release.yml:83–86`. **Päätös 7.12.2026.** iOS nostetaan samalle tasolle, kun Android on saavuttanut tason 2. Päätös 7.12.2026: tuotantoversion julkaisuavain on GitHub Actionsin salaisuus, varmuuskopio on salasanahallinnassa, ja jatkuva integraatio allekirjoittaa tuotantotagin. Toteutus: avain luodaan keytoolilla vasta ennen ensimmäistä tuotantotagia ja tallennetaan base64-muotoisena salaisuuteen ANDROID_KEYSTORE_BASE64 salasanoineen. Työnkulku käyttää salaisuutta jo, `release.yml:76–94`. |
 | 8.25 Turvallinen kehityksen elinkaari | Kyllä | Käyttötapaukset ennen koodia, katselmointi ja tarkistukset ennen pushia. |
 | 8.29 Tietoturvatestaus kehityksessä ja hyväksynnässä | Suunniteltu | Penetraatiotestauksen suunnitelma tässä tiedostossa. |
 | 8.32 Muutostenhallinta | Kyllä | Julkaisut vain jatkuvan integraation kautta tageista. Rulesetit 7.12.2026: raakadata-haara, jossa poisto ja force-push estetty, sekä julkaisutagit v*, joissa poisto, siirto ja force-push estetty. Repon ylläpitäjä voi ohittaa, jotta poikkeamaohjeen tagin poisto onnistuu. Päätös issuessa https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/47, vaihtoehto 1. |
@@ -186,9 +188,9 @@ Johdettu koodista ja dokumenteista:
 | 5.7 Uhkatiedustelu | Osittain | Uhka-analyysi on hyökkäyspolkujen osio. Ulkoista seurantaa ei ole. |
 | 5.8 Tietoturva projektinhallinnassa | Kyllä | Käyttötapaukset ennen koodia, puutteet issueihin 45 ja 46. |
 | 5.9 Omaisuuden luettelo | Kyllä | Suojattavat kohteet toimitusketjun osiossa. |
-| 5.14 Tiedonsiirto | Kyllä | Raakadata ei lähde puhelimesta. Ulospäin kulkevat vain versiotarkistus GitHubin rajapintaan, `Paivitys.java:50`, ja aluetiedostojen lataus, joka kertoo GitHubille valitun alueen. |
+| 5.14 Tiedonsiirto | Kyllä | Raakadata ei lähde puhelimesta. Ulospäin kulkevat versiotarkistus GitHubin rajapintaan, `Paivitys.java:50`, aluetiedostojen lataus, joka kertoo GitHubille valitun alueen, ja käyttäjän itse lähettämä visualisoinnin vienti, `app/vienti.ts`, joka julkaistaan avoimesti sujuvuuskartta-repossa. |
 | 5.16 Identiteetinhallinta | Kyllä | Yksi GitHub-tili kirjoittajana. Sovelluksessa ei ole käyttäjätilejä. |
-| 5.18 Pääsyoikeudet | Kyllä | Julkaisutyönkulun oletusoikeus contents read, `release.yml:25–26`. Kirjoitusoikeus vain julkaisutyölle, `:184–185`. |
+| 5.18 Pääsyoikeudet | Kyllä | Julkaisutyönkulun oletusoikeus contents read, `release.yml:25–26`. Kirjoitusoikeus vain julkaisutyölle, `:222–223`. |
 | 5.20 Toimittajasopimusten tietoturva | Ei sovelleta | Toimittajien vakioehdot, ei neuvoteltuja sopimuksia. |
 | 5.22 Toimittajapalvelujen seuranta | Ei käytössä | GitHubin häiriö estää päivitykset ja aluelataukset, mutta ei keruuta eikä kameraa. |
 | 5.27 Poikkeamista oppiminen | Kyllä | Opit kirjataan, ja ne käydään läpi katselmoinnissa. |
@@ -198,19 +200,19 @@ Johdettu koodista ja dokumenteista:
 | 5.36 Politiikkojen noudattaminen | Kyllä | Katselmointi 90 päivän välein ja tarkistukset ennen pushia. |
 | 5.37 Dokumentoidut toimintatavat | Kyllä | julkaisu.md, README.md ja kayttotapaukset.md. |
 | 8.2 Etuoikeutetut oikeudet | Kyllä | Ylläpitäjä vain omistaja. |
-| 8.3 Tiedon käytön rajoitus | Kyllä | Vain pääaktiviteetti exported, allowBackup false, FileProvider ei exported, `AndroidManifest.xml:5`, `:18` ja `:78`. |
+| 8.3 Tiedon käytön rajoitus | Kyllä | Vain pääaktiviteetti exported, allowBackup false, FileProvider ei exported, `AndroidManifest.xml:5`, `:19` ja `:79`. |
 | 8.4 Pääsy lähdekoodiin | Kyllä | Julkinen koodi, kirjoittaja vain omistaja. |
 | 8.5 Turvallinen todennus | Kyllä | GitHubissa kaksivaiheinen tunnistautuminen. Sovelluksessa ei ole todennusta, koska data on paikallista. |
 | 8.6 Kapasiteetinhallinta | Osittain | Säilytysajat ovat säädettävissä. Vapaan tilan tarkistusta ei löydy koodista, haettu commitista ec77d66. **Päätös 7.12.2026.** vapaan tilan tarkistus kirjataan issueksi. Tarkistus ja ilmoitus ovat issuessa https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/48. |
 | 8.9 Konfiguraationhallinta | Kyllä | Asetukset versionhallinnassa, WebView-debuggaus tagin nimestä, `capacitor.config.ts:9`. |
 | 8.11 Tiedon maskaus | Ei käytössä | Data pysyy puhelimessa. Bluetooth-tunnisteita ei tiivistetä, katso tietosuojan vaikutustenarvion kohta 4. |
-| 8.12 Tietovuodon esto Oletus | Kyllä | Raakadatan vientipolkua ei löytynyt koodista. |
+| 8.12 Tietovuodon esto Oletus | Kyllä | Raakadatan vientipolkua ei löytynyt koodista. Visualisoinnin vienti ottaa mukaan vain käyttäjän valitsemat alueet, jättää viennin avaushetken alueen oletuksena pois eikä vie päivämäärää, vuotta eikä raakadataa. |
 | 8.19 Ohjelmien asennus | Kyllä | Vain julkaisutyönkulun asennuspaketti. Itsepäivitys tarkistaa SHA-256-tiivisteen ja hylkää pienemmän versiokoodin, `Paivitys.java:303`. |
-| 8.20 ja 8.21 Verkkojen ja verkkopalvelujen turvallisuus | Kyllä | Kaikki osoitteet https, selkokielistä liikennettä ei sallita. |
-| 8.26 Sovellusten tietoturvavaatimukset | Kyllä | Luvat vastaavat kerättävää dataa, `AndroidManifest.xml:88–106`. |
+| 8.20 ja 8.21 Verkkojen ja verkkopalvelujen turvallisuus | Kyllä | Kaikki osoitteet https. Julkaisuversion manifesti ei salli selkokielistä liikennettä, ja debug-käännös sallii sen vain osoitteeseen localhost. |
+| 8.26 Sovellusten tietoturvavaatimukset | Kyllä | Luvat vastaavat kerättävää dataa, `AndroidManifest.xml:88–111`. |
 | 8.27 Turvallinen arkkitehtuuri | Kyllä | Data vain puhelimessa, komponentit sisäisiä. |
 | 8.28 Turvallinen koodaus | Kyllä | Katselmointi ja testit. Staattinen analyysi CodeQL:llä kytketty 7.12.2026. Rajaamaton kysely on koventamisen kohta 4. |
-| 8.31 Ympäristöjen eriyttäminen | Osittain | Testitagit ja tuotantotagi eroavat debuggauksen ja allekirjoituksen osalta, `release.yml:67` ja `:76`. Kehitys ja käyttö samassa puhelimessa. |
+| 8.31 Ympäristöjen eriyttäminen | Osittain | Testitagit ja tuotantotagi eroavat debuggauksen ja allekirjoituksen osalta, `release.yml:75` ja `:83–86`. Kehitys ja käyttö samassa puhelimessa. |
 | 8.33 Testitiedot | Kyllä | Ei keinotekoisia GPS-jälkiä. Todellinen data pysyy julkisen repon ulkopuolella. |
 | 5.24–5.26 Poikkeamien käsittely | Kyllä | **Päätös 7.12.2026.** lyhyt ohje. Ohje on sovellusrepon julkaisu.md:ssä osiossa Poikkeaman käsittely, raakadata-haaran commit 8a86859. |
 | 5.28 Todisteiden kerääminen | Ei käytössä | Todisteita ei kerätä, käyttäjän valinta 7.12.2026. |
@@ -298,7 +300,7 @@ Lähteet: kyberturvallisuuslaki 124/2025 Finlexissä https://www.finlex.fi/fi/la
 **Tila 7.12.2026.** Tasot 1 ja 2 on toteutettu raakadata-haaran julkaisutyönkulkuun:
 - **Taso 1, commit fa9a776.** Julkaisutyönkulku tuottaa tagista alkuperätodistuksen asennuspaketille ja Android App Bundle -paketille ja liittää sen julkaisuun tiedostona `sujuvuusvilkku-<versio>.intoto.jsonl`. Ohje on julkaisu.md:ssä.
 - **Taso 2, sama commit.** Todistuksen allekirjoittaa GitHubin käännösalusta actions/attest-build-provenance-actionilla, ja sen voi tarkistaa komennolla `gh attestation verify`. Käännös ajetaan GitHub Actionsissa eli isännöidyllä alustalla.
-- **Kovennukset, commit 88eb5a3.** Actionit kiinnitetty commit-tiivisteisiin, Dependabot päivittää ne, checkout ei jätä git-tunnusta levylle, ja julkaisuun liitetään SPDX-muotoinen ohjelmistoluettelo ja mapping.txt. Rulesetit, Dependabotin hälytykset ja CodeQL on kytketty GitHubiin.
+- **Kovennukset, commit 88eb5a3.** Actionit kiinnitetty commit-tiivisteisiin, Dependabot päivittää ne, checkout ei jätä git-tunnusta levylle, ja julkaisuun liitetään ohjelmistoluettelo ja mapping.txt. Ohjelmistoluettelo oli testi.37:ssä SPDX-muotoinen, ja commitista 986a991 alkaen luettelot ovat CycloneDX-muotoisia, katso Ohjelmistoluettelon korjaus. Rulesetit, Dependabotin hälytykset ja CodeQL on kytketty GitHubiin.
 
 **Todennus 7.12.2026, testi.37.** `gh attestation verify --repo jaakkokorhonen/sujuvuusvilkku` hyväksyi asennuspaketin ja App Bundle -paketin, myös julkaisun todistustiedostolla. Todistuksen työnkulku on release.yml ja ref refs/tags/v0.0.1-testi.37. Tasot 1 ja 2 täyttyvät. mapping.txt on julkaisussa.
 

@@ -36,9 +36,10 @@ export function timeWindow(ms: number): string {
 
 /**
  * Yhdistää rivit, joiden end_timestamp on myöhäisempi kuin edellinen vienti, avaimella
- * start_node, end_node, mode ja time_window. Yksittäinen rivi, jonka average_speed on alle 3 km/h, on
- * pysähdys eikä kulku. Se jätetään pois ennen yhdistämistä ja lasketaan hitaiden määrään. Keskiarvo
- * lasketaan jäljelle jääneistä riveistä, ja kohde jää pois vain jos ryhmästä ei jää yhtään riviä.
+ * start_node, end_node, mode ja time_window. Tallennus ei kirjoita alle 3 km/h rivejä lainkaan, koska
+ * src/jakso.ts jättää sen nopeusluokan jakson tallentamatta. Suodatus alle 3 km/h riveille on siksi
+ * varmistus skeeman average_speed-minimille, eikä se tavallisesti poista yhtään riviä. Pois jätetty
+ * rivi lasketaan hitaiden määrään.
  */
 export function yhdistaVientiin(segments: Segment[], edellinenVienti: number): { rivit: VientiRivi[]; hitaita: number } {
   let pysahdyksia = 0;
