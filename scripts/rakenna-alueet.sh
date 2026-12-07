@@ -18,7 +18,7 @@ import json, glob, sys, collections, os
 from shapely.geometry import shape, mapping
 from shapely.ops import unary_union
 R, T, N = sys.argv[1], sys.argv[2], int(sys.argv[3]); want = set(sys.argv[4:])
-NIMET = {'091': 'Helsinki', '049': 'Espoo', '092': 'Vantaa', '322': 'Kemionsaari'}
+NIMET = {'091': 'Helsinki', '049': 'Espoo', '092': 'Vantaa', '322': 'Kemionsaari', '698': 'Rovaniemi'}
 def feat(f):
     d = json.load(open(f)); return d['features'][0] if d['type'] == 'FeatureCollection' else d
 g = collections.defaultdict(list); alueet = []

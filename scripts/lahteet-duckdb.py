@@ -7,7 +7,7 @@ Ajo: uv run --no-project --with duckdb python -I scripts/lahteet-duckdb.py LAHDE
 OSM:n aikaleima luetaan pbf:n otsakkeesta komennolla osmium fileinfo tauluun lahde_meta.
 ST_Read ei hyväksy tähtipolkuja, joten tiedostot luetellaan yksitellen.
 """
-import sys, glob, subprocess, time
+import sys, glob, subprocess, time, json
 from pathlib import Path
 import duckdb
 
@@ -17,8 +17,10 @@ PBF = LAHDE / 'geofabrik' / 'finland-latest.osm.pbf'
 TV = LAHDE / 'tieverkko-lahteet'
 # Sama highway-lista kuin scripts/rakenna-alueet.sh osmium tags-filter
 HW = 'motorway motorway_link trunk trunk_link primary primary_link secondary secondary_link tertiary tertiary_link unclassified residential living_street service track path steps pedestrian platform footway cycleway bridleway winter_road ice_road'.split()
-# Uudenmaan ja Varsinais-Suomen suorakulmio, latauskoe 6.12.2026 issue 40
-BBOX = (20.9, 26.7, 59.7, 61.2)
+# Solmujen rajaussuorakulmio lon_min,lon_max,lat_min,lat_max. Oletus on Uudenmaan ja Varsinais-Suomen
+# suorakulmio, latauskoe 6.12.2026 issue 40. Muut alueet antavat ympäristömuuttujan LAHDE_BBOX, esimerkiksi Rovaniemi 24.2,27.9,65.9,67.5.
+import os
+BBOX = tuple(float(x) for x in os.environ.get('LAHDE_BBOX', '20.9,26.7,59.7,61.2').split(','))
 
 def q(s): return "'" + str(s).replace("'", "''") + "'"
 def read_all(files):
@@ -36,6 +38,11 @@ con.execute(f'SET temp_directory={q(TMP)}; SET preserve_insertion_order=false')
 ts = subprocess.run(['osmium', 'fileinfo', '-g', 'header.option.osmosis_replication_timestamp', str(PBF)], capture_output=True, text=True, check=True).stdout.strip()
 con.execute('CREATE TABLE lahde_meta (key VARCHAR PRIMARY KEY, value VARCHAR)')
 con.execute('INSERT INTO lahde_meta VALUES (?, ?)', ['osm_base', ts])
+# Tieverkkotiedoston meta-rivit area ja digiroad kertovat tämän rakennuksen kunnat ja Digiroadin maakuntapaketit.
+paketit = sorted({Path(f).parts[-3] for f in glob.glob(str(TV / 'digiroad' / '*' / '*' / 'DR_LINKKI.shp'))})
+kunnat = [json.load(open(f))['features'][0]['properties']['nimi'] for f in sorted(glob.glob(str(RAJAT / 'kunnat' / '*.geojson')))]
+con.execute('INSERT INTO lahde_meta VALUES (?, ?)', ['area', 'Geofabrik finland-latest rajattuna postinumeroalueisiin, kunnat ' + ', '.join(kunnat)])
+con.execute('INSERT INTO lahde_meta VALUES (?, ?)', ['digiroad', 'Digiroad 2/2026, R-irrotus, maakuntapaketit ' + ', '.join(p + '.zip' for p in paketit) + ', https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/'])
 hw = ','.join(q(h) for h in HW)
 run(con, 'osm_way', f"CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ST_ReadOSM({q(PBF)}) WHERE kind='way' AND tags['highway'] IS NOT NULL AND tags['highway'] IN ({hw})")
 run(con, 'osm_node', f"""CREATE TABLE osm_node AS SELECT n.id, n.lon, n.lat FROM ST_ReadOSM({q(PBF)}) n
