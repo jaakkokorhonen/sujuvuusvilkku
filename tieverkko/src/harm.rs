@@ -300,5 +300,25 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
         strip(&mut rows[i], group);
         rows.push(new);
     }
+    // Suunnattu solmupari ja kulkutapa yksilöivät segmentin, tietomalli.md Segmentti tieverkossa.
+    // Kun risteysryhmä yhdistetään, eri reittejä ryhmään tulevat rivit voivat saada saman
+    // solmuparin, esimerkiksi rinnakkaiset polut. Kulkutapa jää vain lyhimmälle riville.
+    let mut best: HashMap<(i64, i64, String), usize> = HashMap::new();
+    let mut drops: Vec<(usize, String)> = vec![];
+    for i in 0..rows.len() {
+        if !in_group(&rows[i], group) { continue; }
+        for m in gm(&rows[i], group) {
+            let k = (rows[i].s, rows[i].e, m.clone());
+            match best.get(&k).copied() {
+                Some(j) if rows[j].len <= rows[i].len => drops.push((i, m)),
+                Some(j) => { drops.push((j, m)); best.insert(k, i); }
+                None => { best.insert(k, i); }
+            }
+        }
+    }
+    for (i, m) in drops {
+        rows[i].modes.retain(|x| *x != m);
+        if rows[i].modes.is_empty() { rows[i].alive = false; }
+    }
 }
 

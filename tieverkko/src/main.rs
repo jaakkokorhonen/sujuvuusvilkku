@@ -62,6 +62,18 @@ fn main() {
     log("harmonisointi valmis");
     let mut segs: Vec<Seg> = vec![];
     for r in rows.iter().filter(|r| r.alive) { write_row(&o, r, &mut segs); }
+    // Suunnattu solmupari ja kulkutapa yksilöivät segmentin, tietomalli.md Segmentti tieverkossa.
+    // Taajaman katkaisu välisolmuista voi tehdä samasta yhteisestä polun osasta saman palan
+    // usealle riville, kun risteysryhmän viivat jatkuvat tunnistesolmuun samaa reittiä.
+    // Kulkutapa jää ensimmäiselle palalle.
+    let mut seen: std::collections::HashSet<(i64, i64, String)> = std::collections::HashSet::new();
+    for sg in segs.iter_mut() {
+        let mut parts: Vec<&str> = sg.tags.split(',').collect();
+        let head = parts.remove(0);
+        let kept: Vec<&str> = parts.into_iter().filter(|m| *m == "taajama" || seen.insert((sg.s, sg.e, m.to_string()))).collect();
+        sg.tags = std::iter::once(head).chain(kept).collect::<Vec<_>>().join(",");
+    }
+    segs.retain(|sg| sg.tags.split(',').skip(1).any(|m| m != "taajama"));
     log(&format!("segmenttejä {}", segs.len()));
     if rajaus {
         let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
