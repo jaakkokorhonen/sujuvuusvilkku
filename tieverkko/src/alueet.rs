@@ -29,7 +29,7 @@ fn wkt(g: &serde_json::Value) -> String {
     }
 }
 
-/// Lähdetietokannan lahde_meta-rivit area, digiroad ja mml, scripts/lahteet-duckdb.py.
+/// Lähdetietokannan lahde_meta-rivit area, digiroad ja mml, lahteet.rs.
 pub static LAHDE: std::sync::OnceLock<(Option<String>, Option<String>, Option<String>)> = std::sync::OnceLock::new();
 
 fn kunnan_nimi(k: &str) -> String {

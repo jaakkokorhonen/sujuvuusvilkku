@@ -1,16 +1,30 @@
 //! Tieverkon rakennus Rustilla, issue 42: lukee lähdetietokannan ja rajakansion ja kirjoittaa
 //! ALUE.db-tiedostot. Korvaa aiemmat Python-skriptit build-network.py ja jaa-alueet.py.
 //! Säännöt: tietomalli.md osiot Segmentti tieverkossa, Tagit, Solmu ja Segmenttien rakennussäännöt.
-//! Ajo: tieverkko LAHTEET.duckdb RAJAKANSIO ULOSKANSIO ALUE [ALUE ...]
-//! Yksi tiedosto rajauksen sisältä: tieverkko LAHTEET.duckdb --polygon RAJAUS.geojson ULOS.db,
+//! Ajo kansiossa tieverkko/: cargo run --release -- KOMENTO. Komennot:
+//!   LAHDEKANSIO RAJAKANSIO ULOSKANSIO [ALUE ...]  hakee puuttuvat lähteet, muodostaa tieverkot ALUE.db ja pohjakartat ALUE.pmtiles
+//!   tieverkot LAHDEKANSIO RAJAKANSIO ULOSKANSIO [ALUE ...]  hakee puuttuvat lähteet ja muodostaa vain tieverkot
+//!   pohjakartat RAJAKANSIO ULOSKANSIO [ALUE ...]  vain pohjakartat
+//!   hae LAHDEKANSIO  vain lähteiden haku, hae.rs
+//!   vertaa VANHA_KANSIO UUSI_KANSIO [TULOS.csv]  vertaa.rs
+//!   tarkista KANSIO  julkaisun tarkistukset, tarkista.rs
+//!   taajama-alue DIGIROAD_KANSIO ULOS.geojson  taajama_alue.rs
+//! ALUE on postinumero, oletuksena kaikki rajakansion postinumerot/*.geojson.
+//! Yksi tiedosto rajauksen sisältä: LAHDEKANSIO RAJAKANSIO --polygon RAJAUS.geojson ULOS.db,
 //! esimerkiksi testien test/tieverkkoSQLite.db rajauksella scripts/kehitys-alue.geojson.
-//! Moduulit: osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
+//! Moduulit: lahteet (lähteet muistikantaan), osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
 //! pientareet, alueet), harm (harmonisointi), alueet (aluetiedostot), geom (viivafunktiot).
 mod alueet;
 mod digiroad;
 mod drload;
 mod geom;
+mod hae;
 mod harm;
+mod lahteet;
+mod pohjakartat;
+mod taajama_alue;
+mod tarkista;
+mod vertaa;
 mod osm;
 mod pientare;
 
@@ -37,14 +51,66 @@ pub const LAHDE_HKI: u8 = 2;
 /// Digiroad-linkki tai Digiroadin nopeusrajoitusalue.
 pub const LAHDE_DR: u8 = 4;
 
+fn ohje() -> ! { eprintln!("{}", include_str!("main.rs").lines().skip(3).take(10).map(|l| &l[4.min(l.len())..]).collect::<Vec<_>>().join("\n")); std::process::exit(2) }
+
+/// Rajakansion kaikki postinumerot, kun alueita ei annettu.
+fn kaikki_alueet(rajat: &str) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(std::path::Path::new(rajat).join("postinumerot")).unwrap_or_else(|_| { eprintln!("rajoja ei löytynyt: {rajat}/postinumerot"); std::process::exit(1) })
+        .filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| n.ends_with(".geojson"))
+        .map(|n| n.split('-').next().unwrap().to_string()).collect();
+    v.sort();
+    if v.is_empty() { eprintln!("rajoja ei löytynyt: {rajat}/postinumerot/*.geojson"); std::process::exit(1); }
+    v
+}
+
 fn main() {
+    let mut a: Vec<String> = std::env::args().collect();
+    let k = a.get(1).cloned().unwrap_or_default();
+    match k.as_str() {
+        "vertaa" if a.len() >= 4 => vertaa::vertaa(&a[2..]),
+        "tarkista" if a.len() == 3 => tarkista::tarkista(&a[2]),
+        "taajama-alue" if a.len() == 4 => taajama_alue::taajama_alue(&a[2..]),
+        "hae" if a.len() == 3 => hae::hae(std::path::Path::new(&a[2])),
+        "pohjakartat" if a.len() >= 4 => {
+            let al = if a.len() > 4 { a[4..].to_vec() } else { kaikki_alueet(&a[2]) };
+            pohjakartat::pohjakartat(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), &al);
+        }
+        "tieverkot" if a.len() >= 5 => { a.remove(1); tieverkot(a); }
+        _ if a.len() >= 4 && !["vertaa", "tarkista", "taajama-alue", "hae", "pohjakartat", "tieverkot"].contains(&k.as_str()) => {
+            let polygon = a.len() == 6 && a[3] == "--polygon";
+            let (rajat, out) = (a[2].clone(), a[3].clone());
+            let al = if a.len() > 4 { a[4..].to_vec() } else { kaikki_alueet(&rajat) };
+            tieverkot(a);
+            if !polygon {
+                let t = Instant::now();
+                pohjakartat::pohjakartat(std::path::Path::new(&rajat), std::path::Path::new(&out), &al);
+                eprintln!("pohjakartat {:.0} s", t.elapsed().as_secs_f64());
+            }
+        }
+        _ => ohje(),
+    }
+}
+
+/// Hakee puuttuvat lähteet ja muodostaa tieverkot. a: ohjelma, LAHDEKANSIO, RAJAKANSIO, ULOSKANSIO ja alueet,
+/// tai ohjelma, LAHDEKANSIO, RAJAKANSIO, --polygon, RAJAUS ja ULOS.db.
+fn tieverkot(mut a: Vec<String>) {
     let t0 = Instant::now();
-    let a: Vec<String> = std::env::args().collect();
-    let rajaus = a.len() == 5 && a[2] == "--polygon";
-    if a.len() < 5 { eprintln!("ajo: tieverkko LAHTEET.duckdb RAJAKANSIO ULOSKANSIO ALUE [ALUE ...]\n     tieverkko LAHTEET.duckdb --polygon RAJAUS.geojson ULOS.db"); std::process::exit(2); }
+    let rajaus = a.len() == 6 && a[3] == "--polygon";
+    hae::hae(std::path::Path::new(&a[1]));
+    if !rajaus {
+        if a.len() == 4 { let al = kaikki_alueet(&a[2]); a.extend(al); }
+        std::fs::create_dir_all(std::path::Path::new(&a[3]).join("tyo")).unwrap();
+        // Muodostus vie muistia noin 10 Gt ja levyä väliaikaistiedostoille muutaman gigatavun, mitattu 7.12.2026.
+        if let Ok(o) = std::process::Command::new("df").arg("-h").arg(&a[3]).output() {
+            eprintln!("vapaata levyä: {}", String::from_utf8_lossy(&o.stdout).lines().last().unwrap_or("").split_whitespace().nth(3).unwrap_or("?"));
+        }
+    }
     let log = |m: &str| eprintln!("[{:7.1}s] {}", t0.elapsed().as_secs_f64(), m);
-    let con = duckdb::Connection::open_with_flags(&a[1], duckdb::Config::default().access_mode(duckdb::AccessMode::ReadOnly).unwrap()).unwrap();
-    con.execute_batch("LOAD spatial").unwrap();
+    // DuckDB:n väliaikaistiedostot: aluetiedostoilla ULOSKANSIO/tyo/duck-tmp, rajauksella ULOS.db:n kansion duck-tmp.
+    let tmp = if rajaus { std::path::Path::new(&a[5]).parent().unwrap().join("duck-tmp") } else { std::path::Path::new(&a[3]).join("tyo").join("duck-tmp") };
+    let con = lahteet::lue(std::path::Path::new(&a[1]), std::path::Path::new(&a[2]), &tmp);
+    // Rajauksessa rajakansio poistetaan argumenteista, jolloin muut indeksit pysyvät: a[3] RAJAUS ja a[4] ULOS.
+    if rajaus { a.remove(2); }
     let mut o = osm::load(&con);
     if rajaus { let n = alueet::rajaa(&mut o, &alueet::rajaus(&a[3])); log(&format!("rajaus {} teitä {n}", a[3])); }
     log(&format!("OSM ways {} nodes {} palat {}", o.ways.len(), o.nodes_map.len(), o.pieces.len()));
@@ -53,6 +119,9 @@ fn main() {
     let pt = pientare::Pientare::new(&con, &o);
     log("pientare-aineistot luettu");
     let taajama = osm::Taajama::load(&con, &o.fwd);
+    // Lähteet on luettu, muistikanta ja väliaikaistiedostot vapautetaan ennen rakennusta.
+    drop(con);
+    let _ = std::fs::remove_dir_all(&tmp);
     let mut b = Build { o: &o, rows: vec![], cross_pairs: HashSet::new() };
     let matches: Vec<Option<digiroad::Match>> = o.pieces.iter().map(|(wi, ids)| {
         let c = o.coords(ids);
