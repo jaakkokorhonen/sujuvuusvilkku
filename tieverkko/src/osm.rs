@@ -102,7 +102,7 @@ pub fn load(con: &duckdb::Connection) -> Osm {
     let inv_proj = proj::Proj::new_known_crs("EPSG:3067", "EPSG:4326", None).unwrap();
     let osm_base: String = con.query_row("SELECT value FROM lahde_meta WHERE key = 'osm_base'", [], |r| r.get(0)).unwrap();
     let meta = |k: &str| con.query_row("SELECT value FROM lahde_meta WHERE key = ?", [k], |r| r.get::<_, String>(0)).ok();
-    let _ = crate::alueet::LAHDE.set((meta("area"), meta("digiroad")));
+    let _ = crate::alueet::LAHDE.set((meta("area"), meta("digiroad"), meta("mml")));
     let mut lonlat: Map<(f64, f64)> = Map::default();
     let mut st = con.prepare("SELECT id, lon, lat FROM osm_node").unwrap();
     let mut ids = vec![];

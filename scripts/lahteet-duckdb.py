@@ -49,6 +49,43 @@ run(con, 'osm_node', f"""CREATE TABLE osm_node AS SELECT n.id, n.lon, n.lat FROM
   WHERE n.kind='node' AND n.lon BETWEEN {BBOX[0]} AND {BBOX[1]} AND n.lat BETWEEN {BBOX[2]} AND {BBOX[3]}
   AND n.id IN (SELECT DISTINCT unnest(nodes) FROM osm_way)""")
 run(con, 'osm_way rajaus', 'DELETE FROM osm_way WHERE NOT EXISTS (SELECT 1 FROM osm_node WHERE osm_node.id = nodes[1]) AND NOT EXISTS (SELECT 1 FROM osm_node WHERE osm_node.id = nodes[len(nodes)])')
+# Maanmittauslaitoksen maastotietokannan polut ja ajopolut, tietomalli.md Maastotietokannan polut ja ajopolut.
+# Kohde jää pois, kun OSM-tie on enintään 8 m kohteen keskipisteestä ja suuntaero on enintään 30°. Muut kohteet
+# lisätään OSM-teiksi: polku highway=path ja ajopolku highway=track. Päätepiste liitetään lähimpään OSM-solmuun
+# 8 m:n sisältä, muuten pisteet saavat uuden tunnisteen. Samassa koordinaatissa olevat pisteet ovat sama solmu.
+MML_ID = 10**15  # uusien solmujen ja teiden tunnisteiden alku, avoin kysymys tietomallissa
+mml = sorted(glob.glob(str(TV / 'mml' / '*-tieviiva.json')))
+if mml:
+    P = "ST_Transform({}, 'EPSG:4326', 'EPSG:3067', always_xy := true)"
+    run(con, 'mml', f"""CREATE TEMP TABLE mml AS SELECT row_number() OVER () rid, mtk_id, kohdeluokka kl, ST_Force2D(geom) g FROM ({read_all(mml)})
+      WHERE kohdeluokka IN (12313, 12316) AND ST_X(ST_StartPoint(ST_Force2D(geom))) BETWEEN {BBOX[0]} AND {BBOX[1]} AND ST_Y(ST_StartPoint(ST_Force2D(geom))) BETWEEN {BBOX[2]} AND {BBOX[3]}""")
+    run(con, 'mml osm-viivat', f"""CREATE TEMP TABLE ow AS SELECT w.id, {P.format('ST_MakeLine(list(ST_Point(n.lon, n.lat) ORDER BY u.i))')} g
+      FROM osm_way w, unnest(w.nodes) WITH ORDINALITY u(nid, i) JOIN osm_node n ON n.id = u.nid GROUP BY w.id HAVING count(*) > 1""")
+    run(con, 'mml vertailu', f"""CREATE TEMP TABLE mml_pois AS
+      WITH m AS (SELECT rid, {P.format('g')} g FROM mml),
+      m2 AS (SELECT rid, ST_LineInterpolatePoint(g, 0.5) p, atan2(ST_Y(ST_EndPoint(g)) - ST_Y(ST_StartPoint(g)), ST_X(ST_EndPoint(g)) - ST_X(ST_StartPoint(g))) a FROM m),
+      c AS (SELECT m2.rid, m2.a, ow.g og, ST_LineLocatePoint(ow.g, m2.p) t, 5 / ST_Length(ow.g) d FROM m2 JOIN ow ON ST_DWithin(ow.g, m2.p, 8)),
+      c2 AS (SELECT rid, a, ST_LineInterpolatePoint(og, greatest(t - d, 0)) p0, ST_LineInterpolatePoint(og, least(t + d, 1)) p1 FROM c),
+      c3 AS (SELECT rid, abs(a - atan2(ST_Y(p1) - ST_Y(p0), ST_X(p1) - ST_X(p0))) * 180 / pi() e FROM c2)
+      SELECT DISTINCT rid FROM c3 WHERE least(e % 180, 180 - e % 180) <= 30""")
+    run(con, 'mml pisteet', """CREATE TEMP TABLE mp AS SELECT m.rid, u.i, len(ST_Dump(ST_Points(m.g))) n, ST_X(u.p) lon, ST_Y(u.p) lat FROM
+      (SELECT rid, g FROM mml WHERE rid NOT IN (SELECT rid FROM mml_pois)) m,
+      unnest([x.geom FOR x IN ST_Dump(ST_Points(m.g))]) WITH ORDINALITY u(p, i)""")
+    run(con, 'mml solmut', f"""CREATE TEMP TABLE mp2 AS WITH
+      pt AS (SELECT *, round(lon, 7) rx, round(lat, 7) ry FROM mp),
+      paa AS (SELECT DISTINCT rx, ry, lon, lat FROM pt WHERE i = 1 OR i = n),
+      osmn AS (SELECT id, {P.format('ST_Point(lon, lat)')} g FROM osm_node),
+      kiinni AS (SELECT rx, ry, arg_min(o.id, ST_Distance(o.g, q.g)) oid FROM (SELECT rx, ry, {P.format('ST_Point(lon, lat)')} g FROM paa) q
+        JOIN osmn o ON ST_DWithin(o.g, q.g, 8) GROUP BY rx, ry),
+      uudet AS (SELECT rx, ry, {MML_ID} + row_number() OVER (ORDER BY rx, ry) nid FROM (SELECT DISTINCT rx, ry FROM pt) WHERE (rx, ry) NOT IN (SELECT rx, ry FROM kiinni))
+      SELECT pt.rid, pt.i, pt.lon, pt.lat, coalesce(k.oid, u.nid) nid, k.oid IS NULL uusi FROM pt
+      LEFT JOIN kiinni k ON k.rx = pt.rx AND k.ry = pt.ry LEFT JOIN uudet u ON u.rx = pt.rx AND u.ry = pt.ry""")
+    run(con, 'mml osm_node', "INSERT INTO osm_node SELECT DISTINCT nid, any_value(lon) OVER (PARTITION BY nid), any_value(lat) OVER (PARTITION BY nid) FROM mp2 WHERE uusi")
+    run(con, 'mml osm_way', f"""INSERT INTO osm_way SELECT {MML_ID} + m.rid, list(p.nid ORDER BY p.i),
+      MAP {{'highway': CASE m.kl WHEN 12313 THEN 'path' ELSE 'track' END, 'source': 'Maanmittauslaitos maastotietokanta', 'mml:mtk_id': m.mtk_id::VARCHAR}}
+      FROM mml m JOIN mp2 p ON p.rid = m.rid GROUP BY m.rid, m.kl, m.mtk_id HAVING count(DISTINCT p.nid) > 1""")
+    con.execute('INSERT INTO lahde_meta VALUES (?, ?)', ['mml', 'Maanmittauslaitos, maastotietokanta, tieviiva kohdeluokat 12313 ja 12316, CC BY 4.0, https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1'])
+    print('mml pois', con.execute('SELECT count(*) FROM mml_pois').fetchone()[0], 'lisätty', con.execute(f'SELECT count(*) FROM osm_way WHERE id > {MML_ID}').fetchone()[0], flush=True)
 for table, sub, name in [('dr_linkki', 'digiroad', 'DR_LINKKI'), ('dr_leveys', 'digiroad', 'DR_LEVEYS'),
                          ('dr_nopeusrajoitus', 'digiroad', 'DR_NOPEUSRAJOITUS'), ('dr_liikennemerkit', 'liikennemerkit', 'DR_LIIKENNEMERKIT')]:
     run(con, table, f'CREATE TABLE {table} AS ' + read_all(sorted(glob.glob(str(TV / sub / '*' / '*' / f'{name}.shp')))))

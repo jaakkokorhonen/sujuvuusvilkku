@@ -237,6 +237,19 @@ Liitos: Digiroadin tielinkit ovat Maastotietokannan geometriaa ja segmentit OSM:
 | suuntaero palan ja linkin välillä | enintään 30°, suunta laskettuna koko palasta | oletus, jakaumasta |
 | `highway=service` | liitetään vain, kun OSM:n `name` on sama kuin Digiroadin tien nimi | oletus; ilman tätä 131 nimetöntä palvelutietä peri naapurikadun nopeusrajoituksen |
 
+### Maastotietokannan polut ja ajopolut
+
+Lähde: Maanmittauslaitoksen maastotietokanta, OGC API Features, kokoelma `tieviiva`, kohdeluokat 12313 polku ja 12316 ajopolku, CC BY 4.0. Haku `scripts/hae-lahteet.py` ympäristömuuttujalla `MML_BBOX`, API-avain avainnipussa nimellä `mml-api-key`. **Päätös 7.12.2026.** Polut ja ajopolut otetaan käyttöön Rovaniemellä näillä säännöillä. **Peruste.** Rovaniemellä 1 890 km polkuja ja 1 898 km ajopolkuja oli ilman OSM-tietä 8 metrin sisällä keskipisteestä, ja segmentit ovat OSM:n, joten maastotietokanta täydentää vain puuttuvan osan samalla tavalla kuin Digiroadin liitos.
+
+| Sääntö | Arvo |
+|---|---|
+| OSM ensin | kohde jää pois, kun OSM-tie on enintään 8 m kohteen keskipisteestä ja suuntaero on enintään 30°; arvot ovat samat kuin Digiroadin liitoksessa ja kalibroidaan samoin |
+| liikkumismuodot | polku kuten `highway=path` ja ajopolku kuten `highway=track`, osio Liikkumismuodot tageista; ajopolulle ei autoilua, koska maastotietokanta ei kerro ajo-oikeutta |
+| liittyminen verkkoon | päätepiste liitetään lähimpään OSM-solmuun 8 m:n sisältä, muuten piste on kohteen oma solmu; samassa koordinaatissa olevat pisteet ovat sama solmu |
+| tunniste | tie tunnistetaan maastotietokannan kentällä `mtk_id`, tagi `mml:mtk_id` |
+
+Toteutus: `scripts/lahteet-duckdb.py` lisää kohteet tauluihin `osm_way` ja `osm_node`, joten harmonisointi, taajaman katkaisu ja rajakatkaisu koskevat niitä sellaisinaan. Uusien solmujen ja teiden tunnisteen muoto on avoin. Rakennus käyttää väliaikaisesti tunnisteita alkaen luvusta 10^15, koska negatiiviset on varattu rajasolmuille ja OSM:n tunnisteet ovat sitä pienempiä.
+
 ## Segmenttien rakennussäännöt
 
 Lähde: käyttäjän päätökset 5.12.2026, issue 26. **Päätös 5.12.2026.** Yhtä sääntöä ei ole, vaan tehdään taulukko, josta päätellään eri teiden olosuhteita. Jos tiellä on `shoulder`, tehdään ainakin yksisuuntainen piennar. Jos on `sidewalk=both`, tehdään molemmille puolille jalkakäytävät molempiin suuntiin.
