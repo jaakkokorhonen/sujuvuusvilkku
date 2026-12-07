@@ -1,6 +1,6 @@
 // Raakadata: asetusten tallennus Preferencesillä ja natiivin Raakadata-liitännäisen TypeScript-kääre.
 // Lähde: tietomalli.md, osio "Raakadata", ja issue 13 vaiheet 1 ja 2.
-import { t } from './kieli';
+import { kieliMuuttui, t } from './kieli';
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Capacitor } from '@capacitor/core';
@@ -120,6 +120,9 @@ function piirraOngelmat() {
     alue.append(rivi);
   }
 }
+
+// Ongelmarivit muodostetaan käännöksistä, joten kielen vaihto piirtää ne uudelleen.
+kieliMuuttui(piirraOngelmat);
 
 /** Hakee nykytilan natiivipuolelta, kun näkymä latautuu tai sovellus palaa etualalle. */
 export async function paivitaOngelmat() {
