@@ -5,8 +5,9 @@
 #   RAJAKANSIO   postinumerot/*.geojson ja kunnat/*.geojson, sessiorepon lahteet/rajat
 #   ULOSKANSIO   valmiit ALUE.db, työtiedostot kansiossa ULOSKANSIO/tyo
 #   ALUE         rakennettavat postinumerot, oletuksena kaikki
-# Vaiheet: 1 lahteet-duckdb.py, 2 build-network.py --duckdb koko alueelle, 3 jaa-alueet.py.
-# Mitattu 6.12.2026: 41 s ja 2,4 Gt, 643 s ja 5,2 Gt, 81 s ja 3,7 Gt muistia.
+# Vaiheet: 1 lahteet-duckdb.py, 2 Rust-ohjelma tieverkko/ rakentaa koko alueen ja kirjoittaa ALUE.db-tiedostot, issue 42.
+# Mitattu 7.12.2026, 580 aluetta: vaihe 1 noin 30 s, vaihe 2 102 s ja 4,8 Gt muistia.
+# Rust-käännös tarvitsee DuckDB-kirjaston, macOS:llä brew install duckdb.
 # Levyä tarvitaan noin 4 Gt. Pohjakartat tekee scripts/rakenna-alueet.sh.
 set -e
 [ $# -ge 3 ] || { sed -n '2,10p' "$0"; exit 2; }
@@ -22,7 +23,12 @@ fi
 [ "$(md5 -q "$PBF" 2>/dev/null || md5sum "$PBF" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$PBF.md5")" ] || { echo md5-virhe; exit 1; }
 echo "vapaata levyä: $(df -h "$OUT" | tail -1 | awk '{print $4}')"
 uv run -q --no-project --with duckdb python -I "$HERE/lahteet-duckdb.py" "$LAHDE" "$RAJAT" "$TYO/lahteet.duckdb" "$TYO/duck-tmp"
-uv run -q --no-project --with duckdb --with pyshp --with shapely --with pyproj python -I "$HERE/build-network.py" --duckdb "$TYO/lahteet.duckdb" "$TYO/koko.db"
-uv run -q --no-project --with duckdb --with shapely --with numpy python -I "$HERE/jaa-alueet.py" "$TYO/koko.db" "$TYO/lahteet.duckdb" "$OUT" "$@"
-rm -rf "$TYO/koko.db" "$TYO/duck-tmp"
-echo "valmis: $(ls "$OUT"/*.db | wc -l | tr -d ' ') aluetta kansiossa $OUT"
+LIB=$(brew --prefix 2>/dev/null)/lib
+(cd "$HERE/../tieverkko" && DUCKDB_LIB_DIR=$LIB PKG_CONFIG_PATH=$LIB/pkgconfig cargo build -q --release)
+if [ $# -eq 0 ]; then
+  for f in "$RAJAT"/postinumerot/*.geojson; do n=${f##*/}; set -- "$@" "${n%%-*}"; done
+fi
+"$HERE/../tieverkko/target/release/tieverkko" "$TYO/lahteet.duckdb" "$RAJAT" "$OUT" "$@"
+rm -rf "$TYO/duck-tmp"
+n=0; for f in "$OUT"/*.db; do n=$((n + 1)); done
+echo "valmis: $n aluetta kansiossa $OUT"
