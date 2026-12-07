@@ -42,7 +42,7 @@ Havainnot on järjestetty käyttäjälle näkyvän vaikutuksen ja toistuvuuden m
 
 ## 4. Rajaamaton kysely
 
-- **Havainto.** Rajaamaton kysely suureen tauluun voi varata niin paljon muistia, että prosessi kaatuu. Sovelluksen omat kyselyt ovat rajattuja. Ilman aikaväliä tehtävä Raakadata.query käyttää kutsujan limit-arvoa, `RaakadataPlugin.java:583`.
+- **Havainto.** Rajaamaton kysely suureen tauluun voi varata niin paljon muistia, että prosessi kaatuu. Sovelluksen omat kyselyt ovat rajattuja. Ilman aikaväliä tehtävä Raakadata.query käyttää kutsujan limit-arvoa, `RaakadataPlugin.java:620–621`.
 - **Päätös 7.12.2026.** Rajaamaton kysely sallitaan. **Peruste.** Aivan uuden tietokannan voi haluta hakea rajaamattomalla kyselyllä. Työkalun käyttäjältä oletetaan perustaitoja.
 - **Toimenpiteet.** Ei toimenpiteitä.
 
@@ -60,7 +60,7 @@ Havainnot on järjestetty käyttäjälle näkyvän vaikutuksen ja toistuvuuden m
 
 ## 7. Itsepäivitys ja julkinen allekirjoitusavain
 
-- **Tilanne.** Testiversiot allekirjoitetaan repossa olevalla julkisella debug-avaimella, päätös 4.12.2026. Itsepäivitys hakee päivitykset vain omistajan hallitsemasta julkaisuosoitteesta, `Paivitys.java:50`, ja tarkistaa Android-asennuspaketin SHA-256-tiivisteen, `:200–224` ja `:324–325`. Tuotantotagi keskeytyy ilman julkaisuavainta, `release.yml:83–86`.
+- **Tilanne.** Testiversiot allekirjoitetaan repossa olevalla julkisella debug-avaimella, päätös 4.12.2026. Itsepäivitys hakee päivitykset vain omistajan hallitsemasta julkaisuosoitteesta, `Paivitys.java:50`, ja tarkistaa Android-asennuspaketin SHA-256-tiivisteen, `:200–224` ja `:324–325`. Tuotantotagi keskeytyy ilman julkaisuavainta, `release.yml:84–87`.
 - **Päätös 7.12.2026.** Julkinen debug-avain ei vaadi toimenpiteitä. **Peruste.** Kuka tahansa ei voi asentaa versiota sovelluksen päälle, koska omistaja hallitsee julkaisuosoitetta. Kaikki sovelluksen data on lyhytikäistä. Tietoturvan, suojaamisen ja juridiikan kannalta sovellus on digitaalinen kojelautakamera.
 - **Johtopäätös.** Julkinen avain ei avaa hyökkäyspolkua, koska vieras asennuspaketti ei tule itsepäivityksen kautta. Avaimen vaihto ei myöskään hävitä säilytettävää dataa, koska data on lyhytikäistä. Jäljelle jää julkaisuketjun kaappaus, joka on hyökkäyspolku 1 ja jota toimitusketjun osio käsittelee. Tuotantoversion avain tallennetaan GitHubin salaisuutena, katso soveltuvuuslausunnon kohta 8.24.
 - **Toimenpiteet.** Ei toimenpiteitä tähän kohtaan.
@@ -80,7 +80,7 @@ Havainnot on järjestetty käyttäjälle näkyvän vaikutuksen ja toistuvuuden m
 
 ## 10. Riippuvuuksien lukitus
 
-- **Vaikutus ja toistuvuus.** Ei käyttäjälle näkyvää vaikutusta tähän mennessä. Väite, että versioita ei ole lukittu, pitää vain osittain. package.json käyttää 23 kertaa ^-merkintää, mutta julkaisu ajaa `npm ci` package-lock.jsonista `release.yml:66`, joten npm-versiot ovat lukittuja. Gradle-riippuvuudet ovat kiinteitä versioita, ja Androidin natiivikehityspaketti on kiinnitetty `build.gradle:46`. GitHub Actions on viitattu tageilla kuten `actions/checkout@v4` `release.yml:54`, ja tagi voi siirtyä.
+- **Vaikutus ja toistuvuus.** Ei käyttäjälle näkyvää vaikutusta tähän mennessä. Väite, että versioita ei ole lukittu, pitää vain osittain. package.json käyttää 23 kertaa ^-merkintää, mutta julkaisu ajaa `npm ci` package-lock.jsonista `release.yml:66`, joten npm-versiot ovat lukittuja. Gradle-riippuvuudet ovat kiinteitä versioita, ja Androidin natiivikehityspaketti on kiinnitetty `build.gradle:46`. GitHub Actions oli viitattu tageilla kuten `actions/checkout@v4`, ja tagi voi siirtyä. Commitista 88eb5a3 alkaen Actionit on kiinnitetty commit-tiivisteisiin, esimerkiksi `release.yml:54`.
 - **Ehdotus.** Actions-viittaukset kiinnitetään commit-tiivisteisiin. Muu lukitus riittää nykyisellään.
 - **Tila.** Toteutettu raakadata-haaraan 7.12.2026, commit 88eb5a3, ja todennettu testitagilla v0.0.1-testi.37. Kaikki Actionit on kiinnitetty, ja `.github/dependabot.yml` päivittää tiivisteet viikoittain.
 
@@ -164,9 +164,9 @@ Lähtötiedot:
 | 5.34 Yksityisyys ja henkilötietojen suoja | Kyllä | Sijainti, Bluetooth, ääni ja video jäävät puhelimeen. Raakadataa ei viedä GitHubiin. |
 | 8.1 Käyttäjien päätelaitteet | Kyllä | **Päätös 7.12.2026.** debuggaus on päällä vain tutkiessa. Näytönlukitus PIN-koodilla, kehittäjäasetukset ja USB-debuggaus päällä vain tutkimuksen ajan, Play Protect päällä. Kehityskoneella levynsalaus päällä, tarkistettu 7.12.2026. |
 | 8.8 Teknisten haavoittuvuuksien hallinta | Kyllä | **Päätös 7.12.2026.** Dependabot ja CodeQL otetaan käyttöön, ja löydökset katselmoidaan julkaisun yhteydessä. Dependabotin hälytykset ja tietoturvapäivitykset sekä CodeQL:n oletusasetus kielille actions, javascript-typescript ja java-kotlin kytketty 7.12.2026. Swift jätettiin pois, koska iOS nostetaan tasolle vasta Androidin jälkeen. |
-| 8.10 Tiedon poistaminen | Osittain | Raakadatan säilytys oletuksena 30 päivää, README.md rivi 8. Videon säilytys oletuksena 72 tuntia ja enintään 730 tuntia, `Kojelautakamera.java:29–31`. Kehityskoneella olevat kopiot säilytetään toistaiseksi, katso 7.10. |
+| 8.10 Tiedon poistaminen | Osittain | Raakadatan säilytys oletuksena 30 päivää, README.md osio Mitä tallennetaan. Videon säilytys oletuksena 72 tuntia ja enintään 730 tuntia, `Kojelautakamera.java:29–31`. Kehityskoneella olevat kopiot säilytetään toistaiseksi, katso 7.10. |
 | 8.13 Varmuuskopiointi | Ei sovelleta | Data on lyhytikäistä. allowBackup on false, `AndroidManifest.xml:5`. Lähdekoodi on kahdessa paikassa, GitHubissa ja kehityskoneella. |
-| 8.24 Kryptografian käyttö | Osittain | Asennuspaketin SHA-256-tarkistus itsepäivityksessä. Testiversiot allekirjoitetaan julkisella debug-avaimella, päätös 4.12.2026. Julkaisuavainta ei ole: repossa ei ole yhtään Actions-salaisuutta, tarkistettu 7.12.2026. Tuotantotagi keskeytyy ilman avainta, `release.yml:83–86`. **Päätös 7.12.2026.** iOS nostetaan samalle tasolle, kun Android on saavuttanut tason 2. Päätös 7.12.2026: tuotantoversion julkaisuavain on GitHub Actionsin salaisuus, varmuuskopio on salasanahallinnassa, ja jatkuva integraatio allekirjoittaa tuotantotagin. Toteutus: avain luodaan keytoolilla vasta ennen ensimmäistä tuotantotagia ja tallennetaan base64-muotoisena salaisuuteen ANDROID_KEYSTORE_BASE64 salasanoineen. Työnkulku käyttää salaisuutta jo, `release.yml:76–94`. |
+| 8.24 Kryptografian käyttö | Osittain | Asennuspaketin SHA-256-tarkistus itsepäivityksessä. Testiversiot allekirjoitetaan julkisella debug-avaimella, päätös 4.12.2026. Julkaisuavainta ei ole: repossa ei ole yhtään Actions-salaisuutta, tarkistettu 7.12.2026. Tuotantotagi keskeytyy ilman avainta, `release.yml:84–87`. **Päätös 7.12.2026.** iOS nostetaan samalle tasolle, kun Android on saavuttanut tason 2. Päätös 7.12.2026: tuotantoversion julkaisuavain on GitHub Actionsin salaisuus, varmuuskopio on salasanahallinnassa, ja jatkuva integraatio allekirjoittaa tuotantotagin. Toteutus: avain luodaan keytoolilla vasta ennen ensimmäistä tuotantotagia ja tallennetaan base64-muotoisena salaisuuteen ANDROID_KEYSTORE_BASE64 salasanoineen. Työnkulku käyttää salaisuutta jo, `release.yml:76–94`. |
 | 8.25 Turvallinen kehityksen elinkaari | Kyllä | Käyttötapaukset ennen koodia, katselmointi ja tarkistukset ennen pushia. |
 | 8.29 Tietoturvatestaus kehityksessä ja hyväksynnässä | Suunniteltu | Penetraatiotestauksen suunnitelma tässä tiedostossa. |
 | 8.32 Muutostenhallinta | Kyllä | Julkaisut vain jatkuvan integraation kautta tageista. Rulesetit 7.12.2026: raakadata-haara, jossa poisto ja force-push estetty, sekä julkaisutagit v*, joissa poisto, siirto ja force-push estetty. Repon ylläpitäjä voi ohittaa, jotta poikkeamaohjeen tagin poisto onnistuu. Päätös issuessa https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/47, vaihtoehto 1. |
@@ -212,7 +212,7 @@ Johdettu koodista ja dokumenteista:
 | 8.26 Sovellusten tietoturvavaatimukset | Kyllä | Luvat vastaavat kerättävää dataa, `AndroidManifest.xml:88–111`. |
 | 8.27 Turvallinen arkkitehtuuri | Kyllä | Data vain puhelimessa, komponentit sisäisiä. |
 | 8.28 Turvallinen koodaus | Kyllä | Katselmointi ja testit. Staattinen analyysi CodeQL:llä kytketty 7.12.2026. Rajaamaton kysely on koventamisen kohta 4. |
-| 8.31 Ympäristöjen eriyttäminen | Osittain | Testitagit ja tuotantotagi eroavat debuggauksen ja allekirjoituksen osalta, `release.yml:75` ja `:83–86`. Kehitys ja käyttö samassa puhelimessa. |
+| 8.31 Ympäristöjen eriyttäminen | Osittain | Testitagit ja tuotantotagi eroavat debuggauksen ja allekirjoituksen osalta, `release.yml:75` ja `:84–87`. Kehitys ja käyttö samassa puhelimessa. |
 | 8.33 Testitiedot | Kyllä | Ei keinotekoisia GPS-jälkiä. Todellinen data pysyy julkisen repon ulkopuolella. |
 | 5.24–5.26 Poikkeamien käsittely | Kyllä | **Päätös 7.12.2026.** lyhyt ohje. Ohje on sovellusrepon julkaisu.md:ssä osiossa Poikkeaman käsittely, raakadata-haaran commit 8a86859. |
 | 5.28 Todisteiden kerääminen | Ei käytössä | Todisteita ei kerätä, käyttäjän valinta 7.12.2026. |
