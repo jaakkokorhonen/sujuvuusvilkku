@@ -41,7 +41,7 @@ Sovelluksen tieverkkotiedostossa ei ole solmutaulua. Solmun tunniste esiintyy va
 
 Missä:
 
-- Tieverkon rakennus `scripts/build-network.py` lukee solmut OSM-datasta, jonka `scripts/hae-lahteet.py` hakee.
+- Tieverkon rakennus, Rust-ohjelma `tieverkko/`, lukee solmut OSM-datasta lähdetietokannasta, jonka `scripts/lahteet-duckdb.py` tekee.
 - Muistissa `CompactNetwork`-rakenteen päätesolmujen taulukot `nodeIds`, `lon` ja `lat` tiedostossa [src/network.ts](src/network.ts). Koordinaatit otetaan segmentin ensimmäisestä tai viimeisestä pisteestä.
 
 ## Tie
@@ -56,7 +56,7 @@ Lähde: OSM `way`. Tie kulkee solmujensa kautta järjestyksessä.
 
 Missä:
 
-- Tieverkon rakennus `scripts/build-network.py` lukee tiet OSM-datasta ja pilkkoo ne segmenteiksi. Sovelluksen tieverkkotiedostossa teitä ei ole.
+- Tieverkon rakennus, Rust-ohjelma `tieverkko/`, lukee tiet OSM-datasta ja pilkkoo ne segmenteiksi. Sovelluksen tieverkkotiedostossa teitä ei ole.
 
 Sovelluksen tieverkkotiedostoon tallennetaan tien `highway`-tagin arvo segmentin kenttään `tags`, katso Segmentti tieverkossa ja Tagit.
 
@@ -320,7 +320,7 @@ Sallitut `highway`-arvot ja pääsysuodatin tulevat OSRM-profiileista [foot.lua]
 | pyöräily | `bicycle`, `vehicle`, `access` | sama kuin kävelyllä |
 | autoilu | OSRM:n `access_tags`-hierarkia, [car.lua](https://github.com/Project-OSRM/osrm-backend/blob/master/profiles/car.lua) | `no`, `agricultural`, `forestry`, `emergency`, `psv`, `taxi`, `bus`, `foot`, `restricted`, `military`, `official`, `customers`, `delivery`, `destination`, `permit`, `residents` ja muut samassa tiedostossa |
 
-Tämä on lähtökohta, jota tarkistetaan toteumadatalla, ks. [issue 36](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/36). Säännöt ovat tieverkon rakennuksessa `scripts/build-network.py`, funktio `allowed_modes`: segmentin liikkumismuodot ovat osion Liikkumismuodot tageista muodot, joista poistetaan ne, joita tämän osion taulukot eivät salli. Tie, jolla ei ole yhtään sallittua kulkutapaa, jää pois. Ristiriidassa osio Liikkumismuodot tageista voittaa, kuten päätöksessä, jonka mukaan noudatetaan liikkumismuotojen sääntöä: osion Liikkumismuodot tageista pyörätien kävely ja `bridleway`-tien pyöräily sallitaan, vaikka OSRM:n listoissa niitä ei ole. Lähteiden haku `scripts/hae-lahteet.py` hakee tiet, joiden `highway` on jonkin kulkutavan sallituissa arvoissa, ilman pääsysuodatinta. **Päätös 5.12.2026.** Tämä toteutetaan ensin.
+Tämä on lähtökohta, jota tarkistetaan toteumadatalla, ks. [issue 36](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/36). Säännöt ovat tieverkon rakennuksessa `tieverkko/src/osm.rs`, funktio `allowed_modes`: segmentin liikkumismuodot ovat osion Liikkumismuodot tageista muodot, joista poistetaan ne, joita tämän osion taulukot eivät salli. Tie, jolla ei ole yhtään sallittua kulkutapaa, jää pois. Ristiriidassa osio Liikkumismuodot tageista voittaa, kuten päätöksessä, jonka mukaan noudatetaan liikkumismuotojen sääntöä: osion Liikkumismuodot tageista pyörätien kävely ja `bridleway`-tien pyöräily sallitaan, vaikka OSRM:n listoissa niitä ei ole. Lähteiden haku `scripts/hae-lahteet.py` hakee tiet, joiden `highway` on jonkin kulkutavan sallituissa arvoissa, ilman pääsysuodatinta. **Päätös 5.12.2026.** Tämä toteutetaan ensin.
 
 ### Parantaminen käyttödatasta
 

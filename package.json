@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit",
     "dev": "vite",
     "build": "vite build",
-    "network": "uv run --no-project --with pyshp --with shapely --with pyproj python -I scripts/build-network.py lahteet --polygon scripts/kehitys-alue.geojson",
+    "network": "cd tieverkko && DUCKDB_LIB_DIR=$(brew --prefix)/lib cargo build -q --release && cd .. && tieverkko/target/release/tieverkko lahteet.duckdb --polygon scripts/kehitys-alue.geojson test/tieverkkoSQLite.db",
     "sync": "vite build && cap sync",
     "postinstall": "patch-package",
     "build:debug": "vite build --mode development"

@@ -1,4 +1,4 @@
-"""Muuntaa osmiumin kuntaotteen Overpassin JSON-muotoon, jota scripts/build-network.py lukee.
+"""Muuntaa osmiumin kuntaotteen Overpassin JSON-muotoon, jota aiempi Python-rakennus luki.
 Ajo: uv run -q --no-project --with osmium python -I scripts/osm2json.py KUNTA.osm.pbf ULOS.json OSM_AIKALEIMA
 """
 import json, sys, osmium

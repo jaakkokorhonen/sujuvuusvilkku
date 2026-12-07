@@ -82,33 +82,62 @@ pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &s
             }
         }
         let path = std::path::Path::new(out).join(format!("{alue}.db"));
-        let _ = std::fs::remove_file(&path);
-        let mut db = rusqlite::Connection::open(&path).unwrap();
-        db.execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE segment (start_node INTEGER NOT NULL, end_node INTEGER NOT NULL, geometry BLOB NOT NULL, tags TEXT NOT NULL, nopeusrajoitus INTEGER);").unwrap();
-        let tx = db.transaction().unwrap();
-        {
-            let mut ins = tx.prepare("INSERT INTO segment VALUES (?,?,?,?,?)").unwrap();
-            for s in whole.into_iter().chain(extra.iter()) {
-                let blob: Vec<u8> = s.ll.iter().flat_map(|v| ((v * 1e7).round() as i32).to_le_bytes()).collect();
-                ins.execute(rusqlite::params![s.s, s.e, blob, s.tags, s.lim]).unwrap();
-            }
-            let osm_base = serde_json::json!({ kunnan_nimi(&kunta): osm_ts }).to_string().replace("\":\"", "\": \"");
-            let meta: [(&str, String); 10] = [
-                ("polygon", format!("{alue}.geojson")),
-                ("area", "Helsinki r34914, Espoo r36097, Vantaa r34920, Kemiönsaari r20579739,20579740,20579742,20579743 (Overpass area, scripts/hae-lahteet.py)".into()),
-                ("osm_base", osm_base),
-                ("digiroad", "Digiroad 2/2026, R-irrotus, maakuntapaketit UUSIMAA.zip ja VARSINAIS-SUOMI.zip, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/".into()),
-                ("taajama", "Digiroad WFS digiroad:dr_taajama_alueet, https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows".into()),
-                ("directed", "true: rivi start_node -> end_node on yksi kulkusuunta".into()),
-                ("geometry", "little-endian Int32 lon,lat, kiintopiste 1e-7 astetta".into()),
-                ("rules", "tieverkko/ (Rust), tietomalli.md Segmenttien rakennussäännöt ja Liikkumismuodot tageista".into()),
-                ("helsinki", "Helsinki avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue osan_leveys, CC BY 4.0".into()),
-                ("attribution", "© OpenStreetMapin tekijät, ODbL\nSource: Fintraffic, digitraffic.fi, license CC 4.0 BY\nHelsingin kaupunki, CC BY 4.0".into()),
-            ];
-            for (k, v) in meta { tx.execute("INSERT INTO meta VALUES (?,?)", rusqlite::params![k, v]).unwrap(); }
-        }
-        tx.commit().unwrap();
-        db.execute_batch("VACUUM").unwrap();
+        let osm_base = serde_json::json!({ kunnan_nimi(&kunta): osm_ts }).to_string().replace("\":\"", "\": \"");
+        write_db(&path, whole.into_iter().chain(extra.iter()), &format!("{alue}.geojson"), &osm_base);
         eprintln!("valmis {alue}");
     });
+}
+
+/// Yksi tieverkkotiedosto: segmentit ja meta-taulu, tietomalli.md Segmentti tieverkossa.
+pub fn write_db<'a>(path: &std::path::Path, segs: impl Iterator<Item = &'a Seg>, polygon: &str, osm_base: &str) {
+    let _ = std::fs::remove_file(&path);
+    let mut db = rusqlite::Connection::open(&path).unwrap();
+    db.execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE segment (start_node INTEGER NOT NULL, end_node INTEGER NOT NULL, geometry BLOB NOT NULL, tags TEXT NOT NULL, nopeusrajoitus INTEGER);").unwrap();
+    let tx = db.transaction().unwrap();
+    {
+        let mut ins = tx.prepare("INSERT INTO segment VALUES (?,?,?,?,?)").unwrap();
+        for s in segs {
+            let blob: Vec<u8> = s.ll.iter().flat_map(|v| ((v * 1e7).round() as i32).to_le_bytes()).collect();
+            ins.execute(rusqlite::params![s.s, s.e, blob, s.tags, s.lim]).unwrap();
+        }
+        let meta: [(&str, String); 10] = [
+            ("polygon", polygon.to_string()),
+            ("area", "Helsinki r34914, Espoo r36097, Vantaa r34920, Kemiönsaari r20579739,20579740,20579742,20579743 (Overpass area, scripts/hae-lahteet.py)".into()),
+            ("osm_base", osm_base.to_string()),
+            ("digiroad", "Digiroad 2/2026, R-irrotus, maakuntapaketit UUSIMAA.zip ja VARSINAIS-SUOMI.zip, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/".into()),
+            ("taajama", "Digiroad WFS digiroad:dr_taajama_alueet, https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows".into()),
+            ("directed", "true: rivi start_node -> end_node on yksi kulkusuunta".into()),
+            ("geometry", "little-endian Int32 lon,lat, kiintopiste 1e-7 astetta".into()),
+            ("rules", "tieverkko/ (Rust), tietomalli.md Segmenttien rakennussäännöt ja Liikkumismuodot tageista".into()),
+            ("helsinki", "Helsinki avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue osan_leveys, CC BY 4.0".into()),
+            ("attribution", "© OpenStreetMapin tekijät, ODbL\nSource: Fintraffic, digitraffic.fi, license CC 4.0 BY\nHelsingin kaupunki, CC BY 4.0".into()),
+        ];
+        for (k, v) in meta { tx.execute("INSERT INTO meta VALUES (?,?)", rusqlite::params![k, v]).unwrap(); }
+    }
+    tx.commit().unwrap();
+    db.execute_batch("VACUUM").unwrap();
+}
+
+/// Rajauksen GeoJSON, Feature tai FeatureCollection, GEOS-geometriaksi.
+pub fn rajaus(path: &str) -> Geometry {
+    let gj: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let g = if gj.get("geometry").is_some() { &gj["geometry"] } else { &gj["features"][0]["geometry"] };
+    Geometry::new_from_wkt(&wkt(g)).unwrap()
+}
+
+/// Tie on mukana, jos jokin sen solmu on rajauksen sisällä, sama sääntö kuin aiemman
+/// Python-rakennuksen --polygon, issue 29. Risteykset ja renkaiden katkaisu on laskettu
+/// kaikista teistä ennen rajausta, joten tie katkeaa samoista solmuista kuin aluetiedostoissa.
+/// Palauttaa mukaan tulleiden teiden määrän.
+pub fn rajaa(o: &mut crate::osm::Osm, alue: &Geometry) -> usize {
+    let prep = alue.to_prepared_geom().unwrap();
+    let keep: Vec<bool> = o.ways.iter().map(|w| w.nodes.iter().any(|n| o.lonlat.get(n).is_some_and(|p| prep.contains(&point(p.0, p.1)).unwrap()))).collect();
+    let mut uusi = vec![usize::MAX; keep.len()];
+    let mut k = 0;
+    for (i, &v) in keep.iter().enumerate() { if v { uusi[i] = k; k += 1; } }
+    let mut i = 0;
+    o.ways.retain(|_| { i += 1; keep[i - 1] });
+    o.pieces.retain(|(wi, _)| keep[*wi]);
+    for (wi, _) in o.pieces.iter_mut() { *wi = uusi[*wi]; }
+    k
 }
