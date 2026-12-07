@@ -85,6 +85,18 @@ Ehdotus: semanttinen versiointi tageilla `vMAJOR.MINOR.PATCH`. Tagista johdetaan
 
 Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun kuvauksessa. Silloin jokaisesta julkaisusta tiedetään, minkä päivän OSM-datalla se tehtiin.
 
+## Poikkeaman käsittely
+
+**Päätös 7.12.2026.** Poikkeamille on lyhyt ohje, ja todisteita ei kerätä. **Peruste.** Käyttäjän valinta "Lyhyt ohje" koventamisen katselmoinnissa. Data on ephemeraalista, ja sovellus on yksityiskäytössä.
+
+Poikkeama tarkoittaa, että julkaisuketjuun on päässyt jotain, mitä omistaja ei tehnyt. Esimerkkejä ovat tuntematon tagi, julkaisu tai Actions-ajo, GitHubin turvahälytys tai kirjautuminen tilille tuntemattomasta paikasta. Ilmoitukset tulevat GitHubin puhelinilmoituksina.
+
+1. **Tunnukset.** Vaihda GitHubin salasana, kirjaudu ulos muista istunnoista ja poista tuntemattomat SSH-avaimet, henkilökohtaiset tunnukset ja OAuth-sovellukset. Jos repossa on Actions-salaisuuksia, kuten julkaisuavain, vaihda ne.
+2. **Julkaisu ja tagi.** Poista haitallinen GitHub-julkaisu ja sen tagi. Silloin muut puhelimet eivät enää lataa sitä.
+3. **Puhdas versio.** Julkaise puhdas versio uudella tagilla. Julkaisutyönkulku antaa sille suuremman versiokoodin, koska koodi on ajonumero plus 2000. Itsepäivitys asentaa vain suuremman versiokoodin, joten jo asentunutta haitallista versiota ei voi vetää takaisin. Puhdas versio korvaa sen seuraavassa tarkistuksessa, joka tehdään kerran tunnissa.
+4. **Puhelin.** Jos haitallinen versio ehti asentua, palauta puhelin tehdasasetuksiin. Raakadata katoaa samalla, mikä hyväksytään, koska data on ephemeraalista.
+5. **Opit.** Kirjaa tapahtuma ja syy sessiorepon tiedostoon lessons-learned.md.
+
 ## Avoimet kohdat
 
 1. **Jakelukanavat.** Pelkkä GitHub Release, vai myös Google Play ja TestFlight tai App Store.
