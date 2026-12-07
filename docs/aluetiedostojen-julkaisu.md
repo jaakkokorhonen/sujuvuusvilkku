@@ -95,7 +95,7 @@ Käyttäjälle puuttuva tai väärin rajattu pohjakartta näkyy niin, että alue
 
 **Nimet ja rajapinnat.** Rakennuksen tulos on `<postinumero>.pmtiles`, ja sama nimi on julkaisun liitteen nimi. Sovellus muodostaa latausosoitteen postinumerosta ja päätteestä, joten jos tiedosto olisi nimeltään esimerkiksi `00430-Lauttasaari.pmtiles`, puhelin saisi latauksesta virheen, eikä kartta näkyisi alueella lainkaan. Pohjakartan ja tieverkon postinumeron pitää olla sama, koska sovellus lataa alueelle molemmat ja pitää alueen puuttuvana, jos toinen puuttuu. Koosteen päivä kirjataan, koska kaksi eri koosteesta rakennettua naapurialuetta voisivat näyttää rajalla eri katuja.
 
-Esimerkiksi sessiorepossa alueen 00430 pohjakartta on `pohjakartat/00430-Maununneva-Kuninkaantammi.pmtiles`, mutta julkaisussa sen nimi on `00430.pmtiles`, ja puhelimessa `alueet/00430-pohjakartat-v0.1.0.pmtiles`. Kaikki kolme nimeä alkavat samalla viisinumeroisella postinumerolla, ja juuri se yhdistää rajan, pohjakartan ja tieverkon toisiinsa. Jos jokin vaihe pudottaisi etunollan ja kirjoittaisi `430.pmtiles`, sovelluksen nimisääntö hylkäisi tiedoston, ja alue näkyisi aina puuttuvana.
+Esimerkiksi alueen 00430 pohjakartta on sessiorepossa `pohjakartat/00430.pmtiles`, julkaisussa `00430.pmtiles` ja puhelimessa `alueet/00430-pohjakartat-v0.1.0.pmtiles`. Kaikki kolme nimeä sisältävät saman viisinumeroisen postinumeron, ja juuri se yhdistää rajan, pohjakartan ja tieverkon toisiinsa. Jos jokin vaihe pudottaisi etunollan ja kirjoittaisi `430.pmtiles`, sovelluksen nimisääntö hylkäisi tiedoston, ja alue näkyisi aina puuttuvana.
 
 Pohjakartan tasoraja koskee myös tiedostokokoa, jonka käyttäjä lataa mobiiliverkossa. Alueen 00430 pohjakartta on 2,4 megatavua, ja kaikki valitut alueet ladataan kerralla, kun valinta tallennetaan.
 
@@ -138,7 +138,7 @@ git status --short lahteet/alueet
 git add lahteet/alueet && git commit -m "Tieverkot sovellusversiolle <versio>" && git push origin
 ```
 
-Sessiorepossa tiedostonimeen kuuluu alueen nimi, esimerkiksi `00100-Helsinki-keskusta-Etu-Töölö.db`, sama kuin rajatiedostolla. Julkaisuun tiedosto nimetään pelkällä postinumerolla vaiheessa 6. Ennen commitia tarkistetaan jokainen poistorivi komennon `git status` tulosteesta, ja vaiheistus ja commit tehdään aina samassa komennossa, koska kansiossa voi työskennellä useampi sessio.
+Sessiorepossa tiedoston nimi on sama kuin julkaisussa, pelkkä postinumero, esimerkiksi `00100.db`. Alueen nimi on rajatiedoston nimessä ja tiedoston meta-taulun rivillä `polygon`. Ennen commitia tarkistetaan jokainen poistorivi komennon `git status` tulosteesta, ja vaiheistus ja commit tehdään aina samassa komennossa, koska kansiossa voi työskennellä useampi sessio.
 
 **Miksi.** Gitea säilyttää rakennuksen tuotteet ja syötteet, joten julkaisun voi toistaa ja verrata seuraavaan. Ilman tallennusta seuraava vertailu vaiheessa 4 jäisi ilman vanhaa kansiota, ja selittämätön segmenttiero jäisi huomaamatta. Gitea on samalla levyllä kuin työkopio, joten se ei ole varmuuskopio, ja rakennuksen syötteet säilytetään siivouksessa.
 
@@ -146,9 +146,9 @@ Käyttäjälle puuttuva tallennus näkyy vasta seuraavassa versiossa. Jos uusi r
 
 **Standardit.** Isot tiedostot tallentuvat Git LFS:n kautta. Oletus: tarkka LFS-sääntö on sessiorepon asetuksissa, eikä sitä ole tarkistettu tätä ohjetta varten. Sessiorepon push-tarkistus vaatii frontmatterin jokaiseen Markdown-tiedostoon.
 
-**Nimet ja rajapinnat.** Sessiorepon nimi `<postinumero>-<nimi>.db` on ihmisille, ja julkaisun nimi `<postinumero>.db` on sovellukselle. Jos sessiorepon nimet vaihdettaisiin, vaihe 6 ei osaisi muodostaa postinumeroa tiedostonimen alusta, ja jokin alue voisi jäädä lataamatta. README:n aikaleima ja commit ovat ainoa paikka, josta jälkikäteen näkee, millä koodilla julkaisu tehtiin, koska meta-taulu kertoo datan päivän mutta ei commitia.
+**Nimet ja rajapinnat.** Sessiorepon nimi ja julkaisun nimi ovat sama `<postinumero>.db`, joten rakennuksen tuloksen voi ladata julkaisuun sellaisenaan. Jos tiedostoon lisättäisiin alueen nimi, tiedostot pitäisi nimetä käsin uudelleen ennen julkaisua, ja nimeämisessä voisi syntyä virhe, joka jättää alueen lataamatta. README:n aikaleima ja commit ovat ainoa paikka, josta jälkikäteen näkee, millä koodilla julkaisu tehtiin, koska meta-taulu kertoo datan päivän mutta ei commitia.
 
-Esimerkiksi tiedosto `tieverkot/00430-Maununneva-Kuninkaantammi.db` on 1 044 480 tavua. Kun se kopioidaan julkaisuun nimellä `00430.db`, koon pitää pysyä samana, ja sama koko näkyy julkaisun liitteen tiedoissa vaiheessa 8. Kansion README kertoo esimerkiksi, että kaikki 627 aluetta rakennettiin 7.12.2026 haaran rovaniemi commitista 5be0789. Jos commit puuttuisi, seuraava rakentaja ei tietäisi, oliko rajasolmukorjaus mukana, ja joutuisi rakentamaan ja vertaamaan kaiken uudelleen. Nimen alun pitää aina olla postinumero ja väliviiva, koska vaiheessa 6 julkaisun nimi muodostetaan ottamalla nimestä kaikki ensimmäistä väliviivaa edeltävä.
+Esimerkiksi tiedosto `tieverkot/00430.db` on 1 044 480 tavua. Kun se ladataan julkaisuun sellaisenaan, koon pitää pysyä samana, ja sama koko näkyy julkaisun liitteen tiedoissa vaiheessa 8. Kansion README kertoo esimerkiksi, että kaikki 627 aluetta rakennettiin 7.12.2026 haaran rovaniemi commitista 5be0789. Jos commit puuttuisi, seuraava rakentaja ei tietäisi, oliko rajasolmukorjaus mukana, ja joutuisi rakentamaan ja vertaamaan kaiken uudelleen. Nimen pitää aina olla viisinumeroinen postinumero ja pääte, koska julkaisun nimi on sama ja sovellus muodostaa latausosoitteen siitä.
 
 Sessiorepon kansioiden nimet ovat myös rajapinta. Vertailuskriptit, siivousohje ja koordinaattorin lataus olettavat polut `lahteet/alueet/tieverkot` ja `lahteet/alueet/pohjakartat`. Jos kansio nimettäisiin esimerkiksi päivämäärän mukaan muotoon `lahteet/alueet-20261207`, siivousohje ei enää tunnistaisi sitä säilytettäväksi syötteeksi, ja edellinen julkaisu voisi kadota juuri ennen kuin sitä tarvitaan vertailuun.
 
@@ -157,10 +157,8 @@ Sessiorepon kansioiden nimet ovat myös rajapinta. Vertailuskriptit, siivousohje
 **Mitä tehdään.** Koordinaattori tekee jokaista sovellusversiota varten kaksi julkaisua, `tieverkot-v<versio>` ja `pohjakartat-v<versio>`. Versio on sovelluksen versio ilman v-kirjainta, esimerkiksi `0.1.0` tai `0.1.0-testi.5`. Liitteet nimetään postinumerolla, `<postinumero>.db` ja `<postinumero>.pmtiles`. Lataus tehdään yksi tiedosto kerrallaan skriptillä, joka luo julkaisun luonnoksena, ohittaa jo ladatut liitteet, yrittää epäonnistunutta latausta uudelleen 90 sekunnin välein ja julkaisee luonnoksen vasta, kun liitteitä on yhtä monta kuin paikallisia tiedostoja.
 
 ```sh
-mkdir -p julkaisu/tieverkot
-for f in ../sujuvuusvilkku-sessio/lahteet/alueet/tieverkot/*.db; do n=${f##*/}; cp "$f" "julkaisu/tieverkot/${n%%-*}.db"; done
 gh auth switch -u jaakkokorhonen
-NOTES="Aluetiedostot sovellusversiolle <versio>. ..." lataa_release.sh tieverkot-v<versio> julkaisu/tieverkot '*.db'
+NOTES="Aluetiedostot sovellusversiolle <versio>. ..." lataa_release.sh tieverkot-v<versio> ../sujuvuusvilkku-sessio/lahteet/alueet/tieverkot '*.db'
 ```
 
 Julkaisun kuvaukseen kirjoitetaan lähdemaininnat ja OSM-otteen aikaleima. OpenStreetMap ODbL, Digiroad CC BY 4.0 muodossa "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY", Helsingin kaupunki CC BY 4.0, Tilastokeskus CC BY 4.0 ja tieverkoissa Maanmittauslaitoksen maastotietokanta CC BY 4.0. Lopuksi jokaisen liitteen koko verrataan paikalliseen tiedostoon.
@@ -227,6 +225,6 @@ Esimerkiksi jos alueen 00430 liite olisi katkennut ja sen koko olisi 600 000 tav
 
 **Nimet ja rajapinnat.** Jälkitarkistus käyttää samaa osoitetta kuin puhelin, joten se todentaa juuri sen rajapinnan, josta sovellus riippuu. Jos tarkistuksessa käytettäisiin eri nimeä kuin sovelluksessa, tarkistus voisi mennä läpi, vaikka jokainen puhelin saisi virheen. Siivouksessa kansioiden nimet luetaan ohjeesta eikä muistista, koska `lahteet`-kansion tai pbf-tiedoston poisto pakottaisi lataamaan lähteet uudelleen, ja uusi ote olisi eri päivältä kuin julkaistu tieverkko.
 
-Esimerkiksi tarkistuksen tulosteessa rivi `00430.db 1044480` vastaa sessiorepon tiedoston kokoa. Jos liitteen nimi olisi `00430-Maununneva-Kuninkaantammi.db`, tarkistus löytäisi tiedoston, mutta puhelin ei, koska puhelin pyytää nimeä `00430.db`.
+Esimerkiksi tarkistuksen tulosteessa rivi `00430.db 1044480` vastaa sessiorepon tiedoston kokoa. Jos liitteen nimessä olisi alueen nimi, esimerkiksi `00430-Maununneva-Kuninkaantammi.db`, tarkistus löytäisi tiedoston, mutta puhelin ei, koska puhelin pyytää nimeä `00430.db`.
 
 Siivousohjeen mukaan kloonin jokaisen paikallisen haaran commit tarkistetaan Gitean repositoriosta komennolla `git branch --contains` ennen kloonin poistoa, koska haarojen nimet voivat erota. Tiedostokopio todennetaan tarkistussummalla ennen alkuperäisen poistoa. Muuten esimerkiksi rakennuksessa käytetty commit voisi kadota, eikä julkaisua voisi enää toistaa samasta koodista. Vapaa tila luetaan sekä ennen siivousta että sen jälkeen, jotta tiedetään, riittääkö levy seuraavaan rakennukseen.
