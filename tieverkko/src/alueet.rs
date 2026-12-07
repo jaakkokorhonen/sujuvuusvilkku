@@ -1,7 +1,7 @@
 //! Aluetiedostot, tietomalli.md Pilkkomissääntö: segmentti kuuluu alueeseen, jos yksikin sen piste on
 //! postinumeroalueen sisällä. Rajan ylittävä segmentti katkaistaan alueen rajalla, ja osa tallentuu sen
 //! alueen tiedostoon, jonka sisällä osan keskipiste on. Rajat luetaan rajakansion postinumerot-kansiosta.
-use crate::{geom, hash_node, Seg};
+use crate::{geom, hash_node, Seg, LAHDE_DR, LAHDE_HKI, LAHDE_MML};
 use geos::{Geom, Geometry};
 use rayon::prelude::*;
 
@@ -85,7 +85,7 @@ pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &s
                 let n = pala.len();
                 let alku = if i == 0 { s.s } else { rajasolmu(s.s, s.e, pala[0], pala[1]) };
                 let loppu = if i + 1 == last { s.e } else { rajasolmu(s.s, s.e, pala[n - 2], pala[n - 1]) };
-                extra.push(Seg { s: alku, e: loppu, ll: pala, tags: s.tags.clone(), lim: s.lim });
+                extra.push(Seg { s: alku, e: loppu, ll: pala, tags: s.tags.clone(), lim: s.lim, lahteet: s.lahteet });
             }
         }
         let path = std::path::Path::new(out).join(format!("{alue}.db"));
@@ -103,27 +103,40 @@ pub fn write_db<'a>(path: &std::path::Path, segs: impl Iterator<Item = &'a Seg>,
     let tx = db.transaction().unwrap();
     {
         let mut ins = tx.prepare("INSERT INTO segment VALUES (?,?,?,?,?)").unwrap();
+        let mut lahteet = 0u8;
         for s in segs {
+            lahteet |= s.lahteet;
             let blob: Vec<u8> = s.ll.iter().flat_map(|v| ((v * 1e7).round() as i32).to_le_bytes()).collect();
             ins.execute(rusqlite::params![s.s, s.e, blob, s.tags, s.lim]).unwrap();
         }
-        let mml = LAHDE.get().and_then(|l| l.2.clone());
+        // Lähteen meta-rivi ja attribution-maininta vain, jos alueen segmenteissä on lähteen kohteita, issue 53.
         let mut meta: Vec<(&str, String)> = vec![
             ("polygon", polygon.to_string()),
             ("area", LAHDE.get().and_then(|l| l.0.clone()).unwrap_or_else(|| "Helsinki r34914, Espoo r36097, Vantaa r34920, Kemiönsaari r20579739,20579740,20579742,20579743 (Overpass area, scripts/hae-lahteet.py)".into())),
             ("osm_base", osm_base.to_string()),
-            ("digiroad", LAHDE.get().and_then(|l| l.1.clone()).unwrap_or_else(|| "Digiroad 2/2026, R-irrotus, maakuntapaketit UUSIMAA.zip ja VARSINAIS-SUOMI.zip, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/".into())),
-            ("taajama", "Digiroad WFS digiroad:dr_taajama_alueet, https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows".into()),
+        ];
+        let mut attribution = String::from("© OpenStreetMapin tekijät, ODbL");
+        if lahteet & LAHDE_DR != 0 {
+            meta.push(("digiroad", LAHDE.get().and_then(|l| l.1.clone()).unwrap_or_else(|| "Digiroad 2/2026, R-irrotus, maakuntapaketit UUSIMAA.zip ja VARSINAIS-SUOMI.zip, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/".into())));
+            attribution.push_str("\nSource: Fintraffic, digitraffic.fi, license CC 4.0 BY");
+        }
+        meta.extend([
+            ("taajama", "Digiroad WFS digiroad:dr_taajama_alueet, https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows".to_string()),
             ("directed", "true: rivi start_node -> end_node on yksi kulkusuunta".into()),
             ("geometry", "little-endian Int32 lon,lat, kiintopiste 1e-7 astetta".into()),
             ("rules", "tieverkko/ (Rust), tietomalli.md Segmenttien rakennussäännöt ja Liikkumismuodot tageista".into()),
-            ("helsinki", "Helsinki avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue osan_leveys, CC BY 4.0".into()),
-            ("attribution", "© OpenStreetMapin tekijät, ODbL\nSource: Fintraffic, digitraffic.fi, license CC 4.0 BY\nHelsingin kaupunki, CC BY 4.0".into()),
-        ];
-        if let Some(m) = mml {
-            meta.push(("mml", m));
-            if let Some(a) = meta.iter_mut().find(|x| x.0 == "attribution") { a.1.push_str("\nMaanmittauslaitos, maastotietokanta, CC BY 4.0"); }
+        ]);
+        if lahteet & LAHDE_HKI != 0 {
+            meta.push(("helsinki", "Helsinki avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue osan_leveys, CC BY 4.0".into()));
+            attribution.push_str("\nHelsingin kaupunki, CC BY 4.0");
         }
+        if lahteet & LAHDE_MML != 0 {
+            if let Some(m) = LAHDE.get().and_then(|l| l.2.clone()) {
+                meta.push(("mml", m));
+                attribution.push_str("\nMaanmittauslaitos, maastotietokanta, CC BY 4.0");
+            }
+        }
+        meta.push(("attribution", attribution));
         for (k, v) in meta { tx.execute("INSERT INTO meta VALUES (?,?)", rusqlite::params![k, v]).unwrap(); }
     }
     tx.commit().unwrap();

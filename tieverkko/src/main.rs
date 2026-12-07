@@ -26,7 +26,16 @@ pub struct Seg {
     pub ll: Vec<f64>,
     pub tags: String,
     pub lim: Option<i64>,
+    /// Käytetyt lähteet, LAHDE_-bitit; vain meta-rivien valintaan, ei tallennu segment-tauluun, issue 53.
+    pub lahteet: u8,
 }
+
+/// Maanmittauslaitoksen maastotietokannan tie, tagi mml:mtk_id.
+pub const LAHDE_MML: u8 = 1;
+/// Helsingin kevyen liikenteen alueen osan_leveys.
+pub const LAHDE_HKI: u8 = 2;
+/// Digiroad-linkki tai Digiroadin nopeusrajoitusalue.
+pub const LAHDE_DR: u8 = 4;
 
 fn main() {
     let t0 = Instant::now();
@@ -94,18 +103,18 @@ struct Build<'a> {
 impl<'a> Build<'a> {
     /// Rivi muistiin; harmonisointi ajetaan ennen taajaman katkaisua. tag on segmentin tagi, modes kulkutavat.
     fn out(&mut self, seq: Vec<i64>, mut line: Vec<f64>, mut changed: bool, tag: String, modes: Vec<String>, taajama: &osm::Taajama) {
-        self.out_lim(seq, std::mem::take(&mut line), changed, tag, modes, None, None, taajama);
+        self.out_lim(seq, std::mem::take(&mut line), changed, tag, modes, None, None, 0, taajama);
         let _ = &mut changed;
     }
     #[allow(clippy::too_many_arguments)]
-    fn out_lim(&mut self, seq: Vec<i64>, mut line: Vec<f64>, mut changed: bool, tag: String, modes: Vec<String>, lim: Option<i64>, way: Option<i64>, taajama: &osm::Taajama) {
+    fn out_lim(&mut self, seq: Vec<i64>, mut line: Vec<f64>, mut changed: bool, tag: String, modes: Vec<String>, lim: Option<i64>, way: Option<i64>, lahteet: u8, taajama: &osm::Taajama) {
         let (s, e) = (seq[0], *seq.last().unwrap());
         if let Some(w) = way { if self.o.cross_ways.contains(&w) { self.cross_pairs.insert((s, e)); } }
         if changed && line.len() < 4 { line = self.o.coords(&seq); changed = false; }
         let len = geom::length(&line);
         let mid = geom::interpolate(&line, len * 0.5);
         let taaj = taajama.contains(mid.0, mid.1);
-        self.rows.push(Row { s, e, seq, coords: line, len, changed, tag, modes, lim, taaj, alive: true });
+        self.rows.push(Row { s, e, seq, coords: line, len, changed, tag, modes, lim, taaj, alive: true, lahteet });
     }
 }
 
@@ -119,6 +128,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
     let allowed = allowed_modes(t);
     let g = o.coords(ids);
     let width: Option<f64> = mt.and_then(|m| digiroad::width_at(&dr.lev, m)).map(|v| v as f64);
+    let lahde0 = std::cell::Cell::new(if t.contains_key("mml:mtk_id") { LAHDE_MML } else { 0 } | if mt.is_some() { LAHDE_DR } else { 0 });
     // emit: direction 1 = OSM-järjestys, -1 = vastaan
     let emit = |b: &mut Build, direction: i32, kind: &str, offset_frac: f64, rakennettu: bool, modes: &[&str], keep_right: f64, shift: f64| {
         let modes: Vec<String> = modes.iter().filter(|m| allowed.contains(**m)).map(|m| m.to_string()).collect();
@@ -129,12 +139,15 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
         if shift != 0.0 { line = geom::offset_curve(&line, if direction == 1 { shift } else { -shift }); }
         if keep_right != 0.0 { line = geom::offset_curve(&line, -keep_right); }
         let mut lim = None;
+        let mut lahteet = lahde0.get();
         if kind != "shoulder" && !rakennettu && VEHICLE.contains(h) {
             let len = geom::length(&g); let mp = geom::interpolate(&g, len * 0.5);
-            lim = Some(digiroad::speed_limit(mt, &dr.nop, direction as i8, node_area.get(&ids[0]).cloned(), node_area.get(ids.last().unwrap()).cloned(), h, taajama.contains(mp.0, mp.1)).0);
+            let (v, lahde) = digiroad::speed_limit(mt, &dr.nop, direction as i8, node_area.get(&ids[0]).cloned(), node_area.get(ids.last().unwrap()).cloned(), h, taajama.contains(mp.0, mp.1));
+            lim = Some(v);
+            if lahde == "digiroad" || lahde == "alue" { lahteet |= LAHDE_DR; }
         }
         let changed = (offset_frac != 0.0 && width.is_some()) || keep_right != 0.0 || shift != 0.0;
-        b.out_lim(seq, line, changed, kind.to_string(), modes, lim, Some(w.id), taajama);
+        b.out_lim(seq, line, changed, kind.to_string(), modes, lim, Some(w.id), lahteet, taajama);
     };
     if VEHICLE.contains(h) {
         let mut ow = oneway(t);
@@ -192,7 +205,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
             else if h == "path" || h == "pedestrian" || h == "track" { if bike_no { vec!["walk", "running"] } else { vec!["bicycle", "walk", "running"] } }
             else if h == "footway" || h == "bridleway" { if byes { vec!["bicycle", "walk", "running"] } else { vec!["walk", "running"] } }
             else { vec!["walk", "running"] };
-        let kr = match osm::width_m(t) { Some(x) => x / 4.0, None => if geom::length(&g) > 0.0 { pt.hki_width(&g).map(|x| x / 4.0).unwrap_or(0.0) } else { 0.0 } };
+        let kr = match osm::width_m(t) { Some(x) => x / 4.0, None => if geom::length(&g) > 0.0 { pt.hki_width(&g).map(|x| { lahde0.set(lahde0.get() | LAHDE_HKI); x / 4.0 }).unwrap_or(0.0) } else { 0.0 } };
         let mut bow = 0;
         if h == "cycleway" {
             let onew = tv("oneway").unwrap_or("");
@@ -278,7 +291,7 @@ fn write_row(o: &osm::Osm, r: &Row, segs: &mut Vec<Seg>) {
         let k = if r.taaj { osien_maara(pl) } else { 1 };
         if k == 1 {
             let lonlat = if r.changed { o.inv(&pala) } else { r.seq[x..=y].iter().flat_map(|n| { let p = o.lonlat[n]; [p.0, p.1] }).collect() };
-            segs.push(Seg { s: a_, e: b_, ll: lonlat, tags: tags.clone(), lim: r.lim });
+            segs.push(Seg { s: a_, e: b_, ll: lonlat, tags: tags.clone(), lim: r.lim, lahteet: r.lahteet });
             continue;
         }
         let mut ends = vec![a_];
@@ -286,7 +299,7 @@ fn write_row(o: &osm::Osm, r: &Row, segs: &mut Vec<Seg>) {
         ends.push(b_);
         for i in 0..k {
             let q = geom::substring(&pala, pl * i as f64 / k as f64, pl * (i + 1) as f64 / k as f64);
-            segs.push(Seg { s: ends[i], e: ends[i + 1], ll: o.inv(&q), tags: tags.clone(), lim: r.lim });
+            segs.push(Seg { s: ends[i], e: ends[i + 1], ll: o.inv(&q), tags: tags.clone(), lim: r.lim, lahteet: r.lahteet });
         }
     }
 }
