@@ -52,7 +52,9 @@ run(con, 'osm_way rajaus', 'DELETE FROM osm_way WHERE NOT EXISTS (SELECT 1 FROM 
 # Kohde jää pois, kun OSM-tie on enintään 8 m kohteen keskipisteestä ja suuntaero on enintään 30°. Muut kohteet
 # lisätään OSM-teiksi: polku highway=path ja ajopolku highway=track. Päätepiste liitetään lähimpään OSM-solmuun
 # 8 m:n sisältä, muuten pisteet saavat uuden tunnisteen. Samassa koordinaatissa olevat pisteet ovat sama solmu.
-MML_ID = 10**15  # uusien solmujen ja teiden tunnisteiden alku, avoin kysymys tietomallissa
+# Tunnisteet johdetaan kentästä mtk_id, päätös 7.12.2026 tietomallissa: tie MML_WAY + mtk_id ja solmu
+# MML_NODE + mtk_id * MML_PISTEET + pisteen järjestysnumero. Saman koordinaatin pisteistä solmu saa pienimmän luvun.
+MML_WAY, MML_NODE, MML_PISTEET = 10**15, 2 * 10**15, 10**4
 mml = sorted(glob.glob(str(TV / 'mml' / '*-tieviiva.json')))
 if mml:
     P = "ST_Transform({}, 'EPSG:4326', 'EPSG:3067', always_xy := true)"
@@ -67,6 +69,9 @@ if mml:
       c2 AS (SELECT rid, a, ST_LineInterpolatePoint(og, greatest(t - d, 0)) p0, ST_LineInterpolatePoint(og, least(t + d, 1)) p1 FROM c),
       c3 AS (SELECT rid, abs(a - atan2(ST_Y(p1) - ST_Y(p0), ST_X(p1) - ST_X(p0))) * 180 / pi() e FROM c2)
       SELECT DISTINCT rid FROM c3 WHERE least(e % 180, 180 - e % 180) <= 30""")
+    # Tunnisteiden välit eivät mene päällekkäin, kun mtk_id < 10^11 ja pisteitä on alle MML_PISTEET.
+    raja = con.execute(f'SELECT max(mtk_id), max(ST_NPoints(g)), count(*) - count(DISTINCT mtk_id) FROM mml').fetchone()
+    if raja[0] >= 10**11 or raja[1] >= MML_PISTEET or raja[2]: sys.exit(f'mtk_id-tunnisteet eivät mahdu väliin: {raja}')
     run(con, 'mml pisteet', """CREATE TEMP TABLE mp AS SELECT m.rid, u.i, len(ST_Dump(ST_Points(m.g))) n, ST_X(u.p) lon, ST_Y(u.p) lat FROM
       (SELECT rid, g FROM mml WHERE rid NOT IN (SELECT rid FROM mml_pois)) m,
       unnest([x.geom FOR x IN ST_Dump(ST_Points(m.g))]) WITH ORDINALITY u(p, i)""")
@@ -76,16 +81,16 @@ if mml:
       osmn AS (SELECT id, {P.format('ST_Point(lon, lat)')} g FROM osm_node),
       kiinni AS (SELECT rx, ry, arg_min(o.id, ST_Distance(o.g, q.g)) oid FROM (SELECT rx, ry, {P.format('ST_Point(lon, lat)')} g FROM paa) q
         JOIN osmn o ON ST_DWithin(o.g, q.g, 8) GROUP BY rx, ry),
-      uudet AS (SELECT rx, ry, {MML_ID} + row_number() OVER (ORDER BY rx, ry) nid FROM (SELECT DISTINCT rx, ry FROM pt) WHERE (rx, ry) NOT IN (SELECT rx, ry FROM kiinni))
+      uudet AS (SELECT rx, ry, {MML_NODE} + min(m.mtk_id * {MML_PISTEET} + pt.i) nid FROM pt JOIN mml m ON m.rid = pt.rid WHERE (rx, ry) NOT IN (SELECT rx, ry FROM kiinni) GROUP BY rx, ry)
       SELECT pt.rid, pt.i, pt.lon, pt.lat, coalesce(k.oid, u.nid) nid, k.oid IS NULL uusi FROM pt
       LEFT JOIN kiinni k ON k.rx = pt.rx AND k.ry = pt.ry LEFT JOIN uudet u ON u.rx = pt.rx AND u.ry = pt.ry""")
     run(con, 'mml osm_node', "INSERT INTO osm_node SELECT DISTINCT nid, any_value(lon) OVER (PARTITION BY nid), any_value(lat) OVER (PARTITION BY nid) FROM mp2 WHERE uusi")
     # Peräkkäiset pisteet, jotka liittyvät samaan solmuun, ovat yksi solmu, muuten syntyisi nollan mittainen silmukka.
-    run(con, 'mml osm_way', f"""INSERT INTO osm_way SELECT {MML_ID} + rid, list_filter(l, lambda x, i: i = 1 OR x <> l[i - 1]), t FROM (SELECT m.rid, list(p.nid ORDER BY p.i) l,
+    run(con, 'mml osm_way', f"""INSERT INTO osm_way SELECT {MML_WAY} + mtk_id, list_filter(l, lambda x, i: i = 1 OR x <> l[i - 1]), t FROM (SELECT m.rid, m.mtk_id, list(p.nid ORDER BY p.i) l,
       MAP {{'highway': CASE m.kl WHEN 12313 THEN 'path' ELSE 'track' END, 'source': 'Maanmittauslaitos maastotietokanta', 'mml:mtk_id': m.mtk_id::VARCHAR}}
       t FROM mml m JOIN mp2 p ON p.rid = m.rid GROUP BY m.rid, m.kl, m.mtk_id HAVING count(DISTINCT p.nid) > 1)""")
     con.execute('INSERT INTO lahde_meta VALUES (?, ?)', ['mml', 'Maanmittauslaitos, maastotietokanta, tieviiva kohdeluokat 12313 ja 12316, CC BY 4.0, https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1'])
-    print('mml pois', con.execute('SELECT count(*) FROM mml_pois').fetchone()[0], 'lisätty', con.execute(f'SELECT count(*) FROM osm_way WHERE id > {MML_ID}').fetchone()[0], flush=True)
+    print('mml pois', con.execute('SELECT count(*) FROM mml_pois').fetchone()[0], 'lisätty', con.execute(f'SELECT count(*) FROM osm_way WHERE id >= {MML_WAY}').fetchone()[0], flush=True)
 for table, sub, name in [('dr_linkki', 'digiroad', 'DR_LINKKI'), ('dr_leveys', 'digiroad', 'DR_LEVEYS'),
                          ('dr_nopeusrajoitus', 'digiroad', 'DR_NOPEUSRAJOITUS'), ('dr_liikennemerkit', 'liikennemerkit', 'DR_LIIKENNEMERKIT')]:
     run(con, table, f'CREATE TABLE {table} AS ' + read_all(sorted(glob.glob(str(TV / sub / '*' / '*' / f'{name}.shp')))))
