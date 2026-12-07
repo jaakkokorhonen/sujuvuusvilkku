@@ -33,6 +33,8 @@ df -h /System/Volumes/Data
 
 Muut lähteet ovat valmiina kansiossa `lahteet/tieverkko-lahteet`. Digiroad on julkaisu 2/2026, R-irrotus, maakuntapaketit `UUSIMAA.zip`, `VARSINAIS-SUOMI.zip` ja Rovaniemelle `LAPPI.zip`. Taajama-alueet ovat Digiroadin WFS-tasolta `digiroad:dr_taajama_alueet` tiedostossa `taajama.json`. Helsingin kevyen liikenteen väylien leveydet ovat tiedostossa `helsinki-kevytliikenne.json`. Maanmittauslaitoksen maastotietokannan polut ja ajopolut haetaan skriptillä `scripts/hae-lahteet.py` ympäristömuuttujalla `MML_BBOX` kansioon `mml`. Postinumerorajat ovat Tilastokeskuksen Paavo-aineistoa kansiossa `rajat/postinumerot`, ja kuntarajat kansiossa `rajat/kunnat`. Pohjakartan lähde on Protomapsin kooste 20261203.
 
+**Päätetty 7.12.2026, toteutus kesken.** Lataus, tarkistussumma ja lähteiden haku siirtyvät Rust-ohjelmaan, ja `scripts/rakenna-tieverkot.sh`, `scripts/lahteet-duckdb.py` ja `scripts/hae-lahteet.py` poistuvat. **Peruste.** Käyttäjä: "miksi siellä on lukeva python jäljellä?", "okei onko tuossa jotain järkeä vai onko se vain tavallinen tapa?" ja hae-lahteet.py:stä "siirrä". Maastotietokanta otetaan käyttöön myös Uudellamaalla ja Varsinais-Suomessa, käyttäjä "niin", kun puute oli mitattu vain Rovaniemellä. Keskeneräinen työ on Gitean haarassa rust-lahteet, commit 09c6f27. Avoimet kohdat: onko Digiroadin paketeilla suora latausosoite, ja nimetäänkö OSM-ote päivämäärällä, jota ehdotin 7.12.2026.
+
 **Miksi.** Tieverkko on yhtä hyvä kuin sen lähteet. Jos ote on vanha, uusi katu puuttuu, eikä puhelin tunnista sillä kuljettua matkaa segmentiksi. Jos tarkistussumma jätetään katsomatta, katkennut lataus voi tuottaa tieverkon, josta puuttuu kokonaisia alueita, ja käyttäjä näkee tyhjää karttaa. Versioiden kirjaaminen kertoo jälkikäteen, minkä päivän datalla julkaisu tehtiin.
 
 Käyttäjälle virhe näkyy viiveellä. Jos esimerkiksi Kuninkaantammeen alueelle 00430 on avattu uusi katu, jota otteessa ei vielä ole, puhelin liittää sillä kävellyn matkan lähimpään vanhaan katuun. Kartalla nopeus näkyy silloin kadulla, jota käyttäjä ei kulkenut, ja oikea katu jää harmaaksi koko sovellusversion ajan.
@@ -61,6 +63,8 @@ LAHDE_BBOX=24.2,27.9,65.9,67.5 scripts/rakenna-tieverkot.sh LAHDEKANSIO RAJAKANS
 
 Vaihe 1 on `scripts/lahteet-duckdb.py`. Se lukee lähteet tiedostoon `alueet/tyo/lahteet.duckdb`, lisää maastotietokannan polut ja ajopolut OSM-teiksi ja kirjoittaa tauluun `lahde_meta` rivit `osm_base`, `area`, `digiroad` ja `mml`. Vaihe 2 on Rust-ohjelma kansiossa `tieverkko`. Se rakentaa koko alueen segmentit tietomallin säännöillä, harmonisoi kulkutieverkon kulkutaparyhmittäin, katkaisee taajaman yli 200 metrin segmentit noin 200 metrin välein ja katkaisee postinumeroalueen rajan ylittävän segmentin rajalla. Kukin osa tallentuu alueeseen, jonka sisällä sen keskipiste on. Ohjelma kirjoittaa jokaiselle alueelle tiedoston `ALUE.db`, jossa on taulut `segment` ja `meta`. Kesto on noin 2,5 minuuttia ja muistia kuluu 4,8 gigatavua, mitattu 7.12.2026.
 
+**Päätetty 7.12.2026, toteutus kesken.** Rust-ohjelma pitää DuckDB-kannan muistissa ilman tiedostoa `lahteet.duckdb`, ja rakennus käynnistyy yhdellä komennolla `cargo run --release`. Pientareen kävely vastaantulevan liikenteen puolella, tietomalli.md päätös 8.12.2026, ei ole vielä Rust-ohjelmassa. Liitoksen 8 metriä ja 30 astetta ovat tietomallin oletuksia, joita ei ole kalibroitu, issue 34.
+
 **Miksi.** Puhelin tunnistaa kuljetun matkan segmenteiksi tämän tiedoston avulla. Ilman harmonisointia lyhyet palat pilkkoisivat matkan niin pieniksi, ettei keskinopeudesta tule luotettavaa. Ilman taajaman katkaisua pitkä katu näkyisi yhtenä värinä, vaikka ruuhka olisi vain sen toisessa päässä. Ilman rajakatkaisua sama segmentti olisi kahden alueen tiedostossa, ja nopeus näkyisi kahdesti. Kaikki alueet rakennetaan aina samalla skriptillä yhdellä ajolla, koska rajasolmut ja risteykset lasketaan koko verkosta. Meta-taulun lähdemaininta lasketaan tiedoston omista kohteista, päätös 7.12.2026, joten tiedosto ei väitä sisältävänsä aineistoa, jota siinä ei ole.
 
 Esimerkiksi alueen 00430 tiedostossa on 9 394 segmenttiä, joista 435:llä on rajasolmu, mitattu sessiorepon tiedostosta 7.12.2026.
@@ -86,6 +90,8 @@ pmtiles extract https://build.protomaps.com/20261203.pmtiles alueet/00430.pmtile
 ```
 
 Koosteen voi vaihtaa ympäristömuuttujalla `PROTOMAPS_URL` ja tason muuttujalla `MAXZOOM`. Uudenmaan ja Varsinais-Suomen 580 alueen pohjakartat ovat yhteensä 1,0 gigatavua, ja alueen 00430 pohjakartta on 2,4 megatavua.
+
+**Päätetty 7.12.2026, toteutus kesken.** Pohjakartat tehdään Rust-ohjelmassa, ja `scripts/rakenna-alueet.sh` poistuu. **Peruste.** Käyttäjä: "toteuta 1-5", kohta 1.
 
 **Miksi.** Pohjakartta on se kartta, jonka päälle sovellus piirtää segmenttien värit. Ilman sitä käyttäjä näkee värillisiä viivoja tyhjällä taustalla eikä tunnista katuja. Pohjakartta ei tule sovelluksen mukana, koska koko Suomen kartta olisi liian suuri puhelimeen, ja siksi se rajataan postinumeroalueittain. Taso 12 riittää, koska Protomapsin säännöt antavat asuinkaduille ja luokittelemattomille teille alimmaksi tasoksi 12, ja kartta suurentuu sen yli venyttämällä tason 12 tiiliä, päätös 5.12.2026. Jos tasoa nostettaisiin, tiedostot kasvaisivat moninkertaisiksi ilman, että käyttäjä näkisi lisää katuja.
 
@@ -116,6 +122,8 @@ node scripts/vertaa-gps.mts JALKI.json VANHA_KANSIO alueet
 npm run network
 npm test
 ```
+
+**Päätetty 7.12.2026, toteutus kesken.** Tarkistukset ja vertailu tulevat Rust-ohjelman alikomennoiksi, käyttäjä "toteuta 1-5", kohdat 2 ja 3. Vertailun tulos on pelkkä taulukko, ja `scripts/piirra-erot.py` poistuu. **Peruste.** Käyttäjä: "niin se on käyttäjää varten, mutta ei näillä sovelluksilla ole käyttäjää". `scripts/vertaa-gps.mts` poistuu. **Peruste.** Käyttäjä: "ei se toimi. koska meidän tieverkot ei ole toimineet clientillä. sen voi poistaa". Vertailu edelliseen muodostukseen on siksi regressiotesti eikä hyväksyntä. Avoin kohta: millä tieverkko hyväksytään, katso sessiorepon loydokset/tieverkon-muodostus/kayttotapaukset.md.
 
 **Miksi.** Tieverkot käännettiin 7.12.2026 uudelleen kahden metatietovirheen takia, koska korjaus ei ollut mukana. Korjausten tarkistus estää saman. Päällekkäinen segmentti näyttäisi saman kadun kahdesti ja jakaisi matkan kahdelle riville. Silmukka saa saman alku- ja loppusolmun, jolloin solmupari ei yksilöi segmenttiä ja nopeus piirtyy väärään paikkaan. Taajaman yli 200 metrin segmentti piilottaa ruuhkan. Vertailu näyttää, muuttuiko segmenttimäärä selittämättä, ja GPS-jälki näyttää, tunnistaako uusi verkko saman matkan. Yksikkötestit löysivät 7.12.2026 virheen, jota vertailu vanhaan ei löytänyt, koska molemmissa oli sama virhe.
 
@@ -186,6 +194,8 @@ gh run watch --repo jaakkokorhonen/sujuvuusvilkku
 ```
 
 Puhelimessa `app/alueet.ts` lukee version käännöksestä. Kun käyttäjä tallentaa postinumerovalinnan, puhelin lataa valitut alueet, joilta puuttuu nykyisen version tiedosto. Tallennuksen aikana kulkutavan vaihto ja alueen rajalle päättyvä segmentti lataavat nykyisen alueen ja alle kilometrin päässä olevat alueet. Lataus menee ensin nimeen, joka päättyy `.osa`, ja saa lopullisen nimen vasta onnistuneen latauksen jälkeen. Sen jälkeen alueen vanha versio poistetaan.
+
+**Avoin kohta.** Sovelluksen käyttötapaus Alueiden päivitys sanoo, että alueen versio on sama kuin sen sovelluksen versio, jonka mukana ne on julkaistu ja testattu. Tässä ohjeessa ei ole vaihetta, jossa aluetiedostot testataan sovellusversion kanssa ennen tagia.
 
 **Miksi.** Aluetiedostot julkaistaan ennen tagia, koska julkaistu sovellus alkaa heti ladata oman versionsa tiedostoja. Jos tagi tehtäisiin ensin, puhelimet saisivat latausvirheen ja jäisivät vanhoihin tiedostoihin, ja uusi asennus jäisi ilman karttaa. Väliaikainen nimi estää keskeytynyttä latausta näyttämästä valmiilta. Vanha tiedosto pysyy käytössä, kunnes uusi on ehjänä perillä, joten kartta ei katoa huonon yhteyden takia.
 
