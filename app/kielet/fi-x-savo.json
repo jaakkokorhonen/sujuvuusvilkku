@@ -143,5 +143,35 @@
     "mukanaKulkeneet": "mukana kulukenneet",
     "klusteri": "klusteri {{c}}",
     "tieto": "{{klusteri}} · klo {{aika}} · {{havaintoja}} havaentoo · {{dbm}} dBm · nähty {{min}} min · mukana {{m}} m"
+  },
+  "ongelma": {
+    "lahde": {
+      "luvat": "Luvat",
+      "sijainti": "Sijainti",
+      "gnss": "GNSS-mittaukset",
+      "anturit": "Anturit",
+      "liikkuminen": "Liikkumisen tunnistus",
+      "bluetooth": "Bluetooth",
+      "mikrofoni": "Mikrofoni",
+      "aanitallenne": "Iänitallenne",
+      "kaatuminen": "Viimekertanen kaatuminen"
+    },
+    "tila": {
+      "ei": "ei kerätä",
+      "rajoitettu": "kerätään vähän sinnepäen"
+    },
+    "syy": {
+      "virransaasto": "virransiästö sammuttaa GPS:n ku näöttö on pimiänä",
+      "nakyvyys": "käönnistyy ku sovellus on näkyvillä",
+      "pois": "Bluetooth on pois pyältä",
+      "lupa": "lupoo ei oo annettu"
+    },
+    "toiminto": {
+      "virransaasto": "Virransiästön asetukset",
+      "luvat": "Sovelluksen luvat",
+      "sijainti": "Sijaintiasetukset",
+      "bluetooth": "Bluetooth-asetukset",
+      "kuittaa": "Kuittoo"
+    }
   }
 }
