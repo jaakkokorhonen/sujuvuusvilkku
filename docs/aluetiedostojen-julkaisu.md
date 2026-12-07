@@ -138,11 +138,11 @@ git status --short lahteet/alueet
 git add lahteet/alueet && git commit -m "Tieverkot sovellusversiolle <versio>" && git push origin
 ```
 
-Sessiorepossa tiedostonimeen kuuluu alueen nimi, esimerkiksi `00100-Helsinki-keskusta-Etu-Töölö.db`, sama kuin rajatiedostolla. Julkaisuun tiedosto nimetään pelkällä postinumerolla vaiheessa 6. Ennen commitia tarkistetaan jokainen poistorivi komennon `git status` tulosteesta, ja vaiheistus ja commit tehdään samassa komennossa, koska kansiossa voi työskennellä useampi sessio.
+Sessiorepossa tiedostonimeen kuuluu alueen nimi, esimerkiksi `00100-Helsinki-keskusta-Etu-Töölö.db`, sama kuin rajatiedostolla. Julkaisuun tiedosto nimetään pelkällä postinumerolla vaiheessa 6. Ennen commitia tarkistetaan jokainen poistorivi komennon `git status` tulosteesta, ja vaiheistus ja commit tehdään aina samassa komennossa, koska kansiossa voi työskennellä useampi sessio.
 
 **Miksi.** Gitea säilyttää rakennuksen tuotteet ja syötteet, joten julkaisun voi toistaa ja verrata seuraavaan. Ilman tallennusta seuraava vertailu vaiheessa 4 jäisi ilman vanhaa kansiota, ja selittämätön segmenttiero jäisi huomaamatta. Gitea on samalla levyllä kuin työkopio, joten se ei ole varmuuskopio, ja rakennuksen syötteet säilytetään siivouksessa.
 
-Käyttäjälle puuttuva tallennus näkyy vasta seuraavassa versiossa. Jos uusi rakennus kadottaa esimerkiksi Kuninkaantien kävelysegmentit, vertailu vanhaan kansioon näyttäisi alueen 00430 kävelyrivien määrän laskeneen. Ilman vanhaa kansiota ero jäisi huomaamatta, ja käyttäjän kävelyt kadulla lakkaisivat näkymästä kartalla ilman, että kukaan tietäisi miksi. Gitea on myös ainoa tallennuspaikka, josta julkaistun version tiedostot saa takaisin, jos julkaisu pitää tehdä uudelleen samasta rakennuksesta.
+Käyttäjälle puuttuva tallennus näkyy vasta seuraavassa versiossa. Jos uusi rakennus kadottaa esimerkiksi Kuninkaantien kävelysegmentit, vertailu vanhaan kansioon näyttäisi alueen 00430 kävelyrivien määrän laskeneen. Ilman vanhaa kansiota ero jäisi huomaamatta, ja käyttäjän kävelyt kadulla lakkaisivat näkymästä kartalla ilman, että kukaan tietäisi syytä tai korjaisi sitä. Gitea on myös ainoa tallennuspaikka, josta julkaistun version tiedostot saa takaisin, jos julkaisu pitää tehdä uudelleen samasta rakennuksesta.
 
 **Standardit.** Isot tiedostot tallentuvat Git LFS:n kautta. Oletus: tarkka LFS-sääntö on sessiorepon asetuksissa, eikä sitä ole tarkistettu tätä ohjetta varten. Sessiorepon push-tarkistus vaatii frontmatterin jokaiseen Markdown-tiedostoon.
 
