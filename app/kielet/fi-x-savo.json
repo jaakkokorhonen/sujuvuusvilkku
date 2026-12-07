@@ -183,7 +183,7 @@
     "maara": "{{kohteet}} viivoo lähtöö",
     "pois": "{{maara}} pätkee jiäp pois, ku niitten alueen tieverkkoo ei oo puhelimessa.",
     "eiUusia": "Ei uusia pätkiä eellisen viennin jälkeen.",
-    "sijaintiaEiSaatu": "Ei tiijetty missä ollaan, nii nykystä aluetta ei suatu pois. Vientiä ei avattu.",
+    "sijaintiaEiSaatu": "Ei tiijetty missä ollaan, nii nykystä aluetta ei jätetty pois. Kahoppa aluevalinnat ennen tallennusta.",
     "tallennettu": "Tallennettiin: {{polku}}",
     "tallennusEpaonnistui": "Tallennus männi pieleen: {{virhe}}",
     "eiLupaa": "Tiijostoo ei suaha tallennettua ilman tallennustilan lupoo."

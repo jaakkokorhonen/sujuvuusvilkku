@@ -274,7 +274,7 @@ function startBatches() {
 
 /**
  * Lokinäkymä: valittujen lähteiden viimeiset 1 000 riviä, uusin yläreunassa. Uudet rivit tulevat
- * natiivin liitännäisen "row"-tapahtumasta kerran sekunnissa eränä. Ylärivillä "Näytetään: N/17 lähdettä · Muuta"
+ * natiivin liitännäisen "row"-tapahtumasta kerran sekunnissa eränä. Ylärivillä "Näytetään: N/20 lähdettä · Muuta"
  * avaa Raakadata-ikkunan, ja alas vieritys pysäyttää virtauksen. Tietomalli, osio "Raakadata", Käyttöliittymä ja Lokinäkymä.
  */
 export async function renderLog(container: HTMLElement) {

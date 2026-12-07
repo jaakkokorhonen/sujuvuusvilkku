@@ -36,7 +36,7 @@ Havainnot on järjestetty käyttäjälle näkyvän vaikutuksen ja toistuvuuden m
 
 ## 3. Tietokannan eheys
 
-- **Havainto 6.12.2026.** Sovelluksen ulkopuolinen lukija näki tietokannassa virheitä, kun sovellus kirjoitti samaan tiedostoon samanaikaisesti. Analyysin mukaan virheet syntyivät lukijassa, ja tiedosto oli ehjä. Sovelluksen rajattu lukureitti on Raakadata.query, `RaakadataPlugin.java:557–600`.
+- **Havainto 6.12.2026.** Sovelluksen ulkopuolinen lukija näki tietokannassa virheitä, kun sovellus kirjoitti samaan tiedostoon samanaikaisesti. Analyysin mukaan virheet syntyivät lukijassa, ja tiedosto oli ehjä. Sovelluksen rajattu lukureitti on Raakadata.query, `RaakadataPlugin.java:593–652`.
 - **Päätös 7.12.2026.** Tietokannan eheydelle ei tehdä toimenpiteitä. **Peruste.** Eheysongelmia ei ole koskaan ollut, ja SQLite on hyvin vakaa tuote.
 - **Toimenpiteet.** Ei toimenpiteitä.
 
@@ -71,7 +71,7 @@ Havainnot on järjestetty käyttäjälle näkyvän vaikutuksen ja toistuvuuden m
 - **Koodi.** `capacitor.config.ts:9` ja `release.yml:75`.
 - **Ehdotus.** Ei muutosta testitageihin. Tuotantotagissa debuggaus pysyy pois päältä, mikä on jo nykyinen käytös. Tarkistus lisätään julkaisuun vasta, kun tuotantojulkaisu tehdään.
 
-## 9. R8:n mapping-tiedostoa ei tallenneta
+## 9. R8:n mapping-tiedosto julkaisuun
 
 - **Vaikutus ja toistuvuus.** Jokainen julkaisuversion kaatuminen. R8 on Androidin koodin pienentäjä, joka muuttaa luokkien nimet. Tallennettua pinoa ei voi purkaa ilman mapping-tiedostoa, joten syy jää arvailuksi.
 - **Koodi.** `android/app/build.gradle:92`, minifyEnabled. Ennen korjausta julkaisu latasi vain asennuspaketin, nyt `release.yml:110` liittää mapping-tiedoston.

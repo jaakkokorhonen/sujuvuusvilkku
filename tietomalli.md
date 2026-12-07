@@ -219,10 +219,10 @@ Puhelimen tietokantaan tallennetaan taulu `segment`, jossa yksi rivi on yksi kul
 
 | Sarake | Tyyppi | Yksikkö | Lähde |
 |---|---|---|---|
-| `start_node` | tunniste | | kulku.js `start.node` |
-| `end_node` | tunniste | | kulku.js `end.node` |
-| `end_timestamp` | aikaleima | | kulku.js `end.timestamp` |
-| `average_speed` | luku | m/s | kulku.js `averageSpeed` |
+| `start_node` | tunniste | | `analyse` `start.node` |
+| `end_node` | tunniste | | `analyse` `end.node` |
+| `end_timestamp` | aikaleima | | `analyse` `end.timestamp` |
+| `average_speed` | luku | m/s | `analyse` `averageSpeed`, kulku.js:n `calculateAverageSpeed` |
 | `mode` | `walk`, `bicycle`, `car` tai `running` | | OpenTripPlannerin kulkutavat pienillä kirjaimilla. Juoksu on neljäs kulkutapa, päätös 5.12.2026. OpenTripPlannerissa ei ole juoksua, joten `running` on Activity Recognitionin tyypin `RUNNING` nimi pienillä kirjaimilla, päätös 5.12.2026. |
 
 ## Rakennuksen lähdetietokanta

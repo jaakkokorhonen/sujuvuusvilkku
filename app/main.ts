@@ -317,7 +317,7 @@ function renderLegend() {
     `<div class="kulkutavat">${modes}</div>`;
 }
 
-/** Versio ja päivityksen tila valikon alareunaan, esim. "Versio 0.0.1-testi.13 · päivitys ladattu". */
+/** Versio ja päivityksen tila valikon alareunaan, esim. "Versio 0.1.0-testi.1 · päivitys ladattu". */
 async function showVersion() {
   if (!Capacitor.isNativePlatform()) return;
   const { versionName, status } = await Raakadata.paivitys();
@@ -515,7 +515,7 @@ async function main() {
   setupKieli();
   renderLegend();
   void showVersion();
-  // Automaattipäivityksen asennus sovelluksen avautuessa näkyy tilarivillä, esim. "Päivitetään versioon 0.0.1-testi.14…".
+  // Automaattipäivityksen asennus sovelluksen avautuessa näkyy tilarivillä, esim. "Päivitetään versioon 0.1.0-testi.2…".
   if (Capacitor.isNativePlatform()) {
     void Raakadata.addListener('paivitys', ({ status: text, asennetaan }) => {
       if (asennetaan) {

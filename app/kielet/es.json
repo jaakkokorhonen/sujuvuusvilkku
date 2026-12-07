@@ -183,7 +183,7 @@
     "maara": "{{kohteet}} líneas en la exportación",
     "pois": "{{maara}} segmentos quedan fuera porque la red viaria de su área no está en el teléfono.",
     "eiUusia": "No hay segmentos nuevos desde la exportación anterior.",
-    "sijaintiaEiSaatu": "No se obtuvo la ubicación, así que el área actual no puede excluirse. La exportación no se abrió.",
+    "sijaintiaEiSaatu": "No se obtuvo la ubicación, así que el área actual no se excluyó. Revisa la selección de áreas antes de guardar.",
     "tallennettu": "Guardado: {{polku}}",
     "tallennusEpaonnistui": "No se pudo guardar: {{virhe}}",
     "eiLupaa": "No se puede guardar el archivo sin permiso de almacenamiento."

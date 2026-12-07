@@ -1,4 +1,4 @@
-// Raakadatan asetukset: säilytysajat ja suodattimen 17 lähdettä kuudessa ryhmässä.
+// Raakadatan asetukset: säilytysajat ja suodattimen 20 lähdettä seitsemässä ryhmässä.
 // Lähde: tietomalli.md, osio "Raakadata", kohdat "Suodatin", "Käyttöliittymä" ja "Säilytys".
 // Tässä tiedostossa on vain puhdas logiikka, jotta se voidaan testata ilman laitetta.
 import { intlKieli, t } from './kieli';

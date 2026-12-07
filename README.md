@@ -10,7 +10,7 @@ Sovellus näyttää kävelyn, juoksun, pyöräilyn ja autoilun sujuvuuden tiever
 
 ## Vienti
 
-⋮-valikon kohta "Vie visualisointi" yhdistää edellisen viennin jälkeen kuljetut segmentit avaimella alkusolmu, loppusolmu, kulkutapa ja aikaikkuna. Aikaikkuna on kuukausi, viikonpäivä ja tunti Suomen aikaa, esimerkiksi `12723`. Kartalla käyttäjä valitsee postinumeroalueet, jotka tulevat mukaan. Alue, jolla puhelin on viennin avaushetkellä, on aina aluksi valitsematta. Sovellus tallentaa GeoJSON-tiedoston `sujuvuus-<8 merkkiä>.geojson` Lataukset-kansioon ja avaa selaimessa sujuvuuskartta-repon lataussivun, jolla käyttäjä ehdottaa tiedostoa pull requestina. Koodi on tiedostoissa `src/vienti.ts` ja `app/vienti.ts`, ja suunnitelma on sessiorepon tiedostossa `loydokset/reitti-pr/vienti-kayttajapolut.md`.
+⋮-valikon kohta "Vie visualisointi" yhdistää edellisen viennin jälkeen kuljetut segmentit avaimella alkusolmu, loppusolmu, kulkutapa ja aikaikkuna. Aikaikkuna on kuukausi, viikonpäivä ja tunti Suomen aikaa, esimerkiksi `12723`. Kartalla käyttäjä valitsee postinumeroalueet, jotka tulevat mukaan. Alue, jolla puhelin on viennin avaushetkellä, on aina aluksi valitsematta. Jos sijaintia ei saada, vienti avautuu silti, eikä mitään aluetta jätetä automaattisesti pois. Sovellus tallentaa GeoJSON-tiedoston `sujuvuus-<8 merkkiä>.geojson` Lataukset-kansioon ja avaa selaimessa sujuvuuskartta-repon lataussivun, jolla käyttäjä ehdottaa tiedostoa pull requestina. Koodi on tiedostoissa `src/vienti.ts` ja `app/vienti.ts`, ja suunnitelma on sessiorepon tiedostossa `loydokset/reitti-pr/vienti-kayttajapolut.md`.
 
 ## Näkymät
 
@@ -18,6 +18,7 @@ Sovellus näyttää kävelyn, juoksun, pyöräilyn ja autoilun sujuvuuden tiever
 - Virta näyttää raakadatan rivit sitä mukaa kuin ne kerätään.
 - Viimeisimmät näyttää jokaisen lähteen uusimman rivin.
 - Raakadata-ikkuna rajaa kerättävät lähteet ja säilytysajan sekä poistaa raakadatan.
+- ⋮-valikon Vie visualisointi näyttää kartalla viennin sisällön, katso osio Vienti.
 
 ## Testiversioiden asennus
 

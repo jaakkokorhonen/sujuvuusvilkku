@@ -183,7 +183,7 @@
     "maara": "{{kohteet}} viivaa vientiin",
     "pois": "{{maara}} segmenttiä jää pois, koska niiden alueen tieverkkoa ei ole puhelimessa.",
     "eiUusia": "Ei uusia segmenttejä edellisen viennin jälkeen.",
-    "sijaintiaEiSaatu": "Sijaintia ei saatu, joten nykyistä aluetta ei voi jättää pois. Vientiä ei avattu.",
+    "sijaintiaEiSaatu": "Sijaintia ei saatu, joten nykyistä aluetta ei jätetty pois. Tarkista aluevalinnat ennen tallennusta.",
     "tallennettu": "Tallennettu: {{polku}}",
     "tallennusEpaonnistui": "Tallennus epäonnistui: {{virhe}}",
     "eiLupaa": "Tiedostoa ei voi tallentaa ilman tallennustilan lupaa."

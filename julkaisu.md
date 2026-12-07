@@ -18,7 +18,7 @@ classification: public
 
 # Julkaisu GitHubista
 
-Suunnitelma sille, miten Sujuvuusvilkku käännetään ja julkaistaan GitHub-reposta https://github.com/jaakkokorhonen/sujuvuusvilkku. Suunnitelma on katselmoitavaksi tarkoitettu ehdotus. Mitään sen valinnoista käyttäjä ei ole päättänyt.
+Suunnitelma sille, miten Sujuvuusvilkku käännetään ja julkaistaan GitHub-reposta https://github.com/jaakkokorhonen/sujuvuusvilkku. Käyttäjän päättämät valinnat on merkitty päätöksiksi, ja muut kohdat ovat katselmoitavia ehdotuksia.
 
 Työnkulut on kirjoitettu: [.github/workflows/ci.yml](.github/workflows/ci.yml) ja [.github/workflows/release.yml](.github/workflows/release.yml). Molempia on ajettu GitHubissa, ja testiversiot v0.0.1-testi.1–37 on julkaistu niillä.
 
@@ -127,4 +127,5 @@ Poikkeama tarkoittaa, että julkaisuketjuun on päässyt jotain, mitä omistaja 
 3. **Lisenssi ja App Store.** Repon lisenssi on AGPL-3.0. Free Software Foundation katsoi vuonna 2010, että App Storen käyttöehtojen rajoitukset eivät sovi yhteen GPL:n kanssa, ja VLC poistettiin App Storesta GPL-valituksen jälkeen vuonna 2011 ([VideoLAN-kehittäjien lista, FSF:n kanta](https://mailman.videolan.org/pipermail/vlc-devel/2010-November/077044.html), [Computerworld](https://www.computerworld.com/article/1347653/gplv2-blocks-vlc-from-apple-s-app-store.html)). AGPL:stä ja App Storen nykyisistä ehdoista ei löytynyt lähdettä. Tämä on juridinen kysymys, joka pitää selvittää ennen App Store -jakelua.
 4. **Lähdemaininnat.** Tieverkko ja pohjakartta ovat ODbL-lisensoitua OSM-dataa, ja jos tieverkkotiedostoa jaetaan erikseen, ODbL:n jakoehdot koskevat sitä. Tieverkossa on lisäksi Digiroadin ja Maanmittauslaitoksen maastotietokannan dataa, joiden CC BY 4.0 -lähdemerkinnät ovat tietomalli.md:ssä. Sovelluksen kartta näyttää vain maininnat OpenStreetMap ja Tilastokeskus, ja julkaisun kuvaus mainitsee vain OpenStreetMapin. Avoin: Digiroadin ja maastotietokannan maininta sovellukseen ja julkaisun kuvaukseen.
 5. **Tiedostojen koko.** Uudenmaan ja Varsinais-Suomen 580 alueen pohjakartat ovat yhteensä 1,0 Gt ja tieverkot 278 Mt, mitattu 6.12.2026. Alueen 00430 pohjakartta on 2,4 Mt ja tieverkko 1,0 Mt. Rovaniemen 47 alueen pohjakartat ovat 39 Mt ja tieverkot 33 Mt, mitattu 7.12.2026. Releaset `pohjakartat-v<versio>` ja `tieverkot-v<versio>` tehdään jokaista sovellusversiota varten.
-6. **Avoin: iOS-julkaisu.** Työnkulku ajaa iOS-käännöksen vain, jos muuttuja `IOS_RELEASE` on `true`. Tätä ei ole sovittu käyttäjän kanssa.
+6. **Rovaniemi ei ole tässä julkaisussa.** Tiedoksi: Rovaniemi jätettiin käyttäjän päätöksellä pois tästä julkaisusta. Sovelluksen aluelista `public/postinumerot.geojson` sisältää vain Uudenmaan ja Varsinais-Suomen 580 aluetta, joten Rovaniemen alueita ei voi valita eikä lähialueen lataus lataa niitä, vaikka niiden tiedostot on rakennettu.
+7. **Avoin: iOS-julkaisu.** Työnkulku ajaa iOS-käännöksen vain, jos muuttuja `IOS_RELEASE` on `true`. Tätä ei ole sovittu käyttäjän kanssa.

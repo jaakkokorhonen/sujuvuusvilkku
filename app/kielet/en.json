@@ -183,7 +183,7 @@
     "maara": "{{kohteet}} lines in the export",
     "pois": "{{maara}} segments are left out because the road network of their area is not on the phone.",
     "eiUusia": "No new segments since the previous export.",
-    "sijaintiaEiSaatu": "Location not available, so the current area cannot be left out. Export was not opened.",
+    "sijaintiaEiSaatu": "Location not available, so the current area was not left out. Check the area selection before saving.",
     "tallennettu": "Saved: {{polku}}",
     "tallennusEpaonnistui": "Saving failed: {{virhe}}",
     "eiLupaa": "The file cannot be saved without storage permission."

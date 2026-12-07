@@ -2,7 +2,8 @@
 // päätökset ja hyväksytyt ratkaisuehdotukset 7.12.2026.
 //
 // Kartalla näkyvät postinumeroalueet, joilla on vietäviä segmenttejä. Aluksi kaikki alueet ovat
-// valittuina, paitsi alue, jolla käyttäjä on viennin avaushetkellä: se on aina valitsematta. Klikkaus
+// valittuina, paitsi alue, jolla käyttäjä on viennin avaushetkellä: se on aina valitsematta. Jos sijaintia
+// ei saada, vienti avautuu silti eikä mitään aluetta jätetä automaattisesti pois. Klikkaus
 // vaihtaa alueen valinnan, ja valinnat muistetaan. Kartta näyttää täsmälleen viennin sisällön.
 // Tiedosto tallennetaan Lataukset-kansioon, ja sitten selaimessa avataan sujuvuuskartta-repon latussivu.
 import { Capacitor } from '@capacitor/core';
@@ -104,8 +105,8 @@ export function setupVienti(y: VientiYhteys) {
       return alue && coords && kaikki.has(alue) ? [{ alue, kohde: vientiKohde(r, coords) }] : [];
     });
     const sijainti = await nykyinenSijainti(y);
-    if (!sijainti) return y.status(t('vienti.sijaintiaEiSaatu'), true);
-    const nykyiset = new Set(lahialueet(sijainti[0], sijainti[1], kaikki.values(), 0));
+    // Ilman sijaintia vienti avautuu silti, mutta nykyistä aluetta ei tunneta eikä sitä jätetä pois.
+    const nykyiset = new Set(sijainti ? lahialueet(sijainti[0], sijainti[1], kaikki.values(), 0) : []);
     const valinnat = await tallennetutValinnat();
     const alueet = [...new Set(kohteet.map((k) => k.alue))];
     // Nykyinen alue on aina valitsematta, kunnes käyttäjä klikkaa sen tässä viennissä mukaan.
@@ -134,6 +135,7 @@ export function setupVienti(y: VientiYhteys) {
     const selitykset = [
       puuttuvat ? t('vienti.pois', { maara: puuttuvat }) : '',
       yhdistetty.hitaita ? t('vienti.hitaat', { maara: yhdistetty.hitaita }) : '',
+      sijainti ? '' : t('vienti.sijaintiaEiSaatu'),
     ].filter(Boolean);
     pois.hidden = !selitykset.length;
     pois.textContent = selitykset.join(' ');

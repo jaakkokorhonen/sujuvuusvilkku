@@ -183,7 +183,7 @@
     "maara": "{{kohteet}} linjer i exporten",
     "pois": "{{maara}} segment utesluts eftersom vägnätet för deras område inte finns i telefonen.",
     "eiUusia": "Inga nya segment sedan förra exporten.",
-    "sijaintiaEiSaatu": "Platsen kunde inte hämtas, så det nuvarande området kan inte uteslutas. Exporten öppnades inte.",
+    "sijaintiaEiSaatu": "Platsen kunde inte hämtas, så det nuvarande området uteslöts inte. Kontrollera områdesvalet innan du sparar.",
     "tallennettu": "Sparad: {{polku}}",
     "tallennusEpaonnistui": "Det gick inte att spara: {{virhe}}",
     "eiLupaa": "Filen kan inte sparas utan lagringsbehörighet."
