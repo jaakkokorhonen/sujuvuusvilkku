@@ -91,7 +91,7 @@ const newRecorder = (mode: Choice) =>
     ? null
     : startRecorder(store, network, mode, (segment) => {
         void naytaSegmentti(segment);
-        // Rajakatkaisu antaa postinumeroalueen rajasolmulle negatiivisen tunnisteen, scripts/jaa-alueet.py.
+        // Rajakatkaisu antaa postinumeroalueen rajasolmulle negatiivisen tunnisteen, tieverkko/src/alueet.rs.
         // Rajan ylitys käynnistää alueiden tarkistuksen kaikissa kulkutavoissa, päätös 7.12.2026.
         if (segment.start.node.startsWith('-') || segment.end.node.startsWith('-')) tarkistaSijainnista();
       });

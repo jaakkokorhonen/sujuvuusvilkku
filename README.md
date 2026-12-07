@@ -30,8 +30,8 @@ Testiversio päivittää itsensä GitHub Releasesista. Tallennuksen aikana uusi 
 - `app`: laitekerros. SQLite, taustasijainti, kartta ja käyttöliittymä.
 - `android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataPlugin.java`: natiivi Capacitor-liitännäinen, joka kirjoittaa, lukee ja poistaa raakadatan.
 - `android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataCollector.java`: raakadatan keruu.
-- `scripts/hae-lahteet.py` ja `scripts/build-network.py`: tieverkon lähteiden haku ja tieverkkotiedoston rakennus, säännöt tietomalli.md:ssä.
-- `scripts/rakenna-alueet.sh`: postinumeroalueittaiset pohjakartat ja tieverkot, jotka puhelin lataa, issue 29.
+- `scripts/hae-lahteet.py`: tieverkon lähteiden haku. Tieverkon rakentaa Rust-ohjelma `tieverkko/`, säännöt tietomalli.md:ssä. `npm run network` rakentaa testien tieverkon `test/tieverkkoSQLite.db` rajauksella `scripts/kehitys-alue.geojson` lähdetietokannasta `lahteet.duckdb`, jonka tekee `scripts/lahteet-duckdb.py`.
+- `scripts/rakenna-alueet.sh`: postinumeroalueittaiset pohjakartat, jotka puhelin lataa, issue 29.
 - `scripts/rakenna-tieverkot.sh` ja `tieverkko/`: postinumeroalueittaiset tieverkot DuckDB-lähdetietokannasta Rust-ohjelmalla, issuet 40 ja 42, katso osio Aluetiedostojen uusinta.
 - `ios`, `android`: Capacitorin luomat natiiviprojektit.
 
@@ -61,7 +61,7 @@ iOS vaatii Xcoden ja Android Android Studion. iOS-projektin voi avata komennoill
 Tieverkot rakennetaan uudelleen, kun Geofabrikin ote tai tieverkon säännöt muuttuvat. Pohjakartat vain, kun Protomapsin kooste vaihtuu.
 
 1. Poista vanha `geofabrik/finland-latest.osm.pbf`, jotta skripti lataa uuden. Tarkista, että levyä on vapaana vähintään 4 Gt ja muistia 6 Gt.
-2. Aja `scripts/rakenna-tieverkot.sh ../sujuvuusvilkku-sessio/lahteet ../sujuvuusvilkku-sessio/lahteet/rajat alueet`. Kesto on noin 2,5 minuuttia, mitattu 7.12.2026. Vaihe 1 `scripts/lahteet-duckdb.py` lukee lähteet tiedostoon `alueet/tyo/lahteet.duckdb` SQL-lauseilla `ST_ReadOSM` ja `ST_Read`. Vaihe 2 on Rust-ohjelma kansiossa `tieverkko/`, issue 42. Se rakentaa koko alueen segmentit ja kirjoittaa ne alueittain tiedostoiksi `ALUE.db`. Käännös tarvitsee Rustin ja DuckDB-kirjaston, macOS:llä `brew install rust duckdb`. Ohjelma toteuttaa samat säännöt kuin `scripts/build-network.py`, jota `npm run network` käyttää yhä testien tieverkkoon. Rajan ylittävä segmentti katkaistaan alueen rajalla, ja kukin osa tallentuu vain omaan alueeseensa. Naapurialueen segmentit tulevat puhelimeen lähialueen automaattisesta latauksesta.
+2. Aja `scripts/rakenna-tieverkot.sh ../sujuvuusvilkku-sessio/lahteet ../sujuvuusvilkku-sessio/lahteet/rajat alueet`. Kesto on noin 2,5 minuuttia, mitattu 7.12.2026. Vaihe 1 `scripts/lahteet-duckdb.py` lukee lähteet tiedostoon `alueet/tyo/lahteet.duckdb` SQL-lauseilla `ST_ReadOSM` ja `ST_Read`. Vaihe 2 on Rust-ohjelma kansiossa `tieverkko/`, issue 42. Se rakentaa koko alueen segmentit ja kirjoittaa ne alueittain tiedostoiksi `ALUE.db`. Käännös tarvitsee Rustin ja DuckDB-kirjaston, macOS:llä `brew install rust duckdb`. Sama ohjelma tekee valitsimella `--polygon` testien tieverkon, katso `npm run network`. Rajan ylittävä segmentti katkaistaan alueen rajalla, ja kukin osa tallentuu vain omaan alueeseensa. Naapurialueen segmentit tulevat puhelimeen lähialueen automaattisesta latauksesta.
 3. Pohjakartat tarvittaessa: `scripts/rakenna-alueet.sh` samoilla kansioilla.
 4. Vertaa edelliseen rakennukseen: `python3 -I scripts/vertaa-alueet.py VANHA_KANSIO alueet` tulostaa segmenttimäärät alueittain ja kulkutavoittain, ja `node scripts/vertaa-gps.mts JALKI.json VANHA_KANSIO alueet` ajaa puhelimen GPS-jäljen kummankin tieverkon läpi ja tulostaa erot. Jälki on Gitean sessiorepossa, ei tässä repossa.
 5. Kopioi tiedostot Gitean sessiorepoon `lahteet/alueet/tieverkot` ja pushaa. Koordinaattori tekee uudet GitHub Releaset `tieverkot-PÄIVÄYS` ja vaihtaa päiväyksen tiedostoon `app/alueet.ts`.

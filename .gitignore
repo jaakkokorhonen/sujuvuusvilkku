@@ -2,3 +2,4 @@ node_modules/
 dist/
 public/tieverkko.json
 .claude/
+/lahteet.duckdb

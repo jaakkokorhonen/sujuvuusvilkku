@@ -1,4 +1,4 @@
-//! Digiroad tieverkon rakennuksessa, issue 42. Siirto scripts/build-network.py:n riveistä
+//! Digiroad tieverkon rakennuksessa, issue 42. Siirto aiemman Python-rakennuksen build-network.py riveistä
 //! 179-259 ja 342-376 sekä out-silmukan match-kutsujen ympäristöstä. Lähdekoodi on totuus,
 //! spec tietomalli.md osiot Nopeusrajoitus ja Segmenttien rakennussäännöt.
 //!

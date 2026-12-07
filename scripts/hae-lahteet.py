@@ -1,4 +1,4 @@
-"""Tieverkon rakennuksen lähteet kansioon LAHDE_KANSIO, katso scripts/build-network.py.
+"""Tieverkon rakennuksen lähteet kansioon LAHDE_KANSIO, katso scripts/lahteet-duckdb.py ja tieverkko/.
 Ajo: python3 -I scripts/hae-lahteet.py LAHDE_KANSIO [kunta ...]
 - osm/<kunta>.json: Overpass, kunnan relaatioiden alueelta, tiet, joiden highway on jonkin kulkutavan sallituissa arvoissa.
 - taajama.json: Digiroad WFS, taso digiroad:dr_taajama_alueet, CC BY 4.0.

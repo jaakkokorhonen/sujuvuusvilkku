@@ -1,7 +1,9 @@
-//! Tieverkon rakennus Rustilla, issue 42. Tekee saman kuin scripts/build-network.py --duckdb ja
-//! scripts/jaa-alueet.py yhdessä: lukee lähdetietokannan ja rajakansion ja kirjoittaa ALUE.db-tiedostot.
+//! Tieverkon rakennus Rustilla, issue 42: lukee lähdetietokannan ja rajakansion ja kirjoittaa
+//! ALUE.db-tiedostot. Korvaa aiemmat Python-skriptit build-network.py ja jaa-alueet.py.
 //! Säännöt: tietomalli.md osiot Segmentti tieverkossa, Tagit, Solmu ja Segmenttien rakennussäännöt.
 //! Ajo: tieverkko LAHTEET.duckdb RAJAKANSIO ULOSKANSIO ALUE [ALUE ...]
+//! Yksi tiedosto rajauksen sisältä: tieverkko LAHTEET.duckdb --polygon RAJAUS.geojson ULOS.db,
+//! esimerkiksi testien test/tieverkkoSQLite.db rajauksella scripts/kehitys-alue.geojson.
 //! Moduulit: osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
 //! pientareet, alueet), harm (harmonisointi), alueet (aluetiedostot), geom (viivafunktiot).
 mod alueet;
@@ -29,11 +31,13 @@ pub struct Seg {
 fn main() {
     let t0 = Instant::now();
     let a: Vec<String> = std::env::args().collect();
-    if a.len() < 5 { eprintln!("ajo: tieverkko LAHTEET.duckdb RAJAKANSIO ULOSKANSIO ALUE [ALUE ...]"); std::process::exit(2); }
+    let rajaus = a.len() == 5 && a[2] == "--polygon";
+    if a.len() < 5 { eprintln!("ajo: tieverkko LAHTEET.duckdb RAJAKANSIO ULOSKANSIO ALUE [ALUE ...]\n     tieverkko LAHTEET.duckdb --polygon RAJAUS.geojson ULOS.db"); std::process::exit(2); }
     let log = |m: &str| eprintln!("[{:7.1}s] {}", t0.elapsed().as_secs_f64(), m);
     let con = duckdb::Connection::open_with_flags(&a[1], duckdb::Config::default().access_mode(duckdb::AccessMode::ReadOnly).unwrap()).unwrap();
     con.execute_batch("LOAD spatial").unwrap();
-    let o = osm::load(&con);
+    let mut o = osm::load(&con);
+    if rajaus { let n = alueet::rajaa(&mut o, &alueet::rajaus(&a[3])); log(&format!("rajaus {} teitä {n}", a[3])); }
     log(&format!("OSM ways {} nodes {} palat {}", o.ways.len(), o.nodes_map.len(), o.pieces.len()));
     let dr = drload::Dr::load(&con);
     log("Digiroad luettu");
@@ -58,8 +62,26 @@ fn main() {
     log("harmonisointi valmis");
     let mut segs: Vec<Seg> = vec![];
     for r in rows.iter().filter(|r| r.alive) { write_row(&o, r, &mut segs); }
+    // Suunnattu solmupari ja kulkutapa yksilöivät segmentin, tietomalli.md Segmentti tieverkossa.
+    // Taajaman katkaisu välisolmuista voi tehdä samasta yhteisestä polun osasta saman palan
+    // usealle riville, kun risteysryhmän viivat jatkuvat tunnistesolmuun samaa reittiä.
+    // Kulkutapa jää ensimmäiselle palalle.
+    let mut seen: std::collections::HashSet<(i64, i64, String)> = std::collections::HashSet::new();
+    for sg in segs.iter_mut() {
+        let mut parts: Vec<&str> = sg.tags.split(',').collect();
+        let head = parts.remove(0);
+        let kept: Vec<&str> = parts.into_iter().filter(|m| *m == "taajama" || seen.insert((sg.s, sg.e, m.to_string()))).collect();
+        sg.tags = std::iter::once(head).chain(kept).collect::<Vec<_>>().join(",");
+    }
+    segs.retain(|sg| sg.tags.split(',').skip(1).any(|m| m != "taajama"));
     log(&format!("segmenttejä {}", segs.len()));
-    alueet::write(&a[2], &a[3], &a[4..], &segs, &o.osm_base);
+    if rajaus {
+        let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
+        let osm_base = serde_json::json!({ "koko": o.osm_base }).to_string().replace("\":\"", "\": \"");
+        alueet::write_db(std::path::Path::new(&a[4]), segs.iter(), &nimi, &osm_base);
+    } else {
+        alueet::write(&a[2], &a[3], &a[4..], &segs, &o.osm_base);
+    }
     log("valmis");
 }
 
