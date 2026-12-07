@@ -412,6 +412,8 @@ class RaakadataCollector {
     private void startSources() {
         // Kaatumistiedote säilyy, muut ongelmat tarkistetaan uudelleen.
         synchronized (ongelmat) { ongelmat.values().removeIf(o -> !"tiedote".equals(o.tila)); }
+        // Luvat tarkistetaan uudelleen, koska tyhjennys poisti konstruktorin lupailmoituksen.
+        reportPermissions();
         if (enabled("location")) startLocation();
         if (enabled("gnss_clock") || enabled("gnss_measurement") || enabled("gnss_agc")) startGnss();
         startSensors();

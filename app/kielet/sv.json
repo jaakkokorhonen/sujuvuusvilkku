@@ -165,7 +165,6 @@
       "virransaasto": "energisparläget stänger av GPS när skärmen är släckt",
       "nakyvyys": "startar när appen är synlig",
       "pois": "Bluetooth är avstängt",
-    "hitaat": "{{maara}} passager utelämnades eftersom man hade stannat i dem, under 3 km/h.",
       "lupa": "behörighet saknas"
     },
     "toiminto": {
@@ -177,6 +176,7 @@
     }
   },
   "vienti": {
+    "hitaat": "{{maara}} passager utelämnades eftersom man hade stannat i dem, under 3 km/h.",
     "otsikko": "Export av visualisering",
     "ohje": "Tryck på ett område för att ta med det i exporten eller utesluta det. Området där du är nu är uteslutet.",
     "tallenna": "Spara och skicka",

@@ -165,7 +165,6 @@
       "virransaasto": "virransiästö sammuttaa GPS:n ku näöttö on pimiänä",
       "nakyvyys": "käönnistyy ku sovellus on näkyvillä",
       "pois": "Bluetooth on pois pyältä",
-    "hitaat": "{{maara}} kulkukertoo jätettiin pois, ku niissä oli pysähytty, alle 3 km/h.",
       "lupa": "lupoo ei oo annettu"
     },
     "toiminto": {
@@ -177,6 +176,7 @@
     }
   },
   "vienti": {
+    "hitaat": "{{maara}} kulkukertoo jätettiin pois, ku niissä oli pysähytty, alle 3 km/h.",
     "otsikko": "Kuvan vienti",
     "ohje": "Näpäötä aluetta, nii se tulloo mukkaan tai jiäp pois. Alue, millä sie nyt oot, jiäp pois.",
     "tallenna": "Tallenna ja lähetä",

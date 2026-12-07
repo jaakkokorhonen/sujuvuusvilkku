@@ -165,7 +165,6 @@
       "virransaasto": "virransäästö sammuttaa GPS:n näytön ollessa pimeänä",
       "nakyvyys": "käynnistyy, kun sovellus on näkyvissä",
       "pois": "Bluetooth on pois päältä",
-    "hitaat": "{{maara}} kulkukertaa jätettiin pois, koska niissä oli pysähdytty, alle 3 km/h.",
       "lupa": "lupa puuttuu"
     },
     "toiminto": {
@@ -177,6 +176,7 @@
     }
   },
   "vienti": {
+    "hitaat": "{{maara}} kulkukertaa jätettiin pois, koska niissä oli pysähdytty, alle 3 km/h.",
     "otsikko": "Visualisoinnin vienti",
     "ohje": "Napauta aluetta ottaaksesi sen mukaan vientiin tai pois. Alue, jolla olet nyt, on pois.",
     "tallenna": "Tallenna ja lähetä",

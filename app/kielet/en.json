@@ -165,7 +165,6 @@
       "virransaasto": "battery saver turns GPS off while the screen is off",
       "nakyvyys": "starts when the app is visible",
       "pois": "Bluetooth is off",
-    "hitaat": "{{maara}} passes were left out because they were stops, below 3 km/h.",
       "lupa": "permission missing"
     },
     "toiminto": {
@@ -177,6 +176,7 @@
     }
   },
   "vienti": {
+    "hitaat": "{{maara}} passes were left out because they were stops, below 3 km/h.",
     "otsikko": "Visualisation export",
     "ohje": "Tap an area to include it in the export or leave it out. The area you are in now is left out.",
     "tallenna": "Save and send",

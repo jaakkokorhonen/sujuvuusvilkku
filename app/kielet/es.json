@@ -165,7 +165,6 @@
       "virransaasto": "el ahorro de batería apaga el GPS con la pantalla apagada",
       "nakyvyys": "se inicia cuando la app está visible",
       "pois": "Bluetooth está apagado",
-    "hitaat": "{{maara}} pasadas quedaron fuera porque en ellas hubo una parada, por debajo de 3 km/h.",
       "lupa": "falta el permiso"
     },
     "toiminto": {
@@ -177,6 +176,7 @@
     }
   },
   "vienti": {
+    "hitaat": "{{maara}} pasadas quedaron fuera porque en ellas hubo una parada, por debajo de 3 km/h.",
     "otsikko": "Exportación de visualización",
     "ohje": "Toca un área para incluirla en la exportación o excluirla. El área en la que estás ahora queda excluida.",
     "tallenna": "Guardar y enviar",

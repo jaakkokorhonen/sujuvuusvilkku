@@ -322,7 +322,7 @@ final class Paivitys {
     private static void install(Context c, File apk, boolean openInstall) {
         try {
             String sha = prefs(c).getString("sha256", "");
-            if (!sha.equals(sha256(apk))) { apk.delete(); setStatus(c, Kieli.s(c, R.string.paivitys_tiiviste)); return; }
+            if (!sha.equals(sha256(apk))) { apk.delete(); setStatus(c, Kieli.s(c, R.string.paivitys_tiiviste)); installing = false; return; }
             PackageInstaller pi = c.getPackageManager().getPackageInstaller();
             // Vahvistusta odottava istunto pidetään, muut omat istunnot hylätään, jotta jokainen näytön sammuminen
             // ei luo uutta istuntoa.
