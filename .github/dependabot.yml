@@ -3,7 +3,7 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
-    # Kohdehaara vaihdetaan mainiksi, kun pull request 14 on viety mainiin ja haara raakadata poistetaan.
-    target-branch: raakadata
+    # Kohdehaara on main. Se vaihdettiin samaan mergeen, jossa raakadata viedään mainiin, koska haara poistetaan sen jälkeen.
+    target-branch: main
     schedule:
       interval: weekly
