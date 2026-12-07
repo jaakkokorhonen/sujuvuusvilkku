@@ -165,7 +165,7 @@
       "virransaasto": "battery saver turns GPS off while the screen is off",
       "nakyvyys": "starts when the app is visible",
       "pois": "Bluetooth is off",
-    "hitaat": "{{maara}} lines are left out because their average speed is below 3 km/h.",
+    "hitaat": "{{maara}} passes were left out because they were stops, below 3 km/h.",
       "lupa": "permission missing"
     },
     "toiminto": {

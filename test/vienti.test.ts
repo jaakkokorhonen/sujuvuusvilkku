@@ -10,12 +10,13 @@ describe('Visualisointien vienti', () => {
     expect(timeWindow(Date.parse('2026-01-05T08:10:00+02:00'))).toBe('01108');
   });
 
-  it('kohde, jonka yhdistetty keskinopeus on alle 3 km/h, jää pois ja lasketaan hitaisiin', () => {
+  it('alle 3 km/h rivi on pysähdys ja jää pois ennen yhdistämistä, ryhmä jää pois vain jos kaikki rivit ovat pysähdyksiä', () => {
     const aika = Date.parse('2026-12-06T12:00:00+02:00');
     const seg = (end: string, averageSpeed: number) => ({ start: { node: 'a' }, end: { node: end, timestamp: aika }, averageSpeed, mode: 'walk' as const });
-    // Hidas kohde b: rivit 0,5 ja 1,0 m/s, keskiarvo 0,75 m/s eli 2,7 km/h, vaikka toinen rivi yksin ylittäisi rajan.
-    const { rivit, hitaita } = yhdistaVientiin([seg('b', 0.5), seg('b', 1.0), seg('c', 2)], 0);
-    expect(rivit.map((r) => r.endNode)).toEqual(['c']);
-    expect(hitaita).toBe(1);
+    // Kohde b: rivit 0,5 m/s eli 1,8 km/h ja 1,0 m/s eli 3,6 km/h. Pysähdys jää pois ja nopeus on 1,0 m/s.
+    // Kohde d: kaikki rivit alle rajan, joten koko kohde jää pois.
+    const { rivit, hitaita } = yhdistaVientiin([seg('b', 0.5), seg('b', 1.0), seg('c', 2), seg('d', 0.3), seg('d', 0.7)], 0);
+    expect(rivit.map((r) => [r.endNode, r.averageSpeed])).toEqual([['b', 1.0], ['c', 2]]);
+    expect(hitaita).toBe(3);
   });
 });

@@ -36,13 +36,19 @@ export function timeWindow(ms: number): string {
 
 /**
  * Yhdistää rivit, joiden end_timestamp on myöhäisempi kuin edellinen vienti, avaimella
- * start_node, end_node, mode ja time_window. Kohde, jonka yhdistetty keskinopeus on alle 3 km/h, jää pois
- * ja lasketaan hitaiden määrään, koska skeema hylkäisi sen.
+ * start_node, end_node, mode ja time_window. Yksittäinen rivi, jonka average_speed on alle 3 km/h, on
+ * pysähdys eikä kulku. Se jätetään pois ennen yhdistämistä ja lasketaan hitaiden määrään. Keskiarvo
+ * lasketaan jäljelle jääneistä riveistä, ja kohde jää pois vain jos ryhmästä ei jää yhtään riviä.
  */
 export function yhdistaVientiin(segments: Segment[], edellinenVienti: number): { rivit: VientiRivi[]; hitaita: number } {
+  let pysahdyksia = 0;
   const sums = new Map<string, { rivi: Omit<VientiRivi, 'averageSpeed'>; sum: number; count: number }>();
   for (const r of segments) {
     if (r.end.timestamp <= edellinenVienti || !Number.isFinite(r.averageSpeed)) continue;
+    if (r.averageSpeed < MIN_VIENTI_SPEED_MPS) {
+      pysahdyksia += 1;
+      continue;
+    }
     const tw = timeWindow(r.end.timestamp);
     const key = `${r.start.node} ${r.end.node} ${r.mode} ${tw}`;
     const s = sums.get(key) ?? { rivi: { startNode: r.start.node, endNode: r.end.node, mode: r.mode, timeWindow: tw }, sum: 0, count: 0 };
@@ -50,9 +56,8 @@ export function yhdistaVientiin(segments: Segment[], edellinenVienti: number): {
     s.count += 1;
     sums.set(key, s);
   }
-  const kaikki = [...sums.values()].map((s) => ({ ...s.rivi, averageSpeed: s.sum / s.count }));
-  const rivit = kaikki.filter((r) => r.averageSpeed >= MIN_VIENTI_SPEED_MPS);
-  return { rivit, hitaita: kaikki.length - rivit.length };
+  const rivit = [...sums.values()].map((s) => ({ ...s.rivi, averageSpeed: s.sum / s.count }));
+  return { rivit, hitaita: pysahdyksia };
 }
 
 /** GeoJSON-kohde skeeman mukaan: ominaisuuksina vain average_speed, mode ja time_window. */
