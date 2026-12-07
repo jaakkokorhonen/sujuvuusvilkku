@@ -64,6 +64,16 @@ const tiedostonNimi = () => `sujuvuus-${crypto.randomUUID().slice(0, 8)}.geojson
  * tiedosto menee sovelluksen Documents-kansioon, joka näkyy Tiedostot-sovelluksessa Info.plistin
  * UIFileSharingEnabled- ja LSSupportsOpeningDocumentsInPlace-avaimilla.
  */
+/**
+ * Android 9 ja 10 vaativat jaettuun tallennustilaan kirjoittamiseen WRITE_EXTERNAL_STORAGE-luvan. Liitännäinen
+ * vastaa Android 11:stä alkaen aina granted, joten uudemmissa versioissa lupaa ei kysytä.
+ */
+async function tallennuslupa(): Promise<boolean> {
+  if (Capacitor.getPlatform() !== 'android') return true;
+  if ((await Filesystem.checkPermissions()).publicStorage === 'granted') return true;
+  return (await Filesystem.requestPermissions()).publicStorage === 'granted';
+}
+
 async function tallenna(sisalto: string): Promise<string> {
   const nimi = tiedostonNimi();
   const android = Capacitor.getPlatform() === 'android';
@@ -138,6 +148,7 @@ export function setupVienti(y: VientiYhteys) {
     tallennaNappi.onclick = async () => {
       const mukana = piirra();
       if (!mukana.length) return;
+      if (!(await tallennuslupa())) return y.status(t('vienti.eiLupaa'), true);
       try {
         const polku = await tallenna(JSON.stringify({ type: 'FeatureCollection', features: mukana }));
         await Preferences.set({ key: EDELLINEN_KEY, value: String(Date.now()) });

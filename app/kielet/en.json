@@ -185,6 +185,7 @@
     "eiUusia": "No new segments since the previous export.",
     "sijaintiaEiSaatu": "Location not available, so the current area cannot be left out. Export was not opened.",
     "tallennettu": "Saved: {{polku}}",
-    "tallennusEpaonnistui": "Saving failed: {{virhe}}"
+    "tallennusEpaonnistui": "Saving failed: {{virhe}}",
+    "eiLupaa": "The file cannot be saved without storage permission."
   }
 }

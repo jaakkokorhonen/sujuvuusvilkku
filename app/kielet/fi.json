@@ -185,6 +185,7 @@
     "eiUusia": "Ei uusia segmenttejä edellisen viennin jälkeen.",
     "sijaintiaEiSaatu": "Sijaintia ei saatu, joten nykyistä aluetta ei voi jättää pois. Vientiä ei avattu.",
     "tallennettu": "Tallennettu: {{polku}}",
-    "tallennusEpaonnistui": "Tallennus epäonnistui: {{virhe}}"
+    "tallennusEpaonnistui": "Tallennus epäonnistui: {{virhe}}",
+    "eiLupaa": "Tiedostoa ei voi tallentaa ilman tallennustilan lupaa."
   }
 }
