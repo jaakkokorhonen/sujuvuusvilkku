@@ -178,7 +178,7 @@ pub struct Taajama { prep: PreparedGeometry<'static> }
 
 impl Taajama {
     pub fn load(con: &duckdb::Connection, fwd: &proj::Proj) -> Taajama {
-        let mut st = con.prepare("SELECT ST_AsWKB(geom) FROM taajama ORDER BY OGC_FID").unwrap();
+        let mut st = con.prepare("SELECT ST_AsWKB(geom) FROM taajama ORDER BY OGC_FID, rowid").unwrap();
         let gs: Vec<Geometry> = st.query_map([], |r| r.get::<_, Vec<u8>>(0)).unwrap().map(|b| Geometry::new_from_wkb(&b.unwrap()).unwrap()).collect();
         let coll = Geometry::create_geometry_collection(gs).unwrap();
         let u = coll.unary_union().unwrap();

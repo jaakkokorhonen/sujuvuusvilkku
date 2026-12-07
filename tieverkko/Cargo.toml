@@ -5,7 +5,6 @@ edition = "2021"
 
 [dependencies]
 duckdb = "1"
-geo = "0.31"
 rstar = "0.12"
 geos = { version = "10", features = ["v3_11_0"] }
 proj = "0.30"
