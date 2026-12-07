@@ -16,9 +16,6 @@
     "keruuEiKaynnistynyt": "Insamlingen av rådata startade inte: {{virhe}}",
     "sijaintiaEiSaatu": "Platsen kunde inte hämtas: {{virhe}}",
     "kaynnistysEpaonnistui": "Starten misslyckades: {{virhe}}",
-    "raakadataaEiKerata": "Rådata samlas inte in: {{lahteet}}.",
-    "virransaastoAsetukset": "Inställningar för energisparläge",
-    "lupaEvatty": "Behörighet nekad: {{luvat}}.",
     "mikrofoninLupaEvatty": "Mikrofonbehörighet nekad"
   },
   "lupa": {
@@ -146,5 +143,35 @@
     "mukanaKulkeneet": "medföljande",
     "klusteri": "kluster {{c}}",
     "tieto": "{{klusteri}} · kl. {{aika}} · {{havaintoja}} observationer · {{dbm}} dBm · sedd {{min}} min · med {{m}} m"
+  },
+  "ongelma": {
+    "lahde": {
+      "luvat": "Behörigheter",
+      "sijainti": "Plats",
+      "gnss": "GNSS-mätningar",
+      "anturit": "Sensorer",
+      "liikkuminen": "Aktivitetsigenkänning",
+      "bluetooth": "Bluetooth",
+      "mikrofoni": "Mikrofon",
+      "aanitallenne": "Ljudinspelning",
+      "kaatuminen": "Senaste krasch"
+    },
+    "tila": {
+      "ei": "samlas inte in",
+      "rajoitettu": "samlas in begränsat"
+    },
+    "syy": {
+      "virransaasto": "energisparläget stänger av GPS när skärmen är släckt",
+      "nakyvyys": "startar när appen är synlig",
+      "pois": "Bluetooth är avstängt",
+      "lupa": "behörighet saknas"
+    },
+    "toiminto": {
+      "virransaasto": "Inställningar för energisparläge",
+      "luvat": "Appens behörigheter",
+      "sijainti": "Platsinställningar",
+      "bluetooth": "Bluetooth-inställningar",
+      "kuittaa": "Kvittera"
+    }
   }
 }

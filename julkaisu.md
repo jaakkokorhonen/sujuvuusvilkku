@@ -1,3 +1,21 @@
+---
+title: "Julkaisu GitHubista"
+tags:
+  - general
+category: sujuvuusvilkku
+type: guide
+status: draft
+version: "1.0"
+review_owner: jaakkokorhonen
+review_interval_days: 90
+last_reviewed: "2026-12-07"
+next_review: "2027-03-07"
+changelog:
+  - date: "2026-12-07"
+    change: Frontmatter lisätty
+classification: public
+---
+
 # Julkaisu GitHubista
 
 Suunnitelma sille, miten Sujuvuusvilkku käännetään ja julkaistaan GitHub-reposta https://github.com/jaakkokorhonen/sujuvuusvilkku. Suunnitelma on katselmoitavaksi tarkoitettu ehdotus. Mitään sen valinnoista käyttäjä ei ole päättänyt.
@@ -84,7 +102,7 @@ Raakadatan keruu lisää Androidin manifestiin luvat `ACTIVITY_RECOGNITION`, `BL
 
 ## Versiointi
 
-Ehdotus: semanttinen versiointi tageilla `vMAJOR.MINOR.PATCH`. Tagista johdetaan Androidin `versionName` ja iOS:n `CFBundleShortVersionString`. Androidin `versionCode` ja iOS:n `CFBundleVersion` ovat työnkulun ajonumero plus 2000, koska kauppojen pitää nähdä kasvava numero. **Päätös 6.12.2026.** Kaikki sovellusversiot julkaistaan GitHubin kautta CI:n ja julkaisutyönkulun läpi. **Peruste.** Käyttäjän pyyntö, että kaikki julkaistaan GitHubin, CI:n ja julkaisuprosessin kautta. Lisäys 2000 tarvitaan, koska puhelimeen käsin asennetut kehitysversiot ehtivät versiokoodiin 1382, eikä Android asenna eikä itsepäivitys hyväksy pienempää versiokoodia. Puhelimeen asennetaan vain julkaisutyönkulun tekemä APK, joko sovelluksen itsepäivityksellä tai `adb install -r`:llä julkaisun liitteestä.
+Semanttinen versiointi tageilla `vMAJOR.MINOR.PATCH`. Nykyinen versio on 0.1.0, ja sen testiversiot julkaistaan tageilla `v0.1.0-testi.N`. Testiversiot `v0.0.1-testi.N` edelsivät sitä. Versio on kirjattu tiedostoihin `package.json`, `android/app/build.gradle`, `app/alueet.ts` ja iOS-projektin `MARKETING_VERSION`, mutta julkaisussa versionimi tulee aina tagista ilman v-kirjainta. Tagista johdetaan Androidin `versionName` ja iOS:n `CFBundleShortVersionString`. Androidin `versionCode` ja iOS:n `CFBundleVersion` ovat työnkulun ajonumero plus 2000, koska kauppojen pitää nähdä kasvava numero. **Päätös 6.12.2026.** Kaikki sovellusversiot julkaistaan GitHubin kautta CI:n ja julkaisutyönkulun läpi. **Peruste.** Käyttäjän pyyntö, että kaikki julkaistaan GitHubin, CI:n ja julkaisuprosessin kautta. Lisäys 2000 tarvitaan, koska puhelimeen käsin asennetut kehitysversiot ehtivät versiokoodiin 1382, eikä Android asenna eikä itsepäivitys hyväksy pienempää versiokoodia. Puhelimeen asennetaan vain julkaisutyönkulun tekemä APK, joko sovelluksen itsepäivityksellä tai `adb install -r`:llä julkaisun liitteestä.
 
 Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun kuvauksessa. Silloin jokaisesta julkaisusta tiedetään, minkä päivän OSM-datalla se tehtiin.
 

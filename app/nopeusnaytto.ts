@@ -15,10 +15,10 @@ let limits: Promise<Map<string, number>> | null = null;
 /** Ladattujen postinumeroalueiden tieverkkotiedostot, issue 29. */
 let files: Uint8Array[] = [];
 
-/** Uudet alueiden tieverkkotiedostot. Rajoitukset luetaan uudelleen seuraavan autoilun alkaessa. */
+/** Uudet alueiden tieverkkotiedostot. Kesken autoilun rajoitukset luetaan heti uudelleen, muuten seuraavan autoilun alkaessa. */
 export function setNopeusrajoitukset(dbs: Uint8Array[]) {
   files = dbs;
-  limits = null;
+  limits = on ? loadLimits().catch(() => new Map()) : null;
 }
 
 async function loadLimits(): Promise<Map<string, number>> {

@@ -16,9 +16,6 @@
     "keruuEiKaynnistynyt": "Raakadatan keruu ei käynnistynyt: {{virhe}}",
     "sijaintiaEiSaatu": "Sijaintia ei saatu: {{virhe}}",
     "kaynnistysEpaonnistui": "Käynnistys epäonnistui: {{virhe}}",
-    "raakadataaEiKerata": "Raakadataa ei kerätä: {{lahteet}}.",
-    "virransaastoAsetukset": "Virransäästön asetukset",
-    "lupaEvatty": "Lupa evätty: {{luvat}}.",
     "mikrofoninLupaEvatty": "Mikrofonin lupa evätty"
   },
   "lupa": {
@@ -146,5 +143,35 @@
     "mukanaKulkeneet": "mukana kulkeneet",
     "klusteri": "klusteri {{c}}",
     "tieto": "{{klusteri}} · klo {{aika}} · {{havaintoja}} havaintoa · {{dbm}} dBm · nähty {{min}} min · mukana {{m}} m"
+  },
+  "ongelma": {
+    "lahde": {
+      "luvat": "Luvat",
+      "sijainti": "Sijainti",
+      "gnss": "GNSS-mittaukset",
+      "anturit": "Anturit",
+      "liikkuminen": "Liikkumisen tunnistus",
+      "bluetooth": "Bluetooth",
+      "mikrofoni": "Mikrofoni",
+      "aanitallenne": "Äänitallenne",
+      "kaatuminen": "Edellinen kaatuminen"
+    },
+    "tila": {
+      "ei": "ei kerätä",
+      "rajoitettu": "kerätään rajoitetusti"
+    },
+    "syy": {
+      "virransaasto": "virransäästö sammuttaa GPS:n näytön ollessa pimeänä",
+      "nakyvyys": "käynnistyy, kun sovellus on näkyvissä",
+      "pois": "Bluetooth on pois päältä",
+      "lupa": "lupa puuttuu"
+    },
+    "toiminto": {
+      "virransaasto": "Virransäästön asetukset",
+      "luvat": "Sovelluksen luvat",
+      "sijainti": "Sijaintiasetukset",
+      "bluetooth": "Bluetooth-asetukset",
+      "kuittaa": "Kuittaa"
+    }
   }
 }

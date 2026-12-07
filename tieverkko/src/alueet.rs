@@ -5,8 +5,10 @@ use crate::{geom, hash_node, Seg};
 use geos::{Geom, Geometry};
 use rayon::prelude::*;
 
-fn rajasolmu(a: i64, b: i64, j: usize) -> i64 {
-    hash_node(&format!("raja {} {} {}", a.min(b), a.max(b), j))
+/// Rajakohdan solmu segmentin päätesolmuista ja rajapisteen tallennetusta koordinaatista,
+/// jotta molemmat ajosuunnat ja molemmat alueet saavat saman solmun.
+fn rajasolmu(a: i64, b: i64, x: f64, y: f64) -> i64 {
+    hash_node(&format!("raja {} {} {} {}", a.min(b), a.max(b), (x * 1e7).round() as i64, (y * 1e7).round() as i64))
 }
 
 fn point(x: f64, y: f64) -> Geometry {
@@ -76,12 +78,14 @@ pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &s
             kohdat.extend(ds.iter().cloned());
             kohdat.push(l);
             let last = kohdat.len() - 1;
-            let solmu = |i: usize| if i == 0 { s.s } else if i == last { s.e } else { rajasolmu(s.s, s.e, if s.s <= s.e { i } else { last - i }) };
             for i in 0..last {
                 let pala = if ds.is_empty() { s.ll.clone() } else { geom::substring(&s.ll, kohdat[i], kohdat[i + 1]) };
                 let k = geom::interpolate(&pala, geom::length(&pala) * 0.5);
                 if !prep.contains(&point(k.0, k.1)).unwrap() { continue; }
-                extra.push(Seg { s: solmu(i), e: solmu(i + 1), ll: pala, tags: s.tags.clone(), lim: s.lim });
+                let n = pala.len();
+                let alku = if i == 0 { s.s } else { rajasolmu(s.s, s.e, pala[0], pala[1]) };
+                let loppu = if i + 1 == last { s.e } else { rajasolmu(s.s, s.e, pala[n - 2], pala[n - 1]) };
+                extra.push(Seg { s: alku, e: loppu, ll: pala, tags: s.tags.clone(), lim: s.lim });
             }
         }
         let path = std::path::Path::new(out).join(format!("{alue}.db"));

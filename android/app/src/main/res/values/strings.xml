@@ -24,8 +24,5 @@
     <string name="paivitetty_teksti">Sujuvuusvilkku päivitetty, napauta jatkaaksesi tallennusta</string>
     <string name="kamera_kanava">Kojelautakameran käynnistys</string>
     <string name="kamera_kaynnistyy">Kojelautakamera käynnistyy</string>
-    <string name="ongelma_mikrofoni">Mikrofoni käynnistyy, kun sovellus on näkyvissä</string>
-    <string name="ongelma_virransaasto">GPS sammuu näytön sammuessa, koska virransäästö on päällä</string>
-    <string name="ongelma_bluetooth_pois">Bluetooth pois päältä</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Matkan tallennus</string>
 </resources>

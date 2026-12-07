@@ -1,3 +1,21 @@
+---
+title: "Sujuvuusvilkku"
+tags:
+  - general
+category: sujuvuusvilkku
+type: guide
+status: draft
+version: "1.0"
+review_owner: jaakkokorhonen
+review_interval_days: 90
+last_reviewed: "2026-12-07"
+next_review: "2027-03-07"
+changelog:
+  - date: "2026-12-07"
+    change: Frontmatter lisätty
+classification: public
+---
+
 # Sujuvuusvilkku
 
 **Päätös 4.12.2026.** Sovelluksen scope on pyöräilyn, kävelyn ja autoilun sujuvuus omista matkoista suoraan puhelimessa paikallisesti, ja nopeudet lasketaan OSM-tieosuuksittain. Scope ei ole vain pyöräily.
@@ -62,6 +80,7 @@ Avoin: OSM:ssä jalkakäytävä on joko oma viivansa, `footway=sidewalk`, tai pe
 - **Tallennus aktiviteetin tuhoutuessa:** taustasijaintiliitännäinen pysäytti etualapalvelunsa `handleOnDestroy`-metodissa, jolloin tallennus ja raakadatan keruu loppuivat, kun sovellus suljettiin takaisin-painikkeella tai pyyhkäistiin pois. Liitännäisen patch-package-paikkaan lisätään muutos, jolla palvelu jää käyntiin aktiviteetin tuhoutuessa niin kauan kuin tallennus on päällä. Pitkän aikavälin vaihtoehto on oma palvelu myös sijainnille, katso issue 7. **Päätös 5.12.2026.** Palvelu jätetään käyntiin aktiviteetin tuhoutuessa patch-package-muutoksella.
 - **Automaattipäivitys:** testiversio tarkistaa GitHub Releasesista uuden testiversion kerran tunnissa, lataa sen aina verkosta riippumatta, asentaa sen automaattisesti ja jatkaa tallennusta automaattisesti päivityksen jälkeen. **Päätös 5.12.2026.** Tarkistus tehdään kerran tunnissa, päivitys ladataan aina riippumatta verkosta, asennus on automaattinen, tallennusta jatketaan automaattisesti ja seurataan testiversioita. Faktat tarkistettiin 5.12.2026: itsepäivitys ilman vahvistusta onnistuu luvalla `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, mutta sijaintityyppistä etualapalvelua ei saa käynnistää taustalla viestistä `ACTION_MY_PACKAGE_REPLACED`. Siksi päivitys asennetaan, kun liikkumisen tunnistus on viimeksi ilmoittanut "paikallaan" ja näyttö on sammuksissa, ja päivityksen jälkeen näytetään ilmoitus "Sujuvuusvilkku päivitetty, napauta jatkaaksesi tallennusta", jonka napautus avaa sovelluksen ja jatkaa tallennusta tallennetusta tilasta. Lisäksi kokeillaan puhelimessa, käynnistyykö tallennus päivitysviestistä suoraan. Kun tallennus ei ole päällä, päivitys tarkistetaan ja asennetaan, kun käyttäjä avaa sovelluksen, ja tilarivillä lukee ennen asennusta "Päivitetään versioon N…". Kun sovellusta ei käytetä, mitään ei tarkisteta eikä ladata, joten tunnin välein tehtävä tarkistus tehdään vain tallennuksen aikana, ja paikallaan-tietoa käytetään vain tallennuksen aikana. **Päätös 5.12.2026.** Päivitys toimii myös silloin, kun tallennus ei ole päällä ja käyttäjä avaa sovelluksen. **Peruste.** Päivittää ei tarvitse, jos sovellusta ei käytetä. **Päätös 5.12.2026.** Julkaisuun lisätään liite `versio.json`, jossa ovat `versionCode`, versionimi ja APK:n SHA-256.
 - **Tuotantoversio:** tuotantoversiossa tallennetaan vain segmentit, ei raakadataa. **Päätös 5.12.2026.** Tuotantoversiossa nauhoitetaan vain segmenttejä.
+- **Keruun ongelmat tilarivillä:** tallennuksen aikana tilarivin alla on oma ongelma-alue. Siinä näkyy jokainen lähde, joka ei kerää tai kerää rajoitetusti, esimerkiksi "Sijainti: kerätään rajoitetusti, virransäästö sammuttaa GPS:n näytön ollessa pimeänä". Kun ongelmalle on asetus, rivillä on painike, joka avaa sen, kuten virransäästön, sovelluksen lupien, sijainnin tai Bluetoothin asetukset. Ongelma poistuu, kun sen syy poistuu, ilman sovelluksen uudelleenkäynnistystä. Tila päivittyy, kun sovellus palaa etualalle, ja virransäästön ja Bluetoothin tilan vaihtuessa. Liikkumistavan vaihto ja muut tilarivin viestit eivät pyyhi ongelmia. Edellinen kaatuminen näkyy tiedotteena, jonka käyttäjä kuittaa. Käyttäjä 7.12.2026: "silloin kun tietovirta, viimiset ja läheeset on päällä, Raakoo tietoo kerätään. eikö tämä pitäisi silloin sanoa siinä muodossa?" **Päätös 7.12.2026.** Kokonaisratkaisu hyväksyttiin sanoin "tuo on hyvä. tee toteutussuunnitelma", ja toteutus sanalla "Toteuta". Suunnitelma on session repon tiedostossa tilarivi-ongelmat-suunnitelma.md.
 - **Näyttö päällä:** näyttö pysyy päällä aina, kun sovellus on auki, ikkunan lipulla `FLAG_KEEP_SCREEN_ON`. Taustalla tai virtanapilla sammutettuna lippu ei vaikuta. **Päätös 5.12.2026.** Näyttö pysyy päällä aina, kun sovellus on auki. **Peruste.** Tausta on musta, joten se helpottaa virrankulutusta.
 - **Liikkumistavan ja askelten tunnistus:** käytetään Google Play -palveluiden Activity Recognition -rajapintaa sekä Androidin askelmittaria ja askeltunnistinta. **Päätös 5.12.2026.** Käytetään Activity Recognition -rajapintaa sekä step_counter- ja step_detector-antureita. Tietomalli ja tallennuksen tapa on päätetty, katso [tietomalli.md](tietomalli.md) osio Raakadata.
 
