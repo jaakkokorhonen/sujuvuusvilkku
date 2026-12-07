@@ -7,7 +7,7 @@ Ajo: uv run --no-project --with duckdb python -I scripts/lahteet-duckdb.py LAHDE
 OSM:n aikaleima luetaan pbf:n otsakkeesta komennolla osmium fileinfo tauluun lahde_meta.
 ST_Read ei hyväksy tähtipolkuja, joten tiedostot luetellaan yksitellen.
 """
-import sys, glob, subprocess, time, json
+import sys, glob, subprocess, time
 from pathlib import Path
 import duckdb
 
@@ -38,10 +38,9 @@ con.execute(f'SET temp_directory={q(TMP)}; SET preserve_insertion_order=false')
 ts = subprocess.run(['osmium', 'fileinfo', '-g', 'header.option.osmosis_replication_timestamp', str(PBF)], capture_output=True, text=True, check=True).stdout.strip()
 con.execute('CREATE TABLE lahde_meta (key VARCHAR PRIMARY KEY, value VARCHAR)')
 con.execute('INSERT INTO lahde_meta VALUES (?, ?)', ['osm_base', ts])
-# Tieverkkotiedoston meta-rivit area ja digiroad kertovat tämän rakennuksen kunnat ja Digiroadin maakuntapaketit.
+# Tieverkkotiedoston meta-rivit area ja digiroad kertovat OSM-otteen rajauksen ja Digiroadin maakuntapaketit. Alueen raja on rivillä polygon.
 paketit = sorted({Path(f).parts[-3] for f in glob.glob(str(TV / 'digiroad' / '*' / '*' / 'DR_LINKKI.shp'))})
-kunnat = [json.load(open(f))['features'][0]['properties']['nimi'] for f in sorted(glob.glob(str(RAJAT / 'kunnat' / '*.geojson')))]
-con.execute('INSERT INTO lahde_meta VALUES (?, ?)', ['area', 'Geofabrik finland-latest rajattuna postinumeroalueisiin, kunnat ' + ', '.join(kunnat)])
+con.execute('INSERT INTO lahde_meta VALUES (?, ?)', ['area', 'Geofabrik finland-latest rajattuna postinumeroalueen rajaan'])
 con.execute('INSERT INTO lahde_meta VALUES (?, ?)', ['digiroad', 'Digiroad 2/2026, R-irrotus, maakuntapaketit ' + ', '.join(p + '.zip' for p in paketit) + ', https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/'])
 hw = ','.join(q(h) for h in HW)
 run(con, 'osm_way', f"CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ST_ReadOSM({q(PBF)}) WHERE kind='way' AND tags['highway'] IS NOT NULL AND tags['highway'] IN ({hw})")
