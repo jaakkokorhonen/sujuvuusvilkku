@@ -2,7 +2,11 @@
 // päätökset 7.12.2026. Kuljetut segmentit yhdistetään avaimella start_node, end_node, mode ja
 // time_window, ja yhdistetty nopeus on average_speed-arvojen keskiarvo kuten src/fluency.ts:ssä.
 // Muoto: sujuvuuskartta-repon schema/visualisointi.schema.json.
+import { SPEED_STEPS_KMH } from './jakso';
 import type { Mode, Segment } from './types';
+
+/** Hitain vietävä keskinopeus, m/s. Sama kuin skeeman average_speed-minimi 0,8333 eli 3 km/h. */
+export const MIN_VIENTI_SPEED_MPS = SPEED_STEPS_KMH[0] / 3.6;
 
 /** Viety kohde ennen geometriaa. */
 export interface VientiRivi {
@@ -32,9 +36,10 @@ export function timeWindow(ms: number): string {
 
 /**
  * Yhdistää rivit, joiden end_timestamp on myöhäisempi kuin edellinen vienti, avaimella
- * start_node, end_node, mode ja time_window.
+ * start_node, end_node, mode ja time_window. Kohde, jonka yhdistetty keskinopeus on alle 3 km/h, jää pois
+ * ja lasketaan hitaiden määrään, koska skeema hylkäisi sen.
  */
-export function yhdistaVientiin(segments: Segment[], edellinenVienti: number): VientiRivi[] {
+export function yhdistaVientiin(segments: Segment[], edellinenVienti: number): { rivit: VientiRivi[]; hitaita: number } {
   const sums = new Map<string, { rivi: Omit<VientiRivi, 'averageSpeed'>; sum: number; count: number }>();
   for (const r of segments) {
     if (r.end.timestamp <= edellinenVienti || !Number.isFinite(r.averageSpeed)) continue;
@@ -45,7 +50,9 @@ export function yhdistaVientiin(segments: Segment[], edellinenVienti: number): V
     s.count += 1;
     sums.set(key, s);
   }
-  return [...sums.values()].map((s) => ({ ...s.rivi, averageSpeed: s.sum / s.count }));
+  const kaikki = [...sums.values()].map((s) => ({ ...s.rivi, averageSpeed: s.sum / s.count }));
+  const rivit = kaikki.filter((r) => r.averageSpeed >= MIN_VIENTI_SPEED_MPS);
+  return { rivit, hitaita: kaikki.length - rivit.length };
 }
 
 /** GeoJSON-kohde skeeman mukaan: ominaisuuksina vain average_speed, mode ja time_window. */

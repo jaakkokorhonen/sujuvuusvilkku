@@ -165,6 +165,7 @@
       "virransaasto": "el ahorro de batería apaga el GPS con la pantalla apagada",
       "nakyvyys": "se inicia cuando la app está visible",
       "pois": "Bluetooth está apagado",
+    "hitaat": "{{maara}} líneas quedan fuera porque su velocidad media es inferior a 3 km/h.",
       "lupa": "falta el permiso"
     },
     "toiminto": {

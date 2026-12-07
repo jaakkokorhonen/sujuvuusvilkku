@@ -87,7 +87,8 @@ export function setupVienti(y: VientiYhteys) {
     const rivit = (await y.store().getAll()).filter((r) => r.end.timestamp > edellinen);
     if (!rivit.length) return y.status(t('vienti.eiUusia'));
     const puuttuvat = rivit.filter((r) => segmentinAlue(net, r.start.node, r.end.node, r.mode) === null).length;
-    const kohteet = yhdistaVientiin(rivit, edellinen).flatMap((r) => {
+    const yhdistetty = yhdistaVientiin(rivit, edellinen);
+    const kohteet = yhdistetty.rivit.flatMap((r) => {
       const alue = segmentinAlue(net, r.startNode, r.endNode, r.mode);
       const coords = segmentCoordinates(net, r.startNode, r.endNode, r.mode);
       return alue && coords && kaikki.has(alue) ? [{ alue, kohde: vientiKohde(r, coords) }] : [];
@@ -120,8 +121,12 @@ export function setupVienti(y: VientiYhteys) {
       return mukana;
     };
     piirra();
-    pois.hidden = !puuttuvat;
-    pois.textContent = puuttuvat ? t('vienti.pois', { maara: puuttuvat }) : '';
+    const selitykset = [
+      puuttuvat ? t('vienti.pois', { maara: puuttuvat }) : '',
+      yhdistetty.hitaita ? t('vienti.hitaat', { maara: yhdistetty.hitaita }) : '',
+    ].filter(Boolean);
+    pois.hidden = !selitykset.length;
+    pois.textContent = selitykset.join(' ');
     paneeli.hidden = false;
 
     sulje = async () => {

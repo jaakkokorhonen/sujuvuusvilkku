@@ -165,6 +165,7 @@
       "virransaasto": "virransäästö sammuttaa GPS:n näytön ollessa pimeänä",
       "nakyvyys": "käynnistyy, kun sovellus on näkyvissä",
       "pois": "Bluetooth on pois päältä",
+    "hitaat": "{{maara}} viivaa jää pois, koska niiden keskinopeus on alle 3 km/h.",
       "lupa": "lupa puuttuu"
     },
     "toiminto": {

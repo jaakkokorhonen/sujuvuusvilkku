@@ -165,6 +165,7 @@
       "virransaasto": "energisparläget stänger av GPS när skärmen är släckt",
       "nakyvyys": "startar när appen är synlig",
       "pois": "Bluetooth är avstängt",
+    "hitaat": "{{maara}} linjer utesluts eftersom deras medelhastighet är under 3 km/h.",
       "lupa": "behörighet saknas"
     },
     "toiminto": {
