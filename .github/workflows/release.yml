@@ -133,7 +133,7 @@ jobs:
       - name: Todistus julkaisun liitteeksi
         if: github.ref_type == 'tag'
         run: cp "${{ steps.todistus.outputs.bundle-path }}" "out/sujuvuusvilkku-${{ needs.versio.outputs.name }}.intoto.jsonl"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android
           path: out/
@@ -209,7 +209,7 @@ jobs:
           mkdir -p ~/private_keys
           echo "$ASC_KEY" | base64 -d > ~/private_keys/"AuthKey_${ASC_KEY_ID}.p8"
           xcrun altool --upload-app -t ios -f out/*.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios
           path: out/
