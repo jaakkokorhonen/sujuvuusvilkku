@@ -62,7 +62,7 @@ Sovelluksen tieverkkotiedostoon tallennetaan tien `highway`-tagin arvo segmentin
 
 ## Risteys
 
-Lähde: johdettu OSM:stä. Risteys on solmu, joka esiintyy useamman tien solmulistassa. Risteyksellä ei ole omaa taulua eikä tyyppiä.
+Lähde: johdettu OSM:stä. Risteys on solmu, joka esiintyy useamman tien solmulistassa tai saman tien solmulistassa kahdesti. Suljetun tien viimeinen solmu on sama kuin ensimmäinen, eikä sitä lasketa toiseen kertaan. Toinen ehto koskee tietä, joka palaa omaan välisolmuunsa, esimerkiksi ajouran kääntölenkkiä, ja ilman sitä tieverkkoon tuli segmenttejä, joiden alku- ja loppusolmu ovat samat: 26 Uudenmaan ja Varsinais-Suomen alueilla ja 8 Rovaniemellä, esimerkkinä OSM-tie 32654393. Risteyksellä ei ole omaa taulua eikä tyyppiä.
 
 ## GPS-piste
 

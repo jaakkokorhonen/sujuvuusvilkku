@@ -97,6 +97,18 @@ impl Osm {
     }
 }
 
+/// Risteykset kaikista teistä: solmu, joka on useammalla kuin yhdellä tiellä tai jonka sama tie kulkee
+/// kahdesti. Suljetun tien viimeinen solmu on sama kuin ensimmäinen, eikä sitä lasketa toiseen kertaan.
+/// Ilman toista ehtoa omaan välisolmuunsa päättyvä tie jäi silmukaksi, jonka alku- ja loppusolmu ovat samat.
+pub fn node_uses(ways: &[Way]) -> Map<u32> {
+    let mut uses: Map<u32> = Map::default();
+    for w in ways {
+        let n = if w.nodes.len() > 1 && w.nodes.first() == w.nodes.last() { w.nodes.len() - 1 } else { w.nodes.len() };
+        for &x in &w.nodes[..n] { *uses.entry(x).or_insert(0) += 1; }
+    }
+    uses
+}
+
 pub fn load(con: &duckdb::Connection) -> Osm {
     let fwd = proj::Proj::new_known_crs("EPSG:4326", "EPSG:3067", None).unwrap();
     let inv_proj = proj::Proj::new_known_crs("EPSG:3067", "EPSG:4326", None).unwrap();
@@ -124,12 +136,7 @@ pub fn load(con: &duckdb::Connection) -> Osm {
         let tags: Tags = t.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         ways.push(Way { id, nodes, tags });
     }
-    // Risteykset kaikista teistä: solmu, joka on useammalla kuin yhdellä tiellä.
-    let mut uses: Map<u32> = Map::default();
-    for w in &ways {
-        let s: HashSet<i64> = w.nodes.iter().cloned().collect();
-        for n in s { *uses.entry(n).or_insert(0) += 1; }
-    }
+    let uses = node_uses(&ways);
     let mut pieces: Vec<(usize, Vec<i64>)> = vec![];
     for (wi, w) in ways.iter().enumerate() {
         let ids: Vec<i64> = w.nodes.iter().cloned().filter(|n| nodes_map.contains_key(n)).collect();
@@ -190,5 +197,20 @@ impl Taajama {
     }
     pub fn contains(&self, x: f64, y: f64) -> bool {
         self.prep.contains(&Geometry::create_point(geos::CoordSeq::new_from_vec(&[&[x, y]]).unwrap()).unwrap()).unwrap()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Regressio: OSM-tie 32654393 Rovaniemellä päättyy omaan välisolmuunsa 367111517, ja alueen 96460
+    /// tieverkkoon tuli segmentti, jonka alku- ja loppusolmu olivat 367111517.
+    #[test]
+    fn omaan_valisolmuunsa_paattyvan_tien_solmu_on_risteys() {
+        let nodes = vec![367111515, 12923550001, 6050805837, 367111516, 367111517, 367111518, 6050805829, 6050805830, 6050805831, 6050805832, 6050805833, 6050805834, 6050805835, 6050805836, 367111517];
+        let uses = node_uses(&[Way { id: 32654393, nodes, tags: Tags::default() }]);
+        assert_eq!(uses[&367111517], 2);
+        assert_eq!(uses[&367111518], 1);
     }
 }

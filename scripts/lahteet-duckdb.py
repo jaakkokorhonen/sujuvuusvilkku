@@ -81,9 +81,10 @@ if mml:
       SELECT pt.rid, pt.i, pt.lon, pt.lat, coalesce(k.oid, u.nid) nid, k.oid IS NULL uusi FROM pt
       LEFT JOIN kiinni k ON k.rx = pt.rx AND k.ry = pt.ry LEFT JOIN uudet u ON u.rx = pt.rx AND u.ry = pt.ry""")
     run(con, 'mml osm_node', "INSERT INTO osm_node SELECT DISTINCT nid, any_value(lon) OVER (PARTITION BY nid), any_value(lat) OVER (PARTITION BY nid) FROM mp2 WHERE uusi")
-    run(con, 'mml osm_way', f"""INSERT INTO osm_way SELECT {MML_ID} + m.rid, list(p.nid ORDER BY p.i),
+    # Peräkkäiset pisteet, jotka liittyvät samaan solmuun, ovat yksi solmu, muuten syntyisi nollan mittainen silmukka.
+    run(con, 'mml osm_way', f"""INSERT INTO osm_way SELECT {MML_ID} + rid, list_filter(l, lambda x, i: i = 1 OR x <> l[i - 1]), t FROM (SELECT m.rid, list(p.nid ORDER BY p.i) l,
       MAP {{'highway': CASE m.kl WHEN 12313 THEN 'path' ELSE 'track' END, 'source': 'Maanmittauslaitos maastotietokanta', 'mml:mtk_id': m.mtk_id::VARCHAR}}
-      FROM mml m JOIN mp2 p ON p.rid = m.rid GROUP BY m.rid, m.kl, m.mtk_id HAVING count(DISTINCT p.nid) > 1""")
+      t FROM mml m JOIN mp2 p ON p.rid = m.rid GROUP BY m.rid, m.kl, m.mtk_id HAVING count(DISTINCT p.nid) > 1)""")
     con.execute('INSERT INTO lahde_meta VALUES (?, ?)', ['mml', 'Maanmittauslaitos, maastotietokanta, tieviiva kohdeluokat 12313 ja 12316, CC BY 4.0, https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1'])
     print('mml pois', con.execute('SELECT count(*) FROM mml_pois').fetchone()[0], 'lisätty', con.execute(f'SELECT count(*) FROM osm_way WHERE id > {MML_ID}').fetchone()[0], flush=True)
 for table, sub, name in [('dr_linkki', 'digiroad', 'DR_LINKKI'), ('dr_leveys', 'digiroad', 'DR_LEVEYS'),
