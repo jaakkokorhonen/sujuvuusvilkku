@@ -12,6 +12,7 @@
 set -e
 [ $# -ge 3 ] || { sed -n '2,10p' "$0"; exit 2; }
 LAHDE=$(cd "$1" && pwd); RAJAT=$(cd "$2" && pwd); mkdir -p "$3"; OUT=$(cd "$3" && pwd); shift 3
+ls "$RAJAT"/postinumerot/*.geojson > /dev/null 2>&1 || { echo "rajoja ei löytynyt: $RAJAT/postinumerot/*.geojson" >&2; exit 1; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 TYO=$OUT/tyo; mkdir -p "$TYO"
 PBF=$LAHDE/geofabrik/finland-latest.osm.pbf

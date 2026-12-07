@@ -80,7 +80,7 @@ Sovelluksen tieverkkotiedostoon tallennetaan tien `highway`-tagin arvo segmentin
 
 ## Risteys
 
-Lähde: johdettu OSM:stä. Risteys on solmu, joka esiintyy useamman tien solmulistassa. Risteyksellä ei ole omaa taulua eikä tyyppiä.
+Lähde: johdettu OSM:stä. Risteys on solmu, joka esiintyy useamman tien solmulistassa tai saman tien solmulistassa kahdesti. Suljetun tien viimeinen solmu on sama kuin ensimmäinen, eikä sitä lasketa toiseen kertaan. Toinen ehto koskee tietä, joka palaa omaan välisolmuunsa, esimerkiksi ajouran kääntölenkkiä, ja ilman sitä tieverkkoon tuli segmenttejä, joiden alku- ja loppusolmu ovat samat: 26 Uudenmaan ja Varsinais-Suomen alueilla ja 8 Rovaniemellä, esimerkkinä OSM-tie 32654393. Risteyksellä ei ole omaa taulua eikä tyyppiä.
 
 ## GPS-piste
 
@@ -242,9 +242,10 @@ Lähde: käyttäjän päätös 5.12.2026, issue 26. **Päätös 5.12.2026.** Tar
 | missä saa pyöräillä | OSM | `bicycle`, `cycleway=lane`, `oneway:bicycle` |
 | yhdistetty jalkakäytävä ja pyörätie | OSM | `foot=designated` pyörätiellä |
 | kadunvarsien jalkakäytävät Helsingissä | Helsingin avoin WFS, taso `avoindata:Liikennevaylat`, CC BY 4.0 | väylän tyyppi. Ei käytössä rakennuksessa |
-| kävelyn ja pyöräilyn väylän leveys Helsingissä | Helsingin avoin WFS https://kartta.hel.fi/ws/geoserver/avoindata/wfs, taso `avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue`, CC BY 4.0 | `osan_leveys` m, alue |
+| kävelyn ja pyöräilyn väylän leveys Helsingissä | Helsingin avoin WFS https://kartta.hel.fi/ws/geoserver/avoindata/wfs, taso `avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue`, CC BY 4.0 | `osan_leveys` m, alue. Rovaniemellä vastaavaa aineistoa ei ole |
+| polut ja ajopolut, joita OSM:ssä ei ole | Maanmittauslaitoksen maastotietokanta, kokoelma `tieviiva`, CC BY 4.0 | `kohdeluokka` 12313 ja 12316, `mtk_id`, katso Maastotietokannan polut ja ajopolut |
 
-Digiroad: julkaisu 2/2026, R-irrotus, maakuntapaketit `UUSIMAA.zip` ja `VARSINAIS-SUOMI.zip`, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/. Lisenssi CC BY 4.0, lähdemerkintä "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY". OSM: © OpenStreetMapin tekijät, ODbL.
+Digiroad: julkaisu 2/2026, R-irrotus, maakuntapaketit `UUSIMAA.zip` ja `VARSINAIS-SUOMI.zip` sekä Rovaniemelle `LAPPI.zip`, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/. Lisenssi CC BY 4.0, lähdemerkintä "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY". OSM: © OpenStreetMapin tekijät, ODbL. Maanmittauslaitos: maastotietokanta, CC BY 4.0. Lähdetietokannan taulu `lahde_meta` kertoo rakennuksen OSM-aikaleiman, OSM-otteen rajauksen, Digiroadin paketit ja maastotietokannan, ja tieverkkotiedoston meta-rivit `area`, `digiroad`, `mml` ja `attribution` tulevat siitä.
 
 Liitos: Digiroadin tielinkit ovat Maastotietokannan geometriaa ja segmentit OSM:n, joten Digiroadin tieto liitetään segmenttiin geometrian perusteella. **Päätös 5.12.2026.** Liitos tehdään näillä arvoilla, ja oletukset kirjataan niin, että niitä kalibroidaan myöhemmin. **Peruste.** Mechelininkadun vedoksen jakaumat, joissa ajoneuvoteistä 96–100 % on 8 metrin sisällä samantyyppisestä linkistä.
 
@@ -254,6 +255,19 @@ Liitos: Digiroadin tielinkit ovat Maastotietokannan geometriaa ja segmentit OSM:
 | etäisyys palan keskipisteestä linkkiin | enintään 8 m | oletus, jakaumasta |
 | suuntaero palan ja linkin välillä | enintään 30°, suunta laskettuna koko palasta | oletus, jakaumasta |
 | `highway=service` | liitetään vain, kun OSM:n `name` on sama kuin Digiroadin tien nimi | oletus; ilman tätä 131 nimetöntä palvelutietä peri naapurikadun nopeusrajoituksen |
+
+### Maastotietokannan polut ja ajopolut
+
+Lähde: Maanmittauslaitoksen maastotietokanta, OGC API Features, kokoelma `tieviiva`, kohdeluokat 12313 polku ja 12316 ajopolku, CC BY 4.0. Haku `scripts/hae-lahteet.py` ympäristömuuttujalla `MML_BBOX`, API-avain avainnipussa nimellä `mml-api-key`. **Päätös 7.12.2026.** Polut ja ajopolut otetaan käyttöön Rovaniemellä näillä säännöillä. **Peruste.** Rovaniemellä 1 890 km polkuja ja 1 898 km ajopolkuja oli ilman OSM-tietä 8 metrin sisällä keskipisteestä, ja segmentit ovat OSM:n, joten maastotietokanta täydentää vain puuttuvan osan samalla tavalla kuin Digiroadin liitos.
+
+| Sääntö | Arvo |
+|---|---|
+| OSM ensin | kohde jää pois, kun OSM-tie on enintään 8 m kohteen keskipisteestä ja suuntaero on enintään 30°; arvot ovat samat kuin Digiroadin liitoksessa ja kalibroidaan samoin |
+| liikkumismuodot | polku kuten `highway=path` ja ajopolku kuten `highway=track`, osio Liikkumismuodot tageista; ajopolulle ei autoilua, koska maastotietokanta ei kerro ajo-oikeutta |
+| liittyminen verkkoon | päätepiste liitetään lähimpään OSM-solmuun 8 m:n sisältä, muuten piste on kohteen oma solmu; samassa koordinaatissa olevat pisteet ovat sama solmu |
+| tunniste | tie tunnistetaan maastotietokannan kentällä `mtk_id`, tagi `mml:mtk_id` |
+
+Toteutus: `scripts/lahteet-duckdb.py` lisää kohteet tauluihin `osm_way` ja `osm_node`, joten harmonisointi, taajaman katkaisu ja rajakatkaisu koskevat niitä sellaisinaan. Uusien solmujen ja teiden tunnisteen muoto on avoin. Rakennus käyttää väliaikaisesti tunnisteita alkaen luvusta 10^15, koska negatiiviset on varattu rajasolmuille ja OSM:n tunnisteet ovat sitä pienempiä.
 
 ## Segmenttien rakennussäännöt
 

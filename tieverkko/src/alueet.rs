@@ -29,8 +29,11 @@ fn wkt(g: &serde_json::Value) -> String {
     }
 }
 
+/// Lähdetietokannan lahde_meta-rivit area, digiroad ja mml, scripts/lahteet-duckdb.py.
+pub static LAHDE: std::sync::OnceLock<(Option<String>, Option<String>, Option<String>)> = std::sync::OnceLock::new();
+
 fn kunnan_nimi(k: &str) -> String {
-    match k { "091" => "Helsinki".into(), "049" => "Espoo".into(), "092" => "Vantaa".into(), "322" => "Kemionsaari".into(), _ => format!("k{k}") }
+    match k { "091" => "Helsinki".into(), "049" => "Espoo".into(), "092" => "Vantaa".into(), "322" => "Kemionsaari".into(), "698" => "Rovaniemi".into(), _ => format!("k{k}") }
 }
 
 pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &str) {
@@ -104,11 +107,12 @@ pub fn write_db<'a>(path: &std::path::Path, segs: impl Iterator<Item = &'a Seg>,
             let blob: Vec<u8> = s.ll.iter().flat_map(|v| ((v * 1e7).round() as i32).to_le_bytes()).collect();
             ins.execute(rusqlite::params![s.s, s.e, blob, s.tags, s.lim]).unwrap();
         }
-        let meta: [(&str, String); 10] = [
+        let mml = LAHDE.get().and_then(|l| l.2.clone());
+        let mut meta: Vec<(&str, String)> = vec![
             ("polygon", polygon.to_string()),
-            ("area", "Helsinki r34914, Espoo r36097, Vantaa r34920, Kemiönsaari r20579739,20579740,20579742,20579743 (Overpass area, scripts/hae-lahteet.py)".into()),
+            ("area", LAHDE.get().and_then(|l| l.0.clone()).unwrap_or_else(|| "Helsinki r34914, Espoo r36097, Vantaa r34920, Kemiönsaari r20579739,20579740,20579742,20579743 (Overpass area, scripts/hae-lahteet.py)".into())),
             ("osm_base", osm_base.to_string()),
-            ("digiroad", "Digiroad 2/2026, R-irrotus, maakuntapaketit UUSIMAA.zip ja VARSINAIS-SUOMI.zip, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/".into()),
+            ("digiroad", LAHDE.get().and_then(|l| l.1.clone()).unwrap_or_else(|| "Digiroad 2/2026, R-irrotus, maakuntapaketit UUSIMAA.zip ja VARSINAIS-SUOMI.zip, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/".into())),
             ("taajama", "Digiroad WFS digiroad:dr_taajama_alueet, https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows".into()),
             ("directed", "true: rivi start_node -> end_node on yksi kulkusuunta".into()),
             ("geometry", "little-endian Int32 lon,lat, kiintopiste 1e-7 astetta".into()),
@@ -116,6 +120,10 @@ pub fn write_db<'a>(path: &std::path::Path, segs: impl Iterator<Item = &'a Seg>,
             ("helsinki", "Helsinki avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue osan_leveys, CC BY 4.0".into()),
             ("attribution", "© OpenStreetMapin tekijät, ODbL\nSource: Fintraffic, digitraffic.fi, license CC 4.0 BY\nHelsingin kaupunki, CC BY 4.0".into()),
         ];
+        if let Some(m) = mml {
+            meta.push(("mml", m));
+            if let Some(a) = meta.iter_mut().find(|x| x.0 == "attribution") { a.1.push_str("\nMaanmittauslaitos, maastotietokanta, CC BY 4.0"); }
+        }
         for (k, v) in meta { tx.execute("INSERT INTO meta VALUES (?,?)", rusqlite::params![k, v]).unwrap(); }
     }
     tx.commit().unwrap();
