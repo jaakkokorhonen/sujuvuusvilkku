@@ -142,6 +142,28 @@ export async function createMap(container: HTMLElement) {
     'nopeudet-walk',
   );
 
+  // Viennin aluevalinta: alueet, joilla on vietäviä segmenttejä. Pois jätetty alue himmennetään. Speksi
+  // vienti-kayttajapolut.md, Tekninen suunnitelma kohta 5.
+  map.addSource('vienti-alueet', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer(
+    {
+      id: 'vienti-alueet-tayte',
+      type: 'fill',
+      source: 'vienti-alueet',
+      paint: { 'fill-color': '#000000', 'fill-opacity': ['case', ['get', 'valittu'], 0, 0.6] },
+    },
+    'nopeudet-walk',
+  );
+  map.addLayer(
+    { id: 'vienti-alueet-reuna', type: 'line', source: 'vienti-alueet', paint: { 'line-color': '#ffffff', 'line-width': 1.5, 'line-opacity': ['case', ['get', 'valittu'], 0.9, 0.4] } },
+    'nopeudet-walk',
+  );
+  let vientiKlikkaus: ((postinumero: string) => void) | null = null;
+  map.on('click', 'vienti-alueet-tayte', (e) => {
+    const n = e.features?.[0]?.properties?.posti_alue;
+    if (vientiKlikkaus && typeof n === 'string') vientiKlikkaus(n);
+  });
+
   let pohjat: string[] = [];
   let nimet: maplibregl.Marker[] = [];
   // Päällekkäinen nimi piilotetaan, jotta pienellä zoomilla nimet eivät mene toistensa päälle.
@@ -192,6 +214,16 @@ export async function createMap(container: HTMLElement) {
       piilotaPaallekkaiset();
       if (bbox) map.fitBounds(bbox, { padding: { top: 40, left: 40, right: 40, bottom: 260 }, duration: 0 });
     },
+    /**
+     * Viennin aluevalinta. Alueen klikkaus kutsuu onClick postinumerolla. null lopettaa vientitilan
+     * ja palauttaa valittujen alueiden reunat näkyviin.
+     */
+    showVientiAlueet(alueet: { feature: GeoJSON.Feature; valittu: boolean }[] | null, onClick?: (postinumero: string) => void) {
+      vientiKlikkaus = alueet ? (onClick ?? null) : null;
+      map.setLayoutProperty('postinumeroalueet', 'visibility', alueet ? 'none' : 'visible');
+      const features = (alueet ?? []).map(({ feature, valittu }) => ({ ...feature, properties: { ...feature.properties, valittu } }));
+      (map.getSource('vienti-alueet') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
+    },
     center(): [number, number] {
       const c = map.getCenter();
       return [c.lng, c.lat];
@@ -203,7 +235,11 @@ export async function createMap(container: HTMLElement) {
           ? [{ type: 'Feature' as const, geometry: { type: 'LineString' as const, coordinates }, properties: { speedKmh: l.speedKmh, mode: l.mode } }]
           : [];
       });
-      (map.getSource('nopeudet') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
+      this.showViivat(features);
+    },
+    /** Piirtää valmiit viivat, joilla on ominaisuudet speedKmh ja mode, ja kohdistaa kartan niihin. */
+    showViivat(features: { geometry: { coordinates: number[][] } }[]) {
+      (map.getSource('nopeudet') as GeoJSONSource).setData({ type: 'FeatureCollection', features } as GeoJSON.FeatureCollection);
       const coords = features.flatMap((f) => f.geometry.coordinates);
       bounds = null;
       if (coords.length) {
