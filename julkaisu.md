@@ -48,7 +48,9 @@ Lopuksi työnkulku luo GitHub Releasen, johon liitetään:
 
 - APK suoraan asennettavaksi Android-puhelimeen
 - AAB Google Playta varten
-- alkuperätodistus `sujuvuusvilkku-<versio>.intoto.jsonl`, joka kertoo, mistä commitista, tagista ja työnkulusta APK ja AAB käännettiin. Todistus on SLSA Build -tason 1 vaatimus, issue 45. GitHub allekirjoittaa sen, ja sen voi tarkistaa komennolla `gh attestation verify sujuvuusvilkku-<versio>.apk --repo jaakkokorhonen/sujuvuusvilkku`.
+- alkuperätodistus `sujuvuusvilkku-<versio>.intoto.jsonl`, joka kertoo, mistä commitista, tagista ja työnkulusta APK ja AAB käännettiin. GitHub allekirjoittaa todistuksen, mikä täyttää SLSA Build -tasot 1 ja 2, issuet 45 ja 46. Allekirjoitetun todistuksen voi tarkistaa komennolla `gh attestation verify sujuvuusvilkku-<versio>.apk --repo jaakkokorhonen/sujuvuusvilkku`.
+- ohjelmistoluettelo `sujuvuusvilkku-<versio>.spdx.json` SPDX-muodossa, issue 46
+- R8:n hakutaulukko `sujuvuusvilkku-<versio>-mapping.txt`, jolla julkaisuversion kaatumispinon voi purkaa
 - IPA TestFlightia tai App Storea varten
 - muutosloki edellisestä tagista
 

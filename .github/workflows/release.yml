@@ -51,12 +51,15 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Työnkulku ei pushaa, joten git-tunnusta ei jätetä levylle, issue 46.
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 21
@@ -103,7 +106,18 @@ jobs:
           mkdir out
           cp android/app/build/outputs/apk/release/*.apk "out/sujuvuusvilkku-$v.apk"
           cp android/app/build/outputs/bundle/release/*.aab "out/sujuvuusvilkku-$v.aab"
-      # SLSA Build -tason 1 alkuperätodistus APK:lle ja AAB:lle, issue 45. Todistus kertoo commitin, tagin,
+          # R8:n hakutaulukko kaatumispinojen purkuun, koventaminen.md kohta 9 ja issue 46.
+          cp android/app/build/outputs/mapping/release/mapping.txt "out/sujuvuusvilkku-$v-mapping.txt"
+      # Ohjelmistoluettelo julkaisun liitteeksi, issue 46. Syft lukee npm-riippuvuudet node_modulesista ja
+      # package-lock.jsonista. Gradle-riippuvuuksien kattavuutta ei ole tarkistettu.
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: out/sujuvuusvilkku-${{ needs.versio.outputs.name }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      # Allekirjoitettu alkuperätodistus APK:lle ja AAB:lle, SLSA Build tasot 1 ja 2, issuet 45 ja 46. Todistus kertoo commitin, tagin,
       # työnkulun ja käännösympäristön. Tiedosto liitetään julkaisuun, ja sen voi tarkistaa komennolla
       # gh attestation verify <apk> --repo jaakkokorhonen/sujuvuusvilkku. Kiinnitetty commit-tiivisteeseen, issue 46.
       - id: todistus
@@ -116,7 +130,7 @@ jobs:
       - name: Todistus julkaisun liitteeksi
         if: github.ref_type == 'tag'
         run: cp "${{ steps.todistus.outputs.bundle-path }}" "out/sujuvuusvilkku-${{ needs.versio.outputs.name }}.intoto.jsonl"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android
           path: out/
@@ -127,8 +141,11 @@ jobs:
     if: vars.IOS_RELEASE == 'true'
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Työnkulku ei pushaa, joten git-tunnusta ei jätetä levylle, issue 46.
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -137,7 +154,7 @@ jobs:
         env:
           VITE_APP_VERSION: ${{ needs.versio.outputs.name }}
       - run: npx cap sync ios
-      - uses: apple-actions/import-codesign-certs@v3
+      - uses: apple-actions/import-codesign-certs@63fff01cd422d4b7b855d40ca1e9d34d2de9427d # v3
         with:
           p12-file-base64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
           p12-password: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
@@ -189,7 +206,7 @@ jobs:
           mkdir -p ~/private_keys
           echo "$ASC_KEY" | base64 -d > ~/private_keys/"AuthKey_${ASC_KEY_ID}.p8"
           xcrun altool --upload-app -t ios -f out/*.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ios
           path: out/
@@ -202,8 +219,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # Työnkulku ei pushaa, joten git-tunnusta ei jätetä levylle, issue 46.
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: artefaktit
       - name: Luo GitHub Release

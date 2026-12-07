@@ -1,0 +1,8 @@
+# Actions on kiinnitetty commit-tiivisteisiin, issue 46. Dependabot päivittää tiivisteet ja versiokommentit.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: raakadata
+    schedule:
+      interval: weekly
