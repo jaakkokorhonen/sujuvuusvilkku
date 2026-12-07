@@ -98,11 +98,14 @@ export function setupVienti(y: VientiYhteys) {
     // Jakso tallentaa segmenttinsä vasta valmistuessaan. Raja asetetaan vanhimman tallentamattoman segmentin
     // loppuajan alle, jotta myöhemmin tallentuva jakso tulee seuraavaan vientiin. Codexin katselmointi 7.12.2026.
     const odottava = y.vanhinTallentamaton();
-    const raja = odottava === undefined ? Date.now() : Math.min(Date.now(), odottava - 1);
+    const raja = Math.max(edellinen, odottava === undefined ? Date.now() : Math.min(Date.now(), odottava - 1));
     const net = y.network();
     const kaikki = y.alueet();
     // Yhdistetyt kohteet alueittain. Segmentti, jonka aluetiedostoa ei ole puhelimessa, jää pois.
-    const rivit = (await y.store().getAll()).filter((r) => r.end.timestamp > edellinen);
+    // Raja kuittaa kaikki rivit, joiden loppuaika on enintään raja. Sitä uudemmat rivit tulevat seuraavaan
+    // vientiin, joten sama rivi ei tule kahteen vientiin. Aluevalinta ei vaikuta kuittaukseen: valitsematta
+    // jätetyn alueen rivit kuitataan samalla, kuten ennenkin.
+    const rivit = (await y.store().getAll()).filter((r) => r.end.timestamp > edellinen && r.end.timestamp <= raja);
     if (!rivit.length) return y.status(t('vienti.eiUusia'));
     const puuttuvat = rivit.filter((r) => segmentinAlue(net, r.start.node, r.end.node, r.mode) === null).length;
     const yhdistetty = yhdistaVientiin(rivit, edellinen);

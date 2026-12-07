@@ -39,9 +39,16 @@ export function startRecorder(
     (s) => s.end.timestamp.getTime(),
   );
   let stopped = false;
+  // Segmentti kulkee kolmen vaiheen läpi: se valmistuu, odottaa jaksossa muistissa ja kirjoitetaan
+  // tietokantaan erässä. Erän kirjoitus kestää, joten sen vanhin loppuaika pidetään tallessa, kunnes
+  // kirjoitus on valmis. Vienti rajaa sillä, Codexin katselmointi 7.12.2026.
+  const writing = new Set<number>();
   const save = async (done: KulkuSegment[]) => {
     if (done.length) {
-      await store.add(
+      const oldest = done[0].end.timestamp.getTime();
+      writing.add(oldest);
+      try {
+        await store.add(
         done.map((s) => ({
           start: { node: s.start.node },
           end: { node: s.end.node, timestamp: s.end.timestamp.getTime() },
@@ -49,6 +56,9 @@ export function startRecorder(
           mode,
         })),
       );
+      } finally {
+        writing.delete(oldest);
+      }
     }
   };
   return {
@@ -67,7 +77,10 @@ export function startRecorder(
       await save(jakso.finish());
     },
     oldestUnsaved() {
-      return jakso.first()?.end.timestamp.getTime();
+      const kaikki = [...writing];
+      const first = jakso.first();
+      if (first) kaikki.push(first.end.timestamp.getTime());
+      return kaikki.length ? Math.min(...kaikki) : undefined;
     },
   };
 }

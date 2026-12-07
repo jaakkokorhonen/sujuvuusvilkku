@@ -255,6 +255,11 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
       const keepFrom = fix.properties.timestamp.getTime() - fixMemoryInSeconds * 1000;
       if (memory[0] && memory[0].properties.timestamp.getTime() < keepFrom) {
         memory = memory.filter((f) => f.properties.timestamp.getTime() >= keepFrom);
+        // memory on uuden haun ikkuna. Jokaisella solmutunnistimella on lisäksi oma ohitusarvion historiansa,
+        // joka kasvaa, kunnes ohitus tunnistetaan. Tunnistimet luodaan uudelleen hakuruudun segmenteille
+        // rajatusta ikkunasta, kuten haun aloituksessa. Ohitusarvion laskentaan ei kosketa.
+        nodes = new Map();
+        watch(candidates, fix);
       }
     }
     for (const [n, w] of nodes) feed(n, w, fix);
