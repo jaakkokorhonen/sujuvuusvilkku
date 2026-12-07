@@ -1,7 +1,7 @@
 //! Pientareet ja jalkakäytävät, rinnakkaisen jalkakäytävän tunnistus, kadun puoli,
 //! Helsingin kevyen liikenteen leveys ja alueiden poikittaiset segmentit, issue 42.
 //! Spec: tietomalli.md, osiot Segmenttien rakennussäännöt ja Liikkumismuodot tageista.
-//! Regressionäyttö: vertailu scripts/build-network.py:n tuloksiin.
+//! Regressionäyttö: vertailu poistetun Python-rakennuksen scripts/build-network.py tuloksiin, git-historia ennen e492da0.
 //!
 //! Rajapinta rungolle (main.rs):
 //! - `Pientare::new(&con, &osm)` lukee jalkakäytävät ja ajoneuvotiet OSM:stä ja
@@ -478,7 +478,7 @@ fn ring_is_simple(r: &[Pt]) -> bool {
     true
 }
 /// Suora a-b pysyy alueen sisällä 1 cm toleranssilla: alueen ulkopuolisen osan jokainen piste on
-/// enintään 1 cm renkaasta, kuten Shapelyn `poly.buffer(0.01).covers(line)` scripts/build-network.py:ssä.
+/// enintään 1 cm renkaasta, kuten Shapelyn `poly.buffer(0.01).covers(line)` poistetussa Python-rakennuksessa.
 fn segment_inside(a: Pt, b: Pt, ring: &[Pt]) -> bool {
     let poly = vec![vec![ring.to_vec()]];
     cut_params(a, b, &poly).windows(2).all(|k| {
