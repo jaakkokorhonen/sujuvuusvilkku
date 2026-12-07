@@ -12,7 +12,8 @@ import { fromSqlite, type CompactNetwork, type SqlDatabase } from '../src/index'
 
 /**
  * Lukee ladattujen postinumeroalueiden tieverkot yhdeksi verkoksi, issue 29.
- * Rajan ylittävä segmentti on molempien alueiden tiedostossa, ja se otetaan kerran.
+ * Rajan ylittävä segmentti on katkaistu rajalla, ja kukin pala on vain yhden alueen tiedostossa.
+ * Saman segmentin toisto otetaan silti vain kerran.
  */
 export async function loadNetwork(files: Uint8Array[], onProgress?: (text: string) => void): Promise<CompactNetwork> {
   const SQL = await initSqlJs({ locateFile: () => wasmUrl });
