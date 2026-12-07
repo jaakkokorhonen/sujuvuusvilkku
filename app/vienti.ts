@@ -92,6 +92,8 @@ export function setupVienti(y: VientiYhteys) {
 
   const avaa = async () => {
     const edellinen = Number((await Preferences.get({ key: EDELLINEN_KEY })).value ?? 0);
+    // Raja kiinnitetään ennen lukua, jotta paneelin ollessa auki valmistuvat segmentit tulevat seuraavaan vientiin.
+    const raja = Date.now();
     const net = y.network();
     const kaikki = y.alueet();
     // Yhdistetyt kohteet alueittain. Segmentti, jonka aluetiedostoa ei ole puhelimessa, jää pois.
@@ -153,7 +155,7 @@ export function setupVienti(y: VientiYhteys) {
       if (!(await tallennuslupa())) return y.status(t('vienti.eiLupaa'), true);
       try {
         const polku = await tallenna(JSON.stringify({ type: 'FeatureCollection', features: mukana }));
-        await Preferences.set({ key: EDELLINEN_KEY, value: String(Date.now()) });
+        await Preferences.set({ key: EDELLINEN_KEY, value: String(raja) });
         await sulje?.();
         y.status(t('vienti.tallennettu', { polku }));
         window.open(LATAUSSIVU, '_blank');

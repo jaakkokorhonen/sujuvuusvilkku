@@ -197,7 +197,11 @@ class FlacRecorder {
         if (!part.renameTo(done)) throw new IllegalStateException("rename");
         pending.put("file", done.getName());
         RaakadataCollector c = RaakadataPlugin.collector;
+        // Pysäytys nollaa keruun ennen kuin mikrofonipalvelu sulkee viimeisen tiedoston. Silloin rivi kirjoitetaan
+        // suoraan, jotta tiedosto on indeksissä ja säilytyspoisto löytää sen. Codexin katselmointi 7.12.2026.
         if (c != null) c.enqueue(MicrophoneService.RECORD_TABLE, MicrophoneService.RECORD_TABLE, pending);
+        else RaakadataPlugin.insertBatch(java.util.Collections.singletonList(
+                new RaakadataCollector.Row(MicrophoneService.RECORD_TABLE, MicrophoneService.RECORD_TABLE, pending)));
         pending = null;
         part = null;
     }
