@@ -484,6 +484,8 @@ Toiminnallisuuden ja näkymävalitsimen neljännen kohdan nimi on Läheisyys, el
 - Kaksoisnapautus palauttaa aloituskulman.
 - Napautus pallon kohdalla näyttää laitteen tiedot ja havainnon päivän ja kellonajan.
 
+**Päätös 7.12.2026.** Napautustiedossa näkyy havainnon päivämäärä kellonajan lisäksi. **Peruste.** Näkymä kattaa säilytysajan, joten pelkkä kellonaika ei kerro, minä päivänä havainto tehtiin.
+
 Näkymässä X on aika minuutteina, Y RSSI:n mediaani ja Z laite klustereittain. Mukana kulkeneet laitteet ovat valkoisia, Jaccard-klusterit värillisiä ja klusterittomat harmaita. Puhelimen liike on vihreä viiva. Yläreunan rivi kertoo laitteiden määrän, mukana kulkeneiden ja klustereissa olevien määrän sekä näytetyn ajan päivinä.
 
 **Päätös 6.12.2026.** Jaccard-klusterin väri lasketaan kultaisella kulmalla. Sävy kiertää 0,382 kierrosta klusteria kohden, kylläisyys on 0,75 ja kirkkaus vuorottelee parittomilla 0,55 ja parillisilla 0,68. **Peruste.** Seitsemän värin Okabe–Ito-paletti toisti värejä, kun 30 päivän datassa oli 71 klusteria, ja kultainen kulma antaa jokaiselle klusterille oman värin ja vierekkäisille selvästi eri sävyn. Kylläisyys ja kirkkaudet ovat avustajan oletuksia.
