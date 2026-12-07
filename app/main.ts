@@ -204,9 +204,11 @@ function switchMode(mode: Choice, source?: 'user' | 'activity_recognition') {
   if (recording) tarkistaSijainnista();
   if (recording) {
     void setPaikalla();
-    const old = recorder;
+    // Tallennin luetaan vasta jonossa. Muuten kaksi peräkkäistä vaihtoa pysäyttäisi saman vanhan tallentimen,
+    // ja välissä luodun tallentimen jakso jäisi tallentamatta. Issue 4.
     queue = queue
       .then(async () => {
+        const old = recorder;
         await old?.stop();
         recorder = newRecorder(mode);
         saveRecordingState(true);
@@ -360,9 +362,10 @@ async function applySelection(numerot: string[], paivitettavat = numerot) {
   network = net;
   map.showPohjakartat(pohjakartat);
   if (recorder) {
-    const old = recorder;
     queue = queue
       .then(async () => {
+        const old = recorder;
+        if (!old) return;
         await old.stop();
         recorder = newRecorder(selectedMode);
       })
@@ -557,6 +560,7 @@ async function main() {
     alueet: () => kaikkiAlueet,
     sijainti: () => viimeSijainti,
     status,
+    vanhinTallentamaton: () => recorder?.oldestUnsaved(),
     lopetus: async () => {
       await showFluency();
       showAlueet((await savedPostinumerot()).flatMap((n) => kaikkiAlueet.get(n) ?? []));

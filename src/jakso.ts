@@ -57,5 +57,7 @@ export function createJakso<T>(speedOf: (row: T) => number, startOf: (row: T) =>
     },
     /** Päättää keskeneräisen jakson, esimerkiksi tallennuksen loppuessa. */
     finish,
+    /** Keskeneräisen jakson ensimmäinen segmentti, jota ei ole vielä tallennettu. */
+    first: (): T | undefined => rows[0],
   };
 }

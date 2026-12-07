@@ -33,6 +33,8 @@ export interface VientiYhteys {
   status: (text: string, isError?: boolean) => void;
   /** Palauttaa kartan tavalliseen näkymään. */
   lopetus: () => Promise<void>;
+  /** Vanhimman muistissa odottavan, tallentamattoman segmentin loppuaika, tai undefined. */
+  vanhinTallentamaton: () => number | undefined;
 }
 
 /** Puhelimen sijainti viennin avaushetkellä. */
@@ -93,7 +95,10 @@ export function setupVienti(y: VientiYhteys) {
   const avaa = async () => {
     const edellinen = Number((await Preferences.get({ key: EDELLINEN_KEY })).value ?? 0);
     // Raja kiinnitetään ennen lukua, jotta paneelin ollessa auki valmistuvat segmentit tulevat seuraavaan vientiin.
-    const raja = Date.now();
+    // Jakso tallentaa segmenttinsä vasta valmistuessaan. Raja asetetaan vanhimman tallentamattoman segmentin
+    // loppuajan alle, jotta myöhemmin tallentuva jakso tulee seuraavaan vientiin. Codexin katselmointi 7.12.2026.
+    const odottava = y.vanhinTallentamaton();
+    const raja = odottava === undefined ? Date.now() : Math.min(Date.now(), odottava - 1);
     const net = y.network();
     const kaikki = y.alueet();
     // Yhdistetyt kohteet alueittain. Segmentti, jonka aluetiedostoa ei ole puhelimessa, jää pois.

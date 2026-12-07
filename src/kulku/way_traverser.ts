@@ -248,9 +248,10 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
     memory.push(fix);
     // Kohta 1: hakuruutu, kun seurattavaa ei ole eikä loppusolmusta lähtevä segmentti saanut ääniä.
     if (followed === null && counts.size === 0) search(fix);
-    // Kun hakuruudussa ei ole tunnistettavia solmuja, esimerkiksi tieverkon ulkopuolella, muisti rajataan samaan
-    // ikkunaan kuin haun aloituksessa. Muuten koko jakson pisteet jäisivät muistiin. Codexin katselmointi 7.12.2026.
-    if (followed === null && nodes.size === 0) {
+    // Kun seurattavaa segmenttiä eikä ääniä ole, esimerkiksi tieverkon ulkopuolella, muisti rajataan samaan
+    // ikkunaan kuin haun aloituksessa. Vanhat solmut voivat jäädä tunnistukseen, joten ehto ei vaadi niiden puuttumista.
+    // Muuten koko jakson pisteet jäisivät muistiin. Codexin katselmointi 7.12.2026.
+    if (followed === null && counts.size === 0) {
       const keepFrom = fix.properties.timestamp.getTime() - fixMemoryInSeconds * 1000;
       if (memory[0] && memory[0].properties.timestamp.getTime() < keepFrom) {
         memory = memory.filter((f) => f.properties.timestamp.getTime() >= keepFrom);

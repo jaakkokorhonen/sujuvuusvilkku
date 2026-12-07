@@ -18,6 +18,8 @@ export interface Recorder {
   push(fix: Fix): Promise<void>;
   /** Lopettaa tallennuksen ja tallentaa keskeneräisen jakson valmistuneet segmentit. */
   stop(): Promise<void>;
+  /** Vanhimman tallentamattoman segmentin loppuaika millisekunteina, tai undefined. Vienti rajaa sillä. */
+  oldestUnsaved(): number | undefined;
 }
 
 /**
@@ -63,6 +65,9 @@ export function startRecorder(
       if (stopped) return;
       stopped = true;
       await save(jakso.finish());
+    },
+    oldestUnsaved() {
+      return jakso.first()?.end.timestamp.getTime();
     },
   };
 }
