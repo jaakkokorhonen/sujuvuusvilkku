@@ -26,6 +26,7 @@ import { parseView, VIEW_KEY, VIEWS, type View } from './raakadata-asetukset';
 import { Raakadata, setDashcam, storeFused, renderLatest, renderLog, setupRaakadataDialog, startCollection, stopCollection, storeModeSwitch, paivitaOngelmat } from './raakadata';
 import { naytaSegmentti, setNopeusnaytto, setNopeusrajoitukset } from './nopeusnaytto';
 import { alustaKieli, kieliMuuttui, KIELET, nykyinenKieli, t, valitseKieli } from './kieli';
+import { setupVienti } from './vienti';
 import './style.css';
 
 const MODES: { mode: Mode }[] = [{ mode: 'walk' }, { mode: 'running' }, { mode: 'bicycle' }, { mode: 'car' }];
@@ -549,6 +550,18 @@ async function main() {
   button.addEventListener('click', () => (recording ? stopRecording() : startRecording()));
   setupMenu();
   await setupPostinumeroDialog();
+  setupVienti({
+    store: () => store,
+    network: () => network,
+    map: () => map,
+    alueet: () => kaikkiAlueet,
+    sijainti: () => viimeSijainti,
+    status,
+    lopetus: async () => {
+      await showFluency();
+      showAlueet((await savedPostinumerot()).flatMap((n) => kaikkiAlueet.get(n) ?? []));
+    },
+  });
   $('asetukset').addEventListener('click', () => openLocationSettings().catch(() => status(t('tila.asetuksiaEiAvattu'), true)));
   // Poista segmentit tyhjentää vain taulun segment. Raakadata ja asetukset säilyvät.
   $('poista-segmentit').addEventListener('click', () =>

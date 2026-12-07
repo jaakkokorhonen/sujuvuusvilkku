@@ -19,6 +19,7 @@
       <button id="tallennus" type="button"><span class="tallennus-piste" aria-hidden="true"></span>Aloita tallennus</button>
       <button id="asetukset" type="button" data-i18n="valikko.sijaintiasetukset">Sijaintiasetukset</button>
       <button id="postinumerot-nappi" type="button" data-i18n="valikko.postinumerot">Postinumeroalueet</button>
+      <button id="vienti-nappi" type="button" data-i18n="valikko.vienti">Vie visualisointi</button>
       <button id="raakadata" type="button" data-i18n="valikko.raakadata">Raakadata</button>
       <button id="poista-segmentit" type="button" class="poista" data-i18n="valikko.poistaSegmentit">Poista segmentit</button>
       <button id="kieli-nappi" type="button" data-i18n="valikko.kieli">Kieli</button>
@@ -35,6 +36,15 @@
   <section id="lokinakyma" class="loki" data-i18n-aria="nakyma.loki" aria-label="Raakadataloki" hidden></section>
   <section id="viimeisimmat" class="loki" data-i18n-aria="nakyma.viimeisimmat" aria-label="Viimeisimmät rivit lähteittäin" hidden></section>
   <section id="laheisyys" class="laheisyys" data-i18n-aria="nakyma.laheisyys" aria-label="Bluetooth-laitteiden läheisyys" hidden></section>
+  <section id="vienti" class="vienti" data-i18n-aria="vienti.otsikko" aria-label="Visualisoinnin vienti" hidden>
+    <p data-i18n="vienti.ohje">Napauta aluetta ottaaksesi sen mukaan vientiin tai pois. Alue, jolla olet nyt, on pois.</p>
+    <p id="vienti-maara"></p>
+    <p id="vienti-pois" class="huom" hidden></p>
+    <div class="rivi">
+      <button id="vienti-peru" type="button" data-i18n="yleinen.peru">Peru</button>
+      <button id="vienti-tallenna" type="button" data-i18n="vienti.tallenna">Tallenna ja lähetä</button>
+    </div>
+  </section>
   <div class="alaosa">
     <div id="selite"></div>
     <div class="ohjaimet">
