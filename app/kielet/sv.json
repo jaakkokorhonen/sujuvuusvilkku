@@ -185,6 +185,7 @@
     "eiUusia": "Inga nya segment sedan förra exporten.",
     "sijaintiaEiSaatu": "Platsen kunde inte hämtas, så det nuvarande området kan inte uteslutas. Exporten öppnades inte.",
     "tallennettu": "Sparad: {{polku}}",
-    "tallennusEpaonnistui": "Det gick inte att spara: {{virhe}}"
+    "tallennusEpaonnistui": "Det gick inte att spara: {{virhe}}",
+    "eiLupaa": "Filen kan inte sparas utan lagringsbehörighet."
   }
 }

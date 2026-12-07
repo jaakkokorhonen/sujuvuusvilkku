@@ -185,6 +185,7 @@
     "eiUusia": "Ei uusia pätkiä eellisen viennin jälkeen.",
     "sijaintiaEiSaatu": "Ei tiijetty missä ollaan, nii nykystä aluetta ei suatu pois. Vientiä ei avattu.",
     "tallennettu": "Tallennettiin: {{polku}}",
-    "tallennusEpaonnistui": "Tallennus männi pieleen: {{virhe}}"
+    "tallennusEpaonnistui": "Tallennus männi pieleen: {{virhe}}",
+    "eiLupaa": "Tiijostoo ei suaha tallennettua ilman tallennustilan lupoo."
   }
 }
