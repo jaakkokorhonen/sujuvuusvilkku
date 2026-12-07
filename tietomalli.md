@@ -190,7 +190,7 @@ Nopeusrajoituksen arvo tulee vain Digiroadista tai lain oletuksesta, ei OSM:n `m
 
 Nopeusrajoitusalue: Digiroadin liikennemerkit C34 Nopeusrajoitusalue, koodi 363, ja C35 Nopeusrajoitusalue päättyy, koodi 364, tietolaji Liikennemerkki, Tietolajien kuvaus 2/2026 s. 35. Alue alkaa merkistä C34 ja etenee vain merkin takana olevaan suuntaan linkeille, joiden Digiroadin nopeusrajoitus on merkin arvo. Alue ei etene linkille, jolla on päättymismerkki C35 tai eri arvon C34. **Päätös 5.12.2026.** Skenaario 2 viedään tieverkon rakennukseen. Merkin vaikutussuunnan koodit 4 kohti linkin loppua ja 3 kohti alkua ovat tulkinta Tietolajien kuvauksen ajosuuntataulukosta, koska liikennemerkkitaulukossa niitä ei ole selitetty.
 
-Digiroadin lähde: Digitraffic Road Network, julkaisu 2/2026, [Tietolajien kuvaus 2/2026](https://tie.digitraffic.fi/roadnetwork/digiroad/2026_02/Julkaisudokumentit/FI_Tietolajien_kuvaus_2_2026.pdf), luku 4.4.1 Nopeusrajoitus ja liite 1. Lisenssi CC BY 4.0, lähdemerkintä "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY". Digiroadin nopeusrajoituksen kentät:
+Digiroadin lähde: Digitraffic Road Network, julkaisu 2/2026, [Tietolajien kuvaus 2/2026](https://tie.digitraffic.fi/roadnetwork/digiroad/2026_02/Julkaisudokumentit/FI_Tietolajien_kuvaus_2_2026.pdf), luku 4.4.1 Nopeusrajoitus ja liite 1. Lisenssi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), lähdemerkintä "Source: Fintraffic, digitraffic.fi, license [CC 4.0 BY](https://creativecommons.org/licenses/by/4.0/)". Digiroadin nopeusrajoituksen kentät:
 
 | Kenttä | Tyyppi | Sisältö |
 |---|---|---|
@@ -241,11 +241,11 @@ Lähde: käyttäjän päätös 5.12.2026, issue 26. **Päätös 5.12.2026.** Tar
 | jalkakäytävä tien ominaisuutena | OSM | `sidewalk` |
 | missä saa pyöräillä | OSM | `bicycle`, `cycleway=lane`, `oneway:bicycle` |
 | yhdistetty jalkakäytävä ja pyörätie | OSM | `foot=designated` pyörätiellä |
-| kadunvarsien jalkakäytävät Helsingissä | Helsingin avoin WFS, taso `avoindata:Liikennevaylat`, CC BY 4.0 | väylän tyyppi. Ei käytössä rakennuksessa |
-| kävelyn ja pyöräilyn väylän leveys Helsingissä | Helsingin avoin WFS https://kartta.hel.fi/ws/geoserver/avoindata/wfs, taso `avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue`, CC BY 4.0 | `osan_leveys` m, alue. Rovaniemellä vastaavaa aineistoa ei ole |
-| polut ja ajopolut, joita OSM:ssä ei ole | Maanmittauslaitoksen maastotietokanta, kokoelma `tieviiva`, CC BY 4.0 | `kohdeluokka` 12313 ja 12316, `mtk_id`, katso Maastotietokannan polut ja ajopolut |
+| kadunvarsien jalkakäytävät Helsingissä | Helsingin avoin WFS, taso `avoindata:Liikennevaylat`, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | väylän tyyppi. Ei käytössä rakennuksessa |
+| kävelyn ja pyöräilyn väylän leveys Helsingissä | Helsingin avoin WFS https://kartta.hel.fi/ws/geoserver/avoindata/wfs, taso `avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue`, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `osan_leveys` m, alue. Rovaniemellä vastaavaa aineistoa ei ole |
+| polut ja ajopolut, joita OSM:ssä ei ole | Maanmittauslaitoksen maastotietokanta, kokoelma `tieviiva`, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | `kohdeluokka` 12313 ja 12316, `mtk_id`, katso Maastotietokannan polut ja ajopolut |
 
-Digiroad: julkaisu 2/2026, R-irrotus, maakuntapaketit `UUSIMAA.zip` ja `VARSINAIS-SUOMI.zip` sekä Rovaniemelle `LAPPI.zip`, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/. Lisenssi CC BY 4.0, lähdemerkintä "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY". OSM: © OpenStreetMapin tekijät, ODbL. Maanmittauslaitos: maastotietokanta, CC BY 4.0. Lähdetietokannan taulu `lahde_meta` kertoo rakennuksen OSM-aikaleiman, OSM-otteen rajauksen, Digiroadin paketit ja maastotietokannan, ja tieverkkotiedoston meta-rivit `area`, `digiroad`, `mml` ja `attribution` tulevat siitä.
+Digiroad: julkaisu 2/2026, R-irrotus, maakuntapaketit `UUSIMAA.zip` ja `VARSINAIS-SUOMI.zip` sekä Rovaniemelle `LAPPI.zip`, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/. Lisenssi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), lähdemerkintä "Source: Fintraffic, digitraffic.fi, license [CC 4.0 BY](https://creativecommons.org/licenses/by/4.0/)". OSM: © OpenStreetMapin tekijät, [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Maanmittauslaitos: maastotietokanta, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Lähdetietokannan taulu `lahde_meta` kertoo rakennuksen OSM-aikaleiman, OSM-otteen rajauksen, Digiroadin paketit ja maastotietokannan, ja tieverkkotiedoston meta-rivit `area`, `digiroad`, `mml` ja `attribution` tulevat siitä.
 
 Liitos: Digiroadin tielinkit ovat Maastotietokannan geometriaa ja segmentit OSM:n, joten Digiroadin tieto liitetään segmenttiin geometrian perusteella. **Päätös 5.12.2026.** Liitos tehdään näillä arvoilla, ja oletukset kirjataan niin, että niitä kalibroidaan myöhemmin. **Peruste.** Mechelininkadun vedoksen jakaumat, joissa ajoneuvoteistä 96–100 % on 8 metrin sisällä samantyyppisestä linkistä.
 
@@ -258,7 +258,7 @@ Liitos: Digiroadin tielinkit ovat Maastotietokannan geometriaa ja segmentit OSM:
 
 ### Maastotietokannan polut ja ajopolut
 
-Lähde: Maanmittauslaitoksen maastotietokanta, OGC API Features, kokoelma `tieviiva`, kohdeluokat 12313 polku ja 12316 ajopolku, CC BY 4.0. Haku `scripts/hae-lahteet.py` ympäristömuuttujalla `MML_BBOX`, API-avain avainnipussa nimellä `mml-api-key`. **Päätös 7.12.2026.** Polut ja ajopolut otetaan käyttöön Rovaniemellä näillä säännöillä. **Peruste.** Rovaniemellä 1 890 km polkuja ja 1 898 km ajopolkuja oli ilman OSM-tietä 8 metrin sisällä keskipisteestä, ja segmentit ovat OSM:n, joten maastotietokanta täydentää vain puuttuvan osan samalla tavalla kuin Digiroadin liitos.
+Lähde: Maanmittauslaitoksen maastotietokanta, OGC API Features, kokoelma `tieviiva`, kohdeluokat 12313 polku ja 12316 ajopolku, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Haku `scripts/hae-lahteet.py` ympäristömuuttujalla `MML_BBOX`, API-avain avainnipussa nimellä `mml-api-key`. **Päätös 7.12.2026.** Polut ja ajopolut otetaan käyttöön Rovaniemellä näillä säännöillä. **Peruste.** Rovaniemellä 1 890 km polkuja ja 1 898 km ajopolkuja oli ilman OSM-tietä 8 metrin sisällä keskipisteestä, ja segmentit ovat OSM:n, joten maastotietokanta täydentää vain puuttuvan osan samalla tavalla kuin Digiroadin liitos.
 
 | Sääntö | Arvo |
 |---|---|

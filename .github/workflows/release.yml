@@ -238,10 +238,10 @@ jobs:
           cat > notes.md <<NOTES
           Pohjakartta ja tieverkko ladataan postinumeroalueittain julkaisuista pohjakartat-v$VERSION_NAME ja tieverkot-v$VERSION_NAME.
 
-          Kartta- ja tieverkkodata © OpenStreetMapin tekijät, ODbL.
-          Tieverkon ominaisuudet: Source: Fintraffic, Digiroad, digitraffic.fi, CC BY 4.0.
-          Kevyen liikenteen väylien leveydet: Helsingin kaupunki, CC BY 4.0.
-          Postinumeroalueet © Tilastokeskus, CC BY 4.0.
+          Kartta- ja tieverkkodata © OpenStreetMapin tekijät, [ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+          Tieverkon ominaisuudet: Source: Fintraffic, Digiroad, digitraffic.fi, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+          Kevyen liikenteen väylien leveydet: Helsingin kaupunki, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+          Postinumeroalueet © Tilastokeskus, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
           NOTES
           # versio.json kertoo automaattipäivitykselle versionumeron ja APK:n tiivisteen (kayttotapaukset.md, Automaattipäivitys).
           apk=$(ls artefaktit/android/*.apk)

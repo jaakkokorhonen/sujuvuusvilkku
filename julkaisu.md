@@ -110,7 +110,7 @@ Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun k
 
 ## Lähdemaininnat
 
-**Päätös 7.12.2026.** Lähdemaininnat ovat kunnossa sovelluksessa ja julkaisussa. **Peruste.** Käyttäjän päätös. Sovelluksen kartta, `app/map.ts`, ja julkaisun kuvaus, `release.yml`, mainitsevat OpenStreetMapin ODbL, Fintrafficin Digiroadin CC BY 4.0, Helsingin kaupungin CC BY 4.0 ja Tilastokeskuksen postinumeroalueet CC BY 4.0. Lista on kiinteä, koska tieverkkotiedoston meta-rivit mml ja helsinki ovat myös alueilla, joita aineisto ei koske, issue 53. Jos tieverkkotiedostoa jaetaan erikseen, ODbL:n jakoehdot koskevat sitä.
+**Päätös 7.12.2026.** Lähdemaininnat ovat kunnossa sovelluksessa ja julkaisussa. **Peruste.** Käyttäjän päätös. Sovelluksen kartta, `app/map.ts`, ja julkaisun kuvaus, `release.yml`, mainitsevat OpenStreetMapin [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), Fintrafficin Digiroadin [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Helsingin kaupungin [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ja Tilastokeskuksen postinumeroalueet [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Lista on kiinteä, koska tieverkkotiedoston meta-rivit mml ja helsinki ovat myös alueilla, joita aineisto ei koske, issue 53. Jos tieverkkotiedostoa jaetaan erikseen, [ODbL](https://opendatacommons.org/licenses/odbl/1-0/):n jakoehdot koskevat sitä.
 
 ## Poikkeaman käsittely
 
