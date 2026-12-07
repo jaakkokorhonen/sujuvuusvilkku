@@ -32,7 +32,8 @@
     "poistaSegmentit": "Poista segmentit",
     "kieli": "Kieli",
     "dataVainPuhelimessa": "Kaikki data on vain tässä puhelimessa.",
-    "versio": "Versio {{versio}}"
+    "versio": "Versio {{versio}}",
+    "vienti": "Vie visualisointi"
   },
   "nakyma": {
     "nimi": "Näkymä",
@@ -173,5 +174,16 @@
       "bluetooth": "Bluetooth-asetukset",
       "kuittaa": "Kuittaa"
     }
+  },
+  "vienti": {
+    "otsikko": "Visualisoinnin vienti",
+    "ohje": "Napauta aluetta ottaaksesi sen mukaan vientiin tai pois. Alue, jolla olet nyt, on pois.",
+    "tallenna": "Tallenna ja lähetä",
+    "maara": "{{kohteet}} viivaa vientiin",
+    "pois": "{{maara}} segmenttiä jää pois, koska niiden alueen tieverkkoa ei ole puhelimessa.",
+    "eiUusia": "Ei uusia segmenttejä edellisen viennin jälkeen.",
+    "sijaintiaEiSaatu": "Sijaintia ei saatu, joten nykyistä aluetta ei voi jättää pois. Vientiä ei avattu.",
+    "tallennettu": "Tallennettu: {{polku}}",
+    "tallennusEpaonnistui": "Tallennus epäonnistui: {{virhe}}"
   }
 }

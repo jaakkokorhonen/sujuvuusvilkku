@@ -32,7 +32,8 @@
     "poistaSegmentit": "Radera segment",
     "kieli": "Språk",
     "dataVainPuhelimessa": "All data finns bara i den här telefonen.",
-    "versio": "Version {{versio}}"
+    "versio": "Version {{versio}}",
+    "vienti": "Exportera visualisering"
   },
   "nakyma": {
     "nimi": "Vy",
@@ -173,5 +174,16 @@
       "bluetooth": "Bluetooth-inställningar",
       "kuittaa": "Kvittera"
     }
+  },
+  "vienti": {
+    "otsikko": "Export av visualisering",
+    "ohje": "Tryck på ett område för att ta med det i exporten eller utesluta det. Området där du är nu är uteslutet.",
+    "tallenna": "Spara och skicka",
+    "maara": "{{kohteet}} linjer i exporten",
+    "pois": "{{maara}} segment utesluts eftersom vägnätet för deras område inte finns i telefonen.",
+    "eiUusia": "Inga nya segment sedan förra exporten.",
+    "sijaintiaEiSaatu": "Platsen kunde inte hämtas, så det nuvarande området kan inte uteslutas. Exporten öppnades inte.",
+    "tallennettu": "Sparad: {{polku}}",
+    "tallennusEpaonnistui": "Det gick inte att spara: {{virhe}}"
   }
 }

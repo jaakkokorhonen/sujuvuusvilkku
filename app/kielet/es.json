@@ -32,7 +32,8 @@
     "poistaSegmentit": "Eliminar segmentos",
     "kieli": "Idioma",
     "dataVainPuhelimessa": "Todos los datos se quedan en este teléfono.",
-    "versio": "Versión {{versio}}"
+    "versio": "Versión {{versio}}",
+    "vienti": "Exportar visualización"
   },
   "nakyma": {
     "nimi": "Vista",
@@ -173,5 +174,16 @@
       "bluetooth": "Ajustes de Bluetooth",
       "kuittaa": "Descartar"
     }
+  },
+  "vienti": {
+    "otsikko": "Exportación de visualización",
+    "ohje": "Toca un área para incluirla en la exportación o excluirla. El área en la que estás ahora queda excluida.",
+    "tallenna": "Guardar y enviar",
+    "maara": "{{kohteet}} líneas en la exportación",
+    "pois": "{{maara}} segmentos quedan fuera porque la red viaria de su área no está en el teléfono.",
+    "eiUusia": "No hay segmentos nuevos desde la exportación anterior.",
+    "sijaintiaEiSaatu": "No se obtuvo la ubicación, así que el área actual no puede excluirse. La exportación no se abrió.",
+    "tallennettu": "Guardado: {{polku}}",
+    "tallennusEpaonnistui": "No se pudo guardar: {{virhe}}"
   }
 }

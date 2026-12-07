@@ -32,7 +32,8 @@
     "poistaSegmentit": "Pyyhi pätkät pois",
     "kieli": "Kieli",
     "dataVainPuhelimessa": "Kaekki tieto on vua tässä puhelimessa.",
-    "versio": "Versio {{versio}}"
+    "versio": "Versio {{versio}}",
+    "vienti": "Vie kuva tiestä"
   },
   "nakyma": {
     "nimi": "Näkymä",
@@ -173,5 +174,16 @@
       "bluetooth": "Bluetooth-asetukset",
       "kuittaa": "Kuittoo"
     }
+  },
+  "vienti": {
+    "otsikko": "Kuvan vienti",
+    "ohje": "Näpäötä aluetta, nii se tulloo mukkaan tai jiäp pois. Alue, millä sie nyt oot, jiäp pois.",
+    "tallenna": "Tallenna ja lähetä",
+    "maara": "{{kohteet}} viivoo lähtöö",
+    "pois": "{{maara}} pätkee jiäp pois, ku niitten alueen tieverkkoo ei oo puhelimessa.",
+    "eiUusia": "Ei uusia pätkiä eellisen viennin jälkeen.",
+    "sijaintiaEiSaatu": "Ei tiijetty missä ollaan, nii nykystä aluetta ei suatu pois. Vientiä ei avattu.",
+    "tallennettu": "Tallennettiin: {{polku}}",
+    "tallennusEpaonnistui": "Tallennus männi pieleen: {{virhe}}"
   }
 }

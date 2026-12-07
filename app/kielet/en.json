@@ -32,7 +32,8 @@
     "poistaSegmentit": "Delete segments",
     "kieli": "Language",
     "dataVainPuhelimessa": "All data stays on this phone.",
-    "versio": "Version {{versio}}"
+    "versio": "Version {{versio}}",
+    "vienti": "Export visualisation"
   },
   "nakyma": {
     "nimi": "View",
@@ -173,5 +174,16 @@
       "bluetooth": "Bluetooth settings",
       "kuittaa": "Dismiss"
     }
+  },
+  "vienti": {
+    "otsikko": "Visualisation export",
+    "ohje": "Tap an area to include it in the export or leave it out. The area you are in now is left out.",
+    "tallenna": "Save and send",
+    "maara": "{{kohteet}} lines in the export",
+    "pois": "{{maara}} segments are left out because the road network of their area is not on the phone.",
+    "eiUusia": "No new segments since the previous export.",
+    "sijaintiaEiSaatu": "Location not available, so the current area cannot be left out. Export was not opened.",
+    "tallennettu": "Saved: {{polku}}",
+    "tallennusEpaonnistui": "Saving failed: {{virhe}}"
   }
 }
