@@ -16,9 +16,6 @@
     "keruuEiKaynnistynyt": "Raw data collection did not start: {{virhe}}",
     "sijaintiaEiSaatu": "Could not get location: {{virhe}}",
     "kaynnistysEpaonnistui": "Startup failed: {{virhe}}",
-    "raakadataaEiKerata": "Raw data not collected: {{lahteet}}.",
-    "virransaastoAsetukset": "Battery saver settings",
-    "lupaEvatty": "Permission denied: {{luvat}}.",
     "mikrofoninLupaEvatty": "Microphone permission denied"
   },
   "lupa": {
@@ -146,5 +143,35 @@
     "mukanaKulkeneet": "carried along",
     "klusteri": "cluster {{c}}",
     "tieto": "{{klusteri}} · at {{aika}} · {{havaintoja}} observations · {{dbm}} dBm · seen {{min}} min · carried {{m}} m"
+  },
+  "ongelma": {
+    "lahde": {
+      "luvat": "Permissions",
+      "sijainti": "Location",
+      "gnss": "GNSS measurements",
+      "anturit": "Sensors",
+      "liikkuminen": "Activity recognition",
+      "bluetooth": "Bluetooth",
+      "mikrofoni": "Microphone",
+      "aanitallenne": "Audio recording",
+      "kaatuminen": "Previous crash"
+    },
+    "tila": {
+      "ei": "not collected",
+      "rajoitettu": "collected with limits"
+    },
+    "syy": {
+      "virransaasto": "battery saver turns GPS off while the screen is off",
+      "nakyvyys": "starts when the app is visible",
+      "pois": "Bluetooth is off",
+      "lupa": "permission missing"
+    },
+    "toiminto": {
+      "virransaasto": "Battery saver settings",
+      "luvat": "App permissions",
+      "sijainti": "Location settings",
+      "bluetooth": "Bluetooth settings",
+      "kuittaa": "Dismiss"
+    }
   }
 }

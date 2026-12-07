@@ -79,7 +79,7 @@ public class MicrophoneService extends Service {
         } catch (RuntimeException e) {
             // SecurityException ilman lupaa RECORD_AUDIO tai taustalta käynnistettynä.
             Log.w(TAG, "startForeground", e);
-            problem("Mikrofoni käynnistyy, kun sovellus on näkyvissä ja lupa on annettu");
+            problem("mikrofoni", "rajoitettu", "nakyvyys", "luvat");
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -87,15 +87,15 @@ public class MicrophoneService extends Service {
             startCapture();
         } catch (RuntimeException e) {
             Log.w(TAG, "capture", e);
-            problem("Mikrofoni");
+            problem("mikrofoni", "ei", "", null);
             stopSelf();
         }
         return START_NOT_STICKY;
     }
 
-    private static void problem(String text) {
+    private static void problem(String lahde, String tila, String syy, String toiminto) {
         RaakadataCollector c = RaakadataPlugin.collector;
-        if (c != null) c.problem(text);
+        if (c != null) c.ongelma(lahde, tila, syy, toiminto);
     }
 
     private static boolean enabled(String key) {
@@ -156,7 +156,7 @@ public class MicrophoneService extends Service {
                     recorder.write(window, read, frames);
                 } catch (RuntimeException e) {
                     Log.w(TAG, "flac", e);
-                    problem("Äänitallenne");
+                    problem("aanitallenne", "ei", "", null);
                     recorder = null;
                 }
             }

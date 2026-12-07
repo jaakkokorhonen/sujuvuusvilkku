@@ -99,9 +99,41 @@ class RaakadataCollector {
     /** Issue 27: paikallaan GPS-pisteitä ei kirjoiteta tauluun location. */
     volatile boolean paikalla;
     /** Lähteet, joiden käynnistys epäonnistui, tilarivin tekstiä varten. */
-    final List<String> problems = java.util.Collections.synchronizedList(new ArrayList<>());
+    /**
+     * Tilarivin ongelma. Lähde on keräyslähde, tila "ei" kun lähde ei kerää, "rajoitettu" kun järjestelmä
+     * rajoittaa keruuta ja "tiedote" kaatumistiedolle. Syy on tekninen tunniste, ja JS kääntää tekstin.
+     * Toiminto nimeää asetuksen, jonka tilarivin painike avaa, tai on null. Suunnitelma tilarivi-ongelmat-suunnitelma.md.
+     */
+    static final class Ongelma {
+        final String lahde, tila, syy, toiminto;
+        Ongelma(String lahde, String tila, String syy, String toiminto) {
+            this.lahde = lahde; this.tila = tila; this.syy = syy; this.toiminto = toiminto;
+        }
+    }
+
+    /** Avain on lähde ja syy, joten sama ongelma ei toistu ja se voidaan poistaa, kun syy poistuu. */
+    final java.util.Map<String, Ongelma> ongelmat = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+
+    void ongelma(String lahde, String tila, String syy, String toiminto) {
+        ongelmat.put(lahde + "/" + syy, new Ongelma(lahde, tila, syy, toiminto));
+        emitProblems();
+    }
+
+    void poista(String lahde, String syy) {
+        if (ongelmat.remove(lahde + "/" + syy) != null) emitProblems();
+    }
+
+    void poistaLahde(String lahde) {
+        boolean muuttui;
+        synchronized (ongelmat) { muuttui = ongelmat.keySet().removeIf(k -> k.startsWith(lahde + "/")); }
+        if (muuttui) emitProblems();
+    }
+
+    /** Lista tilariville, kopiona, jotta lähetys ei pidä lukkoa. */
+    List<Ongelma> ongelmaLista() {
+        synchronized (ongelmat) { return new ArrayList<>(ongelmat.values()); }
+    }
     /** Virransäästö sammuttaa GPS:n näytön ollessa pimeänä; tilarivi näyttää asetuspainikkeen. */
-    volatile boolean powerSaveGps = false;
 
     private final List<LocationListener> locationListeners = new ArrayList<>();
     private GnssMeasurementsEvent.Callback gnssCallback;
@@ -228,7 +260,7 @@ class RaakadataCollector {
                 missing.add(perm.substring(perm.lastIndexOf('.') + 1));
             }
         }
-        if (!missing.isEmpty()) problem("Luvat puuttuvat: " + String.join(", ", missing));
+        if (!missing.isEmpty()) ongelma("luvat", "ei", String.join(", ", missing), "luvat");
     }
 
     private static final String CRASH_STACK = "kaatumisen_pino";
@@ -262,7 +294,7 @@ class RaakadataCollector {
         String stack = prefs.getString(CRASH_STACK, null);
         if (stack == null) return;
         prefs.edit().remove(CRASH_STACK).apply();
-        problem("Kaatumisen pino: " + stack);
+        ongelma("kaatuminen", "tiedote", stack, null);
     }
 
     /**
@@ -282,8 +314,8 @@ class RaakadataCollector {
                     && r != android.app.ApplicationExitInfo.REASON_CRASH_NATIVE
                     && r != android.app.ApplicationExitInfo.REASON_ANR) return;
             long version = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).getLongVersionCode();
-            problem("Edellinen kaatuminen " + new java.util.Date(e.getTimestamp()) + ": " + e.getDescription()
-                    + " (versio " + version + ", Android " + Build.VERSION.RELEASE + ", " + Build.MODEL + ")");
+            ongelma("kaatuminen", "tiedote", new java.util.Date(e.getTimestamp()) + ": " + e.getDescription()
+                    + " (versio " + version + ", Android " + Build.VERSION.RELEASE + ", " + Build.MODEL + ")", null);
         } catch (Exception ex) {
             android.util.Log.w("Raakadata", "exit reason", ex);
         }
@@ -295,7 +327,7 @@ class RaakadataCollector {
 
     private void emitProblems() {
         RaakadataPlugin p = plugin;
-        if (p != null) p.emitProblems(problems);
+        if (p != null) p.emitProblems(ongelmaLista());
     }
 
     boolean enabled(String key) {
@@ -309,11 +341,6 @@ class RaakadataCollector {
         return !"false".equals(value);
     }
 
-    /** Lähteen ongelma tilariville, esimerkiksi mikrofonipalvelulta. */
-    void problem(String text) {
-        if (!problems.contains(text)) problems.add(text);
-        emitProblems();
-    }
 
     synchronized void start() {
         if (running) return;
@@ -327,6 +354,7 @@ class RaakadataCollector {
         handler.postDelayed(hourly, RaakadataPlugin.HOUR_MS);
         handler.postDelayed(daily, RaakadataPlugin.DAY_MS);
         context.registerReceiver(btReceiver, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), null, handler);
+        context.registerReceiver(powerSaveReceiver, new IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), null, handler);
     }
 
     synchronized void stop() {
@@ -334,6 +362,7 @@ class RaakadataCollector {
         running = false;
         prefs.unregisterOnSharedPreferenceChangeListener(prefsListener);
         try { context.unregisterReceiver(btReceiver); } catch (IllegalArgumentException ignored) { }
+        try { context.unregisterReceiver(powerSaveReceiver); } catch (IllegalArgumentException ignored) { }
         Handler h = handler;
         HandlerThread t = thread;
         h.post(() -> {
@@ -381,8 +410,8 @@ class RaakadataCollector {
     }
 
     private void startSources() {
-        problems.clear();
-        powerSaveGps = false;
+        // Kaatumistiedote säilyy, muut ongelmat tarkistetaan uudelleen.
+        synchronized (ongelmat) { ongelmat.values().removeIf(o -> !"tiedote".equals(o.tila)); }
         if (enabled("location")) startLocation();
         if (enabled("gnss_clock") || enabled("gnss_measurement") || enabled("gnss_agc")) startGnss();
         startSensors();
@@ -391,9 +420,7 @@ class RaakadataCollector {
         if (enabled("ble_scan") || enabled("ble_record")) startBle();
         if (enabled(MicrophoneService.CLASSIFIER_TABLE) || enabled(MicrophoneService.RECORD_TABLE)) startAudio();
         startDevice();
-        // Activity Recognitionin epäonnistuminen tulee myöhemmin, joten tila lähetetään myös hetken päästä.
         emitProblems();
-        handler.postDelayed(this::emitProblems, 3000);
     }
 
     private void stopSources() {
@@ -545,7 +572,7 @@ class RaakadataCollector {
         try {
             MicrophoneService.start(context);
         } catch (RuntimeException e) {
-            problems.add(Kieli.s(context, R.string.ongelma_mikrofoni));
+            ongelma("mikrofoni", "rajoitettu", "nakyvyys", "luvat");
         }
     }
 
@@ -558,12 +585,7 @@ class RaakadataCollector {
         // virransäästön location_mode=1, ja kävelyn GPS-aukot osuivat kohtiin, joissa puhelin oli
         // taskussa, vaikka satelliittimittauksia tallentui. Sovellus ei voi ohittaa tilaa, joten se
         // näkyy tilarivillä kuten mikrofonin estyminen.
-        android.os.PowerManager pm = context.getSystemService(android.os.PowerManager.class);
-        if (pm != null && pm.isPowerSaveMode()
-                && pm.getLocationPowerSaveMode() != android.os.PowerManager.LOCATION_MODE_NO_CHANGE) {
-            problems.add(Kieli.s(context, R.string.ongelma_virransaasto));
-            powerSaveGps = true;
-        }
+        tarkistaVirransaasto();
         for (String provider : lm.getAllProviders()) {
             // passive välittää muiden lähteiden pisteet, joita kuunnellaan jo suoraan, ja jokainen
             // piste tallentui kahdesti. Todennettu 6.12.2026: 5.12. location-taulun jokainen rivi
@@ -580,10 +602,28 @@ class RaakadataCollector {
                 lm.requestLocationUpdates(provider, 0L, 0f, l, handler.getLooper());
                 locationListeners.add(l);
             } catch (SecurityException | IllegalArgumentException e) {
-                problems.add("location " + provider);
+                ongelma("sijainti", "ei", provider, e instanceof SecurityException ? "luvat" : "sijainti");
             }
         }
     }
+
+    /** Kutsutaan sijainnin käynnistyessä ja virransäästön tilan vaihtuessa, jolloin ongelma poistuu syyn poistuessa. */
+    void tarkistaVirransaasto() {
+        android.os.PowerManager pm = context.getSystemService(android.os.PowerManager.class);
+        if (enabled("location") && pm != null && pm.isPowerSaveMode()
+                && pm.getLocationPowerSaveMode() != android.os.PowerManager.LOCATION_MODE_NO_CHANGE) {
+            ongelma("sijainti", "rajoitettu", "virransaasto", "virransaasto");
+        } else {
+            poista("sijainti", "virransaasto");
+        }
+    }
+
+    private final BroadcastReceiver powerSaveReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent intent) {
+            if (running) tarkistaVirransaasto();
+        }
+    };
 
     void enqueueLocation(Location l) {
         if (paikalla) return;
@@ -621,11 +661,11 @@ class RaakadataCollector {
         try {
             if (!lm.registerGnssMeasurementsCallback(gnssCallback, handler)) {
                 gnssCallback = null;
-                problems.add("GNSS");
+                ongelma("gnss", "ei", "", null);
             }
         } catch (SecurityException e) {
             gnssCallback = null;
-            problems.add("GNSS");
+            ongelma("gnss", "ei", "", null);
         }
     }
 
@@ -716,7 +756,7 @@ class RaakadataCollector {
         if (!enabled(key)) return;
         Sensor s = sm.getDefaultSensor(type);
         if (s == null) {
-            problems.add(key);
+            ongelma("anturit", "ei", key, null);
             return;
         }
         SensorEventListener l = new SensorEventListener() {
@@ -725,7 +765,7 @@ class RaakadataCollector {
         };
         // SENSOR_DELAY_FASTEST: "raakadatana aluksi kaikki mitä sieltä tulee sellaisenaan". Yli 200 Hz vaatii HIGH_SAMPLING_RATE_SENSORS.
         if (sm.registerListener(l, s, SensorManager.SENSOR_DELAY_FASTEST, handler)) sensorListeners.add(l);
-        else problems.add(key);
+        else ongelma("anturit", "ei", key, null);
     }
 
     void enqueueSensor(SensorEvent e, String key) {
@@ -777,15 +817,15 @@ class RaakadataCollector {
                 }
                 transitionIntent = activityIntent(ACTION_TRANSITION, 1);
                 ar.requestActivityTransitionUpdates(new ActivityTransitionRequest(list), transitionIntent)
-                    .addOnFailureListener(e -> problems.add("activity_transition"));
+                    .addOnFailureListener(e -> ongelma("liikkuminen", "ei", "activity_transition", "luvat"));
             }
             if (enabled("activity_recognition")) {
                 recognitionIntent = activityIntent(ACTION_RECOGNITION, 2);
                 ar.requestActivityUpdates(ACTIVITY_INTERVAL_MS, recognitionIntent)
-                    .addOnFailureListener(e -> problems.add("activity_recognition"));
+                    .addOnFailureListener(e -> ongelma("liikkuminen", "ei", "activity_recognition", "luvat"));
             }
         } catch (SecurityException e) {
-            problems.add("Activity Recognition");
+            ongelma("liikkuminen", "ei", "lupa", "luvat");
         }
     }
 
@@ -845,7 +885,7 @@ class RaakadataCollector {
             int state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR);
             if (state == BluetoothAdapter.STATE_ON) {
                 if (!(enabled("ble_scan") || enabled("ble_record"))) return;
-                problems.remove(Kieli.s(context, R.string.ongelma_bluetooth_pois));
+                poistaLahde("bluetooth");
                 long now = android.os.SystemClock.elapsedRealtime();
                 while (!bleStarts.isEmpty() && now - bleStarts.peekFirst() >= BLE_WINDOW_MS) bleStarts.pollFirst();
                 if (bleStarts.size() >= BLE_START_LIMIT) {
@@ -854,12 +894,10 @@ class RaakadataCollector {
                     return;
                 }
                 startBle();
-                emitProblems();
             } else if (state == BluetoothAdapter.STATE_OFF) {
                 scanCallback = null;
                 bleStarted = false;
-                if (!problems.contains(Kieli.s(context, R.string.ongelma_bluetooth_pois))) problems.add(Kieli.s(context, R.string.ongelma_bluetooth_pois));
-                emitProblems();
+                ongelma("bluetooth", "ei", "pois", "bluetooth");
             }
         }
     };
@@ -872,15 +910,14 @@ class RaakadataCollector {
         BluetoothManager bm = context.getSystemService(BluetoothManager.class);
         BluetoothLeScanner scanner = bm == null || bm.getAdapter() == null ? null : bm.getAdapter().getBluetoothLeScanner();
         if (scanner == null) {
-            problems.add(Kieli.s(context, R.string.ongelma_bluetooth_pois));
+            ongelma("bluetooth", "ei", "pois", "bluetooth");
             return;
         }
         scanCallback = new ScanCallback() {
             @Override public void onScanResult(int callbackType, ScanResult result) { enqueueBle(result); }
             @Override public void onBatchScanResults(List<ScanResult> results) { for (ScanResult r : results) enqueueBle(r); }
             @Override public void onScanFailed(int errorCode) {
-                problems.add("Bluetooth LE " + errorCode);
-                emitProblems();
+                ongelma("bluetooth", "ei", String.valueOf(errorCode), null);
             }
         };
         // setLegacy(false): myös laajennetut mainokset. AVOIN: skannaustila SCAN_MODE_LOW_LATENCY valittu, koska
@@ -892,7 +929,7 @@ class RaakadataCollector {
             bleStarts.addLast(android.os.SystemClock.elapsedRealtime());
         } catch (SecurityException e) {
             scanCallback = null;
-            problems.add("Bluetooth LE");
+            ongelma("bluetooth", "ei", "lupa", "luvat");
         }
     }
 

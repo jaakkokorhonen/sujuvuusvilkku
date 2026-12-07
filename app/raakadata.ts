@@ -48,20 +48,30 @@ export interface RaakadataPlugin {
   ): Promise<PluginListenerHandle>;
   /** Automaattipäivityksen tilan muutos, esim. "Päivitetään versioon N…". */
   addListener(event: 'paivitys', listener: (e: { status: string; asennetaan: boolean }) => void): Promise<PluginListenerHandle>;
-  /** Lähteet, joiden keruu ei käynnistynyt. */
-  addListener(event: 'sourceProblems', listener: (e: { sources: string[]; virransaasto?: boolean }) => void): Promise<PluginListenerHandle>;
-  /** Avaa virransäästön asetukset. */
-  virransaastoAsetukset(): Promise<void>;
+  /** Keruun ongelmat, aina koko nykytila. */
+  addListener(event: 'sourceProblems', listener: (e: { ongelmat: Ongelma[] }) => void): Promise<PluginListenerHandle>;
+  /** Nykyiset keruun ongelmat. */
+  ongelmat(): Promise<{ ongelmat: Ongelma[] }>;
+  /** Avaa ongelman korjaavan asetuksen. */
+  avaaAsetus(options: { toiminto: string }): Promise<void>;
+}
+
+/**
+ * Keruun ongelma tilarivin ongelma-alueelle. Tila "ei" kun lähde ei kerää, "rajoitettu" kun järjestelmä rajoittaa
+ * keruuta ja "tiedote" kaatumistiedolle. Toiminto nimeää asetuksen, jonka painike avaa. Suunnitelma
+ * tilarivi-ongelmat-suunnitelma.md.
+ */
+export interface Ongelma {
+  lahde: string;
+  tila: 'ei' | 'rajoitettu' | 'tiedote';
+  syy: string;
+  toiminto?: string;
 }
 
 export const Raakadata = registerPlugin<RaakadataPlugin>('Raakadata');
 
 let problemsListener: PluginListenerHandle | null = null;
 
-/**
- * Raakadatan keruu tallennuksen ajan, issue 13 vaiheet 5–7. Evätyt luvat ja käynnistymättömät lähteet
- * kerrotaan funktiolle onProblem tilarivin tekstinä.
- */
 /** Teksti, jonka kaannaDom vaihtaa kielen vaihtuessa. */
 function kaannettava(key: string) {
   const el = document.createElement('span');
@@ -70,27 +80,71 @@ function kaannettava(key: string) {
   return el;
 }
 
-/** Tilarivin painike, joka avaa puhelimen asetuksen. */
-export interface StatusAction {
-  label: string;
-  run: () => void;
+let natiiviOngelmat: Ongelma[] = [];
+let lupaOngelmat: Ongelma[] = [];
+let kerataan = false;
+/** Kuitatut tiedotteet istunnon ajan, jotta kaatumistieto ei palaa näkyviin. */
+const kuitatut = new Set<string>();
+
+/** Ongelman teksti käännöksistä: "Sijainti: kerätään rajoitetusti, virransäästö sammuttaa GPS:n…". */
+export function ongelmaTeksti(o: Ongelma) {
+  const lahde = t(`ongelma.lahde.${o.lahde}`, { defaultValue: o.lahde });
+  const syy = o.syy ? t(`ongelma.syy.${o.syy}`, { defaultValue: o.syy }) : '';
+  if (o.tila === 'tiedote') return `${lahde}: ${syy}`;
+  const tila = t(`ongelma.tila.${o.tila}`);
+  return syy ? `${lahde}: ${tila}, ${syy}` : `${lahde}: ${tila}`;
 }
 
-export async function startCollection(onProblem: (text: string, action?: StatusAction) => void) {
+/** Ongelma-alue tilarivin alla. Tilarivin muut viestit eivät koske tähän alueeseen. */
+function piirraOngelmat() {
+  const alue = document.getElementById('ongelmat');
+  if (!alue) return;
+  alue.replaceChildren();
+  const kaikki = kerataan ? [...lupaOngelmat, ...natiiviOngelmat] : natiiviOngelmat.filter((o) => o.tila === 'tiedote');
+  for (const o of kaikki) {
+    const avain = `${o.lahde}/${o.syy}`;
+    if (o.tila === 'tiedote' && kuitatut.has(avain)) continue;
+    const rivi = document.createElement('p');
+    rivi.className = o.tila === 'rajoitettu' ? 'ongelma rajoitettu' : 'ongelma';
+    rivi.textContent = ongelmaTeksti(o);
+    const painike = (label: string, run: () => void) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tila-painike';
+      b.textContent = label;
+      b.addEventListener('click', run);
+      rivi.append(' ', b);
+    };
+    if (o.toiminto) painike(t(`ongelma.toiminto.${o.toiminto}`), () => void Raakadata.avaaAsetus({ toiminto: o.toiminto! }));
+    if (o.tila === 'tiedote') painike(t('ongelma.toiminto.kuittaa'), () => { kuitatut.add(avain); piirraOngelmat(); });
+    alue.append(rivi);
+  }
+}
+
+/** Hakee nykytilan natiivipuolelta, kun näkymä latautuu tai sovellus palaa etualalle. */
+export async function paivitaOngelmat() {
   if (!Capacitor.isNativePlatform()) return;
-  problemsListener ??= await Raakadata.addListener('sourceProblems', ({ sources, virransaasto }) => {
-    // Virransäästö sammuttaa GPS:n näytön ollessa pimeänä, ja sovellus ei voi ohittaa sitä, joten
-    // tilarivillä on painike virransäästön asetuksiin. Käyttäjä 6.12.2026.
-    const action = virransaasto
-      ? { label: t('tila.virransaastoAsetukset'), run: () => void Raakadata.virransaastoAsetukset() }
-      : undefined;
-    if (sources.length > 0) onProblem(t('tila.raakadataaEiKerata', { lahteet: sources.join(', ') }), action);
+  natiiviOngelmat = (await Raakadata.ongelmat()).ongelmat;
+  piirraOngelmat();
+}
+
+/**
+ * Raakadatan keruu tallennuksen ajan, issue 13 vaiheet 5–7. Evätyt luvat ja keräämättömät tai rajoitetut
+ * lähteet näkyvät ongelma-alueella, ja ongelma poistuu, kun sen syy poistuu.
+ */
+export async function startCollection() {
+  if (!Capacitor.isNativePlatform()) return;
+  problemsListener ??= await Raakadata.addListener('sourceProblems', ({ ongelmat }) => {
+    natiiviOngelmat = ongelmat;
+    piirraOngelmat();
   });
   const granted = await Raakadata.start();
+  kerataan = true;
   const denied = [];
   if (!granted.activity) denied.push(t('lupa.liikkuminen'));
   if (!granted.bluetooth) denied.push(t('lupa.bluetooth'));
-  if (denied.length > 0) onProblem(t('tila.lupaEvatty', { luvat: denied.join(', ') }));
+  lupaOngelmat = denied.length > 0 ? [{ lahde: 'luvat', tila: 'ei', syy: denied.join(', '), toiminto: 'luvat' }] : [];
+  await paivitaOngelmat();
 }
 
 /** Kojelautakamera tallentaa niin kauan kuin autoilu on päällä ja pysähtyy, kun autoilu pysähtyy, issue 24. Päätös 5.12.2026. */
@@ -102,7 +156,11 @@ export function setDashcam(on: boolean) {
 }
 
 export async function stopCollection() {
-  if (Capacitor.isNativePlatform()) await Raakadata.stop();
+  if (!Capacitor.isNativePlatform()) return;
+  kerataan = false;
+  lupaOngelmat = [];
+  piirraOngelmat();
+  await Raakadata.stop();
 }
 
 async function get(key: string) {

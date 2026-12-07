@@ -16,10 +16,7 @@
     "keruuEiKaynnistynyt": "Raa'an tiejon keruu ei lähteny käöntiin: {{virhe}}",
     "sijaintiaEiSaatu": "Ei tiijetty missä ollaan: {{virhe}}",
     "kaynnistysEpaonnistui": "Käännistys männi pieleen: {{virhe}}",
-    "raakadataaEiKerata": "Raakoo tietoo ei kerätä: {{lahteet}}.",
-    "lupaEvatty": "Lupoo ei annettu: {{luvat}}.",
-    "mikrofoninLupaEvatty": "Mikrofonille ei annettu lupoo",
-    "virransaastoAsetukset": "Virransiästön asetukset"
+    "mikrofoninLupaEvatty": "Mikrofonille ei annettu lupoo"
   },
   "lupa": {
     "liikkuminen": "liikkumisen tunnistus",

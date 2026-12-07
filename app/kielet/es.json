@@ -16,9 +16,6 @@
     "keruuEiKaynnistynyt": "La recogida de datos sin procesar no se inició: {{virhe}}",
     "sijaintiaEiSaatu": "No se pudo obtener la ubicación: {{virhe}}",
     "kaynnistysEpaonnistui": "Error al iniciar: {{virhe}}",
-    "raakadataaEiKerata": "No se recogen datos sin procesar: {{lahteet}}.",
-    "virransaastoAsetukset": "Ajustes de ahorro de batería",
-    "lupaEvatty": "Permiso denegado: {{luvat}}.",
     "mikrofoninLupaEvatty": "Permiso de micrófono denegado"
   },
   "lupa": {
@@ -146,5 +143,35 @@
     "mukanaKulkeneet": "llevados contigo",
     "klusteri": "grupo {{c}}",
     "tieto": "{{klusteri}} · a las {{aika}} · {{havaintoja}} observaciones · {{dbm}} dBm · visto {{min}} min · contigo {{m}} m"
+  },
+  "ongelma": {
+    "lahde": {
+      "luvat": "Permisos",
+      "sijainti": "Ubicación",
+      "gnss": "Mediciones GNSS",
+      "anturit": "Sensores",
+      "liikkuminen": "Reconocimiento de actividad",
+      "bluetooth": "Bluetooth",
+      "mikrofoni": "Micrófono",
+      "aanitallenne": "Grabación de audio",
+      "kaatuminen": "Último cierre inesperado"
+    },
+    "tila": {
+      "ei": "no se recoge",
+      "rajoitettu": "se recoge con límites"
+    },
+    "syy": {
+      "virransaasto": "el ahorro de batería apaga el GPS con la pantalla apagada",
+      "nakyvyys": "se inicia cuando la app está visible",
+      "pois": "Bluetooth está apagado",
+      "lupa": "falta el permiso"
+    },
+    "toiminto": {
+      "virransaasto": "Ajustes de ahorro de batería",
+      "luvat": "Permisos de la app",
+      "sijainti": "Ajustes de ubicación",
+      "bluetooth": "Ajustes de Bluetooth",
+      "kuittaa": "Descartar"
+    }
   }
 }

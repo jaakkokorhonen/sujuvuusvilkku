@@ -364,16 +364,32 @@ public class RaakadataPlugin extends Plugin {
         notifyListeners("activity_transition", toJs(values));
     }
 
-    /** Lähteet, joiden keruu ei käynnistynyt, tapahtumana "sourceProblems" tilariviä varten. */
-    void emitProblems(List<String> problems) {
+    static JSObject ongelmatJs(List<RaakadataCollector.Ongelma> ongelmat) {
         JSArray list = new JSArray();
-        synchronized (problems) {
-            for (String p : problems) list.put(p);
+        for (RaakadataCollector.Ongelma o : ongelmat) {
+            JSObject j = new JSObject();
+            j.put("lahde", o.lahde);
+            j.put("tila", o.tila);
+            j.put("syy", o.syy);
+            if (o.toiminto != null) j.put("toiminto", o.toiminto);
+            list.put(j);
         }
         JSObject event = new JSObject();
-        event.put("sources", list);
-        event.put("virransaasto", collector != null && collector.powerSaveGps);
-        notifyListeners("sourceProblems", event);
+        event.put("ongelmat", list);
+        return event;
+    }
+
+    /** Keruun ongelmat tapahtumana "sourceProblems" tilarivin ongelma-alueelle. Lista on aina koko nykytila. */
+    void emitProblems(List<RaakadataCollector.Ongelma> ongelmat) {
+        notifyListeners("sourceProblems", ongelmatJs(ongelmat));
+    }
+
+    /** Nykyiset ongelmat, kun näkymä latautuu tai sovellus palaa etualalle. */
+    @PluginMethod
+    public void ongelmat(PluginCall call) {
+        RaakadataCollector c = collector;
+        if (c != null) c.tarkistaVirransaasto();
+        call.resolve(ongelmatJs(c == null ? new java.util.ArrayList<>() : c.ongelmaLista()));
     }
 
     static int parseRetention(String value) {
@@ -542,10 +558,24 @@ public class RaakadataPlugin extends Plugin {
         }).start();
     }
 
-    /** Avaa virransäästön asetukset, jotta käyttäjä voi kytkeä sen pois keruun ajaksi. Käyttäjä 6.12.2026: "lisää painike joka avaa virransäästön asetukset". */
+    /**
+     * Avaa ongelman korjaavan asetuksen. Käyttäjä 6.12.2026: "lisää painike joka avaa virransäästön asetukset".
+     * Toiminnot ovat virransaasto, luvat, sijainti ja bluetooth.
+     */
     @PluginMethod
-    public void virransaastoAsetukset(PluginCall call) {
-        android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS);
+    public void avaaAsetus(PluginCall call) {
+        String toiminto = call.getString("toiminto", "");
+        android.content.Intent i;
+        switch (toiminto) {
+            case "virransaasto": i = new android.content.Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS); break;
+            case "sijainti": i = new android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS); break;
+            case "bluetooth": i = new android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS); break;
+            case "luvat":
+                i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", getContext().getPackageName(), null));
+                break;
+            default: call.reject("tuntematon toiminto " + toiminto); return;
+        }
         i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(i);
         call.resolve();
