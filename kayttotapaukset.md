@@ -1,3 +1,21 @@
+---
+title: "Sujuvuusvilkku"
+tags:
+  - general
+category: sujuvuusvilkku
+type: guide
+status: draft
+version: "1.0"
+review_owner: jaakkokorhonen
+review_interval_days: 90
+last_reviewed: "2026-12-07"
+next_review: "2027-03-07"
+changelog:
+  - date: "2026-12-07"
+    change: Frontmatter lisätty
+classification: public
+---
+
 # Sujuvuusvilkku
 
 **Päätös 4.12.2026.** Sovelluksen scope on pyöräilyn, kävelyn ja autoilun sujuvuus omista matkoista suoraan puhelimessa paikallisesti, ja nopeudet lasketaan OSM-tieosuuksittain. Scope ei ole vain pyöräily.

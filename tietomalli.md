@@ -1,3 +1,21 @@
+---
+title: "Tietomalli"
+tags:
+  - general
+category: sujuvuusvilkku
+type: guide
+status: draft
+version: "1.0"
+review_owner: jaakkokorhonen
+review_interval_days: 90
+last_reviewed: "2026-12-07"
+next_review: "2027-03-07"
+changelog:
+  - date: "2026-12-07"
+    change: Frontmatter lisätty
+classification: public
+---
+
 # Tietomalli
 
 Tämä dokumentti kuvaa Sujuvuusvilkun kaikki tietomallit käsite kerrallaan. Jokainen käsite määritellään vain tässä, ja muut dokumentit linkittävät tänne. Nimet otetaan sellaisinaan OSM:stä, kulku.js:stä tai vanhasta toteutuksesta. Nimi, jota mikään lähde ei anna, on merkitty avoimeksi.

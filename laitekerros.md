@@ -1,3 +1,21 @@
+---
+title: "Laitekerroksen suunnitelma"
+tags:
+  - general
+category: sujuvuusvilkku
+type: guide
+status: draft
+version: "1.0"
+review_owner: jaakkokorhonen
+review_interval_days: 90
+last_reviewed: "2026-12-07"
+next_review: "2027-03-07"
+changelog:
+  - date: "2026-12-07"
+    change: Frontmatter lisätty
+classification: public
+---
+
 # Laitekerroksen suunnitelma
 
 Laitekerros yhdistää puhelimen ominaisuudet ytimeen, joka on jo toteutettu ja testattu kansiossa `src`. **Päätös 4.12.2026.** Kaikki ehdotukset on hyväksytty, joten ne ovat päätöksiä. Kirjastojen versiot ja lisenssit on tarkistettu npm:stä 4.12.2026.

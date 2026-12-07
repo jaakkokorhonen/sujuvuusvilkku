@@ -1,3 +1,21 @@
+---
+title: "Käyttäjän polut ja niiden testit"
+tags:
+  - general
+category: sujuvuusvilkku
+type: guide
+status: draft
+version: "1.0"
+review_owner: jaakkokorhonen
+review_interval_days: 90
+last_reviewed: "2026-12-07"
+next_review: "2027-03-07"
+changelog:
+  - date: "2026-12-07"
+    change: Frontmatter lisätty
+classification: public
+---
+
 # Käyttäjän polut ja niiden testit
 
 Polut on johdettu vahvistetuista käyttötapauksista ja päätöksistä tiedostossa [kayttotapaukset.md](kayttotapaukset.md). Jokaisesta polusta kerrotaan rooli, tavoite, laukaisija, vaiheet, mahdolliset ongelmat, onnistumisen ehto ja todiste, joka osoittaa onnistumisen. Polun jälkeen on lueteltu testit, joita se tarvitsee. Tämä on testien ainoa määrittely. Polut vastaavat käyttötapauksia Tallennus, Nopeusraja, Oma sujuvuuskartta, Datan poisto ja Raakadata. Jokainen testi tiedostoissa `test/oma-sujuvuus.test.ts`, `test/tieverkko.test.ts`, `test/datan-poisto.test.ts` ja `test/raakadata-asetukset.test.ts` vastaa yhtä alla olevaa riviä.
