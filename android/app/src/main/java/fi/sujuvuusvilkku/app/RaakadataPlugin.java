@@ -523,8 +523,8 @@ public class RaakadataPlugin extends Plugin {
     /** Läheisyys-näkymän data ajalta [from, to), issue 15. Lasketaan taustasäikeessä. */
     @PluginMethod
     public void laheisyys(PluginCall call) {
-        Long from = call.getLong("from");
-        Long to = call.getLong("to");
+        Long from = longArg(call, "from");
+        Long to = longArg(call, "to");
         if (from == null || to == null) {
             call.reject("from tai to puuttuu");
             return;
@@ -553,6 +553,13 @@ public class RaakadataPlugin extends Plugin {
 
     static final int MAX_RANGE_ROWS = 2000;
 
+    // PluginCall.getLong palauttaa null, kun JavaScriptin luku mahtuu int-tyyppiin (JSON antaa silloin Integerin).
+    // Siksi afterRowid alle 2^31 ohitettiin ja jokainen sivu toisti edellisen viimeisen rivin.
+    private static Long longArg(PluginCall call, String key) {
+        Object v = call.getData().opt(key);
+        return v instanceof Number ? ((Number) v).longValue() : null;
+    }
+
     @PluginMethod
     public void query(PluginCall call) {
         String table = call.getString("table");
@@ -571,8 +578,8 @@ public class RaakadataPlugin extends Plugin {
         // lukija ei näe keskeneräistä kirjoitusta. CapacitorSQLite käyttää eri SQLite-kirjastoa, jonka lukot eivät
         // erotu saman prosessin lukoista. Seuraava sivu jatkuu viimeisen rivin time- ja _rowid-arvoista.
         // Raja on enintään MAX_RANGE_ROWS, jotta yksi haku ei kaada sovellusta muistin loppumiseen.
-        Long from = call.getLong("from");
-        Long to = call.getLong("to");
+        Long from = longArg(call, "from");
+        Long to = longArg(call, "to");
         if ((from == null) != (to == null)) {
             call.reject("from ja to annetaan yhdessä");
             return;
@@ -583,7 +590,7 @@ public class RaakadataPlugin extends Plugin {
             sql = "SELECT * FROM " + table + " ORDER BY time DESC, rowid DESC LIMIT ?";
             args = new String[] { String.valueOf(limit) };
         } else {
-            Long afterRowid = call.getLong("afterRowid");
+            Long afterRowid = longArg(call, "afterRowid");
             sql = "SELECT rowid AS _rowid, * FROM " + table
                     + " WHERE (time > ? OR (time = ? AND rowid > ?)) AND time < ? ORDER BY time, rowid LIMIT ?";
             args = new String[] { String.valueOf(from), String.valueOf(from),
