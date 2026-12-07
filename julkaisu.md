@@ -20,6 +20,8 @@ classification: public
 
 Suunnitelma sille, miten Sujuvuusvilkku käännetään ja julkaistaan GitHub-reposta https://github.com/jaakkokorhonen/sujuvuusvilkku. Käyttäjän päättämät valinnat on merkitty päätöksiksi, ja muut kohdat ovat katselmoitavia ehdotuksia.
 
+Aluetiedostojen rakennus ja julkaisu vaihe vaiheelta on ohjeessa [docs/aluetiedostojen-julkaisu.md](docs/aluetiedostojen-julkaisu.md).
+
 Työnkulut on kirjoitettu: [.github/workflows/ci.yml](.github/workflows/ci.yml) ja [.github/workflows/release.yml](.github/workflows/release.yml). Molempia on ajettu GitHubissa, ja testiversiot v0.0.1-testi.1–37 on julkaistu niillä.
 
 ## Periaate

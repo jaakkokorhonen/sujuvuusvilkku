@@ -85,3 +85,4 @@ Läpimenoaika. Tieverkot noin 2,5 minuuttia, mitattu 7.12.2026 Rust-ohjelmalla: 
 - Käyttäjän polut ja testit: [kayttajapolut.md](kayttajapolut.md)
 - Laitekerros: [laitekerros.md](laitekerros.md)
 - Julkaisu: [julkaisu.md](julkaisu.md)
+- Aluetiedostojen julkaisuohje: [docs/aluetiedostojen-julkaisu.md](docs/aluetiedostojen-julkaisu.md)
