@@ -3,3 +3,4 @@ dist/
 public/tieverkko.json
 .claude/
 /lahteet.duckdb
+__pycache__/
