@@ -179,6 +179,9 @@ class FlacRecorder {
     }
 
     private void close() {
+        // Loppumerkki syötetään, kun kooderi antaa syöttöpuskurin. drain vapauttaa kooderin puskureita joka kierroksella.
+        // Tätä silmukkaa ei ole rajattu ajalla, koska jumia ei ole havaittu. Puhelimessa havaittu jumi koski
+        // loppumerkin odotusta, ja se on rajattu drainissa kahteen sekuntiin.
         eosQueued = false;
         while (!eosQueued) {
             queueEos();

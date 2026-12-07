@@ -61,6 +61,9 @@ function merged(dbs: SqlDatabase[], onRow: (file: number) => void): SqlDatabase 
           for (; i < sts.length; i++)
             while (sts[i].step()) {
               const r = sts[i].get();
+              // Sama segmentti on kahden alueen tiedostossa, kun se ylittää alueiden rajan ilman katkaisua.
+              // Avaimessa on geometria, koska samojen solmujen välillä voi olla kaksi eri tietä samoilla tageilla.
+              // Merkkijonoavaimen nopeutus on issuessa 56, eikä sitä tehdä ennen mittausta.
               const key = `${r[0]},${r[1]},${r[3]},${(r[2] as Uint8Array).join(',')}`;
               if (seen.has(key)) continue;
               seen.add(key);

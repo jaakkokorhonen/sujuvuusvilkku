@@ -196,6 +196,9 @@ export async function createMap(container: HTMLElement) {
       pohjat = [];
       for (const { postinumero: n, bytes } of alueet) {
         const key = `alue-${n}`;
+        // Protokolla pitää aluepaketit avaimen mukaan, ja sama alue korvaa aiemman paketin samalla avaimella.
+        // Poistetun alueen paketti jää protokollaan sovelluksen sulkemiseen asti. Jokainen alue on oma lähteensä
+        // tasoineen, koska aluepaketit ladataan ja päivitetään erikseen.
         protocol.add(new PMTiles(memorySource(key, bytes)));
         map.addSource(`pohja-${n}`, { type: 'vector', url: `pmtiles://${key}`, attribution: '© OpenStreetMapin tekijät, ODbL' });
         for (const l of BASE_LAYERS) map.addLayer({ ...l, id: `${n}-${l.id}`, source: `pohja-${n}` } as maplibregl.LayerSpecification, 'postinumeroalueet');

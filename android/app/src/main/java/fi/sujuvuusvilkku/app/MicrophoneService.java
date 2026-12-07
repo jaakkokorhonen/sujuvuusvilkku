@@ -214,6 +214,8 @@ public class MicrophoneService extends Service {
         if (record != null) {
             try { record.stop(); } catch (IllegalStateException ignored) { }
         }
+        // record.stop palauttaa lukijan read-kutsun heti, joten lukija päättyy ja sulkee viimeisen tiedoston nopeasti.
+        // Viisi sekuntia on vain yläraja pääsäikeen odotukselle, ei tavallinen kesto.
         if (reader != null) {
             try { reader.join(5000); } catch (InterruptedException ignored) { }
             reader = null;

@@ -27,7 +27,12 @@ final class Laheisyys {
 
     private Laheisyys() {}
 
-    /** Laskee läheisyyden ajalta [from, to). Kutsutaan DB_LOCKin alla. */
+    /**
+     * Laskee läheisyyden ajalta [from, to). Kutsutaan DB_LOCKin alla, joten keruun insertBatch odottaa laskennan ajan.
+     * Keruun jono kasvaa vain tämän ajan ja tyhjenee seuraavassa kirjoituksessa. Laskenta ajetaan vain, kun käyttäjä
+     * avaa Läheisyys-näkymän. Lukon alta siirtoa laskennan ulkopuolelle ei ole tehty, koska kestoa ei ole mitattu
+     * pitkäksi.
+     */
     static JSObject compute(SQLiteDatabase db, long from, long to) {
         long w0 = from / WINDOW_MS;
         String[] args = { String.valueOf(from), String.valueOf(to) };

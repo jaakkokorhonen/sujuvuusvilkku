@@ -3,6 +3,7 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    # Kohdehaara vaihdetaan mainiksi, kun pull request 14 on viety mainiin ja haara raakadata poistetaan.
     target-branch: raakadata
     schedule:
       interval: weekly

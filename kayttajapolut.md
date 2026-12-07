@@ -124,7 +124,7 @@ Testit:
 
 | Taso | Testi | Vartioi |
 | --- | --- | --- |
-| Yksikkö | Suodattimessa on 13 lähdettä viidessä ryhmässä. | Suodatin |
+| Yksikkö | Suodattimessa on 20 lähdettä seitsemässä ryhmässä. | Suodatin |
 | Yksikkö | Säilytysaika on oletuksena 30 päivää ja rajattu välille 1–730. | Säilytysaika |
 | Yksikkö | Lähde on oletuksena päällä ja pois vain valinnalla. | Suodatin |
 | Yksikkö | Ryhmän ruutu on merkitty vain, kun kaikki sen lähteet ovat päällä. | Suodatin |
