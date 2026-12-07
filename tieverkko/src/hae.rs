@@ -106,3 +106,78 @@ fn mml(tv: &Path, v: &str) {
     std::fs::create_dir_all(f.parent().unwrap()).unwrap();
     std::fs::write(&f, serde_json::json!({"type": "FeatureCollection", "features": feats}).to_string()).unwrap();
 }
+
+const PAAVO: &str = "https://geo.stat.fi/geoserver/postialue/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=postialue:pno_2026&outputFormat=application/json&srsName=EPSG:4326";
+const PNO_KENTAT: [&str; 7] = ["posti_alue", "nimi", "namn", "kunta", "kuntanro", "pinta_ala", "vuosi"];
+
+/// Tiedostonimi <postinumero>-<nimi>.geojson: " - " ja välilyönnit viivoiksi, peräkkäiset viivat yhdeksi.
+pub fn pno_tiedostonimi(posti_alue: &str, nimi: &str) -> String {
+    let n = nimi.replace(" - ", "-").replace(' ', "-");
+    let mut s = String::new();
+    for c in n.chars() { if !(c == '-' && s.ends_with('-')) { s.push(c); } }
+    format!("{posti_alue}-{}.geojson", s.trim_matches('-'))
+}
+
+fn pyorista(x: f64) -> f64 { (x * 1e8).round() / 1e8 }
+
+/// Ulkokehä vastapäivään ja reiät myötäpäivään, RFC 7946, koordinaatit kahdeksaan desimaaliin.
+fn korjaa_monikulmio(m: &mut serde_json::Value) {
+    for (i, kehä) in m.as_array_mut().unwrap().iter_mut().enumerate() {
+        let mut k: Vec<[f64; 2]> = kehä.as_array().unwrap().iter()
+            .map(|p| [pyorista(p[0].as_f64().unwrap()), pyorista(p[1].as_f64().unwrap())]).collect();
+        let ala: f64 = k.windows(2).map(|w| w[0][0] * w[1][1] - w[1][0] * w[0][1]).sum();
+        if (i == 0) != (ala > 0.0) { k.reverse(); }
+        *kehä = serde_json::json!(k);
+    }
+}
+
+/// Hakee kaikki Suomen postinumeroalueet Tilastokeskuksen Paavo-aineistosta, CC BY 4.0, kansioon KANSIO omiksi tiedostoikseen
+/// ja poistaa tiedostot, joiden aluetta ei ole enää lähteessä.
+pub fn postinumerot(kansio: &Path) {
+    let d: serde_json::Value = serde_json::from_slice(&get(PAAVO)).unwrap();
+    std::fs::create_dir_all(kansio).unwrap();
+    let mut kirjoitetut = std::collections::HashSet::new();
+    for f in d["features"].as_array().unwrap() {
+        let mut g = f["geometry"].clone();
+        match g["type"].as_str() {
+            Some("Polygon") => korjaa_monikulmio(&mut g["coordinates"]),
+            Some("MultiPolygon") => for m in g["coordinates"].as_array_mut().unwrap() { korjaa_monikulmio(m) },
+            t => { eprintln!("tuntematon geometria {t:?}"); std::process::exit(1) }
+        }
+        let p = &f["properties"];
+        let mut props = serde_json::Map::new();
+        for k in PNO_KENTAT { props.insert(k.into(), p[k].clone()); }
+        let nimi = pno_tiedostonimi(p["posti_alue"].as_str().unwrap(), p["nimi"].as_str().unwrap());
+        let mut feat = serde_json::Map::new();
+        feat.insert("type".into(), "Feature".into());
+        feat.insert("properties".into(), props.into());
+        feat.insert("geometry".into(), g);
+        let mut fc = serde_json::Map::new();
+        fc.insert("type".into(), "FeatureCollection".into());
+        fc.insert("features".into(), serde_json::json!([feat]));
+        std::fs::write(kansio.join(&nimi), serde_json::to_string_pretty(&fc).unwrap() + "\n").unwrap();
+        kirjoitetut.insert(nimi);
+    }
+    let mut poistetut = vec![];
+    for e in std::fs::read_dir(kansio).unwrap() {
+        let n = e.unwrap().file_name().to_string_lossy().to_string();
+        if n.ends_with(".geojson") && !kirjoitetut.contains(&n) { std::fs::remove_file(kansio.join(&n)).unwrap(); poistetut.push(n); }
+    }
+    eprintln!("alueita {}, poistettu {}", kirjoitetut.len(), poistetut.len());
+    for n in poistetut { eprintln!("poistettu {n}"); }
+}
+
+#[cfg(test)]
+mod testit {
+    use super::*;
+    #[test]
+    fn tiedostonimi_kuten_sessiorepossa() {
+        assert_eq!(pno_tiedostonimi("00100", "Helsinki keskusta - Etu-Töölö"), "00100-Helsinki-keskusta-Etu-Töölö.geojson");
+    }
+    #[test]
+    fn ulkokeha_vastapaivaan() {
+        let mut m = serde_json::json!([[[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [0.0, 0.0]]]);
+        korjaa_monikulmio(&mut m);
+        assert_eq!(m, serde_json::json!([[[0.0, 0.0], [1.0, 1.0], [0.0, 1.0], [0.0, 0.0]]]));
+    }
+}
