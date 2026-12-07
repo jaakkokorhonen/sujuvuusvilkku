@@ -26,7 +26,7 @@ const native = () => Capacitor.isNativePlatform();
  * tagista samalla tavalla kuin Androidin ja iOS:n versionimen. Ilman sitä käytetään Androidin
  * kehitysversion nimeä, ja kehityksessä VITE_ALUEET_URL korvaa releaset.
  */
-const VERSIO: string = import.meta.env.VITE_APP_VERSION ?? '0.0.0-dev';
+const VERSIO: string = import.meta.env.VITE_APP_VERSION ?? '0.1.0-dev';
 const versio = async () => VERSIO;
 
 /** Latausosoite. Kehityksessä VITE_ALUEET_URL korvaa releaset, esimerkiksi adb reverse -osoite koneen palvelimelle. */

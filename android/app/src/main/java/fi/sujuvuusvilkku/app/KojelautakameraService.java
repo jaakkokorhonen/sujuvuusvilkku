@@ -132,7 +132,7 @@ public class KojelautakameraService extends Service {
         reader = ImageReader.newInstance(WIDTH, HEIGHT, ImageFormat.YUV_420_888, 4);
         reader.setOnImageAvailableListener(r -> encodeNext(), encoderHandler);
         cm.openCamera(id, new CameraDevice.StateCallback() {
-            @Override public void onOpened(CameraDevice d) { camera = d; startSession(d); }
+            @Override public void onOpened(CameraDevice d) { if (stopping) { d.close(); return; } camera = d; startSession(d); }
             @Override public void onDisconnected(CameraDevice d) { Log.e(TAG, "kamera irrotettiin"); stopSelf(); }
             @Override public void onError(CameraDevice d, int error) { Log.e(TAG, "kameravirhe " + error); stopSelf(); }
         }, cameraHandler);

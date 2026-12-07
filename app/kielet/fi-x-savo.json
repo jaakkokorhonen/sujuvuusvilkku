@@ -18,7 +18,8 @@
     "kaynnistysEpaonnistui": "Käännistys männi pieleen: {{virhe}}",
     "raakadataaEiKerata": "Raakoo tietoo ei kerätä: {{lahteet}}.",
     "lupaEvatty": "Lupoo ei annettu: {{luvat}}.",
-    "mikrofoninLupaEvatty": "Mikrofonille ei annettu lupoo"
+    "mikrofoninLupaEvatty": "Mikrofonille ei annettu lupoo",
+    "virransaastoAsetukset": "Virransiästön asetukset"
   },
   "lupa": {
     "liikkuminen": "liikkumisen tunnistus",
