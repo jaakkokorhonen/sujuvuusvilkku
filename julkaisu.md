@@ -20,6 +20,8 @@ classification: public
 
 Suunnitelma sille, miten Sujuvuusvilkku käännetään ja julkaistaan GitHub-reposta https://github.com/jaakkokorhonen/sujuvuusvilkku. Käyttäjän päättämät valinnat on merkitty päätöksiksi, ja muut kohdat ovat katselmoitavia ehdotuksia.
 
+Aluetiedostojen rakennus ja julkaisu vaihe vaiheelta on ohjeessa [docs/aluetiedostojen-julkaisu.md](docs/aluetiedostojen-julkaisu.md).
+
 Työnkulut on kirjoitettu: [.github/workflows/ci.yml](.github/workflows/ci.yml) ja [.github/workflows/release.yml](.github/workflows/release.yml). Molempia on ajettu GitHubissa, ja testiversiot v0.0.1-testi.1–37 on julkaistu niillä.
 
 ## Periaate
@@ -111,6 +113,8 @@ Tieverkon OSM-aikaleima tallentuu tiedoston `meta`-tauluun ja näkyy julkaisun k
 ## Lähdemaininnat
 
 **Päätös 7.12.2026.** Lähdemaininnat ovat kunnossa sovelluksessa ja julkaisussa. **Peruste.** Käyttäjän päätös. Sovelluksen kartta, `app/map.ts`, ja julkaisun kuvaus, `release.yml`, mainitsevat OpenStreetMapin [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), Fintrafficin Digiroadin [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), Helsingin kaupungin [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ja Tilastokeskuksen postinumeroalueet [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Lista on kiinteä, koska tieverkkotiedoston meta-rivit mml ja helsinki ovat myös alueilla, joita aineisto ei koske, issue 53. Jos tieverkkotiedostoa jaetaan erikseen, [ODbL](https://opendatacommons.org/licenses/odbl/1-0/):n jakoehdot koskevat sitä.
+
+**Päätös 7.12.2026.** Pelkkä aluetiedoston metatietovirhe ei käynnistä omaa käännöstä eikä latausta. Korjaus menee koodiin ja seuraavan sovellusversion tavalliseen käännökseen. Alueen versio on sovelluksen versio, ja jokaista sovellusversiota varten kaikki aluetiedostot käännetään ja ladataan kerran. Ennen version käännöstä tarkistetaan, että kaikki tiedostoihin vaikuttavat korjaukset ovat mukana. Sovelluksen ja julkaisun lähdemaininnat pysyvät kiinteinä. **Peruste.** Käyttäjän sanoin "Lukitse". Tieverkot käännettiin 7.12.2026 uudelleen kahden metatietovirheen takia, Uudenmaan tiedostot väittivät Rovaniemeä ja maastotietokanta mainittiin alueilla, joilla sitä ei ole. Molemmissa rivi kuvasi rakennuksen lähdekansiota eikä tiedoston sisältöä.
 
 ## Poikkeaman käsittely
 
