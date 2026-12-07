@@ -295,6 +295,18 @@ export const createWayTraverser = (net: CompactNetwork, mode: Mode) => {
         counts = new Map();
         candidates = new Set();
       }
+      // Kun jatkoa ei löydy, seuraava piste hakee hakuruudun. Haku aloitetaan alusta kuten jakson
+      // alussa: solmujen vanhat ohitusajat ja muistin vanhat pisteet unohdetaan, jotta hakuruudusta
+      // palaava sama segmentti ei päädy heti vanhoilla ohitusajoilla. 5.12. kävelyssä sama segmentti
+      // tallentui ilman tätä 48 kertaa. Käyttäjä 6.12.2026: "mistä tietäisit että se on tuore?" ja
+      // 7.12.2026: "korjaa toistojen syy ensin".
+      if (followed === null) {
+        counts = new Map();
+        candidates = new Set();
+        nodes = new Map();
+        const keepFrom = fix.properties.timestamp.getTime() - fixMemoryInSeconds * 1000;
+        memory = memory.filter((f) => f.properties.timestamp.getTime() >= keepFrom);
+      }
     }
     return out;
   };
