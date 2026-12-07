@@ -108,15 +108,18 @@ jobs:
           cp android/app/build/outputs/bundle/release/*.aab "out/sujuvuusvilkku-$v.aab"
           # R8:n hakutaulukko kaatumispinojen purkuun, koventaminen.md kohta 9 ja issue 46.
           cp android/app/build/outputs/mapping/release/mapping.txt "out/sujuvuusvilkku-$v-mapping.txt"
-      # Ohjelmistoluettelo julkaisun liitteeksi, issue 46. Syft lukee npm-riippuvuudet node_modulesista ja
-      # package-lock.jsonista. Gradle-riippuvuuksien kattavuutta ei ole tarkistettu.
-      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
-        with:
-          path: .
-          format: spdx-json
-          output-file: out/sujuvuusvilkku-${{ needs.versio.outputs.name }}.spdx.json
-          upload-artifact: false
-          upload-release-assets: false
+      # Ohjelmistoluettelot julkaisun liitteiksi CycloneDX-muodossa, issue 46. Android-luettelo kattaa
+      # julkaisuversion ajonaikaiset Gradle-riippuvuudet, android/app/build.gradle. Web-luettelo kattaa
+      # npm-riippuvuudet ilman kehitystyökaluja. Repon työkalut, kuten tieverkko/Cargo.lock, eivät ole mukana.
+      - name: Ohjelmistoluettelot
+        env:
+          APP_VERSION_NAME: ${{ needs.versio.outputs.name }}
+          APP_VERSION_CODE: ${{ needs.versio.outputs.code }}
+        run: |
+          v=${{ needs.versio.outputs.name }}
+          (cd android && ./gradlew --no-daemon :app:cyclonedxDirectBom)
+          cp android/app/build/reports/cyclonedx-direct/bom.json "out/sujuvuusvilkku-$v-android.cdx.json"
+          npm sbom --omit dev --sbom-format cyclonedx > "out/sujuvuusvilkku-$v-web.cdx.json"
       # Allekirjoitettu alkuperätodistus APK:lle ja AAB:lle, SLSA Build tasot 1 ja 2, issuet 45 ja 46. Todistus kertoo commitin, tagin,
       # työnkulun ja käännösympäristön. Tiedosto liitetään julkaisuun, ja sen voi tarkistaa komennolla
       # gh attestation verify <apk> --repo jaakkokorhonen/sujuvuusvilkku. Kiinnitetty commit-tiivisteeseen, issue 46.

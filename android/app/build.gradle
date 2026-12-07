@@ -1,3 +1,8 @@
+plugins {
+    // Ohjelmistoluettelo sovelluksen Gradle-riippuvuuksista, issue 46. Ajetaan julkaisutyönkulussa.
+    id 'org.cyclonedx.bom' version '3.6.1'
+}
+
 apply plugin: 'com.android.application'
 
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
@@ -128,3 +133,9 @@ tasks.register('x264', Exec) {
     outputs.dir(out)
 }
 tasks.matching { it.name.startsWith('configureCMake') || it.name.startsWith('buildCMake') }.configureEach { dependsOn 'x264' }
+
+// Ohjelmistoluettelo kattaa vain julkaisuversion ajonaikaiset riippuvuudet eli sen, mitä APK:ssa on, issue 46.
+tasks.named('cyclonedxDirectBom', org.cyclonedx.gradle.CyclonedxDirectTask) {
+    projectType = org.cyclonedx.model.Component.Type.APPLICATION
+    includeConfigs = ['releaseRuntimeClasspath']
+}
