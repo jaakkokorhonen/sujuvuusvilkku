@@ -70,7 +70,7 @@ if mml:
       c3 AS (SELECT rid, abs(a - atan2(ST_Y(p1) - ST_Y(p0), ST_X(p1) - ST_X(p0))) * 180 / pi() e FROM c2)
       SELECT DISTINCT rid FROM c3 WHERE least(e % 180, 180 - e % 180) <= 30""")
     # Tunnisteiden välit eivät mene päällekkäin, kun mtk_id < 10^11 ja pisteitä on alle MML_PISTEET.
-    raja = con.execute(f'SELECT max(mtk_id), max(ST_NPoints(g)), count(*) - count(DISTINCT mtk_id) FROM mml').fetchone()
+    raja = con.execute(f'SELECT coalesce(max(mtk_id), 0), coalesce(max(ST_NPoints(g)), 0), count(*) - count(DISTINCT mtk_id) FROM mml').fetchone()
     if raja[0] >= 10**11 or raja[1] >= MML_PISTEET or raja[2]: sys.exit(f'mtk_id-tunnisteet eivät mahdu väliin: {raja}')
     run(con, 'mml pisteet', """CREATE TEMP TABLE mp AS SELECT m.rid, u.i, len(ST_Dump(ST_Points(m.g))) n, ST_X(u.p) lon, ST_Y(u.p) lat FROM
       (SELECT rid, g FROM mml WHERE rid NOT IN (SELECT rid FROM mml_pois)) m,
