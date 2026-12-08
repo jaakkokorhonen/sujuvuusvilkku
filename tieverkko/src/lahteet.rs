@@ -135,7 +135,7 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, alueet: &[PathBuf], paketit: 
     lahde_viite("postinumeroalue", crate::hae::PAAVO, &uusin, &{ use sha2::{Digest, Sha256}; Sha256::digest(luettelo.as_bytes()).iter().map(|b| format!("{b:02x}")).collect::<String>() });
     let hw = HW.split(' ').map(q).collect::<Vec<_>>().join(",");
     let p = q(pbf.to_string_lossy());
-    run("osm_way", &format!("CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ST_ReadOSM({p}) WHERE kind='way' AND tags['highway'] IS NOT NULL AND tags['highway'] IN ({hw})"));
+    let tiet = format!("SELECT id, refs, tags FROM ST_ReadOSM({p}) WHERE kind='way' AND tags['highway'] IS NOT NULL AND tags['highway'] IN ({hw})");
     // Rajaus tehdään teiden tasolla, jotta rajausalueen segmentit ovat samat kuin koko Suomen luvussa.
     // Johdettu koodista: main.rs tieverkot kutsuu alueet::rajaa heti osm::load-funktion jälkeen, ja rajaa pitää tien,
     // jos jokin sen solmu on rajauksen sisällä. Kaikki myöhemmät vaiheet, eli digiroad::node_areas, pientare-haku
@@ -148,14 +148,16 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, alueet: &[PathBuf], paketit: 
     //  3. osm::load jättää palasta pois solmut, joita ei ole taulussa osm_node, joten luettujen teiden kaikki
     //     solmut luetaan ilman suorakulmiota.
     // K on suorakulmion sisällä solmun omaavat tiet. Suorakulmio on rajauksen ylijoukko, ja rajaa poistaa ylimääräiset.
+    // Rajauksessa muistikantaan luetaan vain rajauksen tiet: pbf:ssä ei ole paikkaindeksiä, joten tiedosto käydään läpi
+    // neljästi, mutta tauluihin jää vain suorakulmion solmut ja teiden joukot K, N1 ja N2.
     if bbox.is_some() {
-        run("osm_way rajaus", &format!("CREATE TEMP TABLE wn AS SELECT id, unnest(nodes) nid FROM osm_way;
-      CREATE TEMP TABLE bn AS SELECT n.id FROM ST_ReadOSM({p}) n WHERE n.kind='node' {} AND n.id IN (SELECT nid FROM wn);
-      CREATE TEMP TABLE k AS SELECT DISTINCT id FROM wn WHERE nid IN (SELECT id FROM bn);
-      CREATE TEMP TABLE n1 AS SELECT DISTINCT id FROM wn WHERE nid IN (SELECT nid FROM wn WHERE id IN (SELECT id FROM k));
-      CREATE TEMP TABLE n2 AS SELECT DISTINCT id FROM wn WHERE nid IN (SELECT nid FROM wn WHERE id IN (SELECT id FROM n1));
-      DELETE FROM osm_way WHERE id NOT IN (SELECT id FROM n2);
-      DROP TABLE wn; DROP TABLE bn; DROP TABLE k; DROP TABLE n1; DROP TABLE n2", rajaus("n.lon", "n.lat")));
+        run("osm_way rajaus", &format!("CREATE TEMP TABLE bn AS SELECT list(n.id) ids FROM ST_ReadOSM({p}) n WHERE n.kind='node' {};
+      CREATE TEMP TABLE k AS SELECT id, refs FROM ({tiet}) WHERE list_has_any(refs, (SELECT ids FROM bn));
+      CREATE TEMP TABLE n1 AS SELECT id, refs FROM ({tiet}) WHERE list_has_any(refs, (SELECT flatten(list(refs)) FROM k));
+      CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ({tiet}) WHERE list_has_any(refs, (SELECT flatten(list(refs)) FROM n1));
+      DROP TABLE bn; DROP TABLE k; DROP TABLE n1", rajaus("n.lon", "n.lat")));
+    } else {
+        run("osm_way", &format!("CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ({tiet})"));
     }
     run("osm_node", &format!("CREATE TABLE osm_node AS SELECT n.id, n.lon, n.lat FROM ST_ReadOSM({p}) n
   WHERE n.kind='node' AND n.id IN (SELECT DISTINCT unnest(nodes) FROM osm_way)"));
