@@ -11,6 +11,8 @@ review_interval_days: 90
 last_reviewed: "2026-12-07"
 next_review: "2027-03-07"
 changelog:
+  - date: "2026-12-08"
+    change: Vaiheen 8 siivous periaatteen mukaiseksi, uudelleen ladattavat lähteet poistetaan
   - date: "2026-12-07"
     change: Aluetiedostojen julkaisuohje
 classification: public
@@ -149,7 +151,7 @@ git add lahteet/alueet && git commit -m "Tieverkot sovellusversiolle <versio>" &
 
 Sessiorepossa tiedoston nimi on sama kuin julkaisussa, pelkkä postinumero, esimerkiksi `00100.db`. Alueen nimi on rajatiedoston nimessä ja tiedoston meta-taulun rivillä `polygon`. Ennen commitia tarkistetaan jokainen poistorivi komennon `git status` tulosteesta, ja vaiheistus ja commit tehdään aina samassa komennossa, koska kansiossa voi työskennellä useampi sessio.
 
-**Miksi.** Gitea säilyttää rakennuksen tuotteet ja syötteet, joten julkaisun voi toistaa ja verrata seuraavaan. Ilman tallennusta seuraava vertailu vaiheessa 4 jäisi ilman vanhaa kansiota, ja selittämätön segmenttiero jäisi huomaamatta. Gitea on samalla levyllä kuin työkopio, joten se ei ole varmuuskopio, ja rakennuksen syötteet säilytetään siivouksessa.
+**Miksi.** Gitea säilyttää rakennuksen tuotteet, joten julkaisua voi verrata seuraavaan. Ilman tallennusta seuraava vertailu vaiheessa 4 jäisi ilman vanhaa kansiota, ja selittämätön segmenttiero jäisi huomaamatta. Gitea on samalla levyllä kuin työkopio, joten se ei ole varmuuskopio.
 
 Käyttäjälle puuttuva tallennus näkyy vasta seuraavassa versiossa. Jos uusi rakennus kadottaa esimerkiksi Kuninkaantien kävelysegmentit, vertailu vanhaan kansioon näyttäisi alueen 00430 kävelyrivien määrän laskeneen. Ilman vanhaa kansiota ero jäisi huomaamatta, ja käyttäjän kävelyt kadulla lakkaisivat näkymästä kartalla ilman, että kukaan tietäisi syytä tai korjaisi sitä. Gitea on myös ainoa tallennuspaikka, josta julkaistun version tiedostot saa takaisin, jos julkaisu pitää tehdä uudelleen samasta rakennuksesta.
 
@@ -226,20 +228,20 @@ wc -l koot.txt
 curl -fIL https://github.com/jaakkokorhonen/sujuvuusvilkku/releases/download/tieverkot-v<versio>-0/00430-<sha256>-v<versio>.db
 ```
 
-Puhelimessa tarkistetaan, että uuden version tiedosto ilmestyy kansioon `alueet` ja vanha poistuu, kun käyttäjä tallentaa. Puhelimeen asennetaan vain julkaisutyönkulun tekemä paketti. Lopuksi siivotaan levy sessiorepon ohjeen `loydokset/siivous/ohje.md` mukaan. Työkansio `alueet/tyo` ja kansio `julkaisu` ovat uudelleen tuotettavissa. Rakennuksen syötteet säilytetään, eli Digiroadin purut, `lahteet.duckdb`, Geofabrikin pbf ja sen tarkistussumma sekä sessiorepon `lahteet`-kansio. Opit kirjataan sessiorepon tiedostoon `lessons-learned.md`.
+Puhelimessa tarkistetaan, että uuden version tiedosto ilmestyy kansioon `alueet` ja vanha poistuu, kun käyttäjä tallentaa. Puhelimeen asennetaan vain julkaisutyönkulun tekemä paketti. Lopuksi siivotaan levy sessiorepon ohjeen `loydokset/siivous/ohje.md` mukaan. Työkansio `alueet/tyo`, kansio `julkaisu` ja `lahteet.duckdb` ovat uudelleen tuotettavissa, joten ne poistetaan. Uudelleen ladattavat lähteet, kuten Digiroadin purut ja Geofabrikin pbf, poistetaan levyltä ja Giteasta, koska seuraava julkaisu tuotetaan uusimmasta lähteestä. Harvoin muuttuvan lähteen, kuten Digiroadin julkaisun tai postinumeroalueiden, voi säilyttää Giteassa, mutta se on taktinen valinta. Ennen poistoa jokaisen lähteen lähdeviittaus ja käytetyn tiedoston tiiviste kirjataan, jotta tiedetään, millä tiedostoilla julkaisu käännettiin. Opit kirjataan sessiorepon tiedostoon `lessons-learned.md`.
 
 ```sh
 df -h /System/Volumes/Data
 rm -rf alueet/tyo julkaisu
 ```
 
-**Miksi.** Yksi puuttuva tai katkennut liite tarkoittaa, että sen alueen käyttäjät jäävät vanhaan tiedostoon tai kokonaan ilman karttaa, eikä virhe näy muualla kuin heidän puhelimessaan. Kokovertailu löytää katkenneen latauksen ilman uutta latausta. Siivous on tarpeen, koska yksi rakennus vie noin 4 gigatavua, ja täysi levy kaataa seuraavan rakennuksen kesken. Syötteet säilytetään, jotta julkaisun voi toistaa ja seuraava vertailu on mahdollinen.
+**Miksi.** Yksi puuttuva tai katkennut liite tarkoittaa, että sen alueen käyttäjät jäävät vanhaan tiedostoon tai kokonaan ilman karttaa, eikä virhe näy muualla kuin heidän puhelimessaan. Kokovertailu löytää katkenneen latauksen ilman uutta latausta. Siivous on tarpeen, koska yksi rakennus vie noin 4 gigatavua, ja täysi levy kaataa seuraavan rakennuksen kesken. Lähdeviittaus ja tiiviste kertovat, mistä tiedostoista julkaisu käännettiin, vaikka tiedostoa ei säilytetä.
 
-Esimerkiksi jos alueen 00430 liite olisi katkennut ja sen koko olisi 600 000 tavua 1 044 480 tavun sijaan, puhelin lataisi sen onnistuneesti, nimeäisi sen lopulliseksi ja poistaisi vanhan ehjän tiedoston. Sen jälkeen tieverkko ei avautuisi, ja Kuninkaantammen käyttäjän matkat jäisivät tunnistamatta siihen asti, kunnes seuraava sovellusversio tuo uuden tiedoston. Lataus ei tarkista sisältöä, joten kokovertailu on ainoa este tälle. Siivouksen virhe näkyy toisin. Jos `lahteet.duckdb` tai Digiroadin purut poistetaan vahingossa, seuraava rakennus vie lähteiden uudelleenhaun verran kauemmin, ja Digiroadin julkaisu voi olla jo vaihtunut.
+Esimerkiksi jos alueen 00430 liite olisi katkennut ja sen koko olisi 600 000 tavua 1 044 480 tavun sijaan, puhelin lataisi sen onnistuneesti, nimeäisi sen lopulliseksi ja poistaisi vanhan ehjän tiedoston. Sen jälkeen tieverkko ei avautuisi, ja Kuninkaantammen käyttäjän matkat jäisivät tunnistamatta siihen asti, kunnes seuraava sovellusversio tuo uuden tiedoston. Lataus ei tarkista sisältöä, joten kokovertailu on ainoa este tälle. Siivouksen virhe näkyy toisin. Jos lähde poistetaan ennen kuin sen lähdeviittaus ja tiiviste on kirjattu, jälkikäteen ei tiedetä, millä tiedostolla julkaisu käännettiin.
 
 **Standardit.** Liitteiden määrä ja koko tarkistetaan [GitHubin julkaisujen](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) tiedoista. Muuta ulkoista standardia tämä vaihe ei käytä.
 
-**Nimet ja rajapinnat.** Jälkitarkistus käyttää samaa osoitetta kuin puhelin, joten se todentaa juuri sen rajapinnan, josta sovellus riippuu. Jos tarkistuksessa käytettäisiin eri nimeä kuin sovelluksessa, tarkistus voisi mennä läpi, vaikka jokainen puhelin saisi virheen. Siivouksessa kansioiden nimet luetaan ohjeesta eikä muistista, koska `lahteet`-kansion tai pbf-tiedoston poisto pakottaisi lataamaan lähteet uudelleen, ja uusi ote olisi eri päivältä kuin julkaistu tieverkko.
+**Nimet ja rajapinnat.** Jälkitarkistus käyttää samaa osoitetta kuin puhelin, joten se todentaa juuri sen rajapinnan, josta sovellus riippuu. Jos tarkistuksessa käytettäisiin eri nimeä kuin sovelluksessa, tarkistus voisi mennä läpi, vaikka jokainen puhelin saisi virheen. Siivouksessa kansioiden nimet luetaan ohjeesta eikä muistista, koska Gitean työkopion tai sen haarojen poisto voisi kadottaa aineiston, jota ei saa uudelleen.
 
 Esimerkiksi tarkistuksen tulosteessa rivi `00430-<sha256>-v<versio>.db 1044480` vastaa sessiorepon tiedoston kokoa. Jos liitteen nimestä puuttuisi versio, tarkistus löytäisi tiedoston, mutta puhelin ei, koska puhelin vaatii loppuosan `-v<versio>.db`.
 
