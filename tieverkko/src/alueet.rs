@@ -193,6 +193,29 @@ INSERT INTO rivi VALUES (0, 1, 2, [1, 2], [], 100, false, 'tie', ['car', 'walk']
             (2, -5, 3, "x".into(), vec![0.0, 0.0, 1.0, 1.0]), (3, 3, 1, "polku,walk".into(), vec![24.2, 60.2, 24.0, 60.0])]);
     }
 
+    /// Ajoradan kävely ei pääty umpipäähän, josta auto jatkuu: poisto etenee naapuriin, molemmat suunnat poistuvat,
+    /// tien oikea pää, rajasolmu ja kävelyn risteys jäävät, ja autoa kantavalta segmentiltä poistuu vain kävely.
+    #[test]
+    fn kavelyn_umpipaa_poistuu() {
+        let con = kanta();
+        con.execute_batch("CREATE TABLE rivi (id BIGINT, s BIGINT, e BIGINT, seq BIGINT[], modes VARCHAR[], alive BOOLEAN);
+INSERT INTO rivi VALUES (0, 9, 8, [9, 1, 5, 3, 13, 8], ['car'], true), (1, 6, 7, [6, 7], ['car'], true), (2, 20, 21, [20, 22, 21], ['car'], false),
+ (3, 30, 31, [30, 31], ['car'], true), (4, 31, 32, [31, 32], ['car'], true);
+CREATE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT);
+INSERT INTO segmentti VALUES (0, 1, 2, [], 'tertiary,walk,running,taajama', NULL, 0), (1, 2, 3, [], 'tertiary,walk,running,taajama', NULL, 0),
+ (2, 2, 4, [], 'footway,walk,running', NULL, 0), (3, 6, 7, [], 'tertiary,car,walk,running', NULL, 0),
+ (4, 10, -11, [], 'tertiary,walk,running', NULL, 0), (5, 10, 4, [], 'footway,walk,running', NULL, 0),
+ (6, 12, 13, [], 'tertiary,walk,running', NULL, 0), (7, 13, 12, [], 'tertiary,walk,running', NULL, 0), (8, 12, 4, [], 'footway,walk', NULL, 0),
+ (9, 20, 22, [], 'tertiary,walk', NULL, 0), (10, 22, 4, [], 'footway,walk', NULL, 0),
+ (11, 31, 40, [], 'residential,car,bicycle,walk,running', NULL, 0), (12, 40, 4, [], 'footway,walk', NULL, 0)").unwrap();
+        assert_eq!(poista_kavelyn_umpipaat(&con), 5);
+        let v: Vec<(i64, String)> = con.prepare("SELECT id, tags FROM segmentti ORDER BY id").unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|x| x.unwrap()).collect();
+        let odotettu = [(2, "footway,walk,running"), (3, "tertiary,car,walk,running"), (4, "tertiary,walk,running"), (5, "footway,walk,running"),
+            (8, "footway,walk"), (9, "tertiary,walk"), (10, "footway,walk"), (11, "residential,car,bicycle"), (12, "footway,walk")];
+        assert_eq!(v, odotettu.iter().map(|(i, t)| (*i, t.to_string())).collect::<Vec<_>>());
+    }
+
     #[test]
     #[should_panic(expected = "segmentin 7 ll:ssä on alle kaksi pistettä")]
     fn yhden_pisteen_segmentti_pysayttaa() {
@@ -422,5 +445,41 @@ uusi AS (
   SELECT id, string_agg(osa, ',' ORDER BY pos) tags, bool_or(pos > 1 AND osa <> 'taajama') jaa FROM pidetty GROUP BY id)
 SELECT g.* REPLACE (u.tags AS tags), CASE WHEN u.jaa THEN 'muutos' ELSE 'poisto' END muutos
 FROM segmentti g JOIN uusi u USING (id) WHERE NOT u.jaa OR u.tags <> g.tags").unwrap();
-    crate::aanestys::sovella_delta(con, "segmentti", &["id"])
+    crate::aanestys::sovella_delta(con, "segmentti", &["id"]) + poista_kavelyn_umpipaat(con)
+}
+
+/// Ajoneuvotien ajoradan kävely ei pääty kävelyn umpikujaan, jossa tie jatkuu autolle, esim. foot=no-liikenneympyrään.
+/// Ajoradan rivi on segmentti, jonka tie on jonkin autosegmentin tie. Solmu on kävelyn umpipää, kun siihen päättyvät
+/// kävelysegmentit kulkevat kaikki saman solmuparin välillä. Auto jatkuu solmusta, kun solmu on elävän autorivin
+/// välisolmu tai päätesolmu vähintään kahdella eri solmuparilla; tien oikea pää ei siis täytä ehtoa. Rajasolmuun,
+/// negatiivinen tunniste, ei kosketa. Umpipään ajoradan segmentiltä poistetaan walk ja running; segmentti, jolle ei jää
+/// muuta kulkutapaa kuin taajama, poistetaan. Toistetaan deltoina, kunnes muutoksia ei tule, koska poisto voi tehdä
+/// naapurista uuden umpipään. Palauttaa deltojen rivimäärän yhteensä.
+pub fn poista_kavelyn_umpipaat(con: &duckdb::Connection) -> i64 {
+    let mut yht = 0;
+    loop {
+        crate::aanestys::luo_delta(con, "segmentti");
+        con.execute_batch("INSERT INTO segmentti_delta BY NAME
+WITH t AS (SELECT id, string_split(tags, ',') t FROM segmentti),
+luokka AS (SELECT DISTINCT t[1] l FROM t WHERE list_contains(t[2:], 'car')),
+w AS (SELECT g.id, g.s, g.e FROM segmentti g JOIN t USING (id) WHERE list_has_any(t.t[2:], ['walk', 'running'])),
+paa AS (SELECT id, s x, least(s, e) a, greatest(s, e) b FROM w UNION ALL SELECT id, e, least(s, e), greatest(s, e) FROM w),
+aste AS (SELECT x, count(DISTINCT (a, b)) n FROM paa GROUP BY x),
+autot AS (SELECT s, e, seq FROM rivi WHERE alive AND list_contains(modes, 'car')),
+jatkuu AS (
+  SELECT DISTINCT u.x FROM autot, unnest(list_slice(seq, 2, len(seq) - 1)) u(x)
+  UNION
+  SELECT x FROM (SELECT s x, least(s, e) a, greatest(s, e) b FROM autot UNION ALL SELECT e, least(s, e), greatest(s, e) FROM autot)
+  GROUP BY x HAVING count(DISTINCT (a, b)) >= 2),
+umpi AS (SELECT DISTINCT p.id FROM paa p JOIN aste USING (x) JOIN jatkuu USING (x) WHERE aste.n = 1 AND p.x > 0),
+uusi AS (
+  SELECT g.*, list_concat([t.t[1]], list_filter(t.t[2:], lambda x: x NOT IN ('walk', 'running'))) u
+  FROM segmentti g JOIN t USING (id) JOIN luokka ON t.t[1] = luokka.l WHERE g.id IN (SELECT id FROM umpi))
+SELECT * EXCLUDE (u) REPLACE (array_to_string(u, ',') AS tags),
+  CASE WHEN len(list_filter(u[2:], lambda x: x <> 'taajama')) = 0 THEN 'poisto' ELSE 'muutos' END muutos
+FROM uusi").unwrap();
+        let n = crate::aanestys::sovella_delta(con, "segmentti", &["id"]);
+        if n == 0 { return yht; }
+        yht += n;
+    }
 }
