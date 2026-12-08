@@ -740,6 +740,62 @@ class RaakadataCollector {
         }
     }
 
+    /**
+     * SatellitePvt on järjestelmärajapintaa (@SystemApi), joten se luetaan reflektiolla. Sarakkeiden nimet ovat
+     * getterien polut ilman get-etuliitettä. Puuttuva metodi tai arvo jättää sarakkeen tyhjäksi
+     * (tietomalli.md, päätös 8.12.2026).
+     */
+    private static void putSatellitePvt(GnssMeasurement m, ContentValues v) {
+        try {
+            if (!(Boolean) call(m, "hasSatellitePvt")) return;
+            Object pvt = call(m, "getSatellitePvt");
+            if (pvt == null) return;
+            v.put("satellitePvtFlags", (Integer) call(pvt, "getFlags"));
+            Object pos = call(pvt, "getPositionEcef");
+            if (pos != null) {
+                v.put("positionEcefXMeters", (Double) call(pos, "getXMeters"));
+                v.put("positionEcefYMeters", (Double) call(pos, "getYMeters"));
+                v.put("positionEcefZMeters", (Double) call(pos, "getZMeters"));
+                v.put("positionEcefUncertaintyMeters", (Double) call(pos, "getUncertaintyMeters"));
+            }
+            Object vel = call(pvt, "getVelocityEcef");
+            if (vel != null) {
+                v.put("velocityEcefXMetersPerSecond", (Double) call(vel, "getXMetersPerSecond"));
+                v.put("velocityEcefYMetersPerSecond", (Double) call(vel, "getYMetersPerSecond"));
+                v.put("velocityEcefZMetersPerSecond", (Double) call(vel, "getZMetersPerSecond"));
+                v.put("velocityEcefUncertaintyMetersPerSecond", (Double) call(vel, "getUncertaintyMetersPerSecond"));
+            }
+            Object clock = call(pvt, "getClockInfo");
+            if (clock != null) {
+                v.put("hardwareCodeBiasMeters", (Double) call(clock, "getHardwareCodeBiasMeters"));
+                v.put("timeCorrectionMeters", (Double) call(clock, "getTimeCorrectionMeters"));
+                v.put("clockDriftMetersPerSecond", (Double) call(clock, "getClockDriftMetersPerSecond"));
+            }
+            v.put("ionoDelayMeters", (Double) call(pvt, "getIonoDelayMeters"));
+            v.put("tropoDelayMeters", (Double) call(pvt, "getTropoDelayMeters"));
+            // Androidin 14 kentät. Vanhemmassa järjestelmässä metodia ei ole, ja aiemmin luetut sarakkeet säilyvät.
+            v.put("timeOfClockSeconds", (Long) call(pvt, "getTimeOfClockSeconds"));
+            v.put("timeOfEphemerisSeconds", (Long) call(pvt, "getTimeOfEphemerisSeconds"));
+            v.put("issueOfDataClock", (Integer) call(pvt, "getIssueOfDataClock"));
+            v.put("issueOfDataEphemeris", (Integer) call(pvt, "getIssueOfDataEphemeris"));
+            v.put("ephemerisSource", (Integer) call(pvt, "getEphemerisSource"));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            reportSatellitePvtFailure(e);
+        }
+    }
+
+    private static Object call(Object o, String method) throws ReflectiveOperationException {
+        return o.getClass().getMethod(method).invoke(o);
+    }
+
+    private static volatile boolean satellitePvtFailureLogged;
+
+    private static void reportSatellitePvtFailure(Exception e) {
+        if (satellitePvtFailureLogged) return;
+        satellitePvtFailureLogged = true;
+        android.util.Log.w("RaakadataCollector", "SatellitePvt ei luettavissa", e);
+    }
+
     void enqueueGnss(GnssMeasurementsEvent event) {
         GnssClock c = event.getClock();
         // time: saman mittauskerran GnssClock.getElapsedRealtimeNanos, jos se puuttuu, vastaanottohetki.
@@ -796,6 +852,7 @@ class RaakadataCollector {
                     if (m.hasSatelliteInterSignalBiasNanos()) v.put("satelliteInterSignalBiasNanos", m.getSatelliteInterSignalBiasNanos());
                     if (m.hasSatelliteInterSignalBiasUncertaintyNanos()) v.put("satelliteInterSignalBiasUncertaintyNanos", m.getSatelliteInterSignalBiasUncertaintyNanos());
                 }
+                if (Build.VERSION.SDK_INT >= 33) putSatellitePvt(m, v);
                 enqueue("gnss_measurement", "gnss_measurement", v);
             }
         }
