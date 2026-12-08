@@ -77,8 +77,26 @@ CREATE OR REPLACE TABLE dr_valittu_merkki AS SELECT LINK_ID::VARCHAR link_id, TY
         let mut st = con.prepare("SELECT link_id, tyyppi, arvo, liiksuunta FROM dr_valittu_merkki").unwrap();
         let signs: Vec<Sign> = st.query_map([], |r| Ok(Sign { link_id: r.get(0)?, tyyppi: r.get(1)?, arvo: r.get(2)?, liiksuunta: r.get(3)? })).unwrap()
             .map(|x| x.unwrap()).collect();
-        // Alueen läpikäynti riippuu linkkien käyntijärjestyksestä, joten se jää Rustiin.
-        let area = digiroad::speed_areas(&links, &nop, &signs);
+        // Alueen läpikäynti jää Rustiin. Se kulkee merkkilinkistä vain linkkeihin, joiden nopeusrajoitusriveissä
+        // on merkin C34 arvo, joten SQL valitsee lähtöjoukon dr_alue_linkki: merkkilinkit C34 ja C35 sekä linkit,
+        // joilla on jonkin C34-merkin arvo. Rust ajaa läpikäynnin vain näiden linkkien ja nopeusrivien varassa.
+        con.execute_batch("
+CREATE OR REPLACE TABLE dr_alue_linkki AS
+SELECT link_id FROM dr_valittu_merkki
+UNION SELECT link_id FROM dr_valittu_nopeus
+WHERE arvo IN (SELECT TRY_CAST(arvo AS BIGINT) FROM dr_valittu_merkki WHERE tyyppi = 'C34');
+").unwrap();
+        let mut osa = Links::default();
+        let mut osa_nop: HashMap<String, Vec<NopRow>> = HashMap::new();
+        let mut st = con.prepare("SELECT a.link_id FROM dr_alue_linkki a JOIN dr_valittu v USING (link_id) ORDER BY v.ord").unwrap();
+        for x in st.query_map([], |r| r.get::<_, String>(0)).unwrap() {
+            let id = x.unwrap();
+            osa.by_id.insert(id.clone(), osa.list.len());
+            osa.list.push(links.get(&id).unwrap().clone());
+            if let Some(r) = nop.get(&id) { osa_nop.insert(id, r.clone()); }
+        }
+        eprintln!("nopeusalue: linkkejä {}, Rust luki läpikäyntiin {}", links.list.len(), osa.list.len());
+        let area = digiroad::speed_areas(&osa, &osa_nop, &signs);
         Dr { links, lev, nop, area }
     }
     /// Palojen liitos linkkeihin, toteutussuunnitelma vaihe 6 ja kohta 3.1 "Ehdokkaat ... SQL, tilaliitos".
