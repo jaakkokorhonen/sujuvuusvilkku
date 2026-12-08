@@ -38,7 +38,7 @@ Ohjeen toteutustapa on säännössä 7.
 
 Tämä ohje koskee sessioita ja agentteja, jotka kehittävät tieverkko-pakettia. Säännöt ovat operatiivista tekstiä, ja ne toteutetaan sanamuodon mukaan. Agentti ei muokkaa sääntöjä eikä tehtävää. Jos agentilla on huoli, se kirjataan raportin erilliseen huolet-osioon, ja käyttäjä päättää siitä. Jos ohje ja käyttäjä ovat ristiriidassa, käyttäjä ratkaisee.
 
-## 2. Säännöt 1:stä 9:ään
+## 2. Säännöt 1-9
 
 ### 1. Datan laajuuden ja tehtävän rajauksen päättää käyttäjä
 
