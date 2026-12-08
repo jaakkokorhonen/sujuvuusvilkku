@@ -36,7 +36,7 @@ fn kunnan_nimi(k: &str) -> String {
     match k { "091" => "Helsinki".into(), "049" => "Espoo".into(), "092" => "Vantaa".into(), "322" => "Kemionsaari".into(), "698" => "Rovaniemi".into(), _ => format!("k{k}") }
 }
 
-pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &str) {
+pub fn write(con: &duckdb::Connection, rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &str) {
     std::fs::create_dir_all(out).unwrap();
     let dir = std::path::Path::new(rajat).join("postinumerot");
     let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
@@ -46,7 +46,9 @@ pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &s
         for p in s.ll.chunks(2) { b[0] = b[0].min(p[0]); b[1] = b[1].min(p[1]); b[2] = b[2].max(p[0]); b[3] = b[3].max(p[1]); }
         b
     }).collect();
-    alueet.par_iter().for_each(|alue| {
+    luo_alue_segmentti(con);
+    // Rajakatkaisu lasketaan GEOS:lla alueittain rinnakkain, ja alueen segmentit kulkevat taulun alue_segmentti kautta.
+    let tulos: Vec<(String, String, Vec<usize>, Vec<Seg>)> = alueet.par_iter().map(|alue| {
         let f = files.iter().find(|p| p.file_name().unwrap().to_string_lossy().starts_with(&format!("{alue}-")) && p.extension().is_some_and(|e| e == "geojson")).unwrap_or_else(|| panic!("aluetta ei löytynyt: {alue}"));
         let gj: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
         let feat = &gj["features"][0];
@@ -54,17 +56,17 @@ pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &s
         let poly = Geometry::new_from_wkt(&wkt(&feat["geometry"])).unwrap();
         let prep = poly.to_prepared_geom().unwrap();
         let boundary = poly.boundary().unwrap();
-        let mut whole: Vec<&Seg> = vec![];
+        let mut whole: Vec<usize> = vec![];
         let mut extra: Vec<Seg> = vec![];
         let (ex, ey, eX, eY) = { let e = poly.envelope().unwrap(); (e.get_x_min().unwrap(), e.get_y_min().unwrap(), e.get_x_max().unwrap(), e.get_y_max().unwrap()) };
-        for (s, b) in segs.iter().zip(&bb) {
+        for (j, (s, b)) in segs.iter().zip(&bb).enumerate() {
             if b[2] < ex || b[0] > eX || b[3] < ey || b[1] > eY { continue; }
             let n = s.ll.len() / 2;
             let hits = (0..n).filter(|&i| prep.contains(&point(s.ll[2 * i], s.ll[2 * i + 1])).unwrap()).count();
             if hits == 0 { continue; }
-            if hits == n { whole.push(s); continue; }
+            if hits == n { whole.push(j); continue; }
             let l = geom::length(&s.ll);
-            if l == 0.0 { whole.push(s); continue; }
+            if l == 0.0 { whole.push(j); continue; }
             let x = geom::to_geos(&s.ll).intersection(&boundary).unwrap();
             let mut ds: Vec<f64> = vec![];
             for c in geom::parts(&x) {
@@ -88,11 +90,31 @@ pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &s
                 extra.push(Seg { s: alku, e: loppu, ll: pala, tags: s.tags.clone(), lim: s.lim, lahteet: s.lahteet });
             }
         }
+
+        (alue.clone(), kunta, whole, extra)
+    }).collect();
+    let mut kunnat = vec![];
+    for (alue, kunta, whole, extra) in tulos { kirjoita_alue_segmentit(con, &alue, whole.iter().map(|&j| &segs[j]).chain(extra.iter())); kunnat.push((alue, kunta)); }
+    for (alue, kunta) in kunnat {
         let path = std::path::Path::new(out).join(format!("{alue}.db"));
         let osm_base = serde_json::json!({ kunnan_nimi(&kunta): osm_ts }).to_string().replace("\":\"", "\": \"");
-        write_db(&path, whole.into_iter().chain(extra.iter()), &format!("{alue}.geojson"), &osm_base);
-        eprintln!("valmis {}", julkaisunimi(&path, alue, ".db").display());
-    });
+        write_db(con, &path, &alue, &format!("{alue}.geojson"), &osm_base);
+        eprintln!("valmis {}", julkaisunimi(&path, alue.as_str(), ".db").display());
+    }
+}
+
+/// Taulu alue_segmentti: alueen segmentit rajakatkaisun jälkeen järjestysnumeron n mukaan. Geometria on aluetiedoston
+/// muodossa, little-endian Int32 lon,lat, kiintopiste 1e-7 astetta.
+pub fn luo_alue_segmentti(con: &duckdb::Connection) {
+    con.execute_batch("CREATE OR REPLACE TABLE alue_segmentti (alue VARCHAR, n BIGINT, start_node BIGINT, end_node BIGINT, geometry BLOB, tags VARCHAR, nopeusrajoitus BIGINT, lahteet UTINYINT)").unwrap();
+}
+
+pub fn kirjoita_alue_segmentit<'a>(con: &duckdb::Connection, alue: &str, segs: impl Iterator<Item = &'a Seg>) {
+    let mut ap = con.appender("alue_segmentti").unwrap();
+    for (i, s) in segs.enumerate() {
+        let blob: Vec<u8> = s.ll.iter().flat_map(|v| ((v * 1e7).round() as i32).to_le_bytes()).collect();
+        ap.append_row(duckdb::params![alue, i as i64, s.s, s.e, blob, s.tags, s.lim, s.lahteet]).unwrap();
+    }
 }
 
 /// Sovellusversio, jonka kanssa aluetiedostot ovat yhteensopivia. Luetaan ympäristömuuttujasta
@@ -122,53 +144,52 @@ pub fn julkaisunimi(path: &std::path::Path, alue: &str, paate: &str) -> std::pat
     uusi
 }
 
-/// Yksi tieverkkotiedosto: segmentit ja meta-taulu, tietomalli.md Segmentti tieverkossa.
-pub fn write_db<'a>(path: &std::path::Path, segs: impl Iterator<Item = &'a Seg>, polygon: &str, osm_base: &str) {
+/// Yksi tieverkkotiedosto: segmentit ja meta-taulu, tietomalli.md Segmentti tieverkossa. Rivit tulevat taulusta
+/// alue_segmentti, ja DuckDB:n sqlite-laajennus kirjoittaa ne INSERT ... SELECT -lauseella. Skeeman ja VACUUMin tekee
+/// rusqlite, koska tiedoston pitää pysyä tavulleen samana: laajennuksen CREATE TABLE kirjoittaa skeemaan DuckDB:n
+/// tyyppinimet (VARCHAR, BIGINT), VACUUM ei onnistu laajennuksen avoimen transaktion sisällä, ja tiedoston otsakkeeseen
+/// jää viimeksi kirjoittaneen SQLiten versio (laajennuksessa 3.39.1, rusqlitessa 3.46.0), mitattu 8.12.2026.
+pub fn write_db(con: &duckdb::Connection, path: &std::path::Path, alue: &str, polygon: &str, osm_base: &str) {
     let _ = std::fs::remove_file(&path);
-    let mut db = rusqlite::Connection::open(&path).unwrap();
-    db.execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE segment (start_node INTEGER NOT NULL, end_node INTEGER NOT NULL, geometry BLOB NOT NULL, tags TEXT NOT NULL, nopeusrajoitus INTEGER);").unwrap();
-    let tx = db.transaction().unwrap();
-    {
-        let mut ins = tx.prepare("INSERT INTO segment VALUES (?,?,?,?,?)").unwrap();
-        let mut lahteet = 0u8;
-        for s in segs {
-            lahteet |= s.lahteet;
-            let blob: Vec<u8> = s.ll.iter().flat_map(|v| ((v * 1e7).round() as i32).to_le_bytes()).collect();
-            ins.execute(rusqlite::params![s.s, s.e, blob, s.tags, s.lim]).unwrap();
-        }
-        // Lähteen meta-rivi ja attribution-maininta vain, jos alueen segmenteissä on lähteen kohteita, issue 53.
-        let mut meta: Vec<(&str, String)> = vec![
-            ("polygon", polygon.to_string()),
-            ("area", LAHDE.get().and_then(|l| l.0.clone()).unwrap_or_else(|| "Helsinki r34914, Espoo r36097, Vantaa r34920, Kemiönsaari r20579739,20579740,20579742,20579743 (Overpass area, alikomento tieverkko hae)".into())),
-            ("osm_base", osm_base.to_string()),
-        ];
-        let mut attribution = String::from("© OpenStreetMapin tekijät, ODbL");
-        if lahteet & LAHDE_DR != 0 {
-            // Rivi tulee lähdekannan lahde_meta-rivistä digiroad, jonka osoitteet lahteet.rs lukee pakettien .zip.url-tiedostoista.
-            meta.push(("digiroad", LAHDE.get().and_then(|l| l.1.clone()).unwrap_or_else(|| "puuttuu".into())));
-            attribution.push_str("\nSource: Fintraffic, digitraffic.fi, license CC 4.0 BY");
-        }
-        meta.extend([
-            ("taajama", "Digiroad WFS digiroad:dr_taajama_alueet, https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows".to_string()),
-            ("directed", "true: rivi start_node -> end_node on yksi kulkusuunta".into()),
-            ("geometry", "little-endian Int32 lon,lat, kiintopiste 1e-7 astetta".into()),
-            ("rules", "tieverkko/ (Rust), tietomalli.md Segmenttien rakennussäännöt ja Liikkumismuodot tageista".into()),
-        ]);
-        if lahteet & LAHDE_HKI != 0 {
-            meta.push(("helsinki", "Helsinki avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue osan_leveys, CC BY 4.0".into()));
-            attribution.push_str("\nHelsingin kaupunki, CC BY 4.0");
-        }
-        if lahteet & LAHDE_MML != 0 {
-            if let Some(m) = LAHDE.get().and_then(|l| l.2.clone()) {
-                meta.push(("mml", m));
-                attribution.push_str("\nMaanmittauslaitos, maastotietokanta, CC BY 4.0");
-            }
-        }
-        meta.push(("attribution", attribution));
-        for (k, v) in meta { tx.execute("INSERT INTO meta VALUES (?,?)", rusqlite::params![k, v]).unwrap(); }
+    rusqlite::Connection::open(&path).unwrap().execute_batch("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE segment (start_node INTEGER NOT NULL, end_node INTEGER NOT NULL, geometry BLOB NOT NULL, tags TEXT NOT NULL, nopeusrajoitus INTEGER);").unwrap();
+    let lahteet: u8 = con.query_row("SELECT coalesce(bit_or(lahteet), 0) FROM alue_segmentti WHERE alue = ?", [alue], |r| r.get(0)).unwrap();
+    // Lähteen meta-rivi ja attribution-maininta vain, jos alueen segmenteissä on lähteen kohteita, issue 53.
+    let mut meta: Vec<(&str, String)> = vec![
+        ("polygon", polygon.to_string()),
+        ("area", LAHDE.get().and_then(|l| l.0.clone()).unwrap_or_else(|| "Helsinki r34914, Espoo r36097, Vantaa r34920, Kemiönsaari r20579739,20579740,20579742,20579743 (Overpass area, alikomento tieverkko hae)".into())),
+        ("osm_base", osm_base.to_string()),
+    ];
+    let mut attribution = String::from("© OpenStreetMapin tekijät, ODbL");
+    if lahteet & LAHDE_DR != 0 {
+        // Rivi tulee lähdekannan lahde_meta-rivistä digiroad, jonka osoitteet lahteet.rs lukee pakettien .zip.url-tiedostoista.
+        meta.push(("digiroad", LAHDE.get().and_then(|l| l.1.clone()).unwrap_or_else(|| "puuttuu".into())));
+        attribution.push_str("\nSource: Fintraffic, digitraffic.fi, license CC 4.0 BY");
     }
-    tx.commit().unwrap();
-    db.execute_batch("VACUUM").unwrap();
+    meta.extend([
+        ("taajama", "Digiroad WFS digiroad:dr_taajama_alueet, https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows".to_string()),
+        ("directed", "true: rivi start_node -> end_node on yksi kulkusuunta".into()),
+        ("geometry", "little-endian Int32 lon,lat, kiintopiste 1e-7 astetta".into()),
+        ("rules", "tieverkko/ (Rust), tietomalli.md Segmenttien rakennussäännöt ja Liikkumismuodot tageista".into()),
+    ]);
+    if lahteet & LAHDE_HKI != 0 {
+        meta.push(("helsinki", "Helsinki avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue osan_leveys, CC BY 4.0".into()));
+        attribution.push_str("\nHelsingin kaupunki, CC BY 4.0");
+    }
+    if lahteet & LAHDE_MML != 0 {
+        if let Some(m) = LAHDE.get().and_then(|l| l.2.clone()) {
+            meta.push(("mml", m));
+            attribution.push_str("\nMaanmittauslaitos, maastotietokanta, CC BY 4.0");
+        }
+    }
+    meta.push(("attribution", attribution));
+    // Laajennus on DuckDB:n välimuistissa; LOAD ei lataa verkosta.
+    con.execute_batch("LOAD sqlite").unwrap();
+    con.execute("ATTACH ? AS aluetiedosto (TYPE SQLITE)", [path.to_str().unwrap()]).unwrap();
+    con.execute_batch("BEGIN").unwrap();
+    con.execute("INSERT INTO aluetiedosto.segment SELECT start_node, end_node, geometry, tags, nopeusrajoitus FROM alue_segmentti WHERE alue = ? ORDER BY n", [alue]).unwrap();
+    for (k, v) in meta { con.execute("INSERT INTO aluetiedosto.meta VALUES (?, ?)", [k, v.as_str()]).unwrap(); }
+    con.execute_batch("COMMIT; DETACH aluetiedosto").unwrap();
+    rusqlite::Connection::open(&path).unwrap().execute_batch("VACUUM").unwrap();
 }
 
 /// Rajauksen GeoJSON, Feature tai FeatureCollection, GEOS-geometriaksi.

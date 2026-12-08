@@ -175,16 +175,18 @@ fn tieverkot(mut a: Vec<String>) {
     let n = alueet::siivoa_kulkutavat(&con);
     let segs = alueet::lue_segmentit(&con);
     log(&format!("segmenttejä {}, kulkutapojen siivouksen delta {n} riviä", segs.len()));
-    // Muistikanta ja väliaikaistiedostot vapautetaan ennen rajakatkaisua ja aluetiedostojen kirjoitusta.
-    drop(con);
-    let _ = std::fs::remove_dir_all(&tmp);
     if rajaus {
         let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
         let osm_base = serde_json::json!({ "koko": o.osm_base }).to_string().replace("\":\"", "\": \"");
-        alueet::write_db(std::path::Path::new(&a[4]), segs.iter(), &nimi, &osm_base);
+        alueet::luo_alue_segmentti(&con);
+        alueet::kirjoita_alue_segmentit(&con, &nimi, segs.iter());
+        alueet::write_db(&con, std::path::Path::new(&a[4]), &nimi, &nimi, &osm_base);
     } else {
-        alueet::write(&a[2], &a[3], &a[4..], &segs, &o.osm_base);
+        alueet::write(&con, &a[2], &a[3], &a[4..], &segs, &o.osm_base);
     }
+    // Muistikanta ja väliaikaistiedostot vapautetaan, kun viimeinen kantaa käyttävä vaihe, aluetiedostojen kirjoitus, on valmis.
+    drop(con);
+    let _ = std::fs::remove_dir_all(&tmp);
     log("valmis");
 }
 
