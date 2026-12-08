@@ -163,12 +163,13 @@ fn tieverkot(mut a: Vec<String>) {
     // Harmonisointi laskee Rustissa verkon läpikäynnillä, ja tulos kulkee taulun rivi kautta deltana.
     harm::harmonize_all(&mut rows, &o.nodes_map, &cross);
     let n = harm::kirjoita_harmonisointi(&con, &rows);
-    let (rows, _) = harm::lue_rivit(&con, &HashSet::new());
-    log(&format!("harmonisointi valmis, delta {n} riviä"));
-    // Taajaman katkaisu tuottaa segmentit Rustissa, ja ne kulkevat taulun segmentti kautta; kulkutapojen siivous on SQL-delta.
-    // Segmentit virtaavat rivi kerrallaan appenderiin, joten koko segmenttivektoria ei pidetä muistissa.
-    alueet::kirjoita_segmentit(&con, rows.iter().filter(|r| r.alive).flat_map(|r| { let mut v = vec![]; write_row(&o, r, &mut v); v }));
     drop(rows);
+    log(&format!("harmonisointi valmis, delta {n} riviä"));
+    // Segmentit muodostaa SQL taulusta rivi tauluun segmentti. Rust katkaisee vain taajaman yli 200 m rivit, koska
+    // välisolmun tunniste on BLAKE2b-tiiviste ja katkaisukohdat lasketaan GEOS-yhteensopivalla lineaarireferoinnilla.
+    let katk = alueet::katkaistavat_rivit(&con);
+    alueet::kirjoita_segmentit(&con, katk.iter().flat_map(|(id, r)| { let mut v = vec![]; write_row(&o, r, &mut v); v.into_iter().enumerate().map(move |(i, s)| (*id, i as i64, s)) }));
+    drop(katk);
     let n = alueet::siivoa_kulkutavat(&con);
     let maara: i64 = con.query_row("SELECT count(*) FROM segmentti", [], |r| r.get(0)).unwrap();
     log(&format!("segmenttejä {maara}, kulkutapojen siivouksen delta {n} riviä"));

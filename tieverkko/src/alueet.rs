@@ -170,6 +170,29 @@ mod pienet_testit {
         con
     }
 
+    /// SQL muodostaa rivistä segmentin solmujen lon,lat-pisteillä, tagit tie, kulkutavat ja taajama, kuollut rivi jää pois,
+    /// taajaman yli 200 m rivi tulee vain Rustin osista, ja tunniste on järjestysnumero rivin ja osan mukaan.
+    #[test]
+    fn segmentit_sql_rivista() {
+        let con = kanta();
+        con.execute_batch("CREATE TABLE osm_node (id BIGINT, lon DOUBLE, lat DOUBLE); INSERT INTO osm_node VALUES (1, 24.0, 60.0), (2, 24.1, 60.1), (3, 24.2, 60.2);
+CREATE TABLE rivi (id BIGINT, s BIGINT, e BIGINT, seq BIGINT[], coords DOUBLE[], len DOUBLE, changed BOOLEAN, tag VARCHAR, modes VARCHAR[], lim BIGINT, taaj BOOLEAN, alive BOOLEAN, lahteet UTINYINT);
+INSERT INTO rivi VALUES (0, 1, 2, [1, 2], [], 100, false, 'tie', ['car', 'walk'], 30, true, true, 0),
+ (1, 2, 3, [2, 3], [], 100, false, 'tie', [], NULL, false, false, 0),
+ (2, 2, 3, [2, 3], [], 300, false, 'tie', [], NULL, true, true, 0),
+ (3, 3, 1, [3, 1], [], 300, false, 'polku', ['walk'], NULL, false, true, 2)").unwrap();
+        let k = katkaistavat_rivit(&con);
+        assert_eq!(k.iter().map(|(i, _)| *i).collect::<Vec<_>>(), vec![2]);
+        let seg = |s, e| Seg { s, e, ll: vec![0.0, 0.0, 1.0, 1.0], tags: "x".into(), lim: None, lahteet: 0 };
+        kirjoita_segmentit(&con, vec![(2, 0, seg(2, -5)), (2, 1, seg(-5, 3))].into_iter());
+        let v: Vec<(i64, i64, i64, String, Vec<f64>)> = con.prepare("SELECT id, s, e, tags, ll FROM segmentti ORDER BY id").unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, match r.get::<_, duckdb::types::Value>(4)? {
+                duckdb::types::Value::List(l) => l.into_iter().map(|x| match x { duckdb::types::Value::Double(d) => d, _ => panic!() }).collect(), _ => panic!() })))
+            .unwrap().map(|x| x.unwrap()).collect();
+        assert_eq!(v, vec![(0, 1, 2, "tie,car,walk,taajama".into(), vec![24.0, 60.0, 24.1, 60.1]), (1, 2, -5, "x".into(), vec![0.0, 0.0, 1.0, 1.0]),
+            (2, -5, 3, "x".into(), vec![0.0, 0.0, 1.0, 1.0]), (3, 3, 1, "polku,walk".into(), vec![24.2, 60.2, 24.0, 60.0])]);
+    }
+
     #[test]
     #[should_panic(expected = "segmentin 7 ll:ssä on alle kaksi pistettä")]
     fn yhden_pisteen_segmentti_pysayttaa() {
@@ -337,18 +360,48 @@ pub fn rajaa(con: &duckdb::Connection, o: &mut crate::osm::Osm, alue: &Geometry)
     o.ways.len()
 }
 
-/// Segmentit tauluun segmentti delta-protokollalla, toteutussuunnitelma-duckdb-rust.md kohta 3.2. Segmentin tunniste on
-/// sen järjestysnumero. Segmentit tulevat iteraattorina, joten kutsujan ei tarvitse pitää niitä kaikkia muistissa.
-pub fn kirjoita_segmentit(con: &duckdb::Connection, segs: impl Iterator<Item = Seg>) {
+/// Elävät taajaman yli 200 m rivit taulusta rivi tunnisteen järjestyksessä; vain nämä Rust katkaisee, main.rs write_row.
+pub fn katkaistavat_rivit(con: &duckdb::Connection) -> Vec<(i64, crate::harm::Row)> {
     use duckdb::types::Value;
-    con.execute_batch("CREATE OR REPLACE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT)").unwrap();
-    crate::aanestys::luo_delta(con, "segmentti");
+    let lista = |v: Value| -> Vec<Value> { match v { Value::List(l) => l, v => panic!("rivin lista ei ole lista: {v:?}") } };
+    let mut st = con.prepare("SELECT id, s, e, seq, coords, len, changed, tag, modes, lim, taaj, lahteet FROM rivi WHERE alive AND taaj AND len > 200 ORDER BY id").unwrap();
+    st.query_map([], |r| Ok((r.get::<_, i64>(0)?, crate::harm::Row {
+        s: r.get(1)?, e: r.get(2)?,
+        seq: lista(r.get(3)?).into_iter().map(|x| match x { Value::BigInt(v) => v, x => panic!("solmu ei ole BIGINT: {x:?}") }).collect(),
+        coords: lista(r.get(4)?).into_iter().map(|x| match x { Value::Double(v) => v, x => panic!("koordinaatti ei ole DOUBLE: {x:?}") }).collect(),
+        len: r.get(5)?, changed: r.get(6)?, tag: r.get(7)?,
+        modes: lista(r.get(8)?).into_iter().map(|x| match x { Value::Text(v) => v, x => panic!("kulkutapa ei ole teksti: {x:?}") }).collect(),
+        lim: r.get(9)?, taaj: r.get(10)?, alive: true, lahteet: r.get(11)? }))).unwrap().map(|x| x.unwrap()).collect()
+}
+
+/// Taulu segmentti taulusta rivi delta-protokollalla, toteutussuunnitelma-duckdb-rust.md kohta 3.2. katk on Rustin
+/// katkaisemien rivien segmentit (rivin tunniste, osan järjestys, segmentti). Muut elävät rivit SQL muuntaa yhdeksi
+/// segmentiksi: muuttumattoman rivin pisteet ovat solmujen lon,lat taulusta osm_node, muuttuneen rivin koordinaatit
+/// muunnetaan ST_Transformilla. Tagit ovat tie, kulkutavat ja taajama. Tunniste on järjestysnumero rivin ja osan mukaan.
+pub fn kirjoita_segmentit(con: &duckdb::Connection, katk: impl Iterator<Item = (i64, i64, Seg)>) {
+    use duckdb::types::Value;
+    con.execute_batch("CREATE OR REPLACE TEMP TABLE segmentti_osa (rivi BIGINT, osa BIGINT, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT)").unwrap();
     {
-        let mut ap = con.appender("segmentti_delta").unwrap();
-        for (i, s) in segs.enumerate() {
-            ap.append_row(duckdb::params![i as i64, s.s, s.e, Value::List(s.ll.iter().map(|&x| Value::Double(x)).collect()), s.tags, s.lim, s.lahteet, "lisays"]).unwrap();
+        let mut ap = con.appender("segmentti_osa").unwrap();
+        for (rivi, osa, s) in katk {
+            ap.append_row(duckdb::params![rivi, osa, s.s, s.e, Value::List(s.ll.iter().map(|&x| Value::Double(x)).collect()), s.tags, s.lim, s.lahteet]).unwrap();
         }
     }
+    con.execute_batch("INSERT INTO segmentti_osa
+WITH r AS (SELECT * FROM rivi WHERE alive AND NOT (taaj AND len > 200)),
+p AS (
+  SELECT r.id, u.i, n.lon x, n.lat y FROM r, unnest(r.seq) WITH ORDINALITY u(nid, i) JOIN osm_node n ON n.id = u.nid WHERE NOT r.changed
+  UNION ALL
+  SELECT id, i, ST_X(g), ST_Y(g) FROM (
+    SELECT r.id, u.i, ST_Transform(ST_Point(r.coords[2 * u.i + 1], r.coords[2 * u.i + 2]), 'EPSG:3067', 'EPSG:4326', true) g
+    FROM r, unnest(range(len(r.coords) // 2)) u(i) WHERE r.changed)),
+l AS (SELECT id, flatten(list([x, y] ORDER BY i)) ll FROM p GROUP BY id)
+SELECT r.id, 0, r.s, r.e, l.ll, array_to_string(list_concat([r.tag], r.modes, CASE WHEN r.taaj THEN ['taajama'] ELSE [] END), ','), r.lim, r.lahteet
+FROM r JOIN l USING (id);
+CREATE OR REPLACE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT)").unwrap();
+    crate::aanestys::luo_delta(con, "segmentti");
+    con.execute_batch("INSERT INTO segmentti_delta SELECT row_number() OVER (ORDER BY rivi, osa) - 1, s, e, ll, tags, lim, lahteet, 'lisays' FROM segmentti_osa;
+DROP TABLE segmentti_osa").unwrap();
     crate::aanestys::sovella_delta(con, "segmentti", &["id"]);
 }
 
