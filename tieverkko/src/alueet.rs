@@ -139,7 +139,7 @@ pub fn write_db<'a>(path: &std::path::Path, segs: impl Iterator<Item = &'a Seg>,
         // Lähteen meta-rivi ja attribution-maininta vain, jos alueen segmenteissä on lähteen kohteita, issue 53.
         let mut meta: Vec<(&str, String)> = vec![
             ("polygon", polygon.to_string()),
-            ("area", LAHDE.get().and_then(|l| l.0.clone()).unwrap_or_else(|| "Helsinki r34914, Espoo r36097, Vantaa r34920, Kemiönsaari r20579739,20579740,20579742,20579743 (Overpass area, scripts/hae-lahteet.py)".into())),
+            ("area", LAHDE.get().and_then(|l| l.0.clone()).unwrap_or_else(|| "Helsinki r34914, Espoo r36097, Vantaa r34920, Kemiönsaari r20579739,20579740,20579742,20579743 (Overpass area, alikomento tieverkko hae)".into())),
             ("osm_base", osm_base.to_string()),
         ];
         let mut attribution = String::from("© OpenStreetMapin tekijät, ODbL");
