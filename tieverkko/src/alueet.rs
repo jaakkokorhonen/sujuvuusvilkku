@@ -428,6 +428,12 @@ DROP TABLE segmentti_osa").unwrap();
     crate::aanestys::sovella_delta(con, "segmentti", &["id"]);
 }
 
+/// Nopeusrajoitus vain ajoneuvon segmentille: tieliikennelaki 729/2018 liite, C32 ja C34 osoittavat ajoneuvon
+/// suurimman sallitun nopeuden. Segmentti, jonka kulkutavoissa ei ole car eikä bicycle, saa NULL. Palauttaa rivimäärän.
+pub fn rajoitus_vain_ajoneuvolle(con: &duckdb::Connection) -> usize {
+    con.execute("UPDATE segmentti SET lim = NULL WHERE lim IS NOT NULL AND NOT list_has_any(string_split(tags, ','), ['car', 'bicycle'])", []).unwrap()
+}
+
 /// Kulkutapojen siivous SQL:llä deltana. Suunnattu solmupari ja kulkutapa yksilöivät segmentin, tietomalli.md Segmentti
 /// tieverkossa. Taajaman katkaisu välisolmuista voi tehdä samasta yhteisestä polun osasta saman palan usealle riville,
 /// kun risteysryhmän viivat jatkuvat tunnistesolmuun samaa reittiä. Kulkutapa jää ensimmäiselle segmentille tunnisteen

@@ -183,6 +183,8 @@ fn tieverkot(mut a: Vec<String>) {
     alueet::kirjoita_segmentit(&con, katk.iter().flat_map(|(id, r)| { let mut v = vec![]; write_row(&o, r, &mut v); v.into_iter().enumerate().map(move |(i, s)| (*id, i as i64, s)) }));
     drop(katk);
     let n = alueet::siivoa_kulkutavat(&con);
+    let nr = alueet::rajoitus_vain_ajoneuvolle(&con);
+    log(&format!("nopeusrajoitus poistettu {nr} segmentiltä, joilla ei ole ajoneuvoa"));
     let maara: i64 = con.query_row("SELECT count(*) FROM segmentti", [], |r| r.get(0)).unwrap();
     log(&format!("segmenttejä {maara}, kulkutapojen siivouksen delta {n} riviä"));
     if rajaus {
