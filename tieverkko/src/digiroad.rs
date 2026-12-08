@@ -10,13 +10,13 @@
 //! - `speed_areas(&links, &nop, &signs) -> HashMap<String, i64>`: nopeusrajoitusalueen linkit merkeistä
 //!   C34 ja C35, Pythonin `AREA`. Merkit syötejärjestyksessä (ORDER BY OGC_FID).
 //! - `whole_bearing(a, b) -> f64`: suunta asteina pohjoisesta myötäpäivään.
-//! - `match_piece(ehdokkaat, &links, &coords, &tags) -> Option<Match>`: ehdokkaat SQL:n tilaliitoksesta,
+//! - `match_piece(ehdokaslinkit, &coords, &tags) -> Option<Match>`: ehdokkaat SQL:n tilaliitoksesta,
 //!   Pythonin `tree` ja `match`. Kutsutaan vain, kun palan pituus on yli 0.
 //! - `at(&rows, m) -> Vec<&R>`: rivit, joiden väli osuu linkin kohtaan m 0,5 m toleranssilla.
 //! - `width_at(&lev, &Match) -> Option<i64>`: palan leveys, out-silmukan `width`.
 //! - `node_areas(&pieces, &matches, &area) -> HashMap<i64, i64>`: Pythonin `NODE_AREA`; pieces ovat
 //!   (alkusolmu, loppusolmu) samassa järjestyksessä kuin matches.
-//! - `digiroad_oneway(&links, &Match) -> Option<i8>`: ajosuunta Digiroadista, kun OSM:n oneway on 0.
+//! - `digiroad_oneway(&Match) -> Option<i8>`: ajosuunta Digiroadista, kun OSM:n oneway on 0.
 //! - `speed_limit(...) -> (i64, &'static str)`: emitin nopeusrajoitus ja lähde. Kutsutaan vain, kun
 //!   segmentin laji ei ole shoulder, rakennettu puuttuu ja highway on ajoneuvotie (`VEHICLE`).
 //!   Taajaman tieto `mid_in_taajama` on palan keskipiste taajama-alueella, jonka runko laskee.
@@ -54,16 +54,13 @@ pub struct Link {
     pub tienimi: Option<String>,
 }
 
-/// Valitut linkit syötejärjestyksessä ja hakemisto LINK_ID:stä.
+/// Nopeusrajoitusalueen läpikäynnin linkit (drload.rs dr_alue_linkki) syötejärjestyksessä ja hakemisto LINK_ID:stä.
 #[derive(Default)]
 pub struct Links {
     pub list: Vec<Link>,
     pub by_id: HashMap<String, usize>,
 }
 impl Links {
-    pub fn get(&self, id: &str) -> Option<&Link> {
-        self.by_id.get(id).map(|&i| &self.list[i])
-    }
     pub fn contains(&self, id: &str) -> bool {
         self.by_id.contains_key(id)
     }
@@ -111,6 +108,8 @@ pub struct Match {
     pub dist: f64,
     pub m: f64,
     pub agree: bool,
+    /// Valitun linkin AJOSUUNTA, jotta ajosuunta ei vaadi linkkiä muistiin.
+    pub ajosuunta: i64,
 }
 
 // --- viivageometria, GEOSin LengthIndexedLine ja Distance samoin laskentajärjestyksin ---
@@ -277,19 +276,18 @@ pub fn midpoint(g: &[Xy]) -> Xy {
     interpolate(g, 0.5 * length(g))
 }
 
-/// OSM-palan liitos Digiroad-linkkiin, Pythonin match. Ehdokkaat ovat linkkien indeksejä nousevassa
-/// järjestyksessä; ne tulevat SQL:n tilaliitoksesta taulusta pala_linkki_ehdokas, drload.rs. Valinta on
-/// geometrinen ja jää Rustiin: lähin linkki enintään TOL_M päässä palan keskipisteestä, oikeaa tyyppiä ja
-/// suuntaero enintään BEARING_DEG; palvelutie vain samalla nimellä. Tasatilanteessa ensimmäinen ehdokas.
-pub fn match_piece<I: IntoIterator<Item = usize>>(cands: I, links: &Links, g: &[Xy], t: &HashMap<String, String>) -> Option<Match> {
+/// OSM-palan liitos Digiroad-linkkiin, Pythonin match. Ehdokkaat ovat linkkejä dr_valittu-järjestyksessä;
+/// drload.rs lukee kannasta vain SQL:n varmasti valitseman linkin tai epävarman palan ehdokkaat taulusta
+/// pala_linkki_ehdokas. Valinta on geometrinen: lähin linkki enintään TOL_M päässä palan keskipisteestä,
+/// oikeaa tyyppiä ja suuntaero enintään BEARING_DEG; palvelutie vain samalla nimellä. Tasatilanteessa ensimmäinen ehdokas.
+pub fn match_piece<'a, I: IntoIterator<Item = &'a Link>>(cands: I, g: &[Xy], t: &HashMap<String, String>) -> Option<Match> {
     let h = t.get("highway").map(String::as_str).unwrap_or("");
     let types: &[i64] = if is_vehicle(h) { &VEH_TYPES } else if is_nonmotor(h) { &NONMOTOR_TYPES } else { &[] };
     let (a, b) = (g[0], *g.last().unwrap());
     let mid = midpoint(g);
     let sb = whole_bearing(a, b);
     let mut best: Option<Match> = None;
-    for i in cands {
-        let l = &links.list[i];
+    for l in cands {
         if !types.contains(&l.linkkityyppi) {
             continue;
         }
@@ -317,7 +315,7 @@ pub fn match_piece<I: IntoIterator<Item = usize>>(cands: I, links: &Links, g: &[
             continue;
         }
         if best.as_ref().map_or(true, |bm| dd < bm.dist) {
-            best = Some(Match { link_id: l.id.clone(), dist: dd, m, agree: diff < 90.0 });
+            best = Some(Match { link_id: l.id.clone(), dist: dd, m, agree: diff < 90.0, ajosuunta: l.ajosuunta });
         }
     }
     best
@@ -349,8 +347,8 @@ pub fn node_areas(pieces: &[(i64, i64)], matches: &[Option<Match>], area: &HashM
 }
 
 /// Ajosuunta Digiroadista, kun OSM:n oneway on 0: 1 OSM-järjestykseen, -1 vastaan, None ei rajoitusta.
-pub fn digiroad_oneway(links: &Links, mt: &Match) -> Option<i8> {
-    match links.get(&mt.link_id)?.ajosuunta {
+pub fn digiroad_oneway(mt: &Match) -> Option<i8> {
+    match mt.ajosuunta {
         4 => Some(if mt.agree { 1 } else { -1 }),
         3 => Some(if mt.agree { -1 } else { 1 }),
         _ => None,
@@ -432,7 +430,7 @@ mod tests {
 
     #[test]
     fn digiroad_rajoitus_suunnan_mukaan() {
-        let mt = Match { link_id: "a".into(), dist: 0.0, m: 50.0, agree: false };
+        let mt = Match { link_id: "a".into(), dist: 0.0, m: 50.0, agree: false, ajosuunta: 2 };
         let nop: HashMap<_, _> = [("a".to_string(), vec![
             NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(2), arvo: Some(60) },
             NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(3), arvo: Some(40) },
@@ -446,9 +444,20 @@ mod tests {
         let l = links(vec![("x", vec![(0.0, -50.0), (0.0, 50.0)], 2, 3), ("y", vec![(-50.0, 2.0), (50.0, 2.0)], 2, 3)]);
 
         let t: HashMap<String, String> = [("highway".to_string(), "residential".to_string())].into_iter().collect();
-        let m = match_piece(0..l.list.len(), &l, &[(20.0, 0.0), (-20.0, 0.0)], &t).unwrap();
+        let m = match_piece(&l.list, &[(20.0, 0.0), (-20.0, 0.0)], &t).unwrap();
         assert_eq!(m.link_id, "y");
         assert!(!m.agree);
-        assert_eq!(digiroad_oneway(&l, &m), None);
+        assert_eq!(digiroad_oneway(&m), None);
+    }
+
+    #[test]
+    fn ajosuunta_tulee_liitoksen_tuloksesta() {
+        // Linkki y on yksisuuntainen (4) mutta pala kulkee sitä vastaan, joten ajosuunta on -1 ilman linkkilistaa.
+        let l = links(vec![("y", vec![(-50.0, 2.0), (50.0, 2.0)], 4, 3)]);
+        let t: HashMap<String, String> = [("highway".to_string(), "residential".to_string())].into_iter().collect();
+        let m = match_piece(&l.list, &[(20.0, 0.0), (-20.0, 0.0)], &t).unwrap();
+        drop(l);
+        assert_eq!(m.ajosuunta, 4);
+        assert_eq!(digiroad_oneway(&m), Some(-1));
     }
 }

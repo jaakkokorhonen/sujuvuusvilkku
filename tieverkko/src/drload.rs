@@ -5,7 +5,6 @@ use geos::{Geom, Geometry};
 use std::collections::HashMap;
 
 pub struct Dr {
-    pub links: Links,
     pub lev: HashMap<String, Vec<LevRow>>,
     pub nop: HashMap<String, Vec<NopRow>>,
     pub area: HashMap<String, i64>,
@@ -24,6 +23,21 @@ fn coords(g: &Geometry) -> Vec<(f64, f64)> {
         out.extend(v.chunks(2).map(|p| (p[0], p[1])));
     }
     out
+}
+
+/// Lukee taulusta dr_valittu vain ehdon `ehto` täyttävät linkit järjestyksessä ord. Sarake i on linkin
+/// järjestysnumero nollasta, sama kuin pala_linkki_ehdokas- ja pala_linkki-taulujen i.
+fn lue_linkit(con: &duckdb::Connection, ehto: &str) -> Vec<(usize, Link)> {
+    let mut st = con.prepare(&format!("
+WITH l AS (SELECT row_number() OVER (ORDER BY ord) - 1 i, * FROM dr_valittu)
+SELECT i, link_id, ajosuunta, linkkityyppi, tienimi, ST_AsWKB(geom) FROM l WHERE {ehto} ORDER BY ord")).unwrap();
+    st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?, r.get::<_, Option<String>>(4)?, r.get::<_, Vec<u8>>(5)?)))
+        .unwrap()
+        .map(|x| {
+            let (i, id, ajosuunta, linkkityyppi, tienimi, g) = x.unwrap();
+            (i as usize, Link { id, coords: coords(&Geometry::new_from_wkb(&g).unwrap()), ajosuunta, linkkityyppi, tienimi })
+        })
+        .collect()
 }
 
 /// Liitoksen varmuusmarginaalit. Koordinaatit ovat ETRS-TM35FIN-metrejä, suuruusluokka 1e6, jolloin f64:n
@@ -57,13 +71,6 @@ CREATE OR REPLACE TABLE dr_valittu_nopeus AS SELECT row_number() OVER (ORDER BY 
 CREATE OR REPLACE TABLE dr_valittu_merkki AS SELECT row_number() OVER (ORDER BY OGC_FID, rowid) ord, LINK_ID::VARCHAR link_id, TYYPPI::VARCHAR tyyppi, ARVO::VARCHAR arvo, LIIKSUUNTA::BIGINT liiksuunta
   FROM dr_liikennemerkit WHERE TYYPPI IN ('C34', 'C35') AND LINK_ID::VARCHAR IN (SELECT link_id FROM dr_valittu) ORDER BY OGC_FID, rowid;
 ").unwrap();
-        let mut links = Links::default();
-        let mut st = con.prepare("SELECT link_id, ajosuunta, linkkityyppi, tienimi, ST_AsWKB(geom) FROM dr_valittu ORDER BY ord").unwrap();
-        for x in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, Option<String>>(3)?, r.get::<_, Vec<u8>>(4)?))).unwrap() {
-            let (id, ajosuunta, linkkityyppi, tienimi, g) = x.unwrap();
-            links.by_id.insert(id.clone(), links.list.len());
-            links.list.push(Link { id, coords: coords(&Geometry::new_from_wkb(&g).unwrap()), ajosuunta, linkkityyppi, tienimi });
-        }
         let mut lev: HashMap<String, Vec<LevRow>> = HashMap::new();
         let mut st = con.prepare("SELECT link_id, alku_m, loppu_m, arvo FROM dr_valittu_leveys ORDER BY ord").unwrap();
         for x in st.query_map([], |r| Ok((r.get::<_, String>(0)?, LevRow { alku_m: r.get(1)?, loppu_m: r.get(2)?, arvo: r.get(3)? }))).unwrap() {
@@ -88,16 +95,15 @@ WHERE arvo IN (SELECT TRY_CAST(arvo AS BIGINT) FROM dr_valittu_merkki WHERE tyyp
 ").unwrap();
         let mut osa = Links::default();
         let mut osa_nop: HashMap<String, Vec<NopRow>> = HashMap::new();
-        let mut st = con.prepare("SELECT a.link_id FROM dr_alue_linkki a JOIN dr_valittu v USING (link_id) ORDER BY v.ord").unwrap();
-        for x in st.query_map([], |r| r.get::<_, String>(0)).unwrap() {
-            let id = x.unwrap();
-            osa.by_id.insert(id.clone(), osa.list.len());
-            osa.list.push(links.get(&id).unwrap().clone());
-            if let Some(r) = nop.get(&id) { osa_nop.insert(id, r.clone()); }
+        for (_, l) in lue_linkit(con, "link_id IN (SELECT link_id FROM dr_alue_linkki)") {
+            if let Some(r) = nop.get(&l.id) { osa_nop.insert(l.id.clone(), r.clone()); }
+            osa.by_id.insert(l.id.clone(), osa.list.len());
+            osa.list.push(l);
         }
-        eprintln!("nopeusalue: linkkejä {}, Rust luki läpikäyntiin {}", links.list.len(), osa.list.len());
+        let n: i64 = con.query_row("SELECT count(*) FROM dr_valittu", [], |r| r.get(0)).unwrap();
+        eprintln!("nopeusalue: linkkejä {n}, Rust luki läpikäyntiin {}", osa.list.len());
         let area = digiroad::speed_areas(&osa, &osa_nop, &signs);
-        Dr { links, lev, nop, area }
+        Dr { lev, nop, area }
     }
     /// Palojen liitos linkkeihin, toteutussuunnitelma vaihe 6 ja kohta 3.1 "Ehdokkaat ... SQL, tilaliitos".
     /// Rust kirjoittaa palojen keskipisteet tauluun pala_keskipiste (pala on palan järjestysnumero o.pieces-listassa,
@@ -188,6 +194,9 @@ SELECT p.pala, coalesce(pk2.kaikki_varmat AND (pk2.n <= 1 OR pk2.d2 - pk2.d1 > {
 FROM pala_keskipiste p LEFT JOIN pk2 USING (pala) ORDER BY p.pala;",
             veh = lista(&digiroad::VEH_TYPES), nm = lista(&digiroad::NONMOTOR_TYPES), tol = digiroad::TOL_M, deg = digiroad::BEARING_DEG,
             ed = MARG_M, ea = MARG_DEG, jm = MIN_JANNE_M)).unwrap();
+        // Muistiin luetaan vain varmojen palojen valitut linkit ja epävarmojen palojen ehdokkaat.
+        let tarve: HashMap<usize, Link> = lue_linkit(con, "i IN (SELECT i FROM pala_linkki WHERE varma AND i IS NOT NULL
+  UNION SELECT c.i FROM pala_linkki_ehdokas c JOIN pala_linkki p USING (pala) WHERE NOT p.varma)").into_iter().collect();
         let mut res: Vec<Option<Match>> = vec![None; xy.len()];
         let mut epavarma = vec![false; xy.len()];
         let mut st = con.prepare("SELECT pala, varma, i FROM pala_linkki ORDER BY pala").unwrap();
@@ -198,7 +207,7 @@ FROM pala_keskipiste p LEFT JOIN pk2 USING (pala) ORDER BY p.pala;",
             if let Some(i) = i {
                 let g = xy[p].as_ref().unwrap();
                 // Kentät dist, m ja agree lasketaan valitulle linkille samalla Rust-logiikalla.
-                res[p] = Some(digiroad::match_piece(std::iter::once(i as usize), &self.links, g, &o.ways[o.pieces[p].0].tags)
+                res[p] = Some(digiroad::match_piece(std::iter::once(&tarve[&(i as usize)]), g, &o.ways[o.pieces[p].0].tags)
                     .expect("SQL:n varma liitos täyttää ehdot myös Rustissa"));
             }
         }
@@ -209,12 +218,12 @@ FROM pala_keskipiste p LEFT JOIN pk2 USING (pala) ORDER BY p.pala;",
         }
         for (p, c) in cands.into_iter().enumerate() {
             if epavarma[p] {
-                res[p] = digiroad::match_piece(c, &self.links, xy[p].as_ref().unwrap(), &o.ways[o.pieces[p].0].tags);
+                res[p] = digiroad::match_piece(c.iter().map(|i| &tarve[i]), xy[p].as_ref().unwrap(), &o.ways[o.pieces[p].0].tags);
             }
         }
         let ne = epavarma.iter().filter(|&&e| e).count();
         let n = xy.iter().filter(|g| g.is_some()).count();
-        eprintln!("liitos: SQL valitsi varmasti {} palaa, Rust luki {ne} epävarmaa, palat {n}", n - ne);
+        eprintln!("liitos: SQL valitsi varmasti {} palaa, Rust luki {ne} epävarmaa, palat {n}, linkkejä muistissa {}", n - ne, tarve.len());
         res
     }
 }

@@ -281,7 +281,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
     };
     if VEHICLE.contains(h) {
         let mut ow = oneway(t);
-        if ow == 0 { if let Some(d) = mt.and_then(|m| digiroad::digiroad_oneway(&dr.links, m)) { ow = d as i32; } }
+        if ow == 0 { if let Some(d) = mt.and_then(|m| digiroad::digiroad_oneway(m)) { ow = d as i32; } }
         let dirs: Vec<i32> = if ow != 0 { vec![ow] } else { vec![1, -1] };
         let tv = |k: &str| t.get(k).map(|s| s.as_str());
         let no_foot = matches!(tv("foot"), Some("no") | Some("use_sidepath")) || h == "motorway";
