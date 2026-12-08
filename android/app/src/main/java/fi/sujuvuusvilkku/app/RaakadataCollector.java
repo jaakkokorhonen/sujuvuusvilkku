@@ -249,6 +249,26 @@ class RaakadataCollector {
 
     /** Puuttuvat luvat näkyvät ongelmana, koska etualapalvelu kaatuu ilman niitä. */
     private void reportPermissions() {
+        java.util.List<String> missing = missingPermissions();
+        lastMissing = missing;
+        if (!missing.isEmpty()) ongelma("luvat", "ei", String.join(", ", missing), "luvat");
+    }
+
+    private volatile java.util.List<String> lastMissing = new java.util.ArrayList<>();
+
+    /**
+     * Lähteet käynnistetään uudelleen, kun luvat muuttuvat keruun aikana. Ilman tätä asetuksista keruun jo
+     * käydessä myönnetty lupa ei käynnistä sijaintia, koska requestLocationUpdates kaatui aiemmin
+     * SecurityExceptioniin eikä yritystä uusittu. Todennettu 8.12.2026: lupa myönnettiin klo 3.42.01, mutta
+     * keruu alkoi vasta sovelluksen uudelleenkäynnistyksen jälkeen. startSources tarkistaa luvat uudelleen.
+     */
+    synchronized void recheckPermissions() {
+        if (missingPermissions().equals(lastMissing)) return;
+        if (!running || handler == null) return;
+        handler.post(this::restartSources);
+    }
+
+    private java.util.List<String> missingPermissions() {
         java.util.List<String> missing = new java.util.ArrayList<>();
         String[] perms = Build.VERSION.SDK_INT >= 33
                 ? new String[]{android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.CAMERA,
@@ -260,7 +280,7 @@ class RaakadataCollector {
                 missing.add(perm.substring(perm.lastIndexOf('.') + 1));
             }
         }
-        if (!missing.isEmpty()) ongelma("luvat", "ei", String.join(", ", missing), "luvat");
+        return missing;
     }
 
     private static final String CRASH_STACK = "kaatumisen_pino";

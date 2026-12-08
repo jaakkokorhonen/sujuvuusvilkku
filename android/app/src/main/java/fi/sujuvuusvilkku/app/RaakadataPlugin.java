@@ -207,6 +207,13 @@ public class RaakadataPlugin extends Plugin {
     }
 
     @Override
+    protected void handleOnResume() {
+        // Käyttäjä voi myöntää luvan asetuksista keruun jo käydessä.
+        RaakadataCollector c = collector;
+        if (c != null) c.recheckPermissions();
+    }
+
+    @Override
     protected void handleOnDestroy() {
         handler.removeCallbacksAndMessages(null);
         if (instance == this) instance = null;
