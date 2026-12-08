@@ -5,7 +5,7 @@ tags:
 category: sujuvuusvilkku
 type: guide
 status: draft
-version: "1.0"
+version: "1.1"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-07"
@@ -13,6 +13,8 @@ next_review: "2027-03-07"
 changelog:
   - date: "2026-12-07"
     change: Frontmatter lisätty
+  - date: "2026-12-09"
+    change: Rakennuksen kutsu- ja taulumalli DOT-suunnitelmana
 classification: public
 ---
 
@@ -362,6 +364,58 @@ Lähde: Maanmittauslaitoksen maastotietokanta, OGC API Features, kokoelma `tievi
 Toteutus: `tieverkko/src/lahteet.rs` lisää kohteet tauluihin `osm_way` ja `osm_node`, joten harmonisointi, taajaman katkaisu ja rajakatkaisu koskevat niitä sellaisinaan. Päätepiste, joka liittyy OSM-solmuun, käyttää OSM:n tunnistetta.
 
 **Päätös 7.12.2026.** Maastotietokannasta tuotujen teiden ja solmujen tunniste johdetaan maastotietokannan pysyvästä kentästä `mtk_id`, jotta se pysyy samana rakennuksesta toiseen. Tien tunniste on 10^15 + `mtk_id`. Uuden solmun tunniste on 2 · 10^15 + `mtk_id` · 10^4 + pisteen järjestysnumero tien geometriassa alkaen ykkösestä. Kun usean tien pisteet ovat samassa koordinaatissa, solmu saa niistä pienimmän luvun. **Peruste.** Puhelimen segment-taulu tallentaa kuljetut segmentit solmutunnisteina, joten tunnisteen pitää pysyä samana uusissa rakennuksissa. Rovaniemen aineistossa `mtk_id` on kokonaisluku välillä 28 839 045–3 000 899 328, ja jokaisella 28 421 kohteella on oma arvonsa. Tiellä on enintään 2 308 pistettä. Siksi tiet ovat välillä 10^15–2 · 10^15 ja solmut välillä 2 · 10^15–3 · 10^15. Ne pysyvät positiivisina, ovat suurempia kuin OSM:n tunnisteet ja erillään rajasolmujen negatiivisista tunnisteista. Ne mahtuvat myös JavaScriptin tarkkoihin kokonaislukuihin, joiden raja on noin 9 · 10^15. Koordinaatista johdettu solmutunniste ei kelvannut: desimetrin ruudussa 1 704 050 eri pistettä antoi 76 törmäystä, eikä senttimetrin tai 10^-7 asteen tarkkuus mahdu JavaScriptin rajaan. Rakennus pysähtyy, jos `mtk_id` on vähintään 10^11, jos sama `mtk_id` toistuu tai jos tiellä on vähintään 10^4 pistettä. Solmun tunniste muuttuu, jos maastotietokanta muuttaa tien pisteiden järjestystä tai poistaa tien, jonka luku solmulla oli.
+
+### Rakennuksen kutsu- ja taulumalli
+
+Tieverkon rakennuksen Rust-funktioiden ja DuckDB-taulujen suunnitelma kirjoitetaan tähän Graphviz DOT -mallina ennen toteutusta. Kaarissa on suunniteltu suoritusjärjestys ja riviviite. Kutsu on yhtenäinen viiva, kirjoitus katkoviiva ja luku pisteviiva. Jokaisesta releasesta tuotetaan toteutunut malli työkalulla `generoi-dot`, ja releasen jälkeen suunnitelmaa verrataan toteutukseen. Ero ei ole virhe vaan suunnitelman ja toteutuksen vertailu. **Päätös 8.12.2026.** Käyttäjä päätti, että malleja pidetään kaksi: käsin tehty suunnitelma speksissä ja releasesta generoitu toteutus.
+
+Kohde on solmun paikan äänestys. Suunnitelma on kirjoitettu jälkikäteen commitin 7cedb6a koodista, joten sen nollaero toteutukseen ei todista vertailua. Suunnitelma on myös tiedostona [docs/mallit/suunnitelma-solmun-paikka.dot](docs/mallit/suunnitelma-solmun-paikka.dot), jota `generoi-dot` lukee, ja kohde rajataan tiedostossa [docs/mallit/kohde-solmun-paikka.json](docs/mallit/kohde-solmun-paikka.json).
+
+```dot
+// Yhteinen kohde: solmun paikan äänestys, commit 7cedb6a. Käsin koodista luettu.
+// Numerot kaarissa ovat suunniteltu suoritusjärjestys.
+// Tyyli Sujuvuusvilkun mukaan: tumma pohja ja harmaasävyt. Laji näkyy viivatyylistä:
+// kutsu yhtenäinen, kirjoitus katkoviiva, luku pisteviiva. Punainen on varattu toteutuksen erolle.
+// Taulun nimi ja siihen liittyvien kaarten selitteet ovat samalla ryhmän värillä; viivat ja kuvakkeet harmaita (Okabe–Ito), ryhmät kohde-solmun-paikka.json.
+// OSM #0072B2, Äänestys #009E73, Metatiedot #CC79A7. Kutsut ovat harmaita. Selite on HTML:nä kuvan yhteydessä.
+digraph solmun_paikka {
+  rankdir=LR; bgcolor="#0a0a0a"; fontname="Helvetica"; fontcolor="#a0a0a0"; pad=0.3;
+  node [fontname="Helvetica", fontsize=11, color="#a0a0a0", fontcolor="#f2f2f2"];
+  edge [fontname="Helvetica", fontsize=9, color="#a0a0a0", fontcolor="#a0a0a0", arrowsize=0.7];
+  subgraph cluster_rust { label="Rust-funktiot"; style=rounded; color="#3a3a3a"; node [shape=box, style=rounded];
+    lue [label="lahteet::lue"]; luo_taulut [label="aanestys::luo_taulut"];
+    solmun_paikka [label="aanestys::solmun_paikka"]; luo_delta [label="aanestys::luo_delta"];
+    sovella_delta [label="aanestys::sovella_delta"]; }
+  subgraph cluster_db { label="DuckDB-taulut"; style=rounded; color="#3a3a3a"; node [shape=cylinder];
+    osm_node [fontcolor="#0072B2"];
+    osm_node_delta [fontcolor="#0072B2"];
+    ehdokas [fontcolor="#009E73"];
+    aanestys_saanto [fontcolor="#009E73"];
+    lahde_meta [fontcolor="#CC79A7"]; }
+  edge [style=solid];
+  lue -> luo_taulut [label="1 kutsuu :151"];
+  lue -> solmun_paikka [label="3 kutsuu :157"];
+  solmun_paikka -> luo_delta [label="4 kutsuu :70"];
+  solmun_paikka -> sovella_delta [label="6 kutsuu :75"];
+  edge [style=dashed];
+  luo_taulut -> ehdokas [label="1 CREATE :38", fontcolor="#009E73"];
+  luo_taulut -> aanestys_saanto [label="1 CREATE, INSERT :39-41", fontcolor="#009E73"];
+  lue -> ehdokas [label="2 INSERT lahteet.rs:152", fontcolor="#009E73"];
+  luo_delta -> osm_node_delta [label="4 CREATE :13", fontcolor="#0072B2"];
+  solmun_paikka -> osm_node_delta [label="5 INSERT :71", fontcolor="#0072B2"];
+  sovella_delta -> osm_node [label="6 DELETE, INSERT :28-29", fontcolor="#0072B2"];
+  sovella_delta -> osm_node_delta [label="6 DROP :30", fontcolor="#0072B2"];
+  solmun_paikka -> lahde_meta [label="7 INSERT :77", fontcolor="#CC79A7"];
+  edge [style=dotted];
+  osm_node -> lue [label="2 SELECT :154", fontcolor="#0072B2"];
+  aanestys_saanto -> lue [label="2 JOIN :155", fontcolor="#009E73"];
+  ehdokas -> solmun_paikka [label="5 arg_max :73", fontcolor="#009E73"];
+  osm_node -> luo_delta [label="4 SELECT skeema :13", fontcolor="#0072B2"];
+  osm_node_delta -> sovella_delta [label="6 SELECT :20-29", fontcolor="#0072B2"];
+  osm_node -> sovella_delta [label="6 SELECT avaintuplat :25", fontcolor="#0072B2"];
+  aanestys_saanto -> solmun_paikka [label="7 string_agg :76", fontcolor="#009E73"];
+}
+```
 
 ## Segmenttien rakennussäännöt
 

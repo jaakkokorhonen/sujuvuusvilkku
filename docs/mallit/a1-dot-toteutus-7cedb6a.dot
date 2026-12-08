@@ -1,0 +1,41 @@
+// Generoitu: generoi-dot (Rust, syn ja sqlparser). Älä muokkaa käsin.
+// Release: 7cedb6a
+// Lähde: /private/tmp/mallinnus-7cedb6a/tieverkko/src, kohde: kohde-solmun-paikka.json
+digraph generoitu {
+  rankdir=LR; bgcolor="#0a0a0a"; fontname="Helvetica"; fontcolor="#a0a0a0"; pad=0.3;
+  node [fontname="Helvetica", fontsize=11, color="#a0a0a0", fontcolor="#f2f2f2"];
+  edge [fontname="Helvetica", fontsize=9, color="#a0a0a0", arrowsize=0.7];
+  subgraph cluster_rust { label="Rust-funktiot"; style=rounded; color="#3a3a3a"; node [shape=box, style=rounded];
+    lue [label=<lue<BR/><FONT FACE="Menlo" POINT-SIZE="9" COLOR="#a0a0a0">lahteet.rs:51</FONT>>];
+    luo_delta [label=<luo_delta<BR/><FONT FACE="Menlo" POINT-SIZE="9" COLOR="#a0a0a0">aanestys.rs:12</FONT>>];
+    luo_taulut [label=<luo_taulut<BR/><FONT FACE="Menlo" POINT-SIZE="9" COLOR="#a0a0a0">aanestys.rs:37</FONT>>];
+    solmun_paikka [label=<solmun_paikka<BR/><FONT FACE="Menlo" POINT-SIZE="9" COLOR="#a0a0a0">aanestys.rs:69</FONT>>];
+    sovella_delta [label=<sovella_delta<BR/><FONT FACE="Menlo" POINT-SIZE="9" COLOR="#a0a0a0">aanestys.rs:18</FONT>>];
+  }
+  subgraph cluster_db { label="DuckDB-taulut"; style=rounded; color="#3a3a3a"; node [shape=cylinder];
+    ehdokas [fontcolor="#009E73"];
+    aanestys_saanto [fontcolor="#009E73"];
+    osm_node [fontcolor="#0072B2"];
+    osm_node_delta [fontcolor="#0072B2"];
+    lahde_meta [fontcolor="#CC79A7"];
+  }
+  lue -> luo_taulut [label=<<FONT COLOR="#a0a0a0">1 kutsuu <FONT FACE="Menlo">lahteet.rs:151</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=solid];
+  luo_taulut -> ehdokas [label=<<FONT COLOR="#009E73">2 CREATE <FONT FACE="Menlo">aanestys.rs:38</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dashed];
+  luo_taulut -> aanestys_saanto [label=<<FONT COLOR="#009E73">3 CREATE <FONT FACE="Menlo">aanestys.rs:39</FONT><BR ALIGN="LEFT"/>DELETE <FONT FACE="Menlo">aanestys.rs:40</FONT><BR ALIGN="LEFT"/>INSERT <FONT FACE="Menlo">aanestys.rs:41</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dashed];
+  lue -> ehdokas [label=<<FONT COLOR="#009E73">6 INSERT <FONT FACE="Menlo">lahteet.rs:152</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dashed];
+  osm_node -> lue [label=<<FONT COLOR="#0072B2">7 SELECT <FONT FACE="Menlo">lahteet.rs:154</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dotted];
+  aanestys_saanto -> lue [label=<<FONT COLOR="#009E73">8 SELECT <FONT FACE="Menlo">lahteet.rs:155</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dotted];
+  lue -> solmun_paikka [label=<<FONT COLOR="#a0a0a0">9 kutsuu <FONT FACE="Menlo">lahteet.rs:157</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=solid];
+  solmun_paikka -> luo_delta [label=<<FONT COLOR="#a0a0a0">10 kutsuu <FONT FACE="Menlo">aanestys.rs:70</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=solid];
+  luo_delta -> osm_node_delta [label=<<FONT COLOR="#0072B2">11 CREATE <FONT FACE="Menlo">aanestys.rs:13</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dashed];
+  osm_node -> luo_delta [label=<<FONT COLOR="#0072B2">12 SELECT <FONT FACE="Menlo">aanestys.rs:13</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dotted];
+  solmun_paikka -> osm_node_delta [label=<<FONT COLOR="#0072B2">13 INSERT <FONT FACE="Menlo">aanestys.rs:71</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dashed];
+  ehdokas -> solmun_paikka [label=<<FONT COLOR="#009E73">14 SELECT <FONT FACE="Menlo">aanestys.rs:73</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dotted];
+  solmun_paikka -> sovella_delta [label=<<FONT COLOR="#a0a0a0">15 kutsuu <FONT FACE="Menlo">aanestys.rs:75</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=solid];
+  osm_node_delta -> sovella_delta [label=<<FONT COLOR="#0072B2">16 SELECT <FONT FACE="Menlo">aanestys.rs:20</FONT><BR ALIGN="LEFT"/>SELECT <FONT FACE="Menlo">aanestys.rs:21</FONT><BR ALIGN="LEFT"/>SELECT <FONT FACE="Menlo">aanestys.rs:25</FONT><BR ALIGN="LEFT"/>SELECT <FONT FACE="Menlo">aanestys.rs:28</FONT><BR ALIGN="LEFT"/>SELECT <FONT FACE="Menlo">aanestys.rs:29</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dotted];
+  osm_node -> sovella_delta [label=<<FONT COLOR="#0072B2">19 SELECT <FONT FACE="Menlo">aanestys.rs:25</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dotted];
+  sovella_delta -> osm_node [label=<<FONT COLOR="#0072B2">20 DELETE <FONT FACE="Menlo">aanestys.rs:28</FONT><BR ALIGN="LEFT"/>INSERT <FONT FACE="Menlo">aanestys.rs:29</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dashed];
+  sovella_delta -> osm_node_delta [label=<<FONT COLOR="#0072B2">24 DROP <FONT FACE="Menlo">aanestys.rs:30</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dashed];
+  aanestys_saanto -> solmun_paikka [label=<<FONT COLOR="#009E73">25 SELECT <FONT FACE="Menlo">aanestys.rs:76</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dotted];
+  solmun_paikka -> lahde_meta [label=<<FONT COLOR="#CC79A7">26 INSERT <FONT FACE="Menlo">aanestys.rs:77</FONT></FONT>>, color="#a0a0a0", penwidth=1.0, style=dashed];
+}
