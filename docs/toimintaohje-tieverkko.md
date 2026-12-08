@@ -6,7 +6,7 @@ category: sujuvuusvilkku
 type: guide
 status: published
 classification: public
-version: "2.0"
+version: "2.1"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-08"
@@ -16,6 +16,8 @@ changelog:
     change: "Ensimmäinen versio sessiorepossa"
   - date: "2026-12-08"
     change: "Laajennettu: jokaiselle säännölle idea, motiivi, kytkös suunnitteluperiaatteisiin ja kirjallisuus. Käyttäjän päätökset lisätty"
+  - date: "2026-12-08"
+    change: "Sääntö 3: muistinvaraisuuden motiivi lisätty"
 ---
 
 # Toimintaohje: Rust- ja DuckDB-tieverkon kehitys
@@ -54,7 +56,7 @@ Jokainen työkalu on tieverkko-paketin alikomento. Komentoskriptejä, Pythonia j
 
 Idea. Haku, postinumeroalueiden siivous, rakennus, tarkistukset ja tarvittaessa leikkaus ovat saman ohjelman alikomentoja. Data on DuckDB:n muistikannassa, ja Rust rikastaa siitä pieniä deltoja.
 
-Motiivi. Yksi versioitu ohjelma tekee saman työn samalla tavalla joka kerta, ja sen voi kääntää, testata ja toistaa kokonaisuutena. Erillisillä skripteillä on omat riippuvuutensa ja ajojärjestyksensä. Osmiumilla, zsh:lla ja Pythonilla tehty leikkaus tuotti testiaineiston, jonka laajuutta ei voinut todentaa koodista.
+Motiivi. Yksi versioitu ohjelma tekee saman työn samalla tavalla joka kerta, ja sen voi kääntää, testata ja toistaa kokonaisuutena. Erillisillä skripteillä on omat riippuvuutensa ja ajojärjestyksensä. Osmiumilla, zsh:lla ja Pythonilla tehty leikkaus tuotti testiaineiston, jonka laajuutta ei voinut todentaa koodista. Muistinvaraisuus tarkoittaa, että aktiivinen data on muistissa koko käsittelyn ajan. Sillä on ratkaiseva vaikutus laskemisnopeuteen, koska jokainen vaihe lukee ja kirjoittaa saman kannan tauluja ilman levykäsittelyä, ja Rust rikastaa vain pienen deltan kerrallaan.
 
 Suunnitteluperiaatteet. Rakennus on yksi Rust-ohjelma. Sama ohjelma tuottaa samoista lähteistä samat tiedostot. Tietokantafunktiot ja Rust vuorottelevat saman muistikannan päällä.
 
