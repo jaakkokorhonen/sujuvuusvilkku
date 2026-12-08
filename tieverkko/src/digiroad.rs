@@ -5,15 +5,12 @@
 //! Rajapinta rungolle. Koordinaatit ovat ETRS-TM35FIN-metrejä f64-pareina, tagit HashMap<String, String>.
 //! Funktiot vastaavat Pythonin funktioita yksi yhteen:
 //!
-//! - `area_box(Bbox) -> Bbox`: kunnan rajaava suorakulmio ja 100 m reunus, Pythonin `areas.append(box(...))`.
-//! - `select_links(raw, &areas) -> Links`: Digiroad-linkit, jotka leikkaavat jotain suorakulmiota,
-//!   ensimmäinen saman LINK_ID:n rivi syötejärjestyksessä (ORDER BY OGC_FID), Pythonin `links`.
-//! - `linear(rows, &links) -> HashMap<String, Vec<R>>`: lineaarisesti sijoitetut rivit linkeittäin,
-//!   Pythonin `linear`. LEV-rivi on `LevRow`, NOP-rivi `NopRow`.
+//! - Linkkien valinta (Pythonin `links`) ja lineaaristen rivien liitos linkkeihin (Pythonin `linear`) ovat SQL:ää
+//!   muistikannassa, drload.rs taulut dr_valittu, dr_valittu_leveys, dr_valittu_nopeus ja dr_valittu_merkki.
 //! - `speed_areas(&links, &nop, &signs) -> HashMap<String, i64>`: nopeusrajoitusalueen linkit merkeistä
 //!   C34 ja C35, Pythonin `AREA`. Merkit syötejärjestyksessä (ORDER BY OGC_FID).
 //! - `whole_bearing(a, b) -> f64`: suunta asteina pohjoisesta myötäpäivään.
-//! - `LinkIndex::new(&links)` ja `match_piece(&index, &links, &coords, &tags) -> Option<Match>`:
+//! - `match_piece(ehdokkaat, &links, &coords, &tags) -> Option<Match>`: ehdokkaat SQL:n tilaliitoksesta,
 //!   Pythonin `tree` ja `match`. Kutsutaan vain, kun palan pituus on yli 0.
 //! - `at(&rows, m) -> Vec<&R>`: rivit, joiden väli osuu linkin kohtaan m 0,5 m toleranssilla.
 //! - `width_at(&lev, &Match) -> Option<i64>`: palan leveys, out-silmukan `width`.
@@ -46,14 +43,6 @@ pub fn is_vehicle(h: &str) -> bool {
 }
 pub fn is_nonmotor(h: &str) -> bool {
     NONMOTOR.contains(&h)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Bbox {
-    pub minx: f64,
-    pub miny: f64,
-    pub maxx: f64,
-    pub maxy: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -199,80 +188,7 @@ pub fn project(c: &[Xy], p: Xy) -> f64 {
     res
 }
 
-fn bbox_of(c: &[Xy]) -> Bbox {
-    let mut b = Bbox { minx: f64::INFINITY, miny: f64::INFINITY, maxx: f64::NEG_INFINITY, maxy: f64::NEG_INFINITY };
-    for &(x, y) in c {
-        b.minx = b.minx.min(x);
-        b.miny = b.miny.min(y);
-        b.maxx = b.maxx.max(x);
-        b.maxy = b.maxy.max(y);
-    }
-    b
-}
-fn inside(b: &Bbox, p: Xy) -> bool {
-    p.0 >= b.minx && p.0 <= b.maxx && p.1 >= b.miny && p.1 <= b.maxy
-}
-fn orient(a: Xy, b: Xy, c: Xy) -> f64 {
-    (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
-}
-fn on_seg(a: Xy, b: Xy, p: Xy) -> bool {
-    p.0 >= a.0.min(b.0) && p.0 <= a.0.max(b.0) && p.1 >= a.1.min(b.1) && p.1 <= a.1.max(b.1)
-}
-fn segs_cross(p1: Xy, p2: Xy, q1: Xy, q2: Xy) -> bool {
-    let (d1, d2, d3, d4) = (orient(q1, q2, p1), orient(q1, q2, p2), orient(p1, p2, q1), orient(p1, p2, q2));
-    if ((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0)) && ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0)) {
-        return true;
-    }
-    (d1 == 0.0 && on_seg(q1, q2, p1))
-        || (d2 == 0.0 && on_seg(q1, q2, p2))
-        || (d3 == 0.0 && on_seg(p1, p2, q1))
-        || (d4 == 0.0 && on_seg(p1, p2, q2))
-}
-/// Shapelyn LineString.intersects(box): viivan osa suorakulmion sisällä tai reunalla.
-pub fn line_intersects_box(c: &[Xy], b: &Bbox) -> bool {
-    let lb = bbox_of(c);
-    if lb.maxx < b.minx || lb.minx > b.maxx || lb.maxy < b.miny || lb.miny > b.maxy {
-        return false;
-    }
-    if c.iter().any(|&p| inside(b, p)) {
-        return true;
-    }
-    let corners = [(b.minx, b.miny), (b.maxx, b.miny), (b.maxx, b.maxy), (b.minx, b.maxy)];
-    c.windows(2).any(|w| (0..4).any(|k| segs_cross(w[0], w[1], corners[k], corners[(k + 1) % 4])))
-}
-
-// --- Digiroad-linkit ---
-
-/// Kunnan rajaava suorakulmio ja 100 m reunus.
-pub fn area_box(e: Bbox) -> Bbox {
-    Bbox { minx: e.minx - 100.0, miny: e.miny - 100.0, maxx: e.maxx + 100.0, maxy: e.maxy + 100.0 }
-}
-
-/// Linkit, jotka leikkaavat jotain aluetta; saman LINK_ID:n ensimmäinen rivi.
-pub fn select_links<I: IntoIterator<Item = Link>>(raw: I, areas: &[Bbox]) -> Links {
-    let mut out = Links::default();
-    for l in raw {
-        if out.by_id.contains_key(&l.id) {
-            continue;
-        }
-        if areas.iter().any(|a| line_intersects_box(&l.coords, a)) {
-            out.by_id.insert(l.id.clone(), out.list.len());
-            out.list.push(l);
-        }
-    }
-    out
-}
-
-/// Lineaarisesti sijoitetut rivit linkeittäin, vain valituille linkeille.
-pub fn linear<R, I: IntoIterator<Item = (String, R)>>(rows: I, links: &Links) -> HashMap<String, Vec<R>> {
-    let mut out: HashMap<String, Vec<R>> = HashMap::new();
-    for (id, r) in rows {
-        if links.contains(&id) {
-            out.entry(id).or_default().push(r);
-        }
-    }
-    out
-}
+// Linkkien valinta kuntien suorakulmioilla ja lineaaristen rivien liitos linkkeihin ovat SQL:ää, drload.rs.
 
 /// Pythonin round(x, 1) merkkijonona; Rustin muotoilu pyöristää tarkasta desimaaliarvosta kuten Python.
 fn key(p: Xy) -> (String, String) {
@@ -356,56 +272,23 @@ fn pymod(a: f64, b: f64) -> f64 {
     if r != 0.0 && (r < 0.0) != (b < 0.0) { r + b } else { r }
 }
 
-/// Ruudukkohakemisto linkkien rajaaville suorakulmioille, Pythonin STRtree.
-pub struct LinkIndex {
-    cell: f64,
-    grid: HashMap<(i64, i64), Vec<usize>>,
-    boxes: Vec<Bbox>,
-}
-impl LinkIndex {
-    pub fn new(links: &Links) -> Self {
-        let cell = 100.0;
-        let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
-        let boxes: Vec<Bbox> = links.list.iter().map(|l| bbox_of(&l.coords)).collect();
-        for (i, b) in boxes.iter().enumerate() {
-            for gx in (b.minx / cell).floor() as i64..=(b.maxx / cell).floor() as i64 {
-                for gy in (b.miny / cell).floor() as i64..=(b.maxy / cell).floor() as i64 {
-                    grid.entry((gx, gy)).or_default().push(i);
-                }
-            }
-        }
-        LinkIndex { cell, grid, boxes }
-    }
-    /// Linkit, joiden rajaava suorakulmio leikkaa annetun, nousevassa järjestyksessä.
-    pub fn query(&self, q: &Bbox) -> Vec<usize> {
-        let mut out = Vec::new();
-        for gx in (q.minx / self.cell).floor() as i64..=(q.maxx / self.cell).floor() as i64 {
-            for gy in (q.miny / self.cell).floor() as i64..=(q.maxy / self.cell).floor() as i64 {
-                if let Some(v) = self.grid.get(&(gx, gy)) {
-                    out.extend(v.iter().copied().filter(|&i| {
-                        let b = &self.boxes[i];
-                        !(b.maxx < q.minx || b.minx > q.maxx || b.maxy < q.miny || b.miny > q.maxy)
-                    }));
-                }
-            }
-        }
-        out.sort_unstable();
-        out.dedup();
-        out
-    }
+/// Palan keskipiste, josta liitoksen ehdokkaat haetaan.
+pub fn midpoint(g: &[Xy]) -> Xy {
+    interpolate(g, 0.5 * length(g))
 }
 
-/// OSM-palan liitos Digiroad-linkkiin, Pythonin match. Lähin linkki enintään TOL_M päässä palan
-/// keskipisteestä, oikeaa tyyppiä ja suuntaero enintään BEARING_DEG; palvelutie vain samalla nimellä.
-pub fn match_piece(index: &LinkIndex, links: &Links, g: &[Xy], t: &HashMap<String, String>) -> Option<Match> {
+/// OSM-palan liitos Digiroad-linkkiin, Pythonin match. Ehdokkaat ovat linkkien indeksejä nousevassa
+/// järjestyksessä; ne tulevat SQL:n tilaliitoksesta taulusta pala_linkki_ehdokas, drload.rs. Valinta on
+/// geometrinen ja jää Rustiin: lähin linkki enintään TOL_M päässä palan keskipisteestä, oikeaa tyyppiä ja
+/// suuntaero enintään BEARING_DEG; palvelutie vain samalla nimellä. Tasatilanteessa ensimmäinen ehdokas.
+pub fn match_piece<I: IntoIterator<Item = usize>>(cands: I, links: &Links, g: &[Xy], t: &HashMap<String, String>) -> Option<Match> {
     let h = t.get("highway").map(String::as_str).unwrap_or("");
     let types: &[i64] = if is_vehicle(h) { &VEH_TYPES } else if is_nonmotor(h) { &NONMOTOR_TYPES } else { &[] };
     let (a, b) = (g[0], *g.last().unwrap());
-    let mid = interpolate(g, 0.5 * length(g));
+    let mid = midpoint(g);
     let sb = whole_bearing(a, b);
-    let q = Bbox { minx: mid.0 - TOL_M, miny: mid.1 - TOL_M, maxx: mid.0 + TOL_M, maxy: mid.1 + TOL_M };
     let mut best: Option<Match> = None;
-    for i in index.query(&q) {
+    for i in cands {
         let l = &links.list[i];
         if !types.contains(&l.linkkityyppi) {
             continue;
@@ -516,7 +399,9 @@ mod tests {
 
     fn links(v: Vec<(&str, Vec<Xy>, i64, i64)>) -> Links {
         let raw = v.into_iter().map(|(id, c, aj, ty)| Link { id: id.into(), coords: c, ajosuunta: aj, linkkityyppi: ty, tienimi: None });
-        select_links(raw, &[Bbox { minx: -1e9, miny: -1e9, maxx: 1e9, maxy: 1e9 }])
+        let mut out = Links::default();
+        for l in raw { out.by_id.insert(l.id.clone(), out.list.len()); out.list.push(l); }
+        out
     }
 
     #[test]
@@ -559,9 +444,9 @@ mod tests {
     #[test]
     fn liitos_hylkaa_poikittaisen_linkin() {
         let l = links(vec![("x", vec![(0.0, -50.0), (0.0, 50.0)], 2, 3), ("y", vec![(-50.0, 2.0), (50.0, 2.0)], 2, 3)]);
-        let idx = LinkIndex::new(&l);
+
         let t: HashMap<String, String> = [("highway".to_string(), "residential".to_string())].into_iter().collect();
-        let m = match_piece(&idx, &l, &[(20.0, 0.0), (-20.0, 0.0)], &t).unwrap();
+        let m = match_piece(0..l.list.len(), &l, &[(20.0, 0.0), (-20.0, 0.0)], &t).unwrap();
         assert_eq!(m.link_id, "y");
         assert!(!m.agree);
         assert_eq!(digiroad_oneway(&l, &m), None);

@@ -142,10 +142,7 @@ fn tieverkot(mut a: Vec<String>) {
     let pt = pientare::Pientare::new(&con, &o);
     log("pientare-aineistot luettu");
     let taajama = osm::Taajama::load(&con, &o.fwd);
-    let matches: Vec<Option<digiroad::Match>> = o.pieces.iter().map(|(wi, ids)| {
-        let c = o.coords(ids);
-        if geom::length(&c) > 0.0 { dr.match_piece(&c, &o.ways[*wi].tags) } else { None }
-    }).collect();
+    let matches: Vec<Option<digiroad::Match>> = dr.liitokset(&con, &o);
     ehdokkaat(&con, &o, &dr, &pt, &matches);
     log("leveys- ja suojatie-ehdokkaat tallennettu");
     // Lähteet on luettu, muistikanta ja väliaikaistiedostot vapautetaan ennen rakennusta.
