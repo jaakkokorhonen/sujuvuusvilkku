@@ -168,19 +168,17 @@ fn tieverkot(mut a: Vec<String>) {
     let (rows, _) = harm::lue_rivit(&con, &HashSet::new());
     log(&format!("harmonisointi valmis, delta {n} riviä"));
     // Taajaman katkaisu tuottaa segmentit Rustissa, ja ne kulkevat taulun segmentti kautta; kulkutapojen siivous on SQL-delta.
-    let mut segs: Vec<Seg> = vec![];
-    for r in rows.iter().filter(|r| r.alive) { write_row(&o, r, &mut segs); }
+    // Segmentit virtaavat rivi kerrallaan appenderiin, joten koko segmenttivektoria ei pidetä muistissa.
+    alueet::kirjoita_segmentit(&con, rows.iter().filter(|r| r.alive).flat_map(|r| { let mut v = vec![]; write_row(&o, r, &mut v); v }));
     drop(rows);
-    alueet::kirjoita_segmentit(&con, &std::mem::take(&mut segs));
     let n = alueet::siivoa_kulkutavat(&con);
     let maara: i64 = con.query_row("SELECT count(*) FROM segmentti", [], |r| r.get(0)).unwrap();
     log(&format!("segmenttejä {maara}, kulkutapojen siivouksen delta {n} riviä"));
     if rajaus {
-        let segs = alueet::lue_segmentit(&con);
         let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
         let osm_base = serde_json::json!({ "koko": o.osm_base }).to_string().replace("\":\"", "\": \"");
         alueet::luo_alue_segmentti(&con);
-        alueet::kirjoita_alue_segmentit(&con, &nimi, 0, segs.iter());
+        alueet::kirjoita_kaikki_alueelle(&con, &nimi);
         alueet::write_db(&con, std::path::Path::new(&a[4]), &nimi, &nimi, &osm_base);
     } else {
         alueet::write(&con, &a[2], &a[3], &a[4..], &o.osm_base);
