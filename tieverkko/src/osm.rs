@@ -105,10 +105,13 @@ pub fn load(con: &duckdb::Connection) -> Osm {
     let mut nodes_map: Map<(f64, f64)> = Map::default();
     for (i, p) in ids.into_iter().zip(pts) { nodes_map.insert(i, p); }
     let mut ways = vec![];
-    let mut st = con.prepare("SELECT w.id, w.nodes::VARCHAR, to_json(w.tags)::VARCHAR, coalesce(l.liikkumismuodot, [])::VARCHAR FROM osm_way w LEFT JOIN osm_way_liikkumismuodot l USING (id) ORDER BY w.id").unwrap();
-    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, String>(3)?))).unwrap() {
+    use duckdb::types::Value;
+    let mut st = con.prepare("SELECT w.id, w.nodes::BIGINT[], to_json(w.tags)::VARCHAR, coalesce(l.liikkumismuodot, [])::VARCHAR FROM osm_way w LEFT JOIN osm_way_liikkumismuodot l USING (id) ORDER BY w.id").unwrap();
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Value>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, String>(3)?))).unwrap() {
         let (id, n, t, lm) = r.unwrap();
-        let nodes: Vec<i64> = n.trim_matches(|c| c == '[' || c == ']').split(',').filter_map(|x| x.trim().parse().ok()).collect();
+        // Solmulista luetaan listatyyppinä; muu kuin BIGINT-alkio pysäyttää ajon, jotta solmu ei katoa hiljaa.
+        let Value::List(n) = n else { panic!("tien {id} solmut eivät ole lista: {n:?}") };
+        let nodes: Vec<i64> = n.into_iter().map(|x| match x { Value::BigInt(v) => v, x => panic!("tien {id} solmu ei ole BIGINT: {x:?}") }).collect();
         let tags: Tags = t.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         let allowed = lm.trim_matches(|c| c == '[' || c == ']').split(',').map(str::trim).filter(|x| !x.is_empty())
             .map(|x| -> &'static str { match x { "walk" => "walk", "running" => "running", "bicycle" => "bicycle", "car" => "car", _ => panic!("tuntematon kulkutapa {x}") } }).collect();

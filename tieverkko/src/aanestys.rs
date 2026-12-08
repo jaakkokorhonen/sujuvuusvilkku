@@ -78,7 +78,7 @@ WHERE lahde <> 'osm'").unwrap();
 /// digiroad senttimetreinä, osm ja hki_kevytliikenne metreinä. Palauttaa tuloksen kohteittain.
 pub fn leveys(con: &Connection) -> std::collections::HashMap<String, (String, String)> {
     con.execute_batch("CREATE OR REPLACE TABLE leveys AS
-SELECT kohde, arg_max(lahde, paino) lahde, arg_max(arvo, paino) arvo FROM ehdokas WHERE ominaisuus = 'leveys' GROUP BY kohde").unwrap();
+SELECT kohde, v.lahde, v.arvo FROM (SELECT kohde, arg_max({'lahde': lahde, 'arvo': arvo}, paino) v FROM ehdokas WHERE ominaisuus = 'leveys' GROUP BY kohde)").unwrap();
     let mut st = con.prepare("SELECT kohde, lahde, arvo FROM leveys").unwrap();
     st.query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get::<_, String>(1)?, r.get::<_, String>(2)?)))).unwrap().map(|r| r.unwrap()).collect()
 }

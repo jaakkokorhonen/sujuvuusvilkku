@@ -50,11 +50,11 @@ r AS (SELECT row_number() OVER (ORDER BY OGC_FID, rowid) ord, LINK_ID::VARCHAR l
              COALESCE(LINKKITYYP::BIGINT, 0) linkkityyppi, TIENIMI_SU::VARCHAR tienimi, ST_Force2D(geom) geom FROM dr_linkki)
 SELECT * FROM r WHERE EXISTS (SELECT 1 FROM alue a WHERE ST_Intersects(r.geom, ST_MakeEnvelope(a.minx, a.miny, a.maxx, a.maxy)))
 QUALIFY row_number() OVER (PARTITION BY link_id ORDER BY ord) = 1 ORDER BY ord;
-CREATE OR REPLACE TABLE dr_valittu_leveys AS SELECT LINK_ID::VARCHAR link_id, ALKU_M::DOUBLE alku_m, LOPPU_M::DOUBLE loppu_m, ARVO::BIGINT arvo
+CREATE OR REPLACE TABLE dr_valittu_leveys AS SELECT row_number() OVER (ORDER BY OGC_FID, rowid) ord, LINK_ID::VARCHAR link_id, ALKU_M::DOUBLE alku_m, LOPPU_M::DOUBLE loppu_m, ARVO::BIGINT arvo
   FROM dr_leveys WHERE LINK_ID::VARCHAR IN (SELECT link_id FROM dr_valittu) ORDER BY OGC_FID, rowid;
-CREATE OR REPLACE TABLE dr_valittu_nopeus AS SELECT LINK_ID::VARCHAR link_id, ALKU_M::DOUBLE alku_m, LOPPU_M::DOUBLE loppu_m, VAIK_SUUNT::BIGINT vaik_suunt, ARVO::BIGINT arvo
+CREATE OR REPLACE TABLE dr_valittu_nopeus AS SELECT row_number() OVER (ORDER BY OGC_FID, rowid) ord, LINK_ID::VARCHAR link_id, ALKU_M::DOUBLE alku_m, LOPPU_M::DOUBLE loppu_m, VAIK_SUUNT::BIGINT vaik_suunt, ARVO::BIGINT arvo
   FROM dr_nopeusrajoitus WHERE LINK_ID::VARCHAR IN (SELECT link_id FROM dr_valittu) ORDER BY OGC_FID, rowid;
-CREATE OR REPLACE TABLE dr_valittu_merkki AS SELECT LINK_ID::VARCHAR link_id, TYYPPI::VARCHAR tyyppi, ARVO::VARCHAR arvo, LIIKSUUNTA::BIGINT liiksuunta
+CREATE OR REPLACE TABLE dr_valittu_merkki AS SELECT row_number() OVER (ORDER BY OGC_FID, rowid) ord, LINK_ID::VARCHAR link_id, TYYPPI::VARCHAR tyyppi, ARVO::VARCHAR arvo, LIIKSUUNTA::BIGINT liiksuunta
   FROM dr_liikennemerkit WHERE TYYPPI IN ('C34', 'C35') AND LINK_ID::VARCHAR IN (SELECT link_id FROM dr_valittu) ORDER BY OGC_FID, rowid;
 ").unwrap();
         let mut links = Links::default();
@@ -65,16 +65,16 @@ CREATE OR REPLACE TABLE dr_valittu_merkki AS SELECT LINK_ID::VARCHAR link_id, TY
             links.list.push(Link { id, coords: coords(&Geometry::new_from_wkb(&g).unwrap()), ajosuunta, linkkityyppi, tienimi });
         }
         let mut lev: HashMap<String, Vec<LevRow>> = HashMap::new();
-        let mut st = con.prepare("SELECT link_id, alku_m, loppu_m, arvo FROM dr_valittu_leveys").unwrap();
+        let mut st = con.prepare("SELECT link_id, alku_m, loppu_m, arvo FROM dr_valittu_leveys ORDER BY ord").unwrap();
         for x in st.query_map([], |r| Ok((r.get::<_, String>(0)?, LevRow { alku_m: r.get(1)?, loppu_m: r.get(2)?, arvo: r.get(3)? }))).unwrap() {
             let (id, r) = x.unwrap(); lev.entry(id).or_default().push(r);
         }
         let mut nop: HashMap<String, Vec<NopRow>> = HashMap::new();
-        let mut st = con.prepare("SELECT link_id, alku_m, loppu_m, vaik_suunt, arvo FROM dr_valittu_nopeus").unwrap();
+        let mut st = con.prepare("SELECT link_id, alku_m, loppu_m, vaik_suunt, arvo FROM dr_valittu_nopeus ORDER BY ord").unwrap();
         for x in st.query_map([], |r| Ok((r.get::<_, String>(0)?, NopRow { alku_m: r.get(1)?, loppu_m: r.get(2)?, vaik_suunt: r.get(3)?, arvo: r.get(4)? }))).unwrap() {
             let (id, r) = x.unwrap(); nop.entry(id).or_default().push(r);
         }
-        let mut st = con.prepare("SELECT link_id, tyyppi, arvo, liiksuunta FROM dr_valittu_merkki").unwrap();
+        let mut st = con.prepare("SELECT link_id, tyyppi, arvo, liiksuunta FROM dr_valittu_merkki ORDER BY ord").unwrap();
         let signs: Vec<Sign> = st.query_map([], |r| Ok(Sign { link_id: r.get(0)?, tyyppi: r.get(1)?, arvo: r.get(2)?, liiksuunta: r.get(3)? })).unwrap()
             .map(|x| x.unwrap()).collect();
         // Alueen läpikäynti jää Rustiin. Se kulkee merkkilinkistä vain linkkeihin, joiden nopeusrajoitusriveissä

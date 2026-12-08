@@ -16,6 +16,7 @@ pub type H = BuildHasherDefault<IdHasher>;
 pub type Map<V> = HashMap<i64, V, H>;
 pub type Set = HashSet<i64, H>;
 
+#[derive(Clone)]
 pub struct Row {
     pub s: i64,
     pub e: i64,
@@ -369,14 +370,23 @@ pub fn lue_rivit(con: &duckdb::Connection, cross_ways: &HashSet<i64>) -> (Vec<Ro
 /// Harmonisoinnin tulos tauluun rivi deltana, toteutussuunnitelma-duckdb-rust.md kohta 3.2. Harmonisointi muuttaa
 /// olemassa olevista riveistä vain kulkutapoja ja alive-tietoa, joten ennen-tilaksi riittää (modes, alive) riveittäin;
 /// muuttuneet rivit ovat muutos ja uudet rivit, tunnisteet ennen-tilan pituudesta alkaen, lisays. Muuttuneen rivin
-/// OSM-tie way otetaan taulusta. Palauttaa deltan rivimäärän.
-pub fn kirjoita_harmonisointi(con: &duckdb::Connection, ennen: &[(Vec<String>, bool)], rows: &[Row]) -> i64 {
+/// OSM-tie way otetaan taulusta. Jos harmonisointi on muuttanut olemassa olevasta rivistä muuta kuin kentät modes
+/// ja alive, ajo pysähtyy, koska delta ei kirjoittaisi muutosta. Uuden rivin way jää NULLiksi: uusi rivi yhdistää
+/// kaksi riviä tai jatkaa riviä muiden rivien polulla, joten sillä ei ole yksikäsitteistä OSM-tietä.
+/// Palauttaa deltan rivimäärän.
+pub fn kirjoita_harmonisointi(con: &duckdb::Connection, ennen: &[Row], rows: &[Row]) -> i64 {
     use duckdb::types::Value;
+    assert!(rows.len() >= ennen.len(), "harmonisointi poisti rivejä: ennen {}, jälkeen {}", ennen.len(), rows.len());
+    for (i, (a, b)) in ennen.iter().zip(rows).enumerate() {
+        let sama = a.s == b.s && a.e == b.e && a.seq == b.seq && a.coords == b.coords && a.len.to_bits() == b.len.to_bits()
+            && a.changed == b.changed && a.tag == b.tag && a.lim == b.lim && a.taaj == b.taaj && a.lahteet == b.lahteet;
+        assert!(sama, "harmonisointi muutti rivistä {i} muuta kuin kentät modes ja alive");
+    }
     crate::aanestys::luo_delta(con, "rivi");
     {
         let mut ap = con.appender("rivi_delta").unwrap();
         for (i, r) in rows.iter().enumerate() {
-            let muutos = match ennen.get(i) { Some((m, a)) if *m == r.modes && *a == r.alive => continue, Some(_) => "muutos", None => "lisays" };
+            let muutos = match ennen.get(i) { Some(a) if a.modes == r.modes && a.alive == r.alive => continue, Some(_) => "muutos", None => "lisays" };
             ap.append_row(duckdb::params![i as i64, r.s, r.e, Value::List(r.seq.iter().map(|&n| Value::BigInt(n)).collect()),
                 Value::List(r.coords.iter().map(|&x| Value::Double(x)).collect()), r.len, r.changed, r.tag,
                 Value::List(r.modes.iter().map(|m| Value::Text(m.clone())).collect()), r.lim, r.taaj, r.alive, r.lahteet, Value::Null, muutos]).unwrap();

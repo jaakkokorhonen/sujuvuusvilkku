@@ -161,7 +161,7 @@ fn tieverkot(mut a: Vec<String>) {
     let (mut rows, cross) = harm::lue_rivit(&con, &o.cross_ways);
     log(&format!("rivejä ennen harmonisointia {}", rows.len()));
     // Harmonisointi laskee Rustissa verkon läpikäynnillä, ja tulos kulkee taulun rivi kautta deltana.
-    let ennen: Vec<(Vec<String>, bool)> = rows.iter().map(|r| (r.modes.clone(), r.alive)).collect();
+    let ennen: Vec<harm::Row> = rows.clone();
     harm::harmonize_all(&mut rows, &o.nodes_map, &cross);
     let n = harm::kirjoita_harmonisointi(&con, &ennen, &rows);
     drop(ennen);
