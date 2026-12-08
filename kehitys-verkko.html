@@ -46,10 +46,16 @@ const features = res.values.map(([id, s, e, g, tags, lim]) => {
   return { type: 'Feature', properties: { id, s, e, tags, lim: lim ?? -1, luokka: t[0], car: t.includes('car'), bicycle: t.includes('bicycle'), walk: t.includes('walk') }, geometry: { type: 'LineString', coordinates: c } };
 });
 document.getElementById('maara').textContent = `${features.length} riviä`;
-const solmut = new Map();
-for (const f of features) for (const n of [f.properties.s, f.properties.e]) solmut.set(n, (solmut.get(n) ?? 0) + 1);
-const paat = features.flatMap((f) => [[f.properties.s, f.geometry.coordinates[0]], [f.properties.e, f.geometry.coordinates.at(-1)]])
-  .filter(([n]) => solmut.get(n) === 1).map(([n, c]) => ({ type: 'Feature', properties: { n }, geometry: { type: 'Point', coordinates: c } }));
+// Umpipää lasketaan kulkutaparyhmittäin, koska harmonisointi yhdistää rivit ryhmittäin (tietomalli.md, kulkutieverkon
+// harmonisointi): muiden ryhmien rivit voivat jatkua solmun yli, vaikka ryhmän oma rivi päättyy siihen.
+const RYHMAT = ['car', 'bicycle', 'walk'];
+const paat = RYHMAT.flatMap((r) => {
+  const rivit = features.filter((f) => f.properties[r]);
+  const maara = new Map();
+  for (const f of rivit) for (const n of [f.properties.s, f.properties.e]) maara.set(n, (maara.get(n) ?? 0) + 1);
+  return rivit.flatMap((f) => [[f.properties.s, f.geometry.coordinates[0]], [f.properties.e, f.geometry.coordinates.at(-1)]])
+    .filter(([n]) => maara.get(n) === 1).map(([n, c]) => ({ type: 'Feature', properties: { n, ryhma: r }, geometry: { type: 'Point', coordinates: c } }));
+});
 
 const VARIT = [[-1, '#888888'], [20, '#d73027'], [30, '#fc8d59'], [40, '#fee08b'], [50, '#d9ef8b'], [60, '#91cf60'], [80, '#1a9850'], [100, '#4575b4']];
 const vari = ['step', ['get', 'lim'], '#888888', ...VARIT.slice(1).flatMap(([l, c]) => [l, c])];
@@ -81,9 +87,10 @@ map.on('load', () => {
 const suodata = () => {
   const valitut = [...document.querySelectorAll('#suodattimet input:checked')].map((i) => i.value);
   map.setFilter('verkko', ['any', ...valitut.map((m) => ['get', m])]);
+  for (const l of ['paat', 'paat-osuma']) map.setFilter(l, ['in', ['get', 'ryhma'], ['literal', valitut]]);
 };
 document.getElementById('suodattimet').innerHTML = ['car', 'bicycle', 'walk'].map((m) => `<label><input type="checkbox" value="${m}" checked> ${m}</label>`).join('')
-  + '<label><input type="checkbox" id="paatvalinta" checked> umpikujat ja reunasolmut (magenta)</label>';
+  + '<label><input type="checkbox" id="paatvalinta" checked> kulkutavan umpipäät ja rajasolmut (magenta)</label>';
 document.querySelectorAll('#suodattimet input[value]').forEach((i) => i.addEventListener('change', suodata));
 document.getElementById('paatvalinta').addEventListener('change', (e) => {
   for (const l of ['paat', 'paat-osuma', 'valittu']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none');
@@ -92,10 +99,10 @@ document.getElementById('paatvalinta').addEventListener('change', (e) => {
 map.on('click', (e) => {
   const piste = map.queryRenderedFeatures(e.point, { layers: ['paat-osuma'] })[0];
   if (piste) {
-    const n = piste.properties.n;
+    const { n, ryhma } = piste.properties;
     map.setFilter('valittu', ['==', ['get', 'n'], n]);
     const rivit = features.filter((f) => f.properties.s === n || f.properties.e === n).map((f) => `rivi ${f.properties.id} ${f.properties.tags}`);
-    document.getElementById('tiedot').textContent = `solmu ${n}\n${n < 0 ? 'rajasolmu (negatiivinen tunniste)' : 'OSM-solmu, umpikuja tai rajan reuna'}\n${rivit.join('\n')}`;
+    document.getElementById('tiedot').textContent = `solmu ${n}, ryhmän ${ryhma} umpipää\n${n < 0 ? 'rajasolmu (negatiivinen tunniste)' : 'OSM-solmu'}\n${rivit.join('\n')}`;
     return;
   }
   const s = map.queryRenderedFeatures(e.point, { layers: ['verkko'] })[0];
