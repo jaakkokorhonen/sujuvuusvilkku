@@ -29,6 +29,8 @@ pub struct Row {
     pub lim: Option<i64>,
     pub taaj: bool,
     pub alive: bool,
+    /// main.rs LAHDE_-bitit
+    pub lahteet: u8,
 }
 
 pub fn length(c: &[f64]) -> f64 {
@@ -158,7 +160,7 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
                 seq.extend_from_slice(&rj.seq[1..]);
                 let new = Row {
                     s: ri.s, e: rj.e, seq, len: length(&coords), coords, changed: ri.changed || rj.changed,
-                    tag: longer.tag.clone(), lim: longer.lim, taaj: longer.taaj, modes, alive: true,
+                    tag: longer.tag.clone(), lim: longer.lim, taaj: longer.taaj, modes, alive: true, lahteet: ri.lahteet | rj.lahteet,
                 };
                 strip(&mut rows[i], group);
                 strip(&mut rows[j], group);
@@ -266,9 +268,11 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
         if s_ == e_ { strip(&mut rows[i], group); continue; }
         let mut c = rows[i].coords.clone();
         let mut sq = rows[i].seq.clone();
+        let mut lh = rows[i].lahteet;
         if s_ != rs {
             match shortest(rows, s_, rs) {
                 Some(path) if !path.is_empty() => {
+                    for &k in &path { lh |= rows[k].lahteet; }
                     let (mut pc, mut ps) = chain(rows, &path);
                     pc.extend_from_slice(&c[2..]); ps.extend_from_slice(&sq[1..]);
                     c = pc; sq = ps;
@@ -283,6 +287,7 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
         if e_ != re {
             match shortest(rows, re, e_) {
                 Some(path) if !path.is_empty() => {
+                    for &k in &path { lh |= rows[k].lahteet; }
                     let (pc, ps) = chain(rows, &path);
                     c.extend_from_slice(&pc[2..]); sq.extend_from_slice(&ps[1..]);
                 }
@@ -295,7 +300,7 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
         let modes = gm(&rows[i], group);
         let new = Row {
             s: s_, e: e_, seq: sq, len: length(&c), coords: c, changed: true,
-            tag: rows[i].tag.clone(), lim: rows[i].lim, taaj: rows[i].taaj, modes, alive: true,
+            tag: rows[i].tag.clone(), lim: rows[i].lim, taaj: rows[i].taaj, modes, alive: true, lahteet: lh,
         };
         strip(&mut rows[i], group);
         rows.push(new);

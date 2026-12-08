@@ -12,6 +12,8 @@ pub struct Way {
     pub id: i64,
     pub nodes: Vec<i64>,
     pub tags: Tags,
+    /// Sallitut kulkutavat taulusta osm_way_liikkumismuodot, liikkumismuodot.rs.
+    pub allowed: HashSet<&'static str>,
 }
 
 pub struct Osm {
@@ -33,37 +35,6 @@ fn set(s: &str) -> HashSet<&'static str> { s.split(' ').map(|x| -> &'static str 
 pub static TAGS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| set("motorway trunk primary secondary tertiary unclassified residential living_street pedestrian footway cycleway road path shoulder private service track steps bridleway busway via_ferrata motorway_link trunk_link primary_link secondary_link tertiary_link cycle_lane crossing"));
 pub static VEHICLE: LazyLock<HashSet<&'static str>> = LazyLock::new(|| set("motorway trunk primary secondary tertiary unclassified residential road service living_street motorway_link trunk_link primary_link secondary_link tertiary_link winter_road ice_road"));
 pub static NONMOTOR: LazyLock<HashSet<&'static str>> = LazyLock::new(|| set("footway cycleway path pedestrian steps track bridleway crossing platform"));
-static ALLOWED_WALK: LazyLock<HashSet<&'static str>> = LazyLock::new(|| set("primary primary_link secondary secondary_link tertiary tertiary_link unclassified residential living_street service track path steps pedestrian platform footway"));
-static ALLOWED_BIKE: LazyLock<HashSet<&'static str>> = LazyLock::new(|| set("cycleway primary primary_link secondary secondary_link tertiary tertiary_link residential unclassified living_street service track path footway pedestrian steps"));
-static ALLOWED_CAR: LazyLock<HashSet<&'static str>> = LazyLock::new(|| set("motorway motorway_link trunk trunk_link primary primary_link secondary secondary_link tertiary tertiary_link unclassified residential living_street service winter_road ice_road"));
-const BLOCK_FOOT: &[&str] = &["no", "agricultural", "forestry", "delivery", "use_sidepath"];
-const BLOCK_CAR: &[&str] = &["no", "agricultural", "forestry", "emergency", "psv", "taxi", "share_taxi", "minibus", "bus", "foot", "emergency_vehicle", "restricted", "military", "official", "customers", "delivery", "destination", "permit", "residents"];
-
-/// Sallitut kulkutavat tien tageista: OSRM-profiilien tiet ja pääsytagit, ensimmäinen osuma voittaa.
-pub fn allowed_modes(t: &Tags) -> HashSet<&'static str> {
-    let h = t.get("highway").map(|s| s.as_str()).unwrap_or("");
-    let mut extra = HashSet::new();
-    if h == "cycleway" && matches!(t.get("foot").map(|s| s.as_str()), Some("yes") | Some("designated")) { extra.insert("walk"); }
-    if h == "bridleway" {
-        extra.insert("walk");
-        if matches!(t.get("bicycle").map(|s| s.as_str()), Some("yes") | Some("designated")) { extra.insert("bicycle"); }
-    }
-    let mut out = HashSet::new();
-    let spec: [(&str, &HashSet<&str>, &[&str], &[&str]); 3] = [
-        ("walk", &ALLOWED_WALK, &["foot", "access"], BLOCK_FOOT),
-        ("bicycle", &ALLOWED_BIKE, &["bicycle", "vehicle", "access"], BLOCK_FOOT),
-        ("car", &ALLOWED_CAR, &["motorcar", "motor_vehicle", "vehicle", "access"], BLOCK_CAR),
-    ];
-    for (m, allowed, keys, block) in spec {
-        if !allowed.contains(h) && !extra.contains(m) { continue; }
-        let v = keys.iter().find_map(|k| t.get(*k));
-        if let Some(v) = v { if block.contains(&v.as_str()) { continue; } }
-        out.insert(m);
-    }
-    if out.contains("walk") { out.insert("running"); }
-    out
-}
-
 pub fn oneway(t: &Tags) -> i32 {
     let g = |k: &str| t.get(k).map(|s| s.as_str()).unwrap_or("");
     if matches!(g("highway"), "footway" | "pedestrian" | "path" | "steps") || g("footway") == "sidewalk" { return 0; }
@@ -129,12 +100,14 @@ pub fn load(con: &duckdb::Connection) -> Osm {
     let mut nodes_map: Map<(f64, f64)> = Map::default();
     for (i, p) in ids.into_iter().zip(pts) { nodes_map.insert(i, p); }
     let mut ways = vec![];
-    let mut st = con.prepare("SELECT id, nodes::VARCHAR, to_json(tags)::VARCHAR FROM osm_way ORDER BY id").unwrap();
-    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?))).unwrap() {
-        let (id, n, t) = r.unwrap();
+    let mut st = con.prepare("SELECT w.id, w.nodes::VARCHAR, to_json(w.tags)::VARCHAR, coalesce(l.liikkumismuodot, [])::VARCHAR FROM osm_way w LEFT JOIN osm_way_liikkumismuodot l USING (id) ORDER BY w.id").unwrap();
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?, r.get::<_, String>(3)?))).unwrap() {
+        let (id, n, t, lm) = r.unwrap();
         let nodes: Vec<i64> = n.trim_matches(|c| c == '[' || c == ']').split(',').filter_map(|x| x.trim().parse().ok()).collect();
         let tags: Tags = t.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        ways.push(Way { id, nodes, tags });
+        let allowed = lm.trim_matches(|c| c == '[' || c == ']').split(',').map(str::trim).filter(|x| !x.is_empty())
+            .map(|x| -> &'static str { match x { "walk" => "walk", "running" => "running", "bicycle" => "bicycle", "car" => "car", _ => panic!("tuntematon kulkutapa {x}") } }).collect();
+        ways.push(Way { id, nodes, tags, allowed });
     }
     let uses = node_uses(&ways);
     let mut pieces: Vec<(usize, Vec<i64>)> = vec![];
@@ -209,7 +182,7 @@ mod tests {
     #[test]
     fn omaan_valisolmuunsa_paattyvan_tien_solmu_on_risteys() {
         let nodes = vec![367111515, 12923550001, 6050805837, 367111516, 367111517, 367111518, 6050805829, 6050805830, 6050805831, 6050805832, 6050805833, 6050805834, 6050805835, 6050805836, 367111517];
-        let uses = node_uses(&[Way { id: 32654393, nodes, tags: Tags::default() }]);
+        let uses = node_uses(&[Way { id: 32654393, nodes, tags: Tags::default(), allowed: HashSet::new() }]);
         assert_eq!(uses[&367111517], 2);
         assert_eq!(uses[&367111518], 1);
     }
