@@ -750,34 +750,35 @@ class RaakadataCollector {
             if (!(Boolean) call(m, "hasSatellitePvt")) return;
             Object pvt = call(m, "getSatellitePvt");
             if (pvt == null) return;
-            v.put("satellitePvtFlags", (Integer) call(pvt, "getFlags"));
-            Object pos = call(pvt, "getPositionEcef");
-            if (pos != null) {
+            boolean pvc = (Boolean) call(pvt, "hasPositionVelocityClockInfo");
+            boolean iono = (Boolean) call(pvt, "hasIono");
+            boolean tropo = (Boolean) call(pvt, "hasTropo");
+            v.put("hasPositionVelocityClockInfo", pvc);
+            v.put("hasIono", iono);
+            v.put("hasTropo", tropo);
+            if (pvc) {
+                Object pos = call(pvt, "getPositionEcef");
                 v.put("positionEcefXMeters", (Double) call(pos, "getXMeters"));
                 v.put("positionEcefYMeters", (Double) call(pos, "getYMeters"));
                 v.put("positionEcefZMeters", (Double) call(pos, "getZMeters"));
-                v.put("positionEcefUncertaintyMeters", (Double) call(pos, "getUncertaintyMeters"));
-            }
-            Object vel = call(pvt, "getVelocityEcef");
-            if (vel != null) {
+                v.put("positionEcefUreMeters", (Double) call(pos, "getUreMeters"));
+                Object vel = call(pvt, "getVelocityEcef");
                 v.put("velocityEcefXMetersPerSecond", (Double) call(vel, "getXMetersPerSecond"));
                 v.put("velocityEcefYMetersPerSecond", (Double) call(vel, "getYMetersPerSecond"));
                 v.put("velocityEcefZMetersPerSecond", (Double) call(vel, "getZMetersPerSecond"));
-                v.put("velocityEcefUncertaintyMetersPerSecond", (Double) call(vel, "getUncertaintyMetersPerSecond"));
-            }
-            Object clock = call(pvt, "getClockInfo");
-            if (clock != null) {
+                v.put("velocityEcefUreRateMetersPerSecond", (Double) call(vel, "getUreRateMetersPerSecond"));
+                Object clock = call(pvt, "getClockInfo");
                 v.put("hardwareCodeBiasMeters", (Double) call(clock, "getHardwareCodeBiasMeters"));
                 v.put("timeCorrectionMeters", (Double) call(clock, "getTimeCorrectionMeters"));
                 v.put("clockDriftMetersPerSecond", (Double) call(clock, "getClockDriftMetersPerSecond"));
             }
-            v.put("ionoDelayMeters", (Double) call(pvt, "getIonoDelayMeters"));
-            v.put("tropoDelayMeters", (Double) call(pvt, "getTropoDelayMeters"));
+            if (iono) v.put("ionoDelayMeters", (Double) call(pvt, "getIonoDelayMeters"));
+            if (tropo) v.put("tropoDelayMeters", (Double) call(pvt, "getTropoDelayMeters"));
             // Androidin 14 kentät. Vanhemmassa järjestelmässä metodia ei ole, ja aiemmin luetut sarakkeet säilyvät.
-            v.put("timeOfClockSeconds", (Long) call(pvt, "getTimeOfClockSeconds"));
-            v.put("timeOfEphemerisSeconds", (Long) call(pvt, "getTimeOfEphemerisSeconds"));
-            v.put("issueOfDataClock", (Integer) call(pvt, "getIssueOfDataClock"));
-            v.put("issueOfDataEphemeris", (Integer) call(pvt, "getIssueOfDataEphemeris"));
+            if ((Boolean) call(pvt, "hasTimeOfClockSeconds")) v.put("timeOfClockSeconds", (Long) call(pvt, "getTimeOfClockSeconds"));
+            if ((Boolean) call(pvt, "hasTimeOfEphemerisSeconds")) v.put("timeOfEphemerisSeconds", (Long) call(pvt, "getTimeOfEphemerisSeconds"));
+            if ((Boolean) call(pvt, "hasIssueOfDataClock")) v.put("issueOfDataClock", (Integer) call(pvt, "getIssueOfDataClock"));
+            if ((Boolean) call(pvt, "hasIssueOfDataEphemeris")) v.put("issueOfDataEphemeris", (Integer) call(pvt, "getIssueOfDataEphemeris"));
             v.put("ephemerisSource", (Integer) call(pvt, "getEphemerisSource"));
         } catch (ReflectiveOperationException | RuntimeException e) {
             reportSatellitePvtFailure(e);
