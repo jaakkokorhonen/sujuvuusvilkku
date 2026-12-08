@@ -12,6 +12,8 @@ review_interval_days: 90
 last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
+  - date: "2026-12-09"
+    change: "Tila: CodeQL-rivi rajapinnan todellisen tilan mukaan"
   - date: "2026-12-08"
     change: "Viiden bugin korjaus ja luonnosten poisto siirretty ratkaistavista päätöksiin"
   - date: "2026-12-08"
@@ -232,7 +234,7 @@ Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026
 ### Tila
 
 - PR #67, haara keruun-pysaytysloki, sisältää keruun pysäytyslokin, lupien uudelleentarkistuksen, BOOT_COMPLETED-vastaanottimen, taustasijaintiluvan ja tieverkon korjaukset. Haara on Giteassa ja GitHubissa. Testien tila: CI-ajo https://github.com/jaakkokorhonen/sujuvuusvilkku/actions/runs/48157305366, commit 7283fd3.
-- CodeQL:n Python-analyysi poistettiin repon oletusasetuksista 8.12.2026, koska repossa ei ole Python-tiedostoja.
+- CodeQL:n oletusasetus, päivitetty 8.12.2026 klo 23.32 Suomen aikaa, analysoi kielet actions, c-cpp, java-kotlin, javascript, javascript-typescript, python, rust ja typescript. Python-analyysi kaatuu PR #67:n CI:ssä, vaikka repossa ei ole Python-tiedostoja: ajo https://github.com/jaakkokorhonen/sujuvuusvilkku/actions/runs/48168833487, commit c768bd7. Tarkistettu rajapinnasta 9.12.2026.
 - Alue 00430 tarkasti leikatulla aineistolla antaa 9188 segmenttiä. Tulostiedosto pysyi tavulleen samana rajauspolun poiston ja bugikorjausten jälkeen.
 - Tarkasti leikattu testiaineisto on sessiorepossa polussa `lahteet/tieverkko-testi-2026-12-08/lahteet-00430-raja`. Se on tehty osmiumilla, mikä on vastoin sääntöä 3.
 - 9439 segmentin luvun syytä ei voitu todentaa. Selvitys on sessiorepon tiedostossa `loydokset/tieverkon-muodostus/debug-9439.md`.
