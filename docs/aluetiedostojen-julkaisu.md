@@ -112,15 +112,15 @@ git branch -a --no-merged HEAD
 git log --oneline HEAD..origin/<haara> -- tieverkko scripts
 ```
 
-Sitten jokaisesta tieverkosta lasketaan päällekkäiset segmentit, samaan solmuun palaavat segmentit eli silmukat, taajaman yli 200 metrin segmentit ja rajasolmullisten segmenttien määrä. Edellisen julkaisun tulokset ovat sessiorepon tiedostoissa `lahteet/alueet/uusimaa-vs-tarkistus.txt` ja `lahteet/alueet/rovaniemi-tarkistus.txt`. Oletus: näiden lukujen laskentaskripti ei ole sovellusrepossa, joten tarkistuksen komento kirjataan, kun skripti lisätään. Lopuksi uutta rakennusta verrataan edelliseen ja ajetaan yksikkötestit uudella tieverkolla.
+Sitten jokaisesta tieverkosta lasketaan päällekkäiset segmentit, samaan solmuun palaavat segmentit eli silmukat, taajaman yli 200 metrin segmentit ja rajasolmullisten segmenttien määrä. Edellisen julkaisun tulokset ovat sessiorepon tiedostoissa `lahteet/alueet/uusimaa-vs-tarkistus.txt` ja `lahteet/alueet/rovaniemi-tarkistus.txt`. Oletus: näiden lukujen laskentaskripti ei ole sovellusrepossa, joten tarkistuksen komento kirjataan, kun skripti lisätään. Lopuksi ajetaan yksikkötestit uudella tieverkolla.
 
 ```sh
-cd tieverkko && cargo run --release -- vertaa VANHA_KANSIO ../alueet [TULOS.csv]
+cd tieverkko && cargo run --release -- tarkista ../alueet
 npm run network
 npm test
 ```
 
-**Päätetty 7.12.2026, toteutus kesken.** Tarkistukset ja vertailu tulevat Rust-ohjelman alikomennoiksi, käyttäjä "toteuta 1-5", kohdat 2 ja 3. Vertailun tulos on pelkkä taulukko. **Peruste.** Käyttäjä: "niin se on käyttäjää varten, mutta ei näillä sovelluksilla ole käyttäjää". `scripts/vertaa-gps.mts` poistuu. **Peruste.** Käyttäjä: "ei se toimi. koska meidän tieverkot ei ole toimineet clientillä. sen voi poistaa". Vertailu edelliseen muodostukseen on siksi regressiotesti eikä hyväksyntä. Avoin kohta: millä tieverkko hyväksytään, katso sessiorepon loydokset/tieverkon-muodostus/kayttotapaukset.md.
+**Päätetty 7.12.2026, toteutus kesken.** Tarkistukset ja vertailu tulevat Rust-ohjelman alikomennoiksi, käyttäjä "toteuta 1-5", kohdat 2 ja 3. Vertailun tulos on pelkkä taulukko. **Peruste.** Käyttäjä: "niin se on käyttäjää varten, mutta ei näillä sovelluksilla ole käyttäjää". `scripts/vertaa-gps.mts` poistuu. **Peruste.** Käyttäjä: "ei se toimi. koska meidän tieverkot ei ole toimineet clientillä. sen voi poistaa". Alikomento vertaa poistettiin 8.12.2026, koska hyväksyntä tehdään käyttäjän hyväksyntätestissä eikä regressiovertailulla, käyttäjä "toteuta muut ehdotukset". Avoin kohta: millä tieverkko hyväksytään, katso sessiorepon loydokset/tieverkon-muodostus/kayttotapaukset.md.
 
 **Miksi.** Tieverkot käännettiin 7.12.2026 uudelleen kahden metatietovirheen takia, koska korjaus ei ollut mukana. Korjausten tarkistus estää saman. Päällekkäinen segmentti näyttäisi saman kadun kahdesti ja jakaisi matkan kahdelle riville. Silmukka saa saman alku- ja loppusolmun, jolloin solmupari ei yksilöi segmenttiä ja nopeus piirtyy väärään paikkaan. Taajaman yli 200 metrin segmentti piilottaa ruuhkan. Vertailu näyttää, muuttuiko segmenttimäärä selittämättä. Yksikkötestit löysivät 7.12.2026 virheen, jota vertailu vanhaan ei löytänyt, koska molemmissa oli sama virhe.
 

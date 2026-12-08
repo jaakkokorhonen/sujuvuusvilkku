@@ -17,7 +17,7 @@
   },
   {
    "id": "U3",
-   "name": "segmenttivertailu ja tarkistus: cd tieverkko && cargo run --release -- vertaa VANHA UUSI ja tarkista UUSI",
+   "name": "tarkistus: cd tieverkko && cargo run --release -- tarkista UUSI",
    "kind": "script",
    "repo": "jaakkokorhonen/sujuvuusvilkku",
    "needs": [
