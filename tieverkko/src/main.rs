@@ -257,6 +257,22 @@ impl<'a> Build<'a> {
     }
 }
 
+/// Tieliikennelaki 729/2018, liite 1, merkit C32 ja C34: nopeusrajoitus koskee ajoneuvoa, ei jalankulkijaa.
+/// Rivi saa nopeusrajoituksen vain, jos sen kulkutavoissa on car tai bicycle.
+fn has_vehicle(modes: &[String]) -> bool { modes.iter().any(|m| m == "car" || m == "bicycle") }
+
+#[cfg(test)]
+mod lim_tests {
+    use super::has_vehicle;
+    fn v(a: &[&str]) -> Vec<String> { a.iter().map(|s| s.to_string()).collect() }
+    #[test]
+    fn kavelyrivi_ei_saa_rajoitusta() {
+        assert!(!has_vehicle(&v(&["walk", "running"])));
+        assert!(has_vehicle(&v(&["car"])));
+        assert!(has_vehicle(&v(&["bicycle", "walk"])));
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm::Taajama, node_area: &HashMap<i64, i64>, wi: usize, ids: &[i64], mt: Option<&digiroad::Match>, lev: Option<&(String, String)>) {
     let o = b.o;
@@ -409,6 +425,8 @@ fn write_row(o: &osm::Osm, r: &Row, segs: &mut Vec<Seg>) {
     tags.extend(r.modes.iter().cloned());
     if r.taaj { tags.push("taajama".into()); }
     let tags = tags.join(",");
+    // Kulkutavat voivat muuttua emitin jälkeen, joten sääntö sovelletaan vasta kirjoitettaessa.
+    let lim = if has_vehicle(&r.modes) { r.lim } else { None };
     let line = &r.coords;
     let ll = geom::length(line);
     let cut = if r.taaj && ll > 200.0 { katkaisukohdat(o, line, &r.seq) } else { vec![] };
@@ -427,7 +445,7 @@ fn write_row(o: &osm::Osm, r: &Row, segs: &mut Vec<Seg>) {
         let k = if r.taaj { osien_maara(pl) } else { 1 };
         if k == 1 {
             let lonlat = if r.changed { o.inv(&pala) } else { r.seq[x..=y].iter().flat_map(|n| { let p = o.lonlat[n]; [p.0, p.1] }).collect() };
-            segs.push(Seg { s: a_, e: b_, ll: lonlat, tags: tags.clone(), lim: r.lim, lahteet: r.lahteet });
+            segs.push(Seg { s: a_, e: b_, ll: lonlat, tags: tags.clone(), lim, lahteet: r.lahteet });
             continue;
         }
         let mut ends = vec![a_];
@@ -435,7 +453,7 @@ fn write_row(o: &osm::Osm, r: &Row, segs: &mut Vec<Seg>) {
         ends.push(b_);
         for i in 0..k {
             let q = geom::substring(&pala, pl * i as f64 / k as f64, pl * (i + 1) as f64 / k as f64);
-            segs.push(Seg { s: ends[i], e: ends[i + 1], ll: o.inv(&q), tags: tags.clone(), lim: r.lim, lahteet: r.lahteet });
+            segs.push(Seg { s: ends[i], e: ends[i + 1], ll: o.inv(&q), tags: tags.clone(), lim, lahteet: r.lahteet });
         }
     }
 }
