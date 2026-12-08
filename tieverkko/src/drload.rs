@@ -49,6 +49,67 @@ const MARG_M: f64 = 1e-6;
 const MARG_DEG: f64 = 1e-3;
 const MIN_JANNE_M: f64 = 1.0;
 
+/// Nopeusrajoitusalue kahdella tavalla rinnakkain, tietomalli.md Nopeusrajoitusalue. Rustin tulos ohjaa aluetiedostoja ja
+/// kirjoitetaan tauluun nopeusalue_rust (link_id, arvo, merkki), merkki on lähtömerkin ord taulussa dr_valittu_merkki.
+/// Sama läpikäynti SQL:n rekursiivisena CTE:nä tauluun nopeusalue_sql: alku C34-merkin linkki, LIIKSUUNTA 4 kohti linkin
+/// loppua ja muut kohti alkua; eteneminen yhteisen päätepisteen (0,1 m pyöristys kuten digiroad::key) kautta linkkeihin,
+/// joiden nopeusriveillä on merkin arvo; C35-linkki tai toisen arvon C34-linkki saa arvon mutta ei jatka; lähtölinkkiin ei
+/// palata; myöhempi merkki korvaa aiemman. Lokiin linkkien määrät ja erot.
+pub fn nopeusalue_vertailu(con: &duckdb::Connection, alue: &HashMap<String, (i64, usize)>) {
+    con.execute_batch("CREATE OR REPLACE TABLE nopeusalue_rust (link_id VARCHAR, arvo BIGINT, merkki BIGINT)").unwrap();
+    {
+        let mut ap = con.appender("nopeusalue_rust").unwrap();
+        for (k, (v, si)) in alue {
+            ap.append_row(duckdb::params![k, v, *si as i64 + 1]).unwrap();
+        }
+    }
+    con.execute_batch("
+CREATE OR REPLACE TABLE nopeusalue_sql AS
+WITH RECURSIVE
+l AS (SELECT link_id, printf('%.1f,%.1f', ST_X(ST_StartPoint(geom)), ST_Y(ST_StartPoint(geom))) a,
+             printf('%.1f,%.1f', ST_X(ST_EndPoint(geom)), ST_Y(ST_EndPoint(geom))) b FROM dr_valittu),
+v AS (SELECT DISTINCT link_id, arvo FROM dr_valittu_nopeus WHERE arvo IS NOT NULL),
+c34 AS (SELECT ord, link_id, TRY_CAST(arvo AS BIGINT) arvo, liiksuunta FROM dr_valittu_merkki
+        WHERE tyyppi = 'C34' AND TRY_CAST(arvo AS BIGINT) IS NOT NULL),
+c34l AS (SELECT link_id, list(DISTINCT arvo) arvot FROM c34 GROUP BY link_id),
+c35 AS (SELECT DISTINCT link_id FROM dr_valittu_merkki WHERE tyyppi = 'C35'),
+k(merkki, arvo, alku, link_id, piste) AS (
+  SELECT s.ord, s.arvo, s.link_id, s.link_id, CASE WHEN s.liiksuunta = 4 THEN l.b ELSE l.a END FROM c34 s JOIN l USING (link_id)
+  UNION
+  SELECT k.merkki, k.arvo, k.alku, n.link_id,
+         CASE WHEN n.link_id IN (SELECT link_id FROM c35) OR (cl.arvot IS NOT NULL AND NOT list_contains(cl.arvot, k.arvo)) THEN NULL
+              WHEN n.a = k.piste THEN n.b ELSE n.a END
+  FROM k JOIN l n ON n.a = k.piste OR n.b = k.piste
+  JOIN v ON v.link_id = n.link_id AND v.arvo = k.arvo
+  LEFT JOIN c34l cl ON cl.link_id = n.link_id
+  WHERE n.link_id <> k.alku)
+SELECT link_id, arg_max(arvo, merkki) arvo, max(merkki) merkki FROM k GROUP BY link_id ORDER BY link_id;
+").unwrap();
+    let (n_r, n_s, yht, vr, vs, eri): (i64, i64, i64, i64, i64, i64) = con.query_row("
+SELECT (SELECT count(*) FROM nopeusalue_rust), (SELECT count(*) FROM nopeusalue_sql),
+       (SELECT count(*) FROM nopeusalue_rust JOIN nopeusalue_sql USING (link_id)),
+       (SELECT count(*) FROM nopeusalue_rust WHERE link_id NOT IN (SELECT link_id FROM nopeusalue_sql)),
+       (SELECT count(*) FROM nopeusalue_sql WHERE link_id NOT IN (SELECT link_id FROM nopeusalue_rust)),
+       (SELECT count(*) FROM nopeusalue_rust r JOIN nopeusalue_sql s USING (link_id) WHERE r.arvo <> s.arvo OR r.merkki <> s.merkki)",
+        [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))).unwrap();
+    eprintln!("nopeusalue: linkkejä rust {n_r}, sql {n_s}, yhteisiä {yht}, vain rust {vr}, vain sql {vs}, yhteisistä arvo tai merkki eri {eri}");
+}
+
+/// Valitsin --nopeusalueet ETULIITE: taulut nopeusalue_rust ja nopeusalue_sql tiedostoihin ETULIITE-rust.geojson ja
+/// ETULIITE-sql.geojson, Digiroad-linkin viiva WGS84:ssä, ominaisuudet arvo, linkki ja lahde (lähtömerkin LINK_ID).
+pub fn nopeusalueet_geojson(con: &duckdb::Connection, etuliite: &str) {
+    for t in ["rust", "sql"] {
+        let p = format!("{etuliite}-{t}.geojson");
+        let _ = std::fs::remove_file(&p);
+        let f = p.replace('\'', "''");
+        con.execute_batch(&format!("
+COPY (SELECT a.arvo, a.link_id linkki, m.link_id lahde, ST_Transform(l.geom, 'EPSG:3067', 'EPSG:4326', always_xy := true) geom
+      FROM nopeusalue_{t} a JOIN dr_valittu l USING (link_id) LEFT JOIN dr_valittu_merkki m ON m.ord = a.merkki ORDER BY a.link_id)
+TO '{f}' WITH (FORMAT GDAL, DRIVER 'GeoJSON');")).unwrap();
+    }
+    eprintln!("nopeusalueet kirjoitettu {etuliite}-rust.geojson ja {etuliite}-sql.geojson");
+}
+
 impl Dr {
     /// Toteutussuunnitelma vaihe 6: joukko-operaatiot ovat SQL:ää muistikannassa ja tulos tauluissa.
     /// Taulu dr_valittu: linkit, jotka leikkaavat jonkin kunnan rajaavaa suorakulmiota ja 100 m reunusta,
@@ -102,7 +163,9 @@ WHERE arvo IN (SELECT TRY_CAST(arvo AS BIGINT) FROM dr_valittu_merkki WHERE tyyp
         }
         let n: i64 = con.query_row("SELECT count(*) FROM dr_valittu", [], |r| r.get(0)).unwrap();
         eprintln!("nopeusalue: linkkejä {n}, Rust luki läpikäyntiin {}", osa.list.len());
-        let area = digiroad::speed_areas(&osa, &osa_nop, &signs);
+        let alue = digiroad::speed_areas_lahde(&osa, &osa_nop, &signs);
+        nopeusalue_vertailu(con, &alue);
+        let area = alue.into_iter().map(|(k, (v, _))| (k, v)).collect();
         Dr { lev, nop, area }
     }
     /// Palojen liitos linkkeihin, toteutussuunnitelma vaihe 6 ja kohta 3.1 "Ehdokkaat ... SQL, tilaliitos".

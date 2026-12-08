@@ -13,6 +13,7 @@
 //! ALUE-SHA256-vVERSIO.db tai .pmtiles, versio ympäristömuuttujasta APP_VERSION_NAME, esimerkiksi 0.1.0.
 //! Yksi tiedosto rajauksen sisältä: LAHDEKANSIO RAJAKANSIO --polygon RAJAUS.geojson ULOS.db,
 //! esimerkiksi testien test/tieverkkoSQLite.db rajauksella scripts/kehitys-alue.geojson.
+//! Valitsin --nopeusalueet ETULIITE kirjoittaa nopeusrajoitusalueen linkit ETULIITE-rust.geojson ja ETULIITE-sql.geojson.
 //! Moduulit: lahteet (lähteet muistikantaan), osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
 //! pientareet, alueet), harm (harmonisointi), alueet (aluetiedostot), geom (viivafunktiot).
 mod aanestys;
@@ -52,7 +53,7 @@ pub const LAHDE_HKI: u8 = 2;
 /// Digiroad-linkki tai Digiroadin nopeusrajoitusalue.
 pub const LAHDE_DR: u8 = 4;
 
-fn ohje() -> ! { eprintln!("{}", include_str!("main.rs").lines().skip(3).take(12).map(|l| &l[4.min(l.len())..]).collect::<Vec<_>>().join("\n")); std::process::exit(2) }
+fn ohje() -> ! { eprintln!("{}", include_str!("main.rs").lines().skip(3).take(13).map(|l| &l[4.min(l.len())..]).collect::<Vec<_>>().join("\n")); std::process::exit(2) }
 
 /// Rajakansion kaikki postinumerot, kun alueita ei annettu.
 fn kaikki_alueet(rajat: &str) -> Vec<String> {
@@ -74,8 +75,17 @@ fn alue_tiedostot(rajat: &str, koodit: &[String]) -> Vec<std::path::PathBuf> {
     }).collect()
 }
 
+/// Valitsimen --nopeusalueet ETULIITE arvo, drload::nopeusalueet_geojson.
+static NOPEUSALUEET: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
 fn main() {
     let mut a: Vec<String> = std::env::args().collect();
+    if let Some(i) = a.iter().position(|x| x == "--nopeusalueet") {
+        if i + 1 >= a.len() { ohje() }
+        let e = a.remove(i + 1);
+        a.remove(i);
+        NOPEUSALUEET.set(e).unwrap();
+    }
     let k = a.get(1).cloned().unwrap_or_default();
     match k.as_str() {
         "tarkista" if a.len() == 3 => tarkista::tarkista(&a[2]),
@@ -139,6 +149,7 @@ fn tieverkot(mut a: Vec<String>) {
     log(&format!("OSM ways {} nodes {} palat {}", o.ways.len(), o.nodes_map.len(), o.pieces.len()));
     let dr = drload::Dr::load(&con);
     log("Digiroad luettu");
+    if let Some(e) = NOPEUSALUEET.get() { drload::nopeusalueet_geojson(&con, e); }
     let pt = pientare::Pientare::new(&con, &o);
     log("pientare-aineistot luettu");
     let taajama = osm::Taajama::load(&con, &o.fwd);
