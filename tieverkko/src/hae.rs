@@ -3,7 +3,8 @@
 //! - tieverkko-lahteet/digiroad/<paketti>/<alue>/ ja liikennemerkit/<paketti>/<alue>/: Digiroadin uusimman julkaisun R-irrotuksen
 //!   maakuntapaketit, tietolajit DR_LINKKI, DR_LEVEYS, DR_NOPEUSRAJOITUS ja DR_LIIKENNEMERKIT, CC BY 4.0.
 //!   Julkaisu on aina Digitrafficin S3-listauksen uusin kansio digiroad/VVVV_NN/, ja paketit ovat sen Maakuntajako_digiroad_R-kansion
-//!   kaikki zipit, käyttäjän hyväksymä ehdotus 8.12.2026. Ympäristömuuttuja DIGIROAD_PAKETIT, esimerkiksi UUSIMAA,VARSINAIS-SUOMI, rajaa paketit.
+//!   zipit. Ladataan vain rakennettavien alueiden maakuntien paketit, funktio maakuntapaketit, koordinaattori 8.12.2026: ei kaikkia
+//!   19:ää. Ympäristömuuttuja DIGIROAD_PAKETIT, esimerkiksi UUSIMAA,VARSINAIS-SUOMI, ohittaa johdetut paketit.
 //!   Paketin osoite kirjoitetaan tiedostoon digiroad/<paketti>/<paketti>.zip.url, jotta julkaisu on tiedossa paketin vieressä. Paketilla ei ole julkaistua tarkistussummaa,
 //!   joten ladatun zipin SHA-256 kirjoitetaan ennen purkua tiedostoon digiroad/<paketti>/<paketti>.zip.sha256 sha256sum-muodossa.
 //!   Tiiviste säilyy, vaikka zip poistetaan, ja tiedoston muokkauspäivä on hakupäivä. lahteet.rs kirjaa sen tauluun lahde_meta.
@@ -96,7 +97,43 @@ fn md5_tiedosto(f: &Path) -> String {
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-pub fn hae(lahde: &Path) {
+/// Rakennettavien alueiden Digiroad-maakuntapaketit. Postinumeroalueen GeoJSON-ominaisuudet kunta ja vuosi kertovat kunnan ja
+/// luokitusvuoden. Tilastokeskuksen luokitusavain kunta_1_<vuosi>0101#maakunta_1_<vuosi>0101 antaa kunnan maakunnan ja
+/// luokitus maakunta_1_<vuosi>0101 sen nimen. Paketin nimi on maakunnan nimi suuraakkosin ilman ääkkösiä, esimerkiksi
+/// Päijät-Häme on PAIJAT-HAME, verrattu julkaisun 2026_02 kaikkiin 19 pakettiin 8.12.2026.
+/// Tunnettu raja: alueen tie, joka jatkuu naapurimaakuntaan, saa Digiroad-tiedot vain oman maakunnan paketista.
+pub fn maakuntapaketit(alueet: &[std::path::PathBuf]) -> Vec<String> {
+    let mut kunnat: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> = Default::default();
+    for f in alueet {
+        let gj: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
+        let pr = if gj.get("properties").is_some() { &gj["properties"] } else { &gj["features"][0]["properties"] };
+        let (Some(k), Some(v)) = (pr["kunta"].as_str(), pr["vuosi"].as_i64()) else { eprintln!("alueelta puuttuu kunta tai vuosi: {}", f.display()); std::process::exit(1) };
+        kunnat.entry(v.to_string()).or_default().insert(k.to_string());
+    }
+    let mut out = std::collections::BTreeSet::new();
+    for (v, ks) in kunnat {
+        let api = "https://data.stat.fi/api/classifications/v2";
+        let avain: serde_json::Value = serde_json::from_slice(&get(&format!("{api}/correspondenceTables/kunta_1_{v}0101%23maakunta_1_{v}0101/maps?content=data&meta=min&lang=fi&format=json"))).unwrap();
+        let nimet: serde_json::Value = serde_json::from_slice(&get(&format!("{api}/classifications/maakunta_1_{v}0101/classificationItems?content=data&meta=min&lang=fi&format=json"))).unwrap();
+        let koodi = |s: &serde_json::Value| s.as_str().and_then(|x| x.rsplit('/').next()).unwrap_or("").to_string();
+        for k in ks {
+            let Some(m) = avain.as_array().unwrap().iter().find(|r| koodi(&r["sourceLocalId"]) == k).map(|r| koodi(&r["targetLocalId"])) else { eprintln!("kunnalle {k} ei maakuntaa vuonna {v}"); std::process::exit(1) };
+            let nimi = nimet.as_array().unwrap().iter().find(|i| i["code"].as_str() == Some(m.as_str())).and_then(|i| i["classificationItemNames"][0]["name"].as_str()).unwrap();
+            out.insert(nimi.to_uppercase().replace('Ä', "A").replace('Ö', "O").replace('Å', "A"));
+        }
+    }
+    out.into_iter().collect()
+}
+
+/// DIGIROAD_PAKETIT, jos annettu, muuten tarve.
+pub fn paketit(tarve: &[String]) -> Vec<String> {
+    match std::env::var("DIGIROAD_PAKETIT") {
+        Ok(v) => v.split(',').map(str::trim).filter(|p| !p.is_empty()).map(str::to_string).collect(),
+        Err(_) => tarve.to_vec(),
+    }
+}
+
+pub fn hae(lahde: &Path, paketit: &[String]) {
     let pbf = lahde.join("geofabrik").join("finland-latest.osm.pbf");
     let md5 = lahde.join("geofabrik").join("finland-latest.osm.pbf.md5");
     if !pbf.is_file() || std::fs::metadata(&pbf).unwrap().len() == 0 { lataa(GEOFABRIK, &pbf); lataa(&format!("{GEOFABRIK}.md5"), &md5); }
@@ -106,14 +143,11 @@ pub fn hae(lahde: &Path) {
     let tv = lahde.join("tieverkko-lahteet");
     let (julkaisu, kaikki) = digiroad_uusin();
     eprintln!("Digiroad-julkaisu {julkaisu}, paketteja {}", kaikki.len());
-    let paketit: Vec<String> = match std::env::var("DIGIROAD_PAKETIT") {
-        Ok(v) => v.split(',').map(str::trim).filter(|p| !p.is_empty()).map(|p| {
-            if !kaikki.iter().any(|k| k == p) { eprintln!("pakettia {p} ei ole julkaisussa {julkaisu}"); std::process::exit(1) }
-            p.to_string()
-        }).collect(),
-        Err(_) => kaikki,
-    };
-    for p in &paketit {
+    if paketit.is_empty() { eprintln!("Digiroad-paketteja ei annettu"); std::process::exit(1); }
+    for p in paketit {
+        if !kaikki.iter().any(|k| k == p) { eprintln!("pakettia {p} ei ole julkaisussa {julkaisu}"); std::process::exit(1) }
+    }
+    for p in paketit {
         if tv.join("digiroad").join(p).is_dir() { continue; }
         let zip = tv.join(format!("{p}.zip"));
         let url = format!("{julkaisu}{p}.zip");

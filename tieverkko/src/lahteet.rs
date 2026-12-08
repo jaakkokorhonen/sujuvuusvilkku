@@ -47,7 +47,8 @@ fn read_all(files: &[String]) -> String {
 }
 
 /// Avaa muistikannan, lukee lähteet ja palauttaa yhteyden. tmp on DuckDB:n temp_directory.
-pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
+/// paketit ovat alueiden Digiroad-maakuntapaketit, hae::maakuntapaketit, ja vain niiden data luetaan.
+pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb::Connection {
     let t0 = Instant::now();
     let pbf = lahde.join("geofabrik").join("finland-latest.osm.pbf");
     let tv = lahde.join("tieverkko-lahteet");
@@ -70,27 +71,32 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
     let tiedosto = |nimi: &str, url: &str, f: &Path| lahde_viite(nimi, url, &muokattu(f), &crate::hae::sha256_tiedosto(f));
     tiedosto("osm", crate::hae::GEOFABRIK, &pbf);
     // Tieverkkotiedoston meta-rivit area ja digiroad kertovat OSM-otteen rajauksen ja Digiroadin maakuntapaketit. Alueen raja on rivillä polygon.
-    let mut paketit: Vec<String> = files2(&tv.join("digiroad"), "DR_LINKKI.shp").iter()
-        .map(|f| Path::new(f).parent().unwrap().parent().unwrap().file_name().unwrap().to_string_lossy().to_string()).collect();
-    paketit.sort(); paketit.dedup();
+    // Tiedoston paketti on kansion <sub>/<paketti>/<alue>/ nimi. Vain alueiden paketit luetaan.
+    let paketin = |fs: Vec<String>| -> Vec<String> { fs.into_iter().filter(|f| Path::new(f).parent().unwrap().parent().unwrap().file_name()
+        .is_some_and(|n| paketit.iter().any(|p| *p == n.to_string_lossy()))).collect() };
+    for p in paketit {
+        if paketin(files2(&tv.join("digiroad"), "DR_LINKKI.shp")).iter().all(|f| !f.contains(&format!("/{p}/"))) { eprintln!("Digiroad-paketti {p} puuttuu kansiosta {}", tv.join("digiroad").display()); std::process::exit(1); }
+    }
     meta("area", "Geofabrik finland-latest rajattuna postinumeroalueen rajaan");
     // Paketin osoite luetaan tiedostosta digiroad/<paketti>/<paketti>.zip.url, jonka hae.rs kirjoittaa latauksen yhteydessä,
-    // eikä julkaisua kirjoiteta koodiin. Puuttuva osoite kirjataan arvolla puuttuu.
+    // eikä julkaisua kirjoiteta koodiin. Puuttuva osoite pysäyttää rakennuksen, koska julkaistavaan tiedostoon ei kirjoiteta puuttuu-arvoa.
+    // Julkaisu on osoitteen kansio digiroad/VVVV_NN/.
     let url = |p: &str| -> String {
         let f = tv.join("digiroad").join(p).join(format!("{p}.zip.url"));
-        std::fs::read_to_string(&f).map(|s| s.trim().to_string()).unwrap_or_else(|_| { eprintln!("Digiroad-paketin osoite puuttuu: {}", f.display()); "puuttuu".into() })
+        std::fs::read_to_string(&f).map(|s| s.trim().to_string()).unwrap_or_else(|_| { eprintln!("Digiroad-paketin osoite puuttuu: {}", f.display()); std::process::exit(1) })
     };
-    meta("digiroad", &format!("Digiroad R-irrotus, maakuntapaketit {}", paketit.iter().map(|p| format!("{p}.zip {}", url(p))).collect::<Vec<_>>().join(", ")));
+    let julkaisu = |u: &str| u.split("/digiroad/").nth(1).and_then(|s| s.split('/').next()).unwrap_or_else(|| { eprintln!("osoitteesta puuttuu julkaisu: {u}"); std::process::exit(1) }).to_string();
+    meta("digiroad", &format!("Digiroad R-irrotus, maakuntapaketit {}", paketit.iter().map(|p| { let u = url(p); format!("{p}.zip julkaisu {} {u}", julkaisu(&u)) }).collect::<Vec<_>>().join(", ")));
     // Digiroad-paketin zip poistetaan purun jälkeen, joten tiiviste luetaan tiedostosta, jonka hae.rs kirjoitti ennen purkua.
     // Ennen tätä muutosta puretuilla paketeilla tiedostoa ei ole, ja silloin tiiviste lasketaan kansion digiroad-paketit
     // zipistä, josta paketti purettiin, käyttäjä 8.12.2026. Hakupäivä on silloin zipin muokkauspäivä.
-    for p in &paketit {
+    for p in paketit {
         let f = tv.join("digiroad").join(p).join(format!("{p}.zip.sha256"));
         let zip = tv.join("digiroad-paketit").join(format!("{p}.zip"));
         let (haettu, sha) = match std::fs::read_to_string(&f) {
             Ok(s) => (muokattu(&f), s.split_whitespace().next().unwrap_or("").to_string()),
             Err(_) if zip.is_file() => (muokattu(&zip), crate::hae::sha256_tiedosto(&zip)),
-            Err(_) => { eprintln!("Digiroad-paketin tiiviste puuttuu: {}", f.display()); ("puuttuu".into(), "puuttuu".into()) }
+            Err(_) => { eprintln!("Digiroad-paketin tiiviste puuttuu: {}", f.display()); std::process::exit(1) }
         };
         lahde_viite(&format!("digiroad_{p}"), &url(p), &haettu, &sha);
     }
@@ -166,7 +172,7 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
     }
     for (table, sub, name) in [("dr_linkki", "digiroad", "DR_LINKKI"), ("dr_leveys", "digiroad", "DR_LEVEYS"),
                                ("dr_nopeusrajoitus", "digiroad", "DR_NOPEUSRAJOITUS"), ("dr_liikennemerkit", "liikennemerkit", "DR_LIIKENNEMERKIT")] {
-        run(table, &format!("CREATE TABLE {table} AS {}", read_all(&files2(&tv.join(sub), &format!("{name}.shp")))));
+        run(table, &format!("CREATE TABLE {table} AS {}", read_all(&paketin(files2(&tv.join(sub), &format!("{name}.shp"))))));
     }
     run("taajama", &format!("CREATE TABLE taajama AS {}", read_all(&[tv.join("taajama.json").to_string_lossy().to_string()])));
     run("hki_kevytliikenne", &format!("CREATE TABLE hki_kevytliikenne AS {}", read_all(&[tv.join("helsinki-kevytliikenne.json").to_string_lossy().to_string()])));
