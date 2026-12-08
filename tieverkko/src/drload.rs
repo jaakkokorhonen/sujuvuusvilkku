@@ -1,6 +1,6 @@
 //! Digiroad-aineistojen luku lähdetietokannasta digiroad-moduulin tyyppeihin: linkit kuntien
 //! rajaavien suorakulmioiden sisältä, leveys, nopeusrajoitus ja merkit C34 ja C35.
-use crate::digiroad::{self, LevRow, Link, Links, Match, NopRow, Sign};
+use crate::digiroad::{self, LevRow, Link, Match, NopRow};
 use geos::{Geom, Geometry};
 use std::collections::HashMap;
 
@@ -49,20 +49,12 @@ const MARG_M: f64 = 1e-6;
 const MARG_DEG: f64 = 1e-3;
 const MIN_JANNE_M: f64 = 1.0;
 
-/// Nopeusrajoitusalue kahdella tavalla rinnakkain, tietomalli.md Nopeusrajoitusalue. Rustin tulos ohjaa aluetiedostoja ja
-/// kirjoitetaan tauluun nopeusalue_rust (link_id, arvo, merkki), merkki on lähtömerkin ord taulussa dr_valittu_merkki.
-/// Sama läpikäynti SQL:n rekursiivisena CTE:nä tauluun nopeusalue_sql: alku C34-merkin linkki, LIIKSUUNTA 4 kohti linkin
-/// loppua ja muut kohti alkua; eteneminen yhteisen päätepisteen (0,1 m pyöristys kuten digiroad::key) kautta linkkeihin,
-/// joiden nopeusriveillä on merkin arvo; C35-linkki tai toisen arvon C34-linkki saa arvon mutta ei jatka; lähtölinkkiin ei
-/// palata; myöhempi merkki korvaa aiemman. Lokiin linkkien määrät ja erot.
-pub fn nopeusalue_vertailu(con: &duckdb::Connection, alue: &HashMap<String, (i64, usize)>) {
-    con.execute_batch("CREATE OR REPLACE TABLE nopeusalue_rust (link_id VARCHAR, arvo BIGINT, merkki BIGINT)").unwrap();
-    {
-        let mut ap = con.appender("nopeusalue_rust").unwrap();
-        for (k, (v, si)) in alue {
-            ap.append_row(duckdb::params![k, v, *si as i64 + 1]).unwrap();
-        }
-    }
+/// Nopeusrajoitusalue, tietomalli.md Nopeusrajoitusalue, SQL:n rekursiivisena CTE:nä tauluun nopeusalue_sql
+/// (link_id, arvo, merkki), merkki on lähtömerkin ord taulussa dr_valittu_merkki. Alku C34-merkin linkki, LIIKSUUNTA 4
+/// kohti linkin loppua ja muut kohti alkua; eteneminen yhteisen päätepisteen (0,1 m pyöristys printf '%.1f') kautta
+/// linkkeihin, joiden nopeusriveillä on merkin arvo; C35-linkki tai toisen arvon C34-linkki saa arvon mutta ei jatka;
+/// lähtölinkkiin ei palata; myöhempi merkki korvaa aiemman. Palauttaa linkin arvon, joka ohjaa aluetiedostoja.
+pub fn nopeusalue(con: &duckdb::Connection) -> HashMap<String, i64> {
     con.execute_batch("
 CREATE OR REPLACE TABLE nopeusalue_sql AS
 WITH RECURSIVE
@@ -85,29 +77,23 @@ k(merkki, arvo, alku, link_id, piste) AS (
   WHERE n.link_id <> k.alku)
 SELECT link_id, arg_max(arvo, merkki) arvo, max(merkki) merkki FROM k GROUP BY link_id ORDER BY link_id;
 ").unwrap();
-    let (n_r, n_s, yht, vr, vs, eri): (i64, i64, i64, i64, i64, i64) = con.query_row("
-SELECT (SELECT count(*) FROM nopeusalue_rust), (SELECT count(*) FROM nopeusalue_sql),
-       (SELECT count(*) FROM nopeusalue_rust JOIN nopeusalue_sql USING (link_id)),
-       (SELECT count(*) FROM nopeusalue_rust WHERE link_id NOT IN (SELECT link_id FROM nopeusalue_sql)),
-       (SELECT count(*) FROM nopeusalue_sql WHERE link_id NOT IN (SELECT link_id FROM nopeusalue_rust)),
-       (SELECT count(*) FROM nopeusalue_rust r JOIN nopeusalue_sql s USING (link_id) WHERE r.arvo <> s.arvo OR r.merkki <> s.merkki)",
-        [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))).unwrap();
-    eprintln!("nopeusalue: linkkejä rust {n_r}, sql {n_s}, yhteisiä {yht}, vain rust {vr}, vain sql {vs}, yhteisistä arvo tai merkki eri {eri}");
+    let mut st = con.prepare("SELECT link_id, arvo FROM nopeusalue_sql").unwrap();
+    let area: HashMap<String, i64> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|x| x.unwrap()).collect();
+    eprintln!("nopeusalue: linkkejä {}", area.len());
+    area
 }
 
-/// Valitsin --nopeusalueet ETULIITE: taulut nopeusalue_rust ja nopeusalue_sql tiedostoihin ETULIITE-rust.geojson ja
-/// ETULIITE-sql.geojson, Digiroad-linkin viiva WGS84:ssä, ominaisuudet arvo, linkki ja lahde (lähtömerkin LINK_ID).
+/// Valitsin --nopeusalueet ETULIITE: taulu nopeusalue_sql tiedostoon ETULIITE-sql.geojson (nimi säilyy, kehitys-verkko.html
+/// lukee sen), Digiroad-linkin viiva WGS84:ssä, ominaisuudet arvo, linkki ja lahde (lähtömerkin LINK_ID).
 pub fn nopeusalueet_geojson(con: &duckdb::Connection, etuliite: &str) {
-    for t in ["rust", "sql"] {
-        let p = format!("{etuliite}-{t}.geojson");
-        let _ = std::fs::remove_file(&p);
-        let f = p.replace('\'', "''");
-        con.execute_batch(&format!("
+    let p = format!("{etuliite}-sql.geojson");
+    let _ = std::fs::remove_file(&p);
+    let f = p.replace('\'', "''");
+    con.execute_batch(&format!("
 COPY (SELECT a.arvo, a.link_id linkki, m.link_id lahde, ST_Transform(l.geom, 'EPSG:3067', 'EPSG:4326', always_xy := true) geom
-      FROM nopeusalue_{t} a JOIN dr_valittu l USING (link_id) LEFT JOIN dr_valittu_merkki m ON m.ord = a.merkki ORDER BY a.link_id)
+      FROM nopeusalue_sql a JOIN dr_valittu l USING (link_id) LEFT JOIN dr_valittu_merkki m ON m.ord = a.merkki ORDER BY a.link_id)
 TO '{f}' WITH (FORMAT GDAL, DRIVER 'GeoJSON');")).unwrap();
-    }
-    eprintln!("nopeusalueet kirjoitettu {etuliite}-rust.geojson ja {etuliite}-sql.geojson");
+    eprintln!("nopeusalueet kirjoitettu {p}");
 }
 
 impl Dr {
@@ -115,7 +101,7 @@ impl Dr {
     /// Taulu dr_valittu: linkit, jotka leikkaavat jonkin kunnan rajaavaa suorakulmiota ja 100 m reunusta,
     /// saman LINK_ID:n ensimmäinen leikkaava rivi syötejärjestyksessä (OGC_FID, rowid), sarake ord säilyttää järjestyksen.
     /// Taulut dr_valittu_leveys, dr_valittu_nopeus ja dr_valittu_merkki: lineaariset rivit ja merkit C34 ja C35
-    /// valituille linkeille syötejärjestyksessä. Rust lukee tulokset; nopeusrajoitusalueen läpikäynti jää Rustiin.
+    /// valituille linkeille syötejärjestyksessä. Rust lukee tulokset; nopeusrajoitusalue on SQL:ää, nopeusalue.
     pub fn load(con: &duckdb::Connection) -> Dr {
         con.execute_batch("
 CREATE OR REPLACE TABLE dr_valittu AS
@@ -142,30 +128,7 @@ CREATE OR REPLACE TABLE dr_valittu_merkki AS SELECT row_number() OVER (ORDER BY 
         for x in st.query_map([], |r| Ok((r.get::<_, String>(0)?, NopRow { alku_m: r.get(1)?, loppu_m: r.get(2)?, vaik_suunt: r.get(3)?, arvo: r.get(4)? }))).unwrap() {
             let (id, r) = x.unwrap(); nop.entry(id).or_default().push(r);
         }
-        let mut st = con.prepare("SELECT link_id, tyyppi, arvo, liiksuunta FROM dr_valittu_merkki ORDER BY ord").unwrap();
-        let signs: Vec<Sign> = st.query_map([], |r| Ok(Sign { link_id: r.get(0)?, tyyppi: r.get(1)?, arvo: r.get(2)?, liiksuunta: r.get(3)? })).unwrap()
-            .map(|x| x.unwrap()).collect();
-        // Alueen läpikäynti jää Rustiin. Se kulkee merkkilinkistä vain linkkeihin, joiden nopeusrajoitusriveissä
-        // on merkin C34 arvo, joten SQL valitsee lähtöjoukon dr_alue_linkki: merkkilinkit C34 ja C35 sekä linkit,
-        // joilla on jonkin C34-merkin arvo. Rust ajaa läpikäynnin vain näiden linkkien ja nopeusrivien varassa.
-        con.execute_batch("
-CREATE OR REPLACE TABLE dr_alue_linkki AS
-SELECT link_id FROM dr_valittu_merkki
-UNION SELECT link_id FROM dr_valittu_nopeus
-WHERE arvo IN (SELECT TRY_CAST(arvo AS BIGINT) FROM dr_valittu_merkki WHERE tyyppi = 'C34');
-").unwrap();
-        let mut osa = Links::default();
-        let mut osa_nop: HashMap<String, Vec<NopRow>> = HashMap::new();
-        for (_, l) in lue_linkit(con, "link_id IN (SELECT link_id FROM dr_alue_linkki)") {
-            if let Some(r) = nop.get(&l.id) { osa_nop.insert(l.id.clone(), r.clone()); }
-            osa.by_id.insert(l.id.clone(), osa.list.len());
-            osa.list.push(l);
-        }
-        let n: i64 = con.query_row("SELECT count(*) FROM dr_valittu", [], |r| r.get(0)).unwrap();
-        eprintln!("nopeusalue: linkkejä {n}, Rust luki läpikäyntiin {}", osa.list.len());
-        let alue = digiroad::speed_areas_lahde(&osa, &osa_nop, &signs);
-        nopeusalue_vertailu(con, &alue);
-        let area = alue.into_iter().map(|(k, (v, _))| (k, v)).collect();
+        let area = nopeusalue(con);
         Dr { lev, nop, area }
     }
     /// Palojen liitos linkkeihin, toteutussuunnitelma vaihe 6 ja kohta 3.1 "Ehdokkaat ... SQL, tilaliitos".
@@ -288,5 +251,47 @@ FROM pala_keskipiste p LEFT JOIN pk2 USING (pala) ORDER BY p.pala;",
         let n = xy.iter().filter(|g| g.is_some()).count();
         eprintln!("liitos: SQL valitsi varmasti {} palaa, Rust luki {ne} epävarmaa, palat {n}, linkkejä muistissa {}", n - ne, tarve.len());
         res
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Linkit x-akselilla, nopeusrivi 30 jokaiselle, merkit (link_id, tyyppi) arvolla 30 ja LIIKSUUNTA 4.
+    fn kanta(linkit: &[(&str, f64, f64)], merkit: &[(&str, &str)]) -> duckdb::Connection {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("INSTALL spatial; LOAD spatial;
+CREATE TABLE dr_valittu (link_id VARCHAR, geom GEOMETRY);
+CREATE TABLE dr_valittu_nopeus (link_id VARCHAR, arvo BIGINT);
+CREATE TABLE dr_valittu_merkki (ord BIGINT, link_id VARCHAR, tyyppi VARCHAR, arvo VARCHAR, liiksuunta BIGINT);").unwrap();
+        for (id, a, b) in linkit {
+            con.execute(&format!("INSERT INTO dr_valittu VALUES (?, ST_GeomFromText('LINESTRING({a} 0, {b} 0)'))"), [id]).unwrap();
+            con.execute("INSERT INTO dr_valittu_nopeus VALUES (?, 30)", [id]).unwrap();
+        }
+        for (i, (id, t)) in merkit.iter().enumerate() {
+            con.execute("INSERT INTO dr_valittu_merkki VALUES (?, ?, ?, '30', 4)", duckdb::params![i as i64 + 1, id, t]).unwrap();
+        }
+        con
+    }
+
+    #[test]
+    fn alue_etenee_merkin_takana_ja_pysahtyy_c35() {
+        let con = kanta(&[("a", 0.0, 100.0), ("b", 100.0, 200.0), ("c", 200.0, 300.0), ("d", 300.0, 400.0), ("z", -100.0, 0.0)],
+                        &[("a", "C34"), ("c", "C35")]);
+        let a = nopeusalue(&con);
+        let mut k: Vec<_> = a.keys().cloned().collect();
+        k.sort();
+        // c saa arvon, koska se nähdään, mutta ei jatka; z on merkin edessä.
+        assert_eq!(k, vec!["a", "b", "c"]);
+    }
+
+    #[test]
+    fn alueen_lahde_on_myohempi_merkki() {
+        let con = kanta(&[("a", 0.0, 100.0), ("b", 100.0, 200.0)], &[("a", "C34"), ("b", "C34")]);
+        assert_eq!(nopeusalue(&con)["b"], 30);
+        let m: Vec<(String, i64)> = con.prepare("SELECT link_id, merkki FROM nopeusalue_sql ORDER BY link_id").unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|x| x.unwrap()).collect();
+        assert_eq!(m, vec![("a".into(), 1), ("b".into(), 2)]);
     }
 }

@@ -13,7 +13,7 @@
 //! ALUE-SHA256-vVERSIO.db tai .pmtiles, versio ympäristömuuttujasta APP_VERSION_NAME, esimerkiksi 0.1.0.
 //! Yksi tiedosto rajauksen sisältä: LAHDEKANSIO RAJAKANSIO --polygon RAJAUS.geojson ULOS.db,
 //! esimerkiksi testien test/tieverkkoSQLite.db rajauksella scripts/kehitys-alue.geojson.
-//! Valitsin --nopeusalueet ETULIITE kirjoittaa nopeusrajoitusalueen linkit ETULIITE-rust.geojson ja ETULIITE-sql.geojson.
+//! Valitsin --nopeusalueet ETULIITE kirjoittaa nopeusrajoitusalueen linkit ETULIITE-sql.geojson.
 //! Moduulit: lahteet (lähteet muistikantaan), osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
 //! pientareet, alueet), harm (harmonisointi), alueet (aluetiedostot), geom (viivafunktiot).
 mod aanestys;

@@ -7,8 +7,7 @@
 //!
 //! - Linkkien valinta (Pythonin `links`) ja lineaaristen rivien liitos linkkeihin (Pythonin `linear`) ovat SQL:ää
 //!   muistikannassa, drload.rs taulut dr_valittu, dr_valittu_leveys, dr_valittu_nopeus ja dr_valittu_merkki.
-//! - `speed_areas(&links, &nop, &signs) -> HashMap<String, i64>`: nopeusrajoitusalueen linkit merkeistä
-//!   C34 ja C35, Pythonin `AREA`. Merkit syötejärjestyksessä (ORDER BY OGC_FID).
+//! - Nopeusrajoitusalueen linkit merkeistä C34 ja C35, Pythonin `AREA`, ovat SQL:ää, drload.rs nopeusalue.
 //! - `whole_bearing(a, b) -> f64`: suunta asteina pohjoisesta myötäpäivään.
 //! - `match_piece(ehdokaslinkit, &coords, &tags) -> Option<Match>`: ehdokkaat SQL:n tilaliitoksesta,
 //!   Pythonin `tree` ja `match`. Kutsutaan vain, kun palan pituus on yli 0.
@@ -21,7 +20,7 @@
 //!   segmentin laji ei ole shoulder, rakennettu puuttuu ja highway on ajoneuvotie (`VEHICLE`).
 //!   Taajaman tieto `mid_in_taajama` on palan keskipiste taajama-alueella, jonka runko laskee.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 pub type Xy = (f64, f64);
 
@@ -54,16 +53,12 @@ pub struct Link {
     pub tienimi: Option<String>,
 }
 
-/// Nopeusrajoitusalueen läpikäynnin linkit (drload.rs dr_alue_linkki) syötejärjestyksessä ja hakemisto LINK_ID:stä.
+/// Testien linkit syötejärjestyksessä ja hakemisto LINK_ID:stä.
+#[cfg(test)]
 #[derive(Default)]
 pub struct Links {
     pub list: Vec<Link>,
     pub by_id: HashMap<String, usize>,
-}
-impl Links {
-    pub fn contains(&self, id: &str) -> bool {
-        self.by_id.contains_key(id)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -93,13 +88,6 @@ impl Span for NopRow {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct Sign {
-    pub link_id: String,
-    pub tyyppi: String,
-    pub arvo: Option<String>,
-    pub liiksuunta: Option<i64>,
-}
 
 /// Pythonin match-tulos (LINK_ID, etäisyys, kohta linkillä m, samansuuntainen).
 #[derive(Clone, Debug, PartialEq)]
@@ -188,85 +176,6 @@ pub fn project(c: &[Xy], p: Xy) -> f64 {
 }
 
 // Linkkien valinta kuntien suorakulmioilla ja lineaaristen rivien liitos linkkeihin ovat SQL:ää, drload.rs.
-
-/// Pythonin round(x, 1) merkkijonona; Rustin muotoilu pyöristää tarkasta desimaaliarvosta kuten Python.
-fn key(p: Xy) -> (String, String) {
-    (fmt1(p.0), fmt1(p.1))
-}
-fn fmt1(x: f64) -> String {
-    let s = format!("{:.1}", x);
-    if s == "-0.0" { "0.0".into() } else { s }
-}
-
-/// Nopeusrajoitusalueet merkeistä C34 ja C35, tietomalli.md Nopeusrajoitus. LIIKSUUNTA 4 kohti
-/// linkin loppua, muut kohti alkua. Palauttaa linkin arvon; myöhempi merkki korvaa aiemman.
-#[cfg(test)]
-pub fn speed_areas(links: &Links, nop: &HashMap<String, Vec<NopRow>>, signs: &[Sign]) -> HashMap<String, i64> {
-    speed_areas_lahde(links, nop, signs).into_iter().map(|(k, (v, _))| (k, v)).collect()
-}
-
-/// Kuten speed_areas, mutta arvon lisäksi lähtömerkin indeksi syötteessä `signs`.
-pub fn speed_areas_lahde(links: &Links, nop: &HashMap<String, Vec<NopRow>>, signs: &[Sign]) -> HashMap<String, (i64, usize)> {
-    let signs: Vec<(usize, &Sign)> = signs.iter().enumerate().filter(|(_, s)| links.contains(&s.link_id)).collect();
-    let mut val: HashMap<&str, HashSet<i64>> = HashMap::new();
-    for (lid, rows) in nop {
-        let e = val.entry(lid.as_str()).or_default();
-        for r in rows {
-            if let Some(a) = r.arvo {
-                e.insert(a);
-            }
-        }
-    }
-    let mut at_: HashMap<(String, String), Vec<usize>> = HashMap::new();
-    for (i, l) in links.list.iter().enumerate() {
-        at_.entry(key(l.coords[0])).or_default().push(i);
-        at_.entry(key(*l.coords.last().unwrap())).or_default().push(i);
-    }
-    let parse = |s: &Sign| -> Option<i64> {
-        s.arvo.as_deref().filter(|a| !a.is_empty()).map(|a| a.parse::<i64>().expect("C34 ARVO kokonaisluku"))
-    };
-    let c35: HashSet<&str> = signs.iter().filter(|(_, s)| s.tyyppi == "C35").map(|(_, s)| s.link_id.as_str()).collect();
-    let mut c34: HashMap<&str, HashSet<i64>> = HashMap::new();
-    for (_, s) in &signs {
-        if s.tyyppi == "C34" {
-            if let Some(v) = parse(s) {
-                c34.entry(s.link_id.as_str()).or_default().insert(v);
-            }
-        }
-    }
-    let mut area = HashMap::new();
-    let empty = HashSet::new();
-    for &(si, s) in &signs {
-        if s.tyyppi != "C34" {
-            continue;
-        }
-        let Some(v) = parse(s) else { continue };
-        let l0 = links.by_id[&s.link_id];
-        let c = &links.list[l0].coords;
-        let mut seen: HashSet<usize> = HashSet::from([l0]);
-        let mut q = vec![if s.liiksuunta == Some(4) { *c.last().unwrap() } else { c[0] }];
-        while let Some(e) = q.pop() {
-            let ke = key(e);
-            for &n in at_.get(&ke).map(|v| v.as_slice()).unwrap_or(&[]) {
-                let nid = links.list[n].id.as_str();
-                if seen.contains(&n) || !val.get(nid).unwrap_or(&empty).contains(&v) {
-                    continue;
-                }
-                seen.insert(n);
-                let c34n = c34.get(nid).unwrap_or(&empty);
-                if c35.contains(nid) || (!c34n.is_empty() && !c34n.contains(&v)) {
-                    continue;
-                }
-                let cc = &links.list[n].coords;
-                q.push(if key(cc[0]) == ke { *cc.last().unwrap() } else { cc[0] });
-            }
-        }
-        for n in seen {
-            area.insert(links.list[n].id.clone(), (v, si));
-        }
-    }
-    area
-}
 
 pub fn whole_bearing(a: Xy, b: Xy) -> f64 {
     (b.0 - a.0).atan2(b.1 - a.1).to_degrees().rem_euclid(360.0)
@@ -406,35 +315,6 @@ mod tests {
         let mut out = Links::default();
         for l in raw { out.by_id.insert(l.id.clone(), out.list.len()); out.list.push(l); }
         out
-    }
-
-    #[test]
-    fn alue_etenee_merkin_takana_ja_pysahtyy_c35() {
-        let l = links(vec![
-            ("a", vec![(0.0, 0.0), (100.0, 0.0)], 2, 1),
-            ("b", vec![(100.0, 0.0), (200.0, 0.0)], 2, 1),
-            ("c", vec![(200.0, 0.0), (300.0, 0.0)], 2, 1),
-            ("z", vec![(-100.0, 0.0), (0.0, 0.0)], 2, 1),
-        ]);
-        let row = |v| vec![NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(1), arvo: Some(v) }];
-        let nop: HashMap<_, _> = [("a", 30), ("b", 30), ("c", 30), ("z", 30)].into_iter().map(|(k, v)| (k.to_string(), row(v))).collect();
-        let s = |id: &str, t: &str| Sign { link_id: id.into(), tyyppi: t.into(), arvo: Some("30".into()), liiksuunta: Some(4) };
-        let a = speed_areas(&l, &nop, &[s("a", "C34"), s("c", "C35")]);
-        let mut k: Vec<_> = a.keys().cloned().collect();
-        k.sort();
-        // c saa arvon, koska se nähdään, mutta ei jatka; z on merkin edessä.
-        assert_eq!(k, vec!["a", "b", "c"]);
-    }
-
-    #[test]
-    fn alueen_lahde_on_myohempi_merkki() {
-        let l = links(vec![("a", vec![(0.0, 0.0), (100.0, 0.0)], 2, 1), ("b", vec![(100.0, 0.0), (200.0, 0.0)], 2, 1)]);
-        let row = vec![NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(1), arvo: Some(30) }];
-        let nop: HashMap<_, _> = ["a", "b"].into_iter().map(|k| (k.to_string(), row.clone())).collect();
-        let s = |id: &str| Sign { link_id: id.into(), tyyppi: "C34".into(), arvo: Some("30".into()), liiksuunta: Some(4) };
-        let a = speed_areas_lahde(&l, &nop, &[s("a"), s("b")]);
-        assert_eq!(a["a"], (30, 0));
-        assert_eq!(a["b"], (30, 1));
     }
 
     #[test]
