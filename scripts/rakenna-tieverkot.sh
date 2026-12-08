@@ -16,16 +16,13 @@ ls "$RAJAT"/postinumerot/*.geojson > /dev/null 2>&1 || { echo "rajoja ei löytyn
 HERE=$(cd "$(dirname "$0")" && pwd)
 TYO=$OUT/tyo; mkdir -p "$TYO"
 PBF=$LAHDE/geofabrik/finland-latest.osm.pbf
-if [ ! -s "$PBF" ]; then
-  mkdir -p "$LAHDE/geofabrik"
-  curl -fL -o "$PBF" https://download.geofabrik.de/europe/finland-latest.osm.pbf
-  curl -fL -o "$PBF.md5" https://download.geofabrik.de/europe/finland-latest.osm.pbf.md5
-fi
+LIB=$(brew --prefix 2>/dev/null)/lib
+(cd "$HERE/../tieverkko" && DUCKDB_LIB_DIR=$LIB PKG_CONFIG_PATH=$LIB/pkgconfig cargo build -q --release)
+# Puuttuva ote haetaan Rust-alikomennolla hae, joka lataa myös tarkistussumman ja puuttuvat muut lähteet, tieverkko/src/hae.rs.
+[ -s "$PBF" ] || "$HERE/../tieverkko/target/release/tieverkko" hae "$LAHDE"
 [ "$(md5 -q "$PBF" 2>/dev/null || md5sum "$PBF" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$PBF.md5")" ] || { echo md5-virhe; exit 1; }
 echo "vapaata levyä: $(df -h "$OUT" | tail -1 | awk '{print $4}')"
 uv run -q --no-project --with duckdb python -I "$HERE/lahteet-duckdb.py" "$LAHDE" "$RAJAT" "$TYO/lahteet.duckdb" "$TYO/duck-tmp"
-LIB=$(brew --prefix 2>/dev/null)/lib
-(cd "$HERE/../tieverkko" && DUCKDB_LIB_DIR=$LIB PKG_CONFIG_PATH=$LIB/pkgconfig cargo build -q --release)
 if [ $# -eq 0 ]; then
   for f in "$RAJAT"/postinumerot/*.geojson; do n=${f##*/}; set -- "$@" "${n%%-*}"; done
 fi
