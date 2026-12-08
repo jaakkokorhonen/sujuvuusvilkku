@@ -41,45 +41,17 @@ fn files1(dir: &Path, suffix: &str) -> Vec<String> {
     v
 }
 
-/// Alueiden GeoJSON-geometrioiden pisteiden suorakulmio lon_min,lon_max,lat_min,lat_max, tai None ilman alueita.
-fn alueiden_suorakulmio(alueet: &[PathBuf]) -> Option<Vec<f64>> {
-    fn pisteet(c: &serde_json::Value, b: &mut [f64; 4]) {
-        match c.as_array() {
-            Some(a) if a.len() >= 2 && a[0].is_number() => {
-                let (x, y) = (a[0].as_f64().unwrap(), a[1].as_f64().unwrap());
-                *b = [b[0].min(x), b[1].max(x), b[2].min(y), b[3].max(y)];
-            }
-            Some(a) => for x in a { pisteet(x, b) },
-            None => {}
-        }
-    }
-    let mut b = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY];
-    for f in alueet {
-        let gj: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
-        let fs: Vec<&serde_json::Value> = match gj["features"].as_array() { Some(v) => v.iter().collect(), None => vec![&gj] };
-        for ft in fs { let g = if ft.get("geometry").is_some() { &ft["geometry"] } else { ft }; pisteet(&g["coordinates"], &mut b); }
-    }
-    b[0].is_finite().then(|| b.to_vec())
-}
-
 fn read_all(files: &[String]) -> String {
     if files.is_empty() { eprintln!("tiedostoja ei löytynyt"); std::process::exit(1); }
     files.iter().map(|f| format!("SELECT * FROM ST_Read({})", q(f))).collect::<Vec<_>>().join(" UNION ALL BY NAME ")
 }
 
 /// Avaa muistikannan, lukee lähteet ja palauttaa yhteyden. tmp on DuckDB:n temp_directory.
-/// alueet ovat rakennettavien alueiden GeoJSON-tiedostot, joiden rajoista lähteiden rajaussuorakulmio johdetaan.
 /// paketit ovat alueiden Digiroad-maakuntapaketit, hae::maakuntapaketit, ja vain niiden data luetaan.
-pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, alueet: &[PathBuf], paketit: &[String]) -> duckdb::Connection {
+pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb::Connection {
     let t0 = Instant::now();
     let pbf = lahde.join("geofabrik").join("finland-latest.osm.pbf");
     let tv = lahde.join("tieverkko-lahteet");
-    // Rajaussuorakulmio lon_min,lon_max,lat_min,lat_max johdetaan rakennettavien alueiden rajojen pisteistä.
-    // Ehdotus: koko Suomen luku vei yhdellä alueella 11,8 Gt muistia ja yli 6 Gt väliaikaistiedostoja 8.12.2026. Ympäristömuuttuja LAHDE_BBOX, esimerkiksi Rovaniemi 24.2,27.9,65.9,67.5, ohittaa johdetun arvon.
-    let bbox: Option<Vec<f64>> = std::env::var("LAHDE_BBOX").ok().map(|v| v.split(',').map(|x| x.trim().parse().unwrap()).collect())
-        .or_else(|| alueiden_suorakulmio(alueet));
-    eprintln!("lähteiden rajaus {bbox:?}");
-    let rajaus = |lon: &str, lat: &str| match &bbox { Some(b) => format!("AND {lon} BETWEEN {} AND {} AND {lat} BETWEEN {} AND {}", b[0], b[1], b[2], b[3]), None => String::new() };
     let con = match std::env::var("TIEVERKKO_KANTA") {
         Ok(f) => { let _ = std::fs::remove_file(&f); duckdb::Connection::open(&f).unwrap() }
         Err(_) => duckdb::Connection::open_in_memory().unwrap(),
@@ -136,29 +108,8 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, alueet: &[PathBuf], paketit: 
     let hw = HW.split(' ').map(q).collect::<Vec<_>>().join(",");
     let p = q(pbf.to_string_lossy());
     let tiet = format!("SELECT id, refs, tags FROM ST_ReadOSM({p}) WHERE kind='way' AND tags['highway'] IS NOT NULL AND tags['highway'] IN ({hw})");
-    // Rajaus tehdään teiden tasolla, jotta rajausalueen segmentit ovat samat kuin koko Suomen luvussa.
-    // Johdettu koodista: main.rs tieverkot kutsuu alueet::rajaa heti osm::load-funktion jälkeen, ja rajaa pitää tien,
-    // jos jokin sen solmu on rajauksen sisällä. Kaikki myöhemmät vaiheet, eli digiroad::node_areas, pientare-haku
-    // FOOT_DIST_BIG_M eli 12 m ja harm::harmonize_all, käsittelevät vain rajauksessa pidettyjä teitä, joten niiden
-    // ympäristö on jo rajattu ja ne eivät tarvitse ympäröivää OSM-dataa. Ympäröivää dataa käyttää vain osm::load:
-    //  1. Palat katkeavat solmuista, joiden käyttökerrat node_uses laskee kaikista teistä. Pidetyn tien K solmujen
-    //     käyttökerrat tarvitsevat kaikki tiet, joilla on yhteinen solmu K:n kanssa, joukko N1.
-    //  2. Renkaiden ja rinnakkaisten palojen katkaisu laskee palat, joilla on samat päätesolmut. Sellainen pala on
-    //     N1:n tiellä, ja sen rajat vaativat N1:n solmujen käyttökerrat eli tiet, joilla on yhteinen solmu N1:n kanssa, N2.
-    //  3. osm::load jättää palasta pois solmut, joita ei ole taulussa osm_node, joten luettujen teiden kaikki
-    //     solmut luetaan ilman suorakulmiota.
-    // K on suorakulmion sisällä solmun omaavat tiet. Suorakulmio on rajauksen ylijoukko, ja rajaa poistaa ylimääräiset.
-    // Rajauksessa muistikantaan luetaan vain rajauksen tiet: pbf:ssä ei ole paikkaindeksiä, joten tiedosto käydään läpi
-    // neljästi, mutta tauluihin jää vain suorakulmion solmut ja teiden joukot K, N1 ja N2.
-    if bbox.is_some() {
-        run("osm_way rajaus", &format!("CREATE TEMP TABLE bn AS SELECT list(n.id) ids FROM ST_ReadOSM({p}) n WHERE n.kind='node' {};
-      CREATE TEMP TABLE k AS SELECT id, refs FROM ({tiet}) WHERE list_has_any(refs, (SELECT ids FROM bn));
-      CREATE TEMP TABLE n1 AS SELECT id, refs FROM ({tiet}) WHERE list_has_any(refs, (SELECT flatten(list(refs)) FROM k));
-      CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ({tiet}) WHERE list_has_any(refs, (SELECT flatten(list(refs)) FROM n1));
-      DROP TABLE bn; DROP TABLE k; DROP TABLE n1", rajaus("n.lon", "n.lat")));
-    } else {
-        run("osm_way", &format!("CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ({tiet})"));
-    }
+    // Kaikki tiet luetaan. Testiajo käyttää alueen rajaan tarkasti leikattua lähdettä, käyttäjä 8.12.2026.
+    run("osm_way", &format!("CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ({tiet})"));
     run("osm_node", &format!("CREATE TABLE osm_node AS SELECT n.id, n.lon, n.lat FROM ST_ReadOSM({p}) n
   WHERE n.kind='node' AND n.id IN (SELECT DISTINCT unnest(nodes) FROM osm_way)"));
     // Maanmittauslaitoksen maastotietokannan polut ja ajopolut, tietomalli.md Maastotietokannan polut ja ajopolut.
@@ -170,7 +121,7 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, alueet: &[PathBuf], paketit: 
     if !mml.is_empty() {
         let pp = |g: &str| format!("ST_Transform({g}, 'EPSG:4326', 'EPSG:3067', always_xy := true)");
         run("mml", &format!("CREATE TEMP TABLE mml AS SELECT row_number() OVER (ORDER BY mtk_id, kohdeluokka) rid, mtk_id, kohdeluokka kl, ST_Force2D(geom) g FROM ({})
-      WHERE kohdeluokka IN (12313, 12316) {}", read_all(&mml), rajaus("ST_X(ST_StartPoint(ST_Force2D(geom)))", "ST_Y(ST_StartPoint(ST_Force2D(geom)))")));
+      WHERE kohdeluokka IN (12313, 12316)", read_all(&mml)));
         run("mml osm-viivat", &format!("CREATE TEMP TABLE ow AS SELECT w.id, {} g
       FROM osm_way w, unnest(w.nodes) WITH ORDINALITY u(nid, i) JOIN osm_node n ON n.id = u.nid GROUP BY w.id HAVING count(*) > 1", pp("ST_MakeLine(list(ST_Point(n.lon, n.lat) ORDER BY u.i))")));
         run("mml vertailu", &format!("CREATE TEMP TABLE mml_pois AS

@@ -133,7 +133,7 @@ fn tieverkot(mut a: Vec<String>) {
     let log = |m: &str| eprintln!("[{:7.1}s] {}", t0.elapsed().as_secs_f64(), m);
     // DuckDB:n väliaikaistiedostot: aluetiedostoilla ULOSKANSIO/tyo/duck-tmp, rajauksella ULOS.db:n kansion duck-tmp.
     let tmp = if rajaus { std::path::Path::new(&a[5]).parent().unwrap().join("duck-tmp") } else { std::path::Path::new(&a[3]).join("tyo").join("duck-tmp") };
-    let con = lahteet::lue(std::path::Path::new(&a[1]), std::path::Path::new(&a[2]), &tmp, &alue_tiedostot, &paketit);
+    let con = lahteet::lue(std::path::Path::new(&a[1]), std::path::Path::new(&a[2]), &tmp, &paketit);
     // Rajauksessa rajakansio poistetaan argumenteista, jolloin muut indeksit pysyvät: a[3] RAJAUS ja a[4] ULOS.
     if rajaus { a.remove(2); }
     liikkumismuodot::luo(&con);
