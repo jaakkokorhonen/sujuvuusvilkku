@@ -24,6 +24,7 @@ mod geom;
 mod hae;
 mod harm;
 mod lahteet;
+mod liikkumismuodot;
 mod pohjakartat;
 mod taajama_alue;
 mod tarkista;
@@ -31,7 +32,7 @@ mod osm;
 mod pientare;
 
 use harm::Row;
-use osm::{allowed_modes, oneway, tag_of, Tags, NONMOTOR, VEHICLE};
+use osm::{oneway, tag_of, Tags, NONMOTOR, VEHICLE};
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
@@ -115,6 +116,7 @@ fn tieverkot(mut a: Vec<String>) {
     let con = lahteet::lue(std::path::Path::new(&a[1]), std::path::Path::new(&a[2]), &tmp);
     // Rajauksessa rajakansio poistetaan argumenteista, jolloin muut indeksit pysyvät: a[3] RAJAUS ja a[4] ULOS.
     if rajaus { a.remove(2); }
+    liikkumismuodot::luo(&con);
     let mut o = osm::load(&con);
     if rajaus { let n = alueet::rajaa(&mut o, &alueet::rajaus(&a[3])); log(&format!("rajaus {} teitä {n}", a[3])); }
     log(&format!("OSM ways {} nodes {} palat {}", o.ways.len(), o.nodes_map.len(), o.pieces.len()));
@@ -228,7 +230,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
     let t: &Tags = &w.tags;
     let tag = tag_of(t);
     let h = t.get("highway").map(|s| s.as_str()).unwrap_or("");
-    let allowed = allowed_modes(t);
+    let allowed = &w.allowed;
     let g = o.coords(ids);
     let width: Option<f64> = mt.and_then(|m| digiroad::width_at(&dr.lev, m)).map(|v| v as f64);
     let lahde0 = std::cell::Cell::new(if t.contains_key("mml:mtk_id") { LAHDE_MML } else { 0 } | if mt.is_some() { LAHDE_DR } else { 0 });
@@ -300,14 +302,8 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
         }
     } else if NONMOTOR.contains(h) || NONMOTOR.contains(tag.as_str()) {
         let tv = |k: &str| t.get(k).map(|s| s.as_str());
-        let bike_no = matches!(tv("bicycle"), Some("no") | Some("use_sidepath"));
-        let byes = matches!(tv("bicycle"), Some("yes") | Some("designated"));
-        let fyes = matches!(tv("foot"), Some("yes") | Some("designated"));
-        let modes: Vec<&str> = if tv("surface") == Some("woodchips") { vec!["running"] }
-            else if h == "cycleway" { if fyes { vec!["bicycle", "walk", "running"] } else { vec!["bicycle"] } }
-            else if h == "path" || h == "pedestrian" || h == "track" { if bike_no { vec!["walk", "running"] } else { vec!["bicycle", "walk", "running"] } }
-            else if h == "footway" || h == "bridleway" { if byes { vec!["bicycle", "walk", "running"] } else { vec!["walk", "running"] } }
-            else { vec!["walk", "running"] };
+        // Liikkumismuodot tageista tulevat muistikannan taulusta, liikkumismuodot.rs; emit suodattaa ne tien sallittuihin.
+        let modes: Vec<&str> = ["bicycle", "walk", "running"].into_iter().filter(|m| allowed.contains(m)).collect();
         let kr = match osm::width_m(t) { Some(x) => x / 4.0, None => if geom::length(&g) > 0.0 { pt.hki_width(&g).map(|x| { lahde0.set(lahde0.get() | LAHDE_HKI); x / 4.0 }).unwrap_or(0.0) } else { 0.0 } };
         let mut bow = 0;
         if h == "cycleway" {

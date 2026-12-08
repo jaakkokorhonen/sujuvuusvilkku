@@ -586,7 +586,7 @@ pub use runko::Pientare;
 #[cfg(not(pientare_vertailu))]
 mod runko {
     use super::*;
-    use crate::osm::{allowed_modes, Osm, Way};
+    use crate::osm::{Osm, Way};
     use geos::Geom;
 
     pub struct Pientare {
@@ -650,7 +650,7 @@ mod runko {
                 }
                 let ring: Vec<i64> = w.nodes.iter().copied().filter(|n| o.nodes_map.contains_key(n)).collect();
                 let coords: Vec<Pt> = ring.iter().map(|n| o.nodes_map[n]).collect();
-                let allowed = allowed_modes(&w.tags);
+                let allowed = &w.allowed;
                 let kind = crate::osm::tag_of(&w.tags);
                 for (a, b, modes) in area_crossings(&ring, &coords, &w.tags, &|m| allowed.contains(m), |n| o.uses.get(&n).copied().unwrap_or(0) > 1, |a, b| edges.contains(&(a, b))) {
                     for seq in [vec![a, b], vec![b, a]] {
