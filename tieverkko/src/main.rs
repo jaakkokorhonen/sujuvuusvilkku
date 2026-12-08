@@ -204,13 +204,18 @@ fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pient
         let w = &o.ways[*wi];
         let t = &w.tags;
         let kohde = format!("{} {}", ids[0], ids.last().unwrap());
-        if let Some(v) = t.get("width") { rivit.push((kohde.clone(), "leveys", "osm", v.clone())); }
-        let g = o.coords(ids);
-        if geom::length(&g) > 0.0 { if let Some(x) = pt.hki_width(&g) { rivit.push((kohde.clone(), "leveys", "hki_kevytliikenne", x.to_string())); } }
-        if let Some(v) = mt.as_ref().and_then(|m| digiroad::width_at(&dr.lev, m)) { rivit.push((kohde.clone(), "leveys", "digiroad", v.to_string())); }
+        // Leveyden ehdokkaat ovat samat kuin funktion piece valinta: ajoneuvotiellä vain Digiroad, muilla teillä OSM width ja
+        // Helsingin osan_leveys. Näin saman kohteen ehdokkaat ovat samassa yksikössä.
+        if VEHICLE.contains(t.get("highway").map(|s| s.as_str()).unwrap_or("")) {
+            if let Some(v) = mt.as_ref().and_then(|m| digiroad::width_at(&dr.lev, m)) { rivit.push((kohde.clone(), "leveys", "digiroad", v.to_string())); }
+        } else {
+            if let Some(v) = t.get("width") { rivit.push((kohde.clone(), "leveys", "osm", v.clone())); }
+            let g = o.coords(ids);
+            if geom::length(&g) > 0.0 { if let Some(x) = pt.hki_width(&g) { rivit.push((kohde.clone(), "leveys", "hki_kevytliikenne", x.to_string())); } }
+        }
         if o.cross_ways.contains(&w.id) {
             let tagi = ["footway", "cycleway", "crossing"].iter().find_map(|k| t.get(*k).filter(|v| *k == "crossing" || v.as_str() == "crossing").map(|v| format!("{k}={v}")));
-            rivit.push((kohde.clone(), "suojatie", "osm", tagi.unwrap_or_default()));
+            if let Some(tagi) = tagi { rivit.push((kohde.clone(), "suojatie", "osm", tagi)); }
         }
         if let Some(m) = mt { if e1.contains(&m.link_id) { rivit.push((kohde.clone(), "suojatie", "digiroad", "E1".into())); } }
     }

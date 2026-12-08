@@ -47,7 +47,7 @@ pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &s
         b
     }).collect();
     alueet.par_iter().for_each(|alue| {
-        let f = files.iter().find(|p| p.file_name().unwrap().to_string_lossy().starts_with(&format!("{alue}-"))).unwrap_or_else(|| panic!("aluetta ei löytynyt: {alue}"));
+        let f = files.iter().find(|p| p.file_name().unwrap().to_string_lossy().starts_with(&format!("{alue}-")) && p.extension().is_some_and(|e| e == "geojson")).unwrap_or_else(|| panic!("aluetta ei löytynyt: {alue}"));
         let gj: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
         let feat = &gj["features"][0];
         let kunta = feat["properties"]["kunta"].as_str().unwrap_or("").to_string();
