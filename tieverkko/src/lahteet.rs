@@ -74,8 +74,8 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, alueet: &[PathBuf], paketit: 
     let t0 = Instant::now();
     let pbf = lahde.join("geofabrik").join("finland-latest.osm.pbf");
     let tv = lahde.join("tieverkko-lahteet");
-    // Rajaussuorakulmio lon_min,lon_max,lat_min,lat_max johdetaan rakennettavien alueiden rajojen pisteistä, koordinaattori
-    // 8.12.2026. Ympäristömuuttuja LAHDE_BBOX, esimerkiksi Rovaniemi 24.2,27.9,65.9,67.5, ohittaa johdetun arvon.
+    // Rajaussuorakulmio lon_min,lon_max,lat_min,lat_max johdetaan rakennettavien alueiden rajojen pisteistä.
+    // Ehdotus: koko Suomen luku vei yhdellä alueella 11,8 Gt muistia ja yli 6 Gt väliaikaistiedostoja 8.12.2026. Ympäristömuuttuja LAHDE_BBOX, esimerkiksi Rovaniemi 24.2,27.9,65.9,67.5, ohittaa johdetun arvon.
     let bbox: Option<Vec<f64>> = std::env::var("LAHDE_BBOX").ok().map(|v| v.split(',').map(|x| x.trim().parse().unwrap()).collect())
         .or_else(|| alueiden_suorakulmio(alueet));
     eprintln!("lähteiden rajaus {bbox:?}");
@@ -113,7 +113,7 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, alueet: &[PathBuf], paketit: 
     meta("digiroad", &format!("Digiroad R-irrotus, maakuntapaketit {}", paketit.iter().map(|p| { let u = url(p); format!("{p}.zip julkaisu {} {u}", julkaisu(&u)) }).collect::<Vec<_>>().join(", ")));
     // Digiroad-paketin zip poistetaan purun jälkeen, joten tiiviste luetaan tiedostosta, jonka hae.rs kirjoitti ennen purkua.
     // Ennen tätä muutosta puretuilla paketeilla tiedostoa ei ole, ja silloin tiiviste lasketaan kansion digiroad-paketit
-    // zipistä, josta paketti purettiin, käyttäjä 8.12.2026. Hakupäivä on silloin zipin muokkauspäivä.
+    // zipistä, josta paketti purettiin. Oletus, käyttäjän sanoja ei ole. Hakupäivä on silloin zipin muokkauspäivä.
     for p in paketit {
         let f = tv.join("digiroad").join(p).join(format!("{p}.zip.sha256"));
         let zip = tv.join("digiroad-paketit").join(format!("{p}.zip"));
