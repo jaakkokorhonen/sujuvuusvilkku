@@ -160,26 +160,24 @@ fn tieverkot(mut a: Vec<String>) {
     harm::kirjoita_rivit(&con, &std::mem::take(&mut b.rows));
     let (mut rows, cross) = harm::lue_rivit(&con, &o.cross_ways);
     log(&format!("rivejä ennen harmonisointia {}", rows.len()));
-    // Muistikanta ja väliaikaistiedostot vapautetaan ennen harmonisointia.
-    drop(con);
-    let _ = std::fs::remove_dir_all(&tmp);
+    // Harmonisointi laskee Rustissa verkon läpikäynnillä, ja tulos kulkee taulun rivi kautta deltana.
+    let ennen: Vec<(Vec<String>, bool)> = rows.iter().map(|r| (r.modes.clone(), r.alive)).collect();
     harm::harmonize_all(&mut rows, &o.nodes_map, &cross);
-    log("harmonisointi valmis");
+    let n = harm::kirjoita_harmonisointi(&con, &ennen, &rows);
+    drop(ennen);
+    let (rows, _) = harm::lue_rivit(&con, &HashSet::new());
+    log(&format!("harmonisointi valmis, delta {n} riviä"));
+    // Taajaman katkaisu tuottaa segmentit Rustissa, ja ne kulkevat taulun segmentti kautta; kulkutapojen siivous on SQL-delta.
     let mut segs: Vec<Seg> = vec![];
     for r in rows.iter().filter(|r| r.alive) { write_row(&o, r, &mut segs); }
-    // Suunnattu solmupari ja kulkutapa yksilöivät segmentin, tietomalli.md Segmentti tieverkossa.
-    // Taajaman katkaisu välisolmuista voi tehdä samasta yhteisestä polun osasta saman palan
-    // usealle riville, kun risteysryhmän viivat jatkuvat tunnistesolmuun samaa reittiä.
-    // Kulkutapa jää ensimmäiselle palalle.
-    let mut seen: std::collections::HashSet<(i64, i64, String)> = std::collections::HashSet::new();
-    for sg in segs.iter_mut() {
-        let mut parts: Vec<&str> = sg.tags.split(',').collect();
-        let head = parts.remove(0);
-        let kept: Vec<&str> = parts.into_iter().filter(|m| *m == "taajama" || seen.insert((sg.s, sg.e, m.to_string()))).collect();
-        sg.tags = std::iter::once(head).chain(kept).collect::<Vec<_>>().join(",");
-    }
-    segs.retain(|sg| sg.tags.split(',').skip(1).any(|m| m != "taajama"));
-    log(&format!("segmenttejä {}", segs.len()));
+    drop(rows);
+    alueet::kirjoita_segmentit(&con, &std::mem::take(&mut segs));
+    let n = alueet::siivoa_kulkutavat(&con);
+    let segs = alueet::lue_segmentit(&con);
+    log(&format!("segmenttejä {}, kulkutapojen siivouksen delta {n} riviä", segs.len()));
+    // Muistikanta ja väliaikaistiedostot vapautetaan ennen rajakatkaisua ja aluetiedostojen kirjoitusta.
+    drop(con);
+    let _ = std::fs::remove_dir_all(&tmp);
     if rajaus {
         let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
         let osm_base = serde_json::json!({ "koko": o.osm_base }).to_string().replace("\":\"", "\": \"");

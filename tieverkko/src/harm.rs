@@ -365,3 +365,23 @@ pub fn lue_rivit(con: &duckdb::Connection, cross_ways: &HashSet<i64>) -> (Vec<Ro
     }).collect();
     (rows, cross)
 }
+
+/// Harmonisoinnin tulos tauluun rivi deltana, toteutussuunnitelma-duckdb-rust.md kohta 3.2. Harmonisointi muuttaa
+/// olemassa olevista riveistä vain kulkutapoja ja alive-tietoa, joten ennen-tilaksi riittää (modes, alive) riveittäin;
+/// muuttuneet rivit ovat muutos ja uudet rivit, tunnisteet ennen-tilan pituudesta alkaen, lisays. Muuttuneen rivin
+/// OSM-tie way otetaan taulusta. Palauttaa deltan rivimäärän.
+pub fn kirjoita_harmonisointi(con: &duckdb::Connection, ennen: &[(Vec<String>, bool)], rows: &[Row]) -> i64 {
+    use duckdb::types::Value;
+    crate::aanestys::luo_delta(con, "rivi");
+    {
+        let mut ap = con.appender("rivi_delta").unwrap();
+        for (i, r) in rows.iter().enumerate() {
+            let muutos = match ennen.get(i) { Some((m, a)) if *m == r.modes && *a == r.alive => continue, Some(_) => "muutos", None => "lisays" };
+            ap.append_row(duckdb::params![i as i64, r.s, r.e, Value::List(r.seq.iter().map(|&n| Value::BigInt(n)).collect()),
+                Value::List(r.coords.iter().map(|&x| Value::Double(x)).collect()), r.len, r.changed, r.tag,
+                Value::List(r.modes.iter().map(|m| Value::Text(m.clone())).collect()), r.lim, r.taaj, r.alive, r.lahteet, Value::Null, muutos]).unwrap();
+        }
+    }
+    con.execute_batch("UPDATE rivi_delta d SET way = r.way FROM rivi r WHERE d.id = r.id AND d.muutos = 'muutos'").unwrap();
+    crate::aanestys::sovella_delta(con, "rivi", &["id"])
+}

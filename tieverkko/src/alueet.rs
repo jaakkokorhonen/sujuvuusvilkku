@@ -200,3 +200,50 @@ pub fn rajaa(con: &duckdb::Connection, o: &mut crate::osm::Osm, alue: &Geometry)
     o.pieces = crate::osm::lue_palat(con, &o.ways);
     o.ways.len()
 }
+
+/// Segmentit tauluun segmentti delta-protokollalla, toteutussuunnitelma-duckdb-rust.md kohta 3.2. Segmentin tunniste on
+/// sen järjestysnumero, ja lue_segmentit lukee tunnisteen järjestyksessä.
+pub fn kirjoita_segmentit(con: &duckdb::Connection, segs: &[Seg]) {
+    use duckdb::types::Value;
+    con.execute_batch("CREATE OR REPLACE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT)").unwrap();
+    crate::aanestys::luo_delta(con, "segmentti");
+    {
+        let mut ap = con.appender("segmentti_delta").unwrap();
+        for (i, s) in segs.iter().enumerate() {
+            ap.append_row(duckdb::params![i as i64, s.s, s.e, Value::List(s.ll.iter().map(|&x| Value::Double(x)).collect()), s.tags, s.lim, s.lahteet, "lisays"]).unwrap();
+        }
+    }
+    crate::aanestys::sovella_delta(con, "segmentti", &["id"]);
+}
+
+/// Kulkutapojen siivous SQL:llä deltana. Suunnattu solmupari ja kulkutapa yksilöivät segmentin, tietomalli.md Segmentti
+/// tieverkossa. Taajaman katkaisu välisolmuista voi tehdä samasta yhteisestä polun osasta saman palan usealle riville,
+/// kun risteysryhmän viivat jatkuvat tunnistesolmuun samaa reittiä. Kulkutapa jää ensimmäiselle segmentille tunnisteen
+/// ja tagin sijainnin järjestyksessä; tagien ensimmäinen osa on tie ja taajama säilyy aina. Segmentti, jolle ei jää muuta
+/// kulkutapaa kuin taajama, poistetaan. Palauttaa deltan rivimäärän.
+pub fn siivoa_kulkutavat(con: &duckdb::Connection) -> i64 {
+    crate::aanestys::luo_delta(con, "segmentti");
+    con.execute_batch("INSERT INTO segmentti_delta BY NAME
+WITH osa AS (
+  SELECT g.id, g.s, g.e, u.osa, u.pos FROM segmentti g, unnest(string_split(g.tags, ',')) WITH ORDINALITY AS u(osa, pos)),
+pidetty AS (
+  SELECT id, osa, pos FROM osa
+  QUALIFY pos = 1 OR osa = 'taajama' OR row_number() OVER (PARTITION BY s, e, osa, pos = 1 ORDER BY id, pos) = 1),
+uusi AS (
+  SELECT id, string_agg(osa, ',' ORDER BY pos) tags, bool_or(pos > 1 AND osa <> 'taajama') jaa FROM pidetty GROUP BY id)
+SELECT g.* REPLACE (u.tags AS tags), CASE WHEN u.jaa THEN 'muutos' ELSE 'poisto' END muutos
+FROM segmentti g JOIN uusi u USING (id) WHERE NOT u.jaa OR u.tags <> g.tags").unwrap();
+    crate::aanestys::sovella_delta(con, "segmentti", &["id"])
+}
+
+/// Segmentit taulusta segmentti tunnisteen järjestyksessä.
+pub fn lue_segmentit(con: &duckdb::Connection) -> Vec<Seg> {
+    use duckdb::types::Value;
+    let mut st = con.prepare("SELECT id, s, e, ll, tags, lim, lahteet FROM segmentti ORDER BY id").unwrap();
+    st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, Value>(3)?, r.get::<_, String>(4)?,
+        r.get::<_, Option<i64>>(5)?, r.get::<_, u8>(6)?))).unwrap().map(|x| {
+        let (id, s, e, ll, tags, lim, lahteet) = x.unwrap();
+        let ll = match ll { Value::List(l) => l.into_iter().map(|v| match v { Value::Double(v) => v, v => panic!("segmentin {id} koordinaatti ei ole DOUBLE: {v:?}") }).collect(), v => panic!("segmentin {id} ll ei ole lista: {v:?}") };
+        Seg { s, e, ll, tags, lim, lahteet }
+    }).collect()
+}
