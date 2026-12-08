@@ -118,16 +118,9 @@ pub fn load(con: &duckdb::Connection) -> Osm {
         ways.push(Way { id, nodes, tags, allowed });
     }
     let uses = node_uses(&ways);
-    let mut pieces: Vec<(usize, Vec<i64>)> = vec![];
-    for (wi, w) in ways.iter().enumerate() {
-        let ids: Vec<i64> = w.nodes.iter().cloned().filter(|n| nodes_map.contains_key(n)).collect();
-        if ids.len() < 2 { continue; }
-        let mut cur = vec![ids[0]];
-        for k in 1..ids.len() {
-            cur.push(ids[k]);
-            if k == ids.len() - 1 || uses[&ids[k]] > 1 { pieces.push((wi, std::mem::replace(&mut cur, vec![ids[k]]))); }
-        }
-    }
+    // Risteysvälien palat SQL:llä taulusta osm_way tauluun pala, toteutussuunnitelma vaihe 5.
+    con.execute_batch(PALAT_SQL).unwrap();
+    let mut pieces = lue_palat(con, &ways);
     // Renkaiden ja saman solmuparin palojen katkaisu: silmukka kolmeen, rinnakkainen pala kahteen osaan.
     let pkey = |s: &[i64]| { let (a, b) = (s[0], *s.last().unwrap()); if a < b { (a, b) } else { (b, a) } };
     loop {
@@ -165,6 +158,23 @@ pub fn load(con: &duckdb::Connection) -> Osm {
     }).map(|w| w.id).collect();
     Osm { ways, nodes_map, lonlat, uses, pieces, cross_ways, osm_base, fwd, inv_proj }
 }
+
+/// Risteysvälien palat taulusta osm_way tauluun pala. Solmu on risteys, kun sitä käyttää useampi kuin yksi
+/// tie tai sama tie kahdesti; suljetun tien viimeistä solmua ei lasketa, kuten node_uses. Tien solmuista
+/// otetaan vain taulussa osm_node olevat, ja alle kahden solmun tie ei tuota palaa. Pala katkeaa risteykseen
+/// ja tien viimeiseen solmuun, ensimmäinen solmu ei katkaise. id on palan järjestysnumero tien id:n ja
+/// palan järjestyksen mukaan.
+const PALAT_SQL: &str = "CREATE OR REPLACE TABLE pala AS
+WITH w AS (SELECT id, nodes::BIGINT[] n FROM osm_way),
+u AS (SELECT x, count(*) c FROM (SELECT unnest(CASE WHEN len(n) > 1 AND n[1] = n[len(n)] THEN n[1:len(n) - 1] ELSE n END) x FROM w) GROUP BY x),
+s AS (SELECT id, unnest(n) x, generate_subscripts(n, 1) i FROM w),
+f AS (SELECT id, x, row_number() OVER (PARTITION BY id ORDER BY i) - 1 k, count(*) OVER (PARTITION BY id) m
+      FROM s WHERE x IN (SELECT id FROM osm_node)),
+b AS (SELECT f.id, f.x, f.k, f.m, (f.k > 0 AND (f.k = f.m - 1 OR u.c > 1))::INT r FROM f JOIN u USING (x) WHERE f.m >= 2),
+c AS (SELECT *, sum(r) OVER (PARTITION BY id ORDER BY k ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) - r p FROM b),
+e AS (SELECT id, x, k, unnest(CASE WHEN r = 1 AND k < m - 1 THEN [p, p + 1] ELSE [p] END) p FROM c),
+g AS (SELECT id way_id, p, list(x ORDER BY k) nodes FROM e GROUP BY id, p)
+SELECT (row_number() OVER (ORDER BY way_id, p) - 1)::BIGINT id, way_id, nodes FROM g ORDER BY id";
 
 /// Palat tauluun pala deltana, toteutussuunnitelma kohta 3.2 ja vaihe 5. id on palan järjestysnumero,
 /// joten lukeminen id-järjestyksessä antaa saman järjestyksen kuin laskenta.
@@ -236,5 +246,22 @@ mod tests {
         let con = duckdb::Connection::open_in_memory().unwrap();
         kirjoita_palat(&con, &ways, &pieces);
         assert_eq!(lue_palat(&con, &ways), pieces);
+    }
+
+    /// Palat SQL:llä: Rovaniemen tie 32654393 katkeaa omaan välisolmuunsa 367111517, osm_node-taulusta
+    /// puuttuva solmu 367111516 jätetään pois, tie 2 jakaa solmun 367111515 ja tie 3 jää yhden solmun takia pois.
+    #[test]
+    fn palat_sql_katkaisee_risteyksiin() {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("CREATE TABLE osm_way (id BIGINT, nodes BIGINT[]); CREATE TABLE osm_node (id BIGINT);
+            INSERT INTO osm_way VALUES (32654393, [367111515, 12923550001, 367111516, 367111517, 367111518, 6050805829, 367111517]),
+              (2, [1, 367111515, 3]), (3, [1, 99]);
+            INSERT INTO osm_node SELECT DISTINCT x FROM (SELECT unnest(nodes) x FROM osm_way) WHERE x NOT IN (367111516, 99)").unwrap();
+        con.execute_batch(PALAT_SQL).unwrap();
+        let ways: Vec<Way> = [2, 3, 32654393].iter().map(|&id| Way { id, nodes: vec![], tags: Tags::default(), allowed: HashSet::new() }).collect();
+        assert_eq!(lue_palat(&con, &ways), vec![
+            (0, vec![1, 367111515]), (0, vec![367111515, 3]),
+            (2, vec![367111515, 12923550001, 367111517]), (2, vec![367111517, 367111518, 6050805829, 367111517]),
+        ]);
     }
 }
