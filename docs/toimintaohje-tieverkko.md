@@ -13,6 +13,8 @@ last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
   - date: "2026-12-08"
+    change: "Viiden bugin korjaus ja luonnosten poisto siirretty ratkaistavista päätöksiin"
+  - date: "2026-12-08"
     change: "Tila: CodeQL:n Python-analyysin poisto"
   - date: "2026-12-08"
     change: "Säännöille 10–14 idea, motiivi, periaatteet ja kirjallisuus, muistinvaraisuus vain Käsitteissä, käsitteet Ehdotuksiksi lähteineen, testien tila CI-ajosta"
@@ -225,6 +227,7 @@ Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026
 2. Leikkausalikomentoa ei tehdä nyt. Tarkasti leikattu testiaineisto on sessiorepossa, ja alikomentoa tarvitaan, kun lähteet päivittyvät tai testialue vaihtuu.
 3. Verkkohaut pysyvät speksin mukaisina, eli tieverkot-komento kutsuu hakua.
 4. Gitean mainiin yhdistetään ilman merge-sanaa. Merge-sana koskee vain GitHubin mainia.
+5. Viiden bugin korjauksista, commit c7e62f2, korjaukset 1 ja 5 pidetään, ja korjaukset 2–4 peruttiin commitissa a338e97. Leikkausluonnosten poisto sessiorepossa, commit 4dc06e1, jää voimaan. Lähde on käyttäjän sana "toteuta muut ehdotukset".
 
 ### Tila
 
@@ -236,7 +239,6 @@ Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026
 
 ### Käyttäjän ratkaistavat
 
-- Pidetäänkö viiden bugin korjaus, commit c7e62f2, ja leikkausluonnosten poisto sessiorepossa, commit 4dc06e1. Ne tehtiin ennen kuin tehtävä rajattiin pois.
 
 ## 6. Vaiheet
 
