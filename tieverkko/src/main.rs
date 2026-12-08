@@ -162,7 +162,8 @@ fn tieverkot(mut a: Vec<String>) {
     log(&format!("leveys- ja suojatie-ehdokkaat tallennettu, leveys äänestetty {} palalle", leveys.len()));
     let mut b = Build { o: &o, rows: vec![] };
     let ends: Vec<(i64, i64)> = o.pieces.iter().map(|(_, s)| (s[0], *s.last().unwrap())).collect();
-    let node_area = digiroad::node_areas(&ends, &matches, &dr.area);
+    let ajoneuvo: Vec<bool> = o.pieces.iter().map(|(wi, _)| o.ways[*wi].tags.get("highway").is_some_and(|h| digiroad::VEHICLE.contains(&h.as_str()))).collect();
+    let node_area = digiroad::node_areas(&ends, &matches, &dr.area, &ajoneuvo);
     for (pi, (wi, ids)) in o.pieces.iter().enumerate() {
         piece(&mut b, &dr, &pt, &taajama, &node_area, *wi, ids, matches[pi].as_ref(), leveys.get(&pala_id[pi].to_string()));
     }

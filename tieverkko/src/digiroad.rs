@@ -249,13 +249,44 @@ pub fn width_at(lev: &HashMap<String, Vec<LevRow>>, mt: &Match) -> Option<i64> {
 }
 
 /// Alueen rajoitus solmuille: aluelinkkiin liitetyn palan päätesolmut saavat alueen arvon,
-/// myöhempi pala korvaa aiemman.
-pub fn node_areas(pieces: &[(i64, i64)], matches: &[Option<Match>], area: &HashMap<String, i64>) -> HashMap<i64, i64> {
+/// myöhempi pala korvaa aiemman. Digiroadiin liittämättömät ajoneuvotien palat muodostavat yhtenäisiä
+/// ryhmiä; ryhmä saa alueen arvon kaikkiin solmuihinsa, jos se koskettaa alueen solmuja ja niillä on
+/// yksi ja sama arvo. Ryhmä, joka koskettaa kahta eri arvoa, ei saa kumpaakaan, koska alue ei etene
+/// eri arvon C34:n yli. Kävely- ja pyörätiet eivät levitä arvoa.
+pub fn node_areas(pieces: &[(i64, i64)], matches: &[Option<Match>], area: &HashMap<String, i64>, ajoneuvo: &[bool]) -> HashMap<i64, i64> {
     let mut out = HashMap::new();
     for (&(s, e), mt) in pieces.iter().zip(matches) {
         if let Some(v) = mt.as_ref().and_then(|m| area.get(&m.link_id)) {
             out.insert(s, *v);
             out.insert(e, *v);
+        }
+    }
+    // Union-find liittämättömien ajoneuvopalojen solmuille.
+    let mut isa: HashMap<i64, i64> = HashMap::new();
+    fn juuri(isa: &mut HashMap<i64, i64>, x: i64) -> i64 {
+        let mut r = x;
+        while let Some(&p) = isa.get(&r) { if p == r { break; } r = p; }
+        isa.insert(x, r);
+        r
+    }
+    for (i, (&(s, e), mt)) in pieces.iter().zip(matches).enumerate() {
+        if mt.is_some() || !ajoneuvo[i] { continue; }
+        isa.entry(s).or_insert(s);
+        isa.entry(e).or_insert(e);
+        let (a, b) = (juuri(&mut isa, s), juuri(&mut isa, e));
+        if a != b { isa.insert(a, b); }
+    }
+    let solmut: Vec<i64> = isa.keys().copied().collect();
+    let mut arvot: HashMap<i64, std::collections::BTreeSet<i64>> = HashMap::new();
+    let mut ryhma: Vec<(i64, i64)> = vec![];
+    for n in solmut {
+        let r = juuri(&mut isa, n);
+        ryhma.push((n, r));
+        if let Some(&v) = out.get(&n) { arvot.entry(r).or_default().insert(v); }
+    }
+    for (n, r) in ryhma {
+        if let Some(a) = arvot.get(&r) {
+            if a.len() == 1 && !out.contains_key(&n) { out.insert(n, *a.iter().next().unwrap()); }
         }
     }
     out
@@ -291,7 +322,8 @@ pub fn speed_limit(
                 return (lim, "digiroad");
             }
         }
-    } else {
+    } else if highway != "living_street" && highway != "pedestrian" {
+        // Pihakatu ja kävelykatu: laki 43 § ja 44 § voittavat alueen arvon, kun Digiroadissa ei ole arvoa.
         let a = node_area_start.filter(|&v| v != 0).or(node_area_end.filter(|&v| v != 0));
         if let Some(v) = a {
             return (v, "alue");
