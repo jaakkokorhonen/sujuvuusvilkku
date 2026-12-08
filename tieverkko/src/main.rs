@@ -9,7 +9,6 @@
 //!   postinumerot KANSIO  hakee ja siivoaa kaikki Suomen postinumeroalueet, hae.rs
 //!   kunnat KANSIO  hakee ja siivoaa kaikki Suomen kunnat, hae.rs
 //!   tarkista KANSIO  julkaisun tarkistukset, tarkista.rs
-//!   taajama-alue DIGIROAD_KANSIO ULOS.geojson  taajama_alue.rs
 //! ALUE on postinumero, oletuksena kaikki rajakansion postinumerot/*.geojson. Aluetiedoston nimi on
 //! ALUE-SHA256-vVERSIO.db tai .pmtiles, versio ympäristömuuttujasta APP_VERSION_NAME, esimerkiksi 0.1.0.
 //! Yksi tiedosto rajauksen sisältä: LAHDEKANSIO RAJAKANSIO --polygon RAJAUS.geojson ULOS.db,
@@ -26,7 +25,6 @@ mod harm;
 mod lahteet;
 mod liikkumismuodot;
 mod pohjakartat;
-mod taajama_alue;
 mod tarkista;
 mod osm;
 mod pientare;
@@ -54,7 +52,7 @@ pub const LAHDE_HKI: u8 = 2;
 /// Digiroad-linkki tai Digiroadin nopeusrajoitusalue.
 pub const LAHDE_DR: u8 = 4;
 
-fn ohje() -> ! { eprintln!("{}", include_str!("main.rs").lines().skip(3).take(13).map(|l| &l[4.min(l.len())..]).collect::<Vec<_>>().join("\n")); std::process::exit(2) }
+fn ohje() -> ! { eprintln!("{}", include_str!("main.rs").lines().skip(3).take(12).map(|l| &l[4.min(l.len())..]).collect::<Vec<_>>().join("\n")); std::process::exit(2) }
 
 /// Rajakansion kaikki postinumerot, kun alueita ei annettu.
 fn kaikki_alueet(rajat: &str) -> Vec<String> {
@@ -81,7 +79,6 @@ fn main() {
     let k = a.get(1).cloned().unwrap_or_default();
     match k.as_str() {
         "tarkista" if a.len() == 3 => tarkista::tarkista(&a[2]),
-        "taajama-alue" if a.len() == 4 => taajama_alue::taajama_alue(&a[2..]),
         // Ilman alueita paketit annetaan muuttujassa DIGIROAD_PAKETIT.
         "hae" if a.len() == 3 => hae::hae(std::path::Path::new(&a[2]), &hae::paketit(&[])),
         "postinumerot" if a.len() == 3 => hae::postinumerot(std::path::Path::new(&a[2])),
@@ -91,7 +88,7 @@ fn main() {
             pohjakartat::pohjakartat(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), &al);
         }
         "tieverkot" if a.len() >= 5 => { a.remove(1); tieverkot(a); }
-        _ if a.len() >= 4 && !["tarkista", "taajama-alue", "hae", "postinumerot", "kunnat", "pohjakartat", "tieverkot"].contains(&k.as_str()) => {
+        _ if a.len() >= 4 && !["tarkista", "hae", "postinumerot", "kunnat", "pohjakartat", "tieverkot"].contains(&k.as_str()) => {
             let polygon = a.len() == 6 && a[3] == "--polygon";
             let (rajat, out) = (a[2].clone(), a[3].clone());
             let al = if a.len() > 4 { a[4..].to_vec() } else { kaikki_alueet(&rajat) };
