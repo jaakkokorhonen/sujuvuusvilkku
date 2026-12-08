@@ -53,6 +53,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Puhelimen käynnistyksen jälkeen ilmoitus, joka jatkaa tallennusta, KaynnistysReceiver. -->
+        <receiver
+            android:name=".KaynnistysReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Mikrofoni: äänen luokittelu ja äänitallenne, issues 18 ja 19. -->
         <service
@@ -87,6 +95,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Raakadata, issue 13 vaihe 6 ja tietomalli.md "Raakadata". -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- Ei merkintää neverForLocation, koska skannauksesta päätellään sijaintia. -->

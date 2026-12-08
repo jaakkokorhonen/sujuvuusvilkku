@@ -52,6 +52,7 @@ final class Paivitys {
     static final String CHANNEL = "paivitys";
     static final int NOTIF_CONFIRM = 7001;
     static final int NOTIF_UPDATED = 7002;
+    static final int NOTIF_BOOTED = 7003;
     static final String PREFS = "paivitys";
     static final String APK_FILE = "paivitys.apk";
 

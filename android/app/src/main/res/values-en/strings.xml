@@ -20,6 +20,8 @@
     <string name="paivitys_valmis_teksti">Tap to install the update</string>
     <string name="paivitetty_otsikko">Sujuvuusvilkku updated</string>
     <string name="paivitetty_teksti">Sujuvuusvilkku updated, tap to continue recording</string>
+    <string name="kaynnistetty_otsikko">Sujuvuusvilkku restarted</string>
+    <string name="kaynnistetty_teksti">Phone restarted, tap to continue recording</string>
     <string name="kamera_kanava">Dashcam start</string>
     <string name="kamera_kaynnistyy">Dashcam starting</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Trip recording</string>
