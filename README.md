@@ -35,7 +35,7 @@ Testiversio päivittää itsensä GitHub Releasesista. Tallennuksen aikana uusi 
 - `app`: laitekerros. SQLite, taustasijainti, kartta ja käyttöliittymä.
 - `android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataPlugin.java`: natiivi Capacitor-liitännäinen, joka kirjoittaa, lukee ja poistaa raakadatan.
 - `android/app/src/main/java/fi/sujuvuusvilkku/app/RaakadataCollector.java`: raakadatan keruu.
-- `scripts/hae-lahteet.py`: tieverkon lähteiden haku, ympäristömuuttujalla `MML_BBOX` myös Maanmittauslaitoksen polut ja ajopolut. Tieverkon rakentaa Rust-ohjelma `tieverkko/`, säännöt tietomalli.md:ssä. `npm run network` rakentaa testien tieverkon `test/tieverkkoSQLite.db` rajauksella `scripts/kehitys-alue.geojson`. Lähteet lukee muistissa olevaan DuckDB-kantaan `tieverkko/src/lahteet.rs`.
+- Alikomento `hae LAHDEKANSIO`, `tieverkko/src/hae.rs`: tieverkon lähteiden haku, ympäristömuuttujalla `MML_BBOX` myös Maanmittauslaitoksen polut ja ajopolut. Tieverkon rakentaa Rust-ohjelma `tieverkko/`, säännöt tietomalli.md:ssä. `npm run network` rakentaa testien tieverkon `test/tieverkkoSQLite.db` rajauksella `scripts/kehitys-alue.geojson`. Lähteet lukee muistissa olevaan DuckDB-kantaan `tieverkko/src/lahteet.rs`.
 - `tieverkko/`: postinumeroalueittaiset tieverkot ja pohjakartat Rust-ohjelmalla, alikomennot `tieverkot` ja `pohjakartat`, issuet 29, 40 ja 42, katso osio Aluetiedostojen uusinta.
 - `ios`, `android`: Capacitorin luomat natiiviprojektit.
 
