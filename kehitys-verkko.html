@@ -109,13 +109,13 @@ map.on('load', () => {
   map.fitBounds(b, { padding: 20, animate: false });
 });
 const suodata = () => {
-  const valitut = [...document.querySelectorAll('#suodattimet input:checked')].map((i) => i.value);
+  const valitut = [...document.querySelectorAll('#suodattimet input[data-ryhma]:checked')].map((i) => i.value);
   map.setFilter('verkko', ['any', ...valitut.map((m) => ['get', m])]);
   for (const l of ['paat', 'paat-osuma']) map.setFilter(l, ['in', ['get', 'ryhma'], ['literal', valitut]]);
 };
-document.getElementById('suodattimet').innerHTML = ['car', 'bicycle', 'walk'].map((m) => `<label><input type="checkbox" value="${m}" checked> ${m}</label>`).join('')
+document.getElementById('suodattimet').innerHTML = ['car', 'bicycle', 'walk'].map((m) => `<label><input type="checkbox" data-ryhma value="${m}" checked> ${m}</label>`).join('')
   + '<label><input type="checkbox" id="paatvalinta" checked> kulkutavan umpipäät ja rajasolmut (magenta)</label>';
-document.querySelectorAll('#suodattimet input[value]').forEach((i) => i.addEventListener('change', suodata));
+document.querySelectorAll('#suodattimet input[data-ryhma]').forEach((i) => i.addEventListener('change', suodata));
 document.getElementById('paatvalinta').addEventListener('change', (e) => {
   for (const l of ['paat', 'paat-osuma', 'valittu']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none');
 });
