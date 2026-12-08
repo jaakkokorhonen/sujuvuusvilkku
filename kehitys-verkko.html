@@ -66,7 +66,14 @@ map.on('load', () => {
   map.addSource('verkko', { type: 'geojson', data: { type: 'FeatureCollection', features } });
   map.addSource('paat', { type: 'geojson', data: { type: 'FeatureCollection', features: paat } });
   map.addLayer({ id: 'verkko', type: 'line', source: 'verkko', paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5] } });
-  map.addLayer({ id: 'paat', type: 'circle', source: 'paat', paint: { 'circle-radius': 3, 'circle-color': '#ff00ff' } });
+  map.addLayer({ id: 'paat', type: 'circle', source: 'paat', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 4, 18, 9], 'circle-color': '#ff00ff', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 } });
+  // Läpinäkyvä isompi kosketusalue, jotta pisteen saa valittua ilman tarkkaa osumaa.
+  map.addLayer({ id: 'paat-osuma', type: 'circle', source: 'paat', paint: { 'circle-radius': 14, 'circle-opacity': 0 } });
+  map.addLayer({ id: 'valittu', type: 'circle', source: 'paat', filter: ['==', ['get', 'n'], -1], paint: { 'circle-radius': 12, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#ffff00', 'circle-stroke-width': 3 } });
+  for (const l of ['paat-osuma', 'verkko']) {
+    map.on('mouseenter', l, () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', l, () => { map.getCanvas().style.cursor = ''; });
+  }
   const b = new maplibregl.LngLatBounds();
   for (const f of features) for (const c of f.geometry.coordinates) b.extend(c);
   map.fitBounds(b, { padding: 20, animate: false });
@@ -78,12 +85,26 @@ const suodata = () => {
 document.getElementById('suodattimet').innerHTML = ['car', 'bicycle', 'walk'].map((m) => `<label><input type="checkbox" value="${m}" checked> ${m}</label>`).join('')
   + '<label><input type="checkbox" id="paatvalinta" checked> umpikujat ja reunasolmut (magenta)</label>';
 document.querySelectorAll('#suodattimet input[value]').forEach((i) => i.addEventListener('change', suodata));
-document.getElementById('paatvalinta').addEventListener('change', (e) => map.setLayoutProperty('paat', 'visibility', e.target.checked ? 'visible' : 'none'));
-map.on('click', 'verkko', (e) => {
-  const p = e.features[0].properties;
+document.getElementById('paatvalinta').addEventListener('change', (e) => {
+  for (const l of ['paat', 'paat-osuma', 'valittu']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none');
+});
+// Piste voittaa segmentin, kun klikkaus osuu molempiin.
+map.on('click', (e) => {
+  const piste = map.queryRenderedFeatures(e.point, { layers: ['paat-osuma'] })[0];
+  if (piste) {
+    const n = piste.properties.n;
+    map.setFilter('valittu', ['==', ['get', 'n'], n]);
+    const rivit = features.filter((f) => f.properties.s === n || f.properties.e === n).map((f) => `rivi ${f.properties.id} ${f.properties.tags}`);
+    document.getElementById('tiedot').textContent = `solmu ${n}\n${n < 0 ? 'rajasolmu (negatiivinen tunniste)' : 'OSM-solmu, umpikuja tai rajan reuna'}\n${rivit.join('\n')}`;
+    return;
+  }
+  const s = map.queryRenderedFeatures(e.point, { layers: ['verkko'] })[0];
+  if (!s) return;
+  map.setFilter('valittu', ['==', ['get', 'n'], -1]);
+  const p = s.properties;
   document.getElementById('tiedot').textContent = `rivi ${p.id}\n${p.s} → ${p.e}\n${p.tags}\nnopeusrajoitus ${p.lim < 0 ? 'ei' : p.lim}`;
 });
-window.verkko = { features, paat };
+window.verkko = { features, paat, map };
 </script>
 </body>
 </html>
