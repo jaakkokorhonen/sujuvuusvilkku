@@ -156,7 +156,9 @@
       "mikrofoni": "Mikrofoni",
       "aanitallenne": "Iänitallenne",
       "kaatuminen": "Viimekertanen kaatuminen",
-      "taustasijainti": "Taustasijainti"
+      "taustasijainti": "Taustasijainti",
+      "pysaytys": "Keruu pysäytettiin",
+      "jumi": "Keruusäekeen jumissa"
     },
     "tila": {
       "ei": "ei kerätä",

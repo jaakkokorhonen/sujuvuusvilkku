@@ -306,7 +306,7 @@ public class RaakadataPlugin extends Plugin {
     @PluginMethod
     public void stop(PluginCall call) {
         synchronized (RaakadataPlugin.class) {
-            if (collector != null) collector.stop();
+            if (collector != null) collector.stop(call.getString("syy", "tuntematon"));
             collector = null;
         }
         Paivitys.recordingStopped(getContext());

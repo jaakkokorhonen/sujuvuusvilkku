@@ -156,7 +156,9 @@
       "mikrofoni": "Micrófono",
       "aanitallenne": "Grabación de audio",
       "kaatuminen": "Último cierre inesperado",
-      "taustasijainti": "Ubicación en segundo plano"
+      "taustasijainti": "Ubicación en segundo plano",
+      "pysaytys": "Recogida detenida",
+      "jumi": "Hilo de recogida bloqueado"
     },
     "tila": {
       "ei": "no se recoge",

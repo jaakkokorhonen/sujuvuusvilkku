@@ -156,7 +156,9 @@
       "mikrofoni": "Microphone",
       "aanitallenne": "Audio recording",
       "kaatuminen": "Previous crash",
-      "taustasijainti": "Background location"
+      "taustasijainti": "Background location",
+      "pysaytys": "Collection stopped",
+      "jumi": "Collection thread stuck"
     },
     "tila": {
       "ei": "not collected",

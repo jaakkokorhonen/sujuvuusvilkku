@@ -156,7 +156,9 @@
       "mikrofoni": "Mikrofon",
       "aanitallenne": "Ljudinspelning",
       "kaatuminen": "Senaste krasch",
-      "taustasijainti": "Plats i bakgrunden"
+      "taustasijainti": "Plats i bakgrunden",
+      "pysaytys": "Insamlingen stoppades",
+      "jumi": "Insamlingstråden fastnade"
     },
     "tila": {
       "ei": "samlas inte in",

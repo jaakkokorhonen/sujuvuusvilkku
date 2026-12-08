@@ -35,7 +35,8 @@ export interface RaakadataPlugin {
   /** Versio ja automaattipäivityksen tila ⋮-valikkoon. */
   paivitys(): Promise<{ versionName: string; testBuild: boolean; status: string }>;
   /** Lopettaa keruun. */
-  stop(): Promise<void>;
+  /** syy kirjataan lokiin ja näkyy tiedotteena seuraavassa käynnistyksessä. */
+  stop(options: { syy: string }): Promise<void>;
   /** Lisätty rivi tapahtumana lokinäkymän virtaa varten. BLOB-arvot ovat base64-muodossa. */
   addListener(
     event: 'row',
@@ -164,13 +165,13 @@ export function setDashcam(on: boolean) {
   void Raakadata.kojelautakamera({ on }).catch(() => undefined);
 }
 
-export async function stopCollection() {
+export async function stopCollection(syy: string) {
   if (!Capacitor.isNativePlatform()) return;
   kerataan = false;
   lupaOngelmat = [];
   taustaOngelmat = [];
   piirraOngelmat();
-  await Raakadata.stop();
+  await Raakadata.stop({ syy });
 }
 
 async function get(key: string) {
