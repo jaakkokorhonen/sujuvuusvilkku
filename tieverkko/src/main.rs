@@ -143,21 +143,26 @@ fn tieverkot(mut a: Vec<String>) {
     log("pientare-aineistot luettu");
     let taajama = osm::Taajama::load(&con, &o.fwd);
     let matches: Vec<Option<digiroad::Match>> = dr.liitokset(&con, &o);
-    ehdokkaat(&con, &o, &dr, &pt, &matches);
-    log("leveys- ja suojatie-ehdokkaat tallennettu");
-    // Lähteet on luettu, muistikanta ja väliaikaistiedostot vapautetaan ennen rakennusta.
-    drop(con);
-    let _ = std::fs::remove_dir_all(&tmp);
-    let mut b = Build { o: &o, rows: vec![], cross_pairs: HashSet::new() };
+    // Palan tunniste taulusta pala samassa järjestyksessä kuin o.pieces, osm::lue_palat.
+    let pala_id: Vec<i64> = { let mut st = con.prepare("SELECT id FROM pala ORDER BY id").unwrap(); st.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect() };
+    assert_eq!(pala_id.len(), o.pieces.len(), "taulun pala rivit eivät vastaa paloja");
+    ehdokkaat(&con, &o, &dr, &pt, &matches, &pala_id);
+    let leveys = aanestys::leveys(&con);
+    log(&format!("leveys- ja suojatie-ehdokkaat tallennettu, leveys äänestetty {} palalle", leveys.len()));
+    let mut b = Build { o: &o, rows: vec![] };
     let ends: Vec<(i64, i64)> = o.pieces.iter().map(|(_, s)| (s[0], *s.last().unwrap())).collect();
     let node_area = digiroad::node_areas(&ends, &matches, &dr.area);
     for (pi, (wi, ids)) in o.pieces.iter().enumerate() {
-        piece(&mut b, &dr, &pt, &taajama, &node_area, *wi, ids, matches[pi].as_ref());
+        piece(&mut b, &dr, &pt, &taajama, &node_area, *wi, ids, matches[pi].as_ref(), leveys.get(&pala_id[pi].to_string()));
     }
     for r in pt.area_rows(&o) { b.out(r.0, r.1, r.2, r.3, r.4, &taajama); }
-    log(&format!("rivejä ennen harmonisointia {}", b.rows.len()));
-    let cross = b.cross_pairs.clone();
-    let mut rows = std::mem::take(&mut b.rows);
+    // Rivit kulkevat kannan kautta: Rust laskee rivien rakenteen, kirjoittaa ne tauluun rivi ja harmonisointi lukee ne taulusta.
+    harm::kirjoita_rivit(&con, &std::mem::take(&mut b.rows));
+    let (mut rows, cross) = harm::lue_rivit(&con, &o.cross_ways);
+    log(&format!("rivejä ennen harmonisointia {}", rows.len()));
+    // Muistikanta ja väliaikaistiedostot vapautetaan ennen harmonisointia.
+    drop(con);
+    let _ = std::fs::remove_dir_all(&tmp);
     harm::harmonize_all(&mut rows, &o.nodes_map, &cross);
     log("harmonisointi valmis");
     let mut segs: Vec<Seg> = vec![];
@@ -186,24 +191,26 @@ fn tieverkot(mut a: Vec<String>) {
 }
 
 /// Leveys- ja suojatie-ehdokkaat paloittain tauluun ehdokas, toteutussuunnitelma-duckdb-rust.md kohta 3.3. Kohde on palan
-/// solmupari, kohdan 6 ehdotus. Nykyinen valinta säilyy funktiossa piece, joten ehdokkaat eivät muuta tieverkkoa.
+/// tunniste taulussa pala; kohdan 6 ehdottama solmupari ei yksilöi palaa, koska rinnakkaisilla paloilla voi olla sama solmupari.
+/// Leveyden äänestää aanestys::leveys, ja piece käyttää tulosta. OSM width kirjataan ehdokkaaksi vain, jos se jäsentyy
+/// osm::width_m-säännöllä, koska jäsentymätön width ei kelpaa leveydeksi ja piece siirtyy silloin Helsingin osan_leveyteen.
 /// Lähteet: OSM width ja crossing-tagit, Helsingin osan_leveys, Digiroadin DR_LEVEYS ARVO ja liikennemerkki E1 Suojatie
 /// palaan liitetyllä linkillä. Arvot ovat lähteen kenttiä sellaisinaan, aanestys.rs.
-fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pientare::Pientare, matches: &[Option<digiroad::Match>]) {
+fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pientare::Pientare, matches: &[Option<digiroad::Match>], pala_id: &[i64]) {
     let mut e1: HashSet<String> = HashSet::new();
     let mut st = con.prepare("SELECT DISTINCT LINK_ID::VARCHAR FROM dr_liikennemerkit WHERE TYYPPI = 'E1' AND LINK_ID IS NOT NULL").unwrap();
     for r in st.query_map([], |r| r.get::<_, String>(0)).unwrap() { e1.insert(r.unwrap()); }
     let mut rivit: Vec<(String, &str, &str, String)> = vec![];
-    for ((wi, ids), mt) in o.pieces.iter().zip(matches) {
+    for (((wi, ids), mt), pid) in o.pieces.iter().zip(matches).zip(pala_id) {
         let w = &o.ways[*wi];
         let t = &w.tags;
-        let kohde = format!("{} {}", ids[0], ids.last().unwrap());
+        let kohde = pid.to_string();
         // Leveyden ehdokkaat ovat samat kuin funktion piece valinta: ajoneuvotiellä vain Digiroad, muilla teillä OSM width ja
         // Helsingin osan_leveys. Näin saman kohteen ehdokkaat ovat samassa yksikössä.
         if VEHICLE.contains(t.get("highway").map(|s| s.as_str()).unwrap_or("")) {
             if let Some(v) = mt.as_ref().and_then(|m| digiroad::width_at(&dr.lev, m)) { rivit.push((kohde.clone(), "leveys", "digiroad", v.to_string())); }
         } else {
-            if let Some(v) = t.get("width") { rivit.push((kohde.clone(), "leveys", "osm", v.clone())); }
+            if let Some(v) = t.get("width").filter(|_| osm::width_m(t).is_some()) { rivit.push((kohde.clone(), "leveys", "osm", v.clone())); }
             let g = o.coords(ids);
             if geom::length(&g) > 0.0 { if let Some(x) = pt.hki_width(&g) { rivit.push((kohde.clone(), "leveys", "hki_kevytliikenne", x.to_string())); } }
         }
@@ -220,12 +227,12 @@ fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pient
 
 struct Build<'a> {
     o: &'a osm::Osm,
-    rows: Vec<Row>,
-    cross_pairs: HashSet<(i64, i64)>,
+    /// Rivit ja niiden OSM-tie, harm::kirjoita_rivit.
+    rows: Vec<(Row, Option<i64>)>,
 }
 
 impl<'a> Build<'a> {
-    /// Rivi muistiin; harmonisointi ajetaan ennen taajaman katkaisua. tag on segmentin tagi, modes kulkutavat.
+    /// Rivi muistiin, ja kaikki rivit kirjoitetaan tauluun rivi; harmonisointi ajetaan ennen taajaman katkaisua. tag on segmentin tagi, modes kulkutavat.
     fn out(&mut self, seq: Vec<i64>, mut line: Vec<f64>, mut changed: bool, tag: String, modes: Vec<String>, taajama: &osm::Taajama) {
         self.out_lim(seq, std::mem::take(&mut line), changed, tag, modes, None, None, 0, taajama);
         let _ = &mut changed;
@@ -233,17 +240,16 @@ impl<'a> Build<'a> {
     #[allow(clippy::too_many_arguments)]
     fn out_lim(&mut self, seq: Vec<i64>, mut line: Vec<f64>, mut changed: bool, tag: String, modes: Vec<String>, lim: Option<i64>, way: Option<i64>, lahteet: u8, taajama: &osm::Taajama) {
         let (s, e) = (seq[0], *seq.last().unwrap());
-        if let Some(w) = way { if self.o.cross_ways.contains(&w) { self.cross_pairs.insert((s, e)); } }
         if changed && line.len() < 4 { line = self.o.coords(&seq); changed = false; }
         let len = geom::length(&line);
         let mid = geom::interpolate(&line, len * 0.5);
         let taaj = taajama.contains(mid.0, mid.1);
-        self.rows.push(Row { s, e, seq, coords: line, len, changed, tag, modes, lim, taaj, alive: true, lahteet });
+        self.rows.push((Row { s, e, seq, coords: line, len, changed, tag, modes, lim, taaj, alive: true, lahteet }, way));
     }
 }
 
 #[allow(clippy::too_many_arguments)]
-fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm::Taajama, node_area: &HashMap<i64, i64>, wi: usize, ids: &[i64], mt: Option<&digiroad::Match>) {
+fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm::Taajama, node_area: &HashMap<i64, i64>, wi: usize, ids: &[i64], mt: Option<&digiroad::Match>, lev: Option<&(String, String)>) {
     let o = b.o;
     let w = &o.ways[wi];
     let t: &Tags = &w.tags;
@@ -251,7 +257,10 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
     let h = t.get("highway").map(|s| s.as_str()).unwrap_or("");
     let allowed = &w.allowed;
     let g = o.coords(ids);
-    let width: Option<f64> = mt.and_then(|m| digiroad::width_at(&dr.lev, m)).map(|v| v as f64);
+    // Leveys äänestyksestä, aanestys::leveys: ajoneuvotiellä Digiroad senttimetreinä, kevyen liikenteen tiellä OSM width
+    // tai Helsingin osan_leveys metreinä. Ehdokkaat kirjaa funktio ehdokkaat.
+    let lev_m = |lahde: &str| lev.filter(|(l, _)| l == lahde).map(|(_, a)| a.as_str());
+    let width: Option<f64> = lev_m("digiroad").map(|a| a.parse::<i64>().unwrap() as f64);
     let lahde0 = std::cell::Cell::new(if t.contains_key("mml:mtk_id") { LAHDE_MML } else { 0 } | if mt.is_some() { LAHDE_DR } else { 0 });
     // emit: direction 1 = OSM-järjestys, -1 = vastaan
     let emit = |b: &mut Build, direction: i32, kind: &str, offset_frac: f64, rakennettu: bool, modes: &[&str], keep_right: f64, shift: f64| {
@@ -323,7 +332,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
         let tv = |k: &str| t.get(k).map(|s| s.as_str());
         // Liikkumismuodot tageista tulevat muistikannan taulusta, liikkumismuodot.rs; emit suodattaa ne tien sallittuihin.
         let modes: Vec<&str> = ["bicycle", "walk", "running"].into_iter().filter(|m| allowed.contains(m)).collect();
-        let kr = match osm::width_m(t) { Some(x) => x / 4.0, None => if geom::length(&g) > 0.0 { pt.hki_width(&g).map(|x| { lahde0.set(lahde0.get() | LAHDE_HKI); x / 4.0 }).unwrap_or(0.0) } else { 0.0 } };
+        let kr = if let Some(a) = lev_m("osm") { osm::leveys_m(a).unwrap() / 4.0 } else if let Some(a) = lev_m("hki_kevytliikenne") { lahde0.set(lahde0.get() | LAHDE_HKI); a.parse::<f64>().unwrap() / 4.0 } else { 0.0 };
         let mut bow = 0;
         if h == "cycleway" {
             let onew = tv("oneway").unwrap_or("");

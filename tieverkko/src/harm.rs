@@ -327,3 +327,41 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
     }
 }
 
+
+/// Rivit tauluun rivi delta-protokollalla, toteutussuunnitelma-duckdb-rust.md kohta 3.2. Rivin tunniste on sen
+/// järjestysnumero; harmonisointi lukee rivit tunnisteen järjestyksessä, lue_rivit. way on rivin OSM-tie, jos rivi tulee palasta.
+pub fn kirjoita_rivit(con: &duckdb::Connection, rivit: &[(Row, Option<i64>)]) {
+    use duckdb::types::Value;
+    con.execute_batch("CREATE OR REPLACE TABLE rivi (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, seq BIGINT[], coords DOUBLE[], len DOUBLE,
+ changed BOOLEAN, tag VARCHAR, modes VARCHAR[], lim BIGINT, taaj BOOLEAN, alive BOOLEAN, lahteet UTINYINT, way BIGINT)").unwrap();
+    crate::aanestys::luo_delta(con, "rivi");
+    {
+        let mut ap = con.appender("rivi_delta").unwrap();
+        for (i, (r, way)) in rivit.iter().enumerate() {
+            ap.append_row(duckdb::params![i as i64, r.s, r.e, Value::List(r.seq.iter().map(|&n| Value::BigInt(n)).collect()),
+                Value::List(r.coords.iter().map(|&x| Value::Double(x)).collect()), r.len, r.changed, r.tag,
+                Value::List(r.modes.iter().map(|m| Value::Text(m.clone())).collect()), r.lim, r.taaj, r.alive, r.lahteet, way, "lisays"]).unwrap();
+        }
+    }
+    crate::aanestys::sovella_delta(con, "rivi", &["id"]);
+}
+
+/// Rivit taulusta rivi tunnisteen järjestyksessä ja suojatieparit: rivien päätesolmuparit, joiden tie on suojatietie cross_ways.
+/// Listan alkio, joka ei ole odotettua tyyppiä, pysäyttää ajon, jotta arvo ei katoa hiljaa.
+pub fn lue_rivit(con: &duckdb::Connection, cross_ways: &HashSet<i64>) -> (Vec<Row>, HashSet<(i64, i64)>) {
+    use duckdb::types::Value;
+    let lista = |id: i64, v: Value| -> Vec<Value> { match v { Value::List(l) => l, v => panic!("rivin {id} lista ei ole lista: {v:?}") } };
+    let mut cross = HashSet::new();
+    let mut st = con.prepare("SELECT id, s, e, seq, coords, len, changed, tag, modes, lim, taaj, alive, lahteet, way FROM rivi ORDER BY id").unwrap();
+    let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, Value>(3)?, r.get::<_, Value>(4)?,
+        r.get::<_, f64>(5)?, r.get::<_, bool>(6)?, r.get::<_, String>(7)?, r.get::<_, Value>(8)?, r.get::<_, Option<i64>>(9)?,
+        r.get::<_, bool>(10)?, r.get::<_, bool>(11)?, r.get::<_, u8>(12)?, r.get::<_, Option<i64>>(13)?))).unwrap().map(|x| {
+        let (id, s, e, seq, coords, len, changed, tag, modes, lim, taaj, alive, lahteet, way) = x.unwrap();
+        if way.is_some_and(|w| cross_ways.contains(&w)) { cross.insert((s, e)); }
+        let seq = lista(id, seq).into_iter().map(|x| match x { Value::BigInt(v) => v, x => panic!("rivin {id} solmu ei ole BIGINT: {x:?}") }).collect();
+        let coords = lista(id, coords).into_iter().map(|x| match x { Value::Double(v) => v, x => panic!("rivin {id} koordinaatti ei ole DOUBLE: {x:?}") }).collect();
+        let modes = lista(id, modes).into_iter().map(|x| match x { Value::Text(v) => v, x => panic!("rivin {id} kulkutapa ei ole teksti: {x:?}") }).collect();
+        Row { s, e, seq, coords, len, changed, tag, modes, lim, taaj, alive, lahteet }
+    }).collect();
+    (rows, cross)
+}

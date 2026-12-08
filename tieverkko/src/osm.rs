@@ -53,7 +53,12 @@ pub fn tag_of(t: &Tags) -> String {
 
 /// OSM width metreinä: ensimmäinen luku, pilkku desimaalierottimena sallittu.
 pub fn width_m(t: &Tags) -> Option<f64> {
-    t.get("width")?.replace(',', ".").split_whitespace().next()?.parse().ok()
+    leveys_m(t.get("width")?)
+}
+
+/// OSM width -tagin teksti metreinä: pilkku desimaalierottimena, ensimmäinen sana; jäsentymätön on None.
+pub fn leveys_m(v: &str) -> Option<f64> {
+    v.replace(',', ".").split_whitespace().next()?.parse().ok()
 }
 
 impl Osm {

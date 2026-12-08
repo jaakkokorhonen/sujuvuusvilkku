@@ -69,9 +69,16 @@ pub fn solmun_paikka(con: &Connection) -> i64 {
 SELECT kohde::BIGINT id, ST_X(ST_GeomFromText(arvo)) lon, ST_Y(ST_GeomFromText(arvo)) lat, 'muutos' muutos FROM (
   SELECT kohde, arg_max(arvo, paino) arvo, arg_max(lahde, paino) lahde FROM ehdokas WHERE ominaisuus = 'solmun_paikka' GROUP BY kohde)
 WHERE lahde <> 'osm'").unwrap();
-    let n = sovella_delta(con, "osm_node", &["id"]);
-    let saannot: String = con.query_row("SELECT string_agg(lahde || ' ' || paino || ' ' || peruste, '; ' ORDER BY paino DESC) FROM aanestys_saanto WHERE ominaisuus = 'solmun_paikka'", [], |r| r.get(0)).unwrap();
-    con.execute("INSERT OR REPLACE INTO lahde_meta VALUES ('solmun_paikka_saannot', ?)", [saannot]).unwrap();
-    n
+    sovella_delta(con, "osm_node", &["id"])
 }
 
+
+/// Leveyden äänestys: kohteen voittaa suurimman painon ehdokas taulun aanestys_saanto säännöillä, ja tulos kirjoitetaan
+/// tauluun leveys sarakkein kohde, lahde ja arvo. Arvo on lähteen teksti sellaisenaan, joten yksikkö riippuu lähteestä:
+/// digiroad senttimetreinä, osm ja hki_kevytliikenne metreinä. Palauttaa tuloksen kohteittain.
+pub fn leveys(con: &Connection) -> std::collections::HashMap<String, (String, String)> {
+    con.execute_batch("CREATE OR REPLACE TABLE leveys AS
+SELECT kohde, arg_max(lahde, paino) lahde, arg_max(arvo, paino) arvo FROM ehdokas WHERE ominaisuus = 'leveys' GROUP BY kohde").unwrap();
+    let mut st = con.prepare("SELECT kohde, lahde, arvo FROM leveys").unwrap();
+    st.query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get::<_, String>(1)?, r.get::<_, String>(2)?)))).unwrap().map(|r| r.unwrap()).collect()
+}
