@@ -120,34 +120,8 @@ pub fn load(con: &duckdb::Connection) -> Osm {
     let uses = node_uses(&ways);
     // Risteysvälien palat SQL:llä taulusta osm_way tauluun pala, toteutussuunnitelma vaihe 5.
     con.execute_batch(PALAT_SQL).unwrap();
-    let mut pieces = lue_palat(con, &ways);
-    // Renkaiden ja saman solmuparin palojen katkaisu: silmukka kolmeen, rinnakkainen pala kahteen osaan.
-    let pkey = |s: &[i64]| { let (a, b) = (s[0], *s.last().unwrap()); if a < b { (a, b) } else { (b, a) } };
-    loop {
-        let mut pc: HashMap<(i64, i64), u32> = HashMap::new();
-        for (_, s) in &pieces { *pc.entry(pkey(s)).or_insert(0) += 1; }
-        let mut new = Vec::with_capacity(pieces.len());
-        let mut splits = 0;
-        for (wi, s) in pieces {
-            let lp = s[0] == *s.last().unwrap();
-            if s.len() < 3 || !(lp || pc[&pkey(&s)] > 1) { new.push((wi, s)); continue; }
-            let mut cum = vec![0.0];
-            for k in 1..s.len() { let (a, b) = (nodes_map[&s[k - 1]], nodes_map[&s[k]]); cum.push(cum[k - 1] + ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()); }
-            let tot = *cum.last().unwrap();
-            let nearest = |tg: f64, a: usize, b: usize| { let mut best = a; for k in a + 1..=b { if (cum[k] - tg).abs() < (cum[best] - tg).abs() { best = k; } } best };
-            if lp && s.len() >= 4 {
-                let b1 = nearest(tot / 3.0, 1, s.len() - 3);
-                let b2 = nearest(2.0 * tot / 3.0, b1 + 1, s.len() - 2);
-                new.push((wi, s[..=b1].to_vec())); new.push((wi, s[b1..=b2].to_vec())); new.push((wi, s[b2..].to_vec()));
-            } else {
-                let b = nearest(tot / 2.0, 1, s.len() - 2);
-                new.push((wi, s[..=b].to_vec())); new.push((wi, s[b..].to_vec()));
-            }
-            splits += 1;
-        }
-        pieces = new;
-        if splits == 0 { break; }
-    }
+    katkaise_renkaat(con);
+    let pieces = lue_palat(con, &ways);
     // Toteutussuunnitelma vaihe 5: palat kirjoitetaan kantaan deltana ja luetaan takaisin taulusta pala.
     kirjoita_palat(con, &ways, &pieces);
     let pieces = lue_palat(con, &ways);
@@ -175,6 +149,44 @@ c AS (SELECT *, sum(r) OVER (PARTITION BY id ORDER BY k ROWS BETWEEN UNBOUNDED P
 e AS (SELECT id, x, k, unnest(CASE WHEN r = 1 AND k < m - 1 THEN [p, p + 1] ELSE [p] END) p FROM c),
 g AS (SELECT id way_id, p, list(x ORDER BY k) nodes FROM e GROUP BY id, p)
 SELECT (row_number() OVER (ORDER BY way_id, p) - 1)::BIGINT id, way_id, nodes FROM g ORDER BY id";
+
+/// Renkaiden ja saman solmuparin palojen katkaisu taulussa pala, tietomalli.md Segmentti tieverkossa.
+/// Vähintään kolmen solmun pala katkaistaan, kun se on silmukka tai toisella palalla on samat päätesolmut
+/// kummin päin tahansa. Vähintään neljän solmun silmukka katkaistaan kolmeen osaan välisolmuista, jotka
+/// ovat lähimpänä kolmannesta ja kahta kolmannesta pituudesta, muu pala kahteen osaan puoliväliä
+/// lähimmästä välisolmusta; tasatilanteessa voittaa aiempi solmu. Pituus on ETRS-TM35FIN-metreinä
+/// kumulatiivinen summa järjestysnumeron mukaan. Toistetaan, kunnes mikään pala ei katkea.
+const RENGAS_SQL: &str = "CREATE OR REPLACE TEMP TABLE pala_uusi AS
+WITH p AS (SELECT id, way_id, nodes, len(nodes) l, nodes[1] = nodes[len(nodes)] lp,
+             count(*) OVER (PARTITION BY least(nodes[1], nodes[len(nodes)]), greatest(nodes[1], nodes[len(nodes)])) c FROM pala),
+x AS (SELECT id, l, lp, lp AND l >= 4 kolme FROM p WHERE l >= 3 AND (lp OR c > 1)),
+s AS (SELECT id, unnest(nodes) n, generate_subscripts(nodes, 1) - 1 k FROM p WHERE id IN (SELECT id FROM x)),
+g AS (SELECT s.id, s.k, ST_Transform(ST_Point(o.lon, o.lat), 'EPSG:4326', 'EPSG:3067', always_xy := true) pt FROM s JOIN osm_node o ON o.id = s.n),
+q AS (SELECT id, k, ST_X(pt) px, ST_Y(pt) py FROM g),
+d AS (SELECT id, k, coalesce(sqrt((lag(px) OVER w - px) * (lag(px) OVER w - px) + (lag(py) OVER w - py) * (lag(py) OVER w - py)), 0) dd
+      FROM q WINDOW w AS (PARTITION BY id ORDER BY k)),
+cu AS (SELECT id, k, sum(dd) OVER (PARTITION BY id ORDER BY k ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) cum FROM d),
+t AS (SELECT cu.*, last_value(cum) OVER (PARTITION BY id ORDER BY k ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) tot, x.l, x.kolme FROM cu JOIN x USING (id)),
+v1 AS (SELECT id, k b1 FROM t WHERE k BETWEEN 1 AND l - 2 - kolme::INT
+       QUALIFY row_number() OVER (PARTITION BY id ORDER BY abs(cum - CASE WHEN kolme THEN tot / 3::DOUBLE ELSE tot / 2::DOUBLE END), k) = 1),
+v2 AS (SELECT t.id, t.k b2 FROM t JOIN v1 USING (id) WHERE t.kolme AND t.k BETWEEN v1.b1 + 1 AND t.l - 2
+       QUALIFY row_number() OVER (PARTITION BY t.id ORDER BY abs(t.cum - 2::DOUBLE * t.tot / 3::DOUBLE), t.k) = 1),
+r AS (SELECT p.id, p.way_id, CASE WHEN v1.b1 IS NULL THEN [p.nodes]
+        WHEN v2.b2 IS NULL THEN [p.nodes[1:v1.b1 + 1], p.nodes[v1.b1 + 1:]]
+        ELSE [p.nodes[1:v1.b1 + 1], p.nodes[v1.b1 + 1:v2.b2 + 1], p.nodes[v2.b2 + 1:]] END osat
+      FROM p LEFT JOIN v1 USING (id) LEFT JOIN v2 USING (id)),
+o AS (SELECT id, way_id, unnest(osat) nodes, generate_subscripts(osat, 1) j FROM r)
+SELECT (row_number() OVER (ORDER BY id, j) - 1)::BIGINT id, way_id, nodes FROM o ORDER BY id";
+
+fn katkaise_renkaat(con: &duckdb::Connection) {
+    con.execute_batch("LOAD spatial").unwrap();
+    loop {
+        con.execute_batch(RENGAS_SQL).unwrap();
+        let (vanha, uusi): (i64, i64) = con.query_row("SELECT (SELECT count(*) FROM pala), (SELECT count(*) FROM pala_uusi)", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        con.execute_batch("CREATE OR REPLACE TABLE pala AS SELECT * FROM pala_uusi ORDER BY id; DROP TABLE pala_uusi").unwrap();
+        if uusi == vanha { break; }
+    }
+}
 
 /// Palat tauluun pala deltana, toteutussuunnitelma kohta 3.2 ja vaihe 5. id on palan järjestysnumero,
 /// joten lukeminen id-järjestyksessä antaa saman järjestyksen kuin laskenta.
@@ -262,6 +274,24 @@ mod tests {
         assert_eq!(lue_palat(&con, &ways), vec![
             (0, vec![1, 367111515]), (0, vec![367111515, 3]),
             (2, vec![367111515, 12923550001, 367111517]), (2, vec![367111517, 367111518, 6050805829, 367111517]),
+        ]);
+    }
+
+    /// Renkaat SQL:llä: noin 111 metrin neliön silmukka 1-2-3-4-1 katkeaa kolmeen osaan solmuista 2 ja 4,
+    /// ja saman solmuparin 10-12 rinnakkaiset palat kahteen osaan välisolmustaan.
+    #[test]
+    fn renkaat_sql_katkaisee_silmukan_ja_rinnakkaiset() {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("INSTALL spatial; CREATE TABLE osm_way (id BIGINT, nodes BIGINT[]); CREATE TABLE osm_node (id BIGINT, lon DOUBLE, lat DOUBLE);
+            INSERT INTO osm_way VALUES (1, [1, 2, 3, 4, 1]), (2, [10, 11, 12]), (3, [10, 13, 12]);
+            INSERT INTO osm_node VALUES (1, 25.0, 60.0), (2, 25.002, 60.0), (3, 25.002, 60.001), (4, 25.0, 60.001),
+              (10, 25.1, 60.0), (11, 25.101, 60.0005), (12, 25.102, 60.0), (13, 25.101, 59.9995)").unwrap();
+        con.execute_batch(PALAT_SQL).unwrap();
+        katkaise_renkaat(&con);
+        let ways: Vec<Way> = [1, 2, 3].iter().map(|&id| Way { id, nodes: vec![], tags: Tags::default(), allowed: HashSet::new() }).collect();
+        assert_eq!(lue_palat(&con, &ways), vec![
+            (0, vec![1, 2]), (0, vec![2, 3, 4]), (0, vec![4, 1]),
+            (1, vec![10, 11]), (1, vec![11, 12]), (2, vec![10, 13]), (2, vec![13, 12]),
         ]);
     }
 }
