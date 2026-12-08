@@ -212,7 +212,7 @@ fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pient
         }
         if o.cross_ways.contains(&w.id) {
             let tagi = ["footway", "cycleway", "crossing"].iter().find_map(|k| t.get(*k).filter(|v| *k == "crossing" || v.as_str() == "crossing").map(|v| format!("{k}={v}")));
-            if let Some(tagi) = tagi { rivit.push((kohde.clone(), "suojatie", "osm", tagi)); }
+            rivit.push((kohde.clone(), "suojatie", "osm", tagi.unwrap_or_default()));
         }
         if let Some(m) = mt { if e1.contains(&m.link_id) { rivit.push((kohde.clone(), "suojatie", "digiroad", "E1".into())); } }
     }

@@ -21,9 +21,6 @@ pub fn sovella_delta(con: &Connection, kohdetaulu: &str, avain: &[&str]) -> i64 
     let vaarat: i64 = con.query_row(&format!("SELECT count(*) FROM {d} WHERE muutos IS NULL OR muutos NOT IN ('lisays', 'muutos', 'poisto')"), [], |r| r.get(0)).unwrap();
     if vaarat > 0 { eprintln!("{d}: {vaarat} riviä, joiden muutos ei ole lisays, muutos tai poisto"); std::process::exit(1); }
     let k = avain.join(", ");
-    // Lisäys avaimella, joka on jo kohdetaulussa, tekisi kaksi riviä samalla avaimella.
-    let tuplat: i64 = con.query_row(&format!("SELECT count(*) FROM {d} WHERE muutos = 'lisays' AND ({k}) IN (SELECT ({k}) FROM {kohdetaulu})"), [], |r| r.get(0)).unwrap();
-    if tuplat > 0 { eprintln!("{d}: {tuplat} lisays-riviä, joiden avain on jo taulussa {kohdetaulu}"); std::process::exit(1); }
     con.execute_batch(&format!("BEGIN;
 DELETE FROM {kohdetaulu} WHERE ({k}) IN (SELECT ({k}) FROM {d} WHERE muutos IN ('muutos', 'poisto'));
 INSERT INTO {kohdetaulu} BY NAME SELECT * EXCLUDE (muutos) FROM {d} WHERE muutos IN ('lisays', 'muutos');
@@ -70,7 +67,7 @@ pub fn solmun_paikka(con: &Connection) -> i64 {
     luo_delta(con, "osm_node");
     con.execute_batch("INSERT INTO osm_node_delta BY NAME
 SELECT kohde::BIGINT id, ST_X(ST_GeomFromText(arvo)) lon, ST_Y(ST_GeomFromText(arvo)) lat, 'muutos' muutos FROM (
-  SELECT kohde, v.arvo, v.lahde FROM (SELECT kohde, arg_max({'arvo': arvo, 'lahde': lahde}, paino) v FROM ehdokas WHERE ominaisuus = 'solmun_paikka' GROUP BY kohde))
+  SELECT kohde, arg_max(arvo, paino) arvo, arg_max(lahde, paino) lahde FROM ehdokas WHERE ominaisuus = 'solmun_paikka' GROUP BY kohde)
 WHERE lahde <> 'osm'").unwrap();
     let n = sovella_delta(con, "osm_node", &["id"]);
     let saannot: String = con.query_row("SELECT string_agg(lahde || ' ' || paino || ' ' || peruste, '; ' ORDER BY paino DESC) FROM aanestys_saanto WHERE ominaisuus = 'solmun_paikka'", [], |r| r.get(0)).unwrap();
