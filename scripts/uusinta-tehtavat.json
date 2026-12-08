@@ -2,7 +2,7 @@
  "tasks": [
   {
    "id": "U1",
-   "name": "tieverkot: scripts/rakenna-tieverkot.sh, Rust, mitattu 7.12.2026 noin 2,5 min",
+   "name": "tieverkot: cd tieverkko && cargo run --release -- tieverkot LAHDEKANSIO RAJAKANSIO ULOSKANSIO, mitattu 7.12.2026 noin 2,5 min",
    "kind": "script",
    "repo": "jaakkokorhonen/sujuvuusvilkku",
    "duration_min": 13,

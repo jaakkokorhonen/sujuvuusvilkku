@@ -143,7 +143,7 @@ pub fn hae(lahde: &Path, paketit: &[String]) {
     let tv = lahde.join("tieverkko-lahteet");
     let (julkaisu, kaikki) = digiroad_uusin();
     eprintln!("Digiroad-julkaisu {julkaisu}, paketteja {}", kaikki.len());
-    // Ilman paketteja haetaan ote ja WFS-lähteet, ja Digiroad ohitetaan. scripts/rakenna-tieverkot.sh hakee näin puuttuvan otteen.
+    // Ilman paketteja haetaan ote ja WFS-lähteet, ja Digiroad ohitetaan. Näin toimii alikomento hae ilman muuttujaa DIGIROAD_PAKETIT.
     if paketit.is_empty() { eprintln!("Digiroad-paketteja ei annettu, Digiroad ohitetaan"); }
     for p in paketit {
         if !kaikki.iter().any(|k| k == p) { eprintln!("pakettia {p} ei ole julkaisussa {julkaisu}"); std::process::exit(1) }
