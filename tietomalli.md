@@ -67,7 +67,7 @@ Sovelluksen tieverkkotiedostossa ei ole solmutaulua. Solmun tunniste esiintyy va
 
 Missä:
 
-- Tieverkon rakennus, Rust-ohjelma `tieverkko/`, lukee solmut OSM-datasta lähdetietokannasta, jonka `scripts/lahteet-duckdb.py` tekee.
+- Tieverkon rakennus, Rust-ohjelma `tieverkko/`, lukee solmut OSM-datasta lähdetietokannasta, jonka `tieverkko/src/lahteet.rs` lukee muistiin.
 - Muistissa `CompactNetwork`-rakenteen päätesolmujen taulukot `nodeIds`, `lon` ja `lat` tiedostossa [src/network.ts](src/network.ts). Koordinaatit otetaan segmentin ensimmäisestä tai viimeisestä pisteestä.
 
 ## Tie
@@ -359,7 +359,7 @@ Lähde: Maanmittauslaitoksen maastotietokanta, OGC API Features, kokoelma `tievi
 | liittyminen verkkoon | päätepiste liitetään lähimpään OSM-solmuun 8 m:n sisältä, muuten piste on kohteen oma solmu; samassa koordinaatissa olevat pisteet ovat sama solmu |
 | tunniste | tie tunnistetaan maastotietokannan kentällä `mtk_id`, tagi `mml:mtk_id`; tie- ja solmutunnisteet johdetaan kentästä `mtk_id`, katso alla |
 
-Toteutus: `scripts/lahteet-duckdb.py` lisää kohteet tauluihin `osm_way` ja `osm_node`, joten harmonisointi, taajaman katkaisu ja rajakatkaisu koskevat niitä sellaisinaan. Päätepiste, joka liittyy OSM-solmuun, käyttää OSM:n tunnistetta.
+Toteutus: `tieverkko/src/lahteet.rs` lisää kohteet tauluihin `osm_way` ja `osm_node`, joten harmonisointi, taajaman katkaisu ja rajakatkaisu koskevat niitä sellaisinaan. Päätepiste, joka liittyy OSM-solmuun, käyttää OSM:n tunnistetta.
 
 **Päätös 7.12.2026.** Maastotietokannasta tuotujen teiden ja solmujen tunniste johdetaan maastotietokannan pysyvästä kentästä `mtk_id`, jotta se pysyy samana rakennuksesta toiseen. Tien tunniste on 10^15 + `mtk_id`. Uuden solmun tunniste on 2 · 10^15 + `mtk_id` · 10^4 + pisteen järjestysnumero tien geometriassa alkaen ykkösestä. Kun usean tien pisteet ovat samassa koordinaatissa, solmu saa niistä pienimmän luvun. **Peruste.** Puhelimen segment-taulu tallentaa kuljetut segmentit solmutunnisteina, joten tunnisteen pitää pysyä samana uusissa rakennuksissa. Rovaniemen aineistossa `mtk_id` on kokonaisluku välillä 28 839 045–3 000 899 328, ja jokaisella 28 421 kohteella on oma arvonsa. Tiellä on enintään 2 308 pistettä. Siksi tiet ovat välillä 10^15–2 · 10^15 ja solmut välillä 2 · 10^15–3 · 10^15. Ne pysyvät positiivisina, ovat suurempia kuin OSM:n tunnisteet ja erillään rajasolmujen negatiivisista tunnisteista. Ne mahtuvat myös JavaScriptin tarkkoihin kokonaislukuihin, joiden raja on noin 9 · 10^15. Koordinaatista johdettu solmutunniste ei kelvannut: desimetrin ruudussa 1 704 050 eri pistettä antoi 76 törmäystä, eikä senttimetrin tai 10^-7 asteen tarkkuus mahdu JavaScriptin rajaan. Rakennus pysähtyy, jos `mtk_id` on vähintään 10^11, jos sama `mtk_id` toistuu tai jos tiellä on vähintään 10^4 pistettä. Solmun tunniste muuttuu, jos maastotietokanta muuttaa tien pisteiden järjestystä tai poistaa tien, jonka luku solmulla oli.
 
