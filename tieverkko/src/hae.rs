@@ -2,7 +2,9 @@
 //! - geofabrik/finland-latest.osm.pbf ja .md5: Geofabrikin Suomen ote, ODbL 1.0. Tarkistussumma verrataan, ja ero keskeyttää ajon.
 //! - tieverkko-lahteet/digiroad/<paketti>/<alue>/ ja liikennemerkit/<paketti>/<alue>/: Digiroad 2/2026 R-irrotuksen
 //!   maakuntapaketit, tietolajit DR_LINKKI, DR_LEVEYS, DR_NOPEUSRAJOITUS ja DR_LIIKENNEMERKIT, CC BY 4.0.
-//!   Paketit luetaan ympäristömuuttujasta DIGIROAD_PAKETIT, oletus UUSIMAA,VARSINAIS-SUOMI. Paketilla ei ole julkaistua tarkistussummaa,
+//!   Julkaisu on aina Digitrafficin S3-listauksen uusin kansio digiroad/VVVV_NN/, ja paketit ovat sen Maakuntajako_digiroad_R-kansion
+//!   kaikki zipit, käyttäjän hyväksymä ehdotus 8.12.2026. Ympäristömuuttuja DIGIROAD_PAKETIT, esimerkiksi UUSIMAA,VARSINAIS-SUOMI, rajaa paketit.
+//!   Paketin osoite kirjoitetaan tiedostoon digiroad/<paketti>/<paketti>.zip.url, jotta julkaisu on tiedossa paketin vieressä. Paketilla ei ole julkaistua tarkistussummaa,
 //!   joten ladatun zipin SHA-256 kirjoitetaan ennen purkua tiedostoon digiroad/<paketti>/<paketti>.zip.sha256 sha256sum-muodossa.
 //!   Tiiviste säilyy, vaikka zip poistetaan, ja tiedoston muokkauspäivä on hakupäivä. lahteet.rs kirjaa sen tauluun lahde_meta.
 //! - tieverkko-lahteet/taajama.json: Digiroad WFS, taso digiroad:dr_taajama_alueet, CC BY 4.0.
@@ -15,6 +17,8 @@ use std::path::Path;
 
 pub const GEOFABRIK: &str = "https://download.geofabrik.de/europe/finland-latest.osm.pbf";
 pub const DIGIROAD: &str = "https://tie.digitraffic.fi/roadnetwork/digiroad/2026_02/Maakuntajako_digiroad_R/";
+/// Digitrafficin roadnetwork-ämpärin S3-listaus, ListObjectsV2. Juuren /roadnetwork/digiroad/ ei listaa, vaan palauttaa NoSuchKey, tutkittu curlilla 8.12.2026.
+const DIGITRAFFIC_S3: &str = "https://tie.digitraffic.fi/roadnetwork/";
 pub const TAAJAMA: &str = "https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=digiroad:dr_taajama_alueet&outputFormat=application/json&srsName=EPSG:4326";
 pub const HKI: &str = "https://kartta.hel.fi/ws/geoserver/avoindata/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue&outputFormat=application/json&srsName=EPSG:3067";
 pub const MML: &str = "https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1/collections/tieviiva/items";
@@ -50,6 +54,42 @@ pub fn sha256_tiedosto(f: &Path) -> String {
     h.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Hakee WFS-vastauksen ja pysähtyy, jos vastaus ei ole HTTP 200 tai GeoJSON-FeatureCollection. Ei vaihtoehtoista lähdettä,
+/// käyttäjän hyväksymä ehdotus 8.12.2026.
+fn hae_wfs(url: &str, f: &Path) {
+    let virhe = |syy: String| -> ! { eprintln!("WFS-haku pysähtyi: {url}\nsyy: {syy}"); std::process::exit(1) };
+    let cfg = agent().get(url).header("User-Agent", UA).config().http_status_as_error(false).build();
+    let vastaus = cfg.call().unwrap_or_else(|e| virhe(e.to_string()));
+    let tila = vastaus.status().as_u16();
+    let mut v = vec![];
+    vastaus.into_body().into_reader().read_to_end(&mut v).unwrap_or_else(|e| virhe(e.to_string()));
+    if tila != 200 { virhe(format!("HTTP {tila}: {}", String::from_utf8_lossy(&v[..v.len().min(300)]))); }
+    let d: serde_json::Value = serde_json::from_slice(&v).unwrap_or_else(|e| virhe(format!("vastaus ei ole JSON: {e}: {}", String::from_utf8_lossy(&v[..v.len().min(300)]))));
+    if d["type"] != "FeatureCollection" || !d["features"].is_array() { virhe(format!("vastaus ei ole GeoJSON-FeatureCollection, type {}", d["type"])); }
+    std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+    std::fs::write(f, &v).unwrap();
+    eprintln!("ladattu {} ({} kohdetta)", f.display(), d["features"].as_array().unwrap().len());
+}
+
+/// S3-listauksen <tagi>-arvot ListObjectsV2-vastauksesta. Listaus on lyhyt, alle 1000 avainta, joten sivutusta ei tarvita, IsTruncated tarkistetaan.
+fn s3_lista(prefix: &str, tagi: &str) -> Vec<String> {
+    let url = format!("{DIGITRAFFIC_S3}?list-type=2&delimiter=/&prefix={prefix}");
+    let x = String::from_utf8(get(&url)).unwrap();
+    if x.contains("<IsTruncated>true</IsTruncated>") { eprintln!("S3-listaus katkesi: {url}"); std::process::exit(1); }
+    x.split(&format!("<{tagi}>")).skip(1).filter_map(|o| o.split_once(&format!("</{tagi}>")).map(|(a, _)| a.to_string())).collect()
+}
+
+/// Uusin Digiroad-julkaisu: suurin kansio digiroad/VVVV_NN/, ja sen Maakuntajako_digiroad_R-pakettien nimet ilman .zip-päätettä.
+pub fn digiroad_uusin() -> (String, Vec<String>) {
+    let julkaisut: Vec<String> = s3_lista("digiroad/", "Prefix").into_iter().filter(|p| p != "digiroad/").collect();
+    let Some(uusin) = julkaisut.into_iter().max() else { eprintln!("Digiroad-julkaisuja ei löytynyt: {DIGITRAFFIC_S3}"); std::process::exit(1) };
+    let kansio = format!("{uusin}Maakuntajako_digiroad_R/");
+    let paketit: Vec<String> = s3_lista(&kansio, "Key").iter()
+        .filter_map(|k| k.strip_prefix(&kansio).and_then(|n| n.strip_suffix(".zip")).map(str::to_string)).collect();
+    if paketit.is_empty() { eprintln!("julkaisussa ei paketteja: {DIGITRAFFIC_S3}{kansio}"); std::process::exit(1); }
+    (format!("{DIGITRAFFIC_S3}{kansio}"), paketit)
+}
+
 fn md5_tiedosto(f: &Path) -> String {
     use md5::{Digest, Md5};
     let mut h = Md5::new();
@@ -65,21 +105,31 @@ pub fn hae(lahde: &Path) {
     let odotettu = std::fs::read_to_string(&md5).unwrap().split_whitespace().next().unwrap_or("").to_string();
     if md5_tiedosto(&pbf) != odotettu { eprintln!("md5-virhe: {}", pbf.display()); std::process::exit(1); }
     let tv = lahde.join("tieverkko-lahteet");
-    let paketit = std::env::var("DIGIROAD_PAKETIT").unwrap_or("UUSIMAA,VARSINAIS-SUOMI".into());
-    for p in paketit.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+    let (julkaisu, kaikki) = digiroad_uusin();
+    eprintln!("Digiroad-julkaisu {julkaisu}, paketteja {}", kaikki.len());
+    let paketit: Vec<String> = match std::env::var("DIGIROAD_PAKETIT") {
+        Ok(v) => v.split(',').map(str::trim).filter(|p| !p.is_empty()).map(|p| {
+            if !kaikki.iter().any(|k| k == p) { eprintln!("pakettia {p} ei ole julkaisussa {julkaisu}"); std::process::exit(1) }
+            p.to_string()
+        }).collect(),
+        Err(_) => kaikki,
+    };
+    for p in &paketit {
         if tv.join("digiroad").join(p).is_dir() { continue; }
         let zip = tv.join(format!("{p}.zip"));
-        lataa(&format!("{DIGIROAD}{p}.zip"), &zip);
+        let url = format!("{julkaisu}{p}.zip");
+        lataa(&url, &zip);
         let tiiviste = sha256_tiedosto(&zip);
         pura(&zip, &tv, p);
         let d = tv.join("digiroad").join(p);
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join(format!("{p}.zip.sha256")), format!("{tiiviste}  {p}.zip\n")).unwrap();
+        std::fs::write(d.join(format!("{p}.zip.url")), format!("{url}\n")).unwrap();
         std::fs::remove_file(&zip).unwrap();
     }
     for (url, nimi) in [(TAAJAMA, "taajama.json"), (HKI, "helsinki-kevytliikenne.json")] {
         let f = tv.join(nimi);
-        if !f.is_file() { lataa(url, &f); }
+        if !f.is_file() { hae_wfs(url, &f); }
     }
     if let Ok(v) = std::env::var("MML_BBOX") { mml(&tv, &v); }
 }
@@ -123,6 +173,9 @@ fn mml(tv: &Path, v: &str) {
 
 pub const PAAVO: &str = "https://geo.stat.fi/geoserver/postialue/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=postialue:pno_2026&outputFormat=application/json&srsName=EPSG:4326";
 const PNO_KENTAT: [&str; 7] = ["posti_alue", "nimi", "namn", "kunta", "kuntanro", "pinta_ala", "vuosi"];
+pub const KUNNAT: &str = "https://geo.stat.fi/geoserver/tilastointialueet/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=tilastointialueet:kunta1000k_2026&outputFormat=application/json&srsName=EPSG:4326";
+/// Kentät sessiorepon lahteet/rajat/kunnat-tiedostoista, luettu 8.12.2026. Lähteen id ja name jäävät pois.
+const KUNTA_KENTAT: [&str; 4] = ["kunta", "nimi", "namn", "vuosi"];
 
 /// Tiedostonimi <postinumero>-<nimi>.geojson: " - " ja välilyönnit viivoiksi, peräkkäiset viivat yhdeksi.
 pub fn pno_tiedostonimi(posti_alue: &str, nimi: &str) -> String {
@@ -147,8 +200,14 @@ fn korjaa_monikulmio(m: &mut serde_json::Value) {
 
 /// Hakee kaikki Suomen postinumeroalueet Tilastokeskuksen Paavo-aineistosta, CC BY 4.0, kansioon KANSIO omiksi tiedostoikseen
 /// ja poistaa tiedostot, joiden aluetta ei ole enää lähteessä.
-pub fn postinumerot(kansio: &Path) {
-    let d: serde_json::Value = serde_json::from_slice(&get(PAAVO)).unwrap();
+pub fn postinumerot(kansio: &Path) { alueet_kansioon(PAAVO, &PNO_KENTAT, "posti_alue", kansio) }
+
+/// Hakee kaikki Suomen kunnat Tilastokeskuksen kuntarajoista 1:1 000 000, CC BY 4.0, kuten postinumerot,
+/// tiedostonimellä <kuntanumero>-<nimi>.geojson.
+pub fn kunnat(kansio: &Path) { alueet_kansioon(KUNNAT, &KUNTA_KENTAT, "kunta", kansio) }
+
+fn alueet_kansioon(url: &str, kentat: &[&str], tunnus: &str, kansio: &Path) {
+    let d: serde_json::Value = serde_json::from_slice(&get(url)).unwrap();
     std::fs::create_dir_all(kansio).unwrap();
     let mut kirjoitetut = std::collections::HashSet::new();
     for f in d["features"].as_array().unwrap() {
@@ -160,8 +219,8 @@ pub fn postinumerot(kansio: &Path) {
         }
         let p = &f["properties"];
         let mut props = serde_json::Map::new();
-        for k in PNO_KENTAT { props.insert(k.into(), p[k].clone()); }
-        let nimi = pno_tiedostonimi(p["posti_alue"].as_str().unwrap(), p["nimi"].as_str().unwrap());
+        for k in kentat { props.insert((*k).into(), p[*k].clone()); }
+        let nimi = pno_tiedostonimi(p[tunnus].as_str().unwrap(), p["nimi"].as_str().unwrap());
         let mut feat = serde_json::Map::new();
         feat.insert("type".into(), "Feature".into());
         feat.insert("properties".into(), props.into());

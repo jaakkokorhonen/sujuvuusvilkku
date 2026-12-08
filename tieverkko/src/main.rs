@@ -7,7 +7,7 @@
 //!   pohjakartat RAJAKANSIO ULOSKANSIO [ALUE ...]  vain pohjakartat
 //!   hae LAHDEKANSIO  vain lähteiden haku, hae.rs
 //!   postinumerot KANSIO  hakee ja siivoaa kaikki Suomen postinumeroalueet, hae.rs
-//!   vertaa VANHA_KANSIO UUSI_KANSIO [TULOS.csv]  vertaa.rs
+//!   kunnat KANSIO  hakee ja siivoaa kaikki Suomen kunnat, hae.rs
 //!   tarkista KANSIO  julkaisun tarkistukset, tarkista.rs
 //!   taajama-alue DIGIROAD_KANSIO ULOS.geojson  taajama_alue.rs
 //! ALUE on postinumero, oletuksena kaikki rajakansion postinumerot/*.geojson. Aluetiedoston nimi on
@@ -26,7 +26,6 @@ mod lahteet;
 mod pohjakartat;
 mod taajama_alue;
 mod tarkista;
-mod vertaa;
 mod osm;
 mod pientare;
 
@@ -69,17 +68,17 @@ fn main() {
     let mut a: Vec<String> = std::env::args().collect();
     let k = a.get(1).cloned().unwrap_or_default();
     match k.as_str() {
-        "vertaa" if a.len() >= 4 => vertaa::vertaa(&a[2..]),
         "tarkista" if a.len() == 3 => tarkista::tarkista(&a[2]),
         "taajama-alue" if a.len() == 4 => taajama_alue::taajama_alue(&a[2..]),
         "hae" if a.len() == 3 => hae::hae(std::path::Path::new(&a[2])),
         "postinumerot" if a.len() == 3 => hae::postinumerot(std::path::Path::new(&a[2])),
+        "kunnat" if a.len() == 3 => hae::kunnat(std::path::Path::new(&a[2])),
         "pohjakartat" if a.len() >= 4 => {
             let al = if a.len() > 4 { a[4..].to_vec() } else { kaikki_alueet(&a[2]) };
             pohjakartat::pohjakartat(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), &al);
         }
         "tieverkot" if a.len() >= 5 => { a.remove(1); tieverkot(a); }
-        _ if a.len() >= 4 && !["vertaa", "tarkista", "taajama-alue", "hae", "postinumerot", "pohjakartat", "tieverkot"].contains(&k.as_str()) => {
+        _ if a.len() >= 4 && !["tarkista", "taajama-alue", "hae", "postinumerot", "kunnat", "pohjakartat", "tieverkot"].contains(&k.as_str()) => {
             let polygon = a.len() == 6 && a[3] == "--polygon";
             let (rajat, out) = (a[2].clone(), a[3].clone());
             let al = if a.len() > 4 { a[4..].to_vec() } else { kaikki_alueet(&rajat) };

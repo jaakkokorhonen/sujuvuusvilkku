@@ -58,9 +58,9 @@ Yksikkötestiä tämä polku ei tarvitse, koska kaikki sen vaiheet ovat laitteen
 - **Rooli:** liikkuja kävellen, juosten, pyörällä tai autolla.
 - **Tavoite:** kuljettujen segmenttien nopeudet tallentuvat ilman, että puhelinta tarvitsee käsitellä liikkuessa. Segmentti on tieverkon osa risteyksestä seuraavaan, katso [tietomalli.md](tietomalli.md).
 - **Laukaisija:** käyttäjä valitsee kulkutavan ja kytkee tallennuksen kerran päälle. Puhelimen tunnistus vaihtaa kulkutavan automaattisesti, painikkeen valinta päivittyy mukana ja käyttäjä voi yhä valita itse.
-- **Vaiheet:** puhelin lukitaan ja laitetaan taskuun. Sovellus tunnistaa kuljetut segmentit ja kerää peräkkäiset segmentit jaksoksi. Kun segmentin nopeus on eri nopeusluokassa kuin jakso, jakso tallennetaan, jos se kuljettiin vähintään kuudessa sekunnissa. Tallennus pysyy päällä sovelluksen uudelleenkäynnistyksen yli, kunnes käyttäjä kytkee sen pois. Segmenteistä ei muodosteta matkoja, eikä käyttäjä näe luetteloa matkoista.
+- **Vaiheet:** puhelin lukitaan ja laitetaan taskuun. Sovellus tunnistaa kuljetut segmentit ja kerää peräkkäiset segmentit jaksoksi. Kun segmentin nopeus on eri nopeusluokassa kuin jakso, jakso tallennetaan, jos se kuljettiin vähintään kolmessa sekunnissa. Tallennus pysyy päällä sovelluksen uudelleenkäynnistyksen yli, kunnes käyttäjä kytkee sen pois. Segmenteistä ei muodosteta matkoja, eikä käyttäjä näe luetteloa matkoista.
 - **Ongelmat:** taustasijainti pysähtyy, väärä segmentti valitaan risteyksessä tai rinnakkaisella väylällä, kotiovi tai määränpää tallentuu, kotipiha tallentuu kotona vietetyn ajan pituisena segmenttinä, liikennevalopysähdys estää segmentin tallentumisen, sovellus sulkeutuu kesken jakson, lyhyet segmentit kuten suojatien ylitys antavat epätarkan nopeuden.
-- **Onnistuminen:** tallennetut segmentit vastaavat kuljettua reittiä ilman alku- ja loppupäätä. Alle 3 km/h kuljettuja segmenttejä ja alle kuudessa sekunnissa kuljettuja jaksoja ei ole, ja nopeudet ovat uskottavia.
+- **Onnistuminen:** tallennetut segmentit vastaavat kuljettua reittiä ilman alku- ja loppupäätä. Alle 3 km/h kuljettuja segmenttejä ja alle kolmessa sekunnissa kuljettuja jaksoja ei ole, ja nopeudet ovat uskottavia.
 - **Todiste:** oikealla reitillä kerätyt segmentit verrattuna kuljettuun reittiin.
 
 Tietomallin elementit vaiheittain:
