@@ -24,7 +24,7 @@ Vaiheet tehdään tässä järjestyksessä. Jokaisesta vaiheesta kerrotaan, mit�
 
 ## 1. Lähdeaineistojen haku ja versiot
 
-**Mitä tehdään.** Lähdekansio on sessiorepon `lahteet`, ja rajakansio on `lahteet/rajat`. Geofabrikin Suomen ote haetaan, kun vanha `geofabrik/finland-latest.osm.pbf` on poistettu. Skripti `scripts/rakenna-tieverkot.sh` lataa sen ja sen tarkistussummatiedoston ja keskeyttää, jos summa ei täsmää.
+**Mitä tehdään.** Lähdekansio on sessiorepon `lahteet`, ja rajakansio on `lahteet/rajat`. Geofabrikin Suomen ote haetaan, kun vanha `geofabrik/finland-latest.osm.pbf` on poistettu. Rakennus lataa sen ja sen tarkistussummatiedoston ja keskeyttää, jos summa ei täsmää.
 
 ```sh
 rm ../sujuvuusvilkku-sessio/lahteet/geofabrik/finland-latest.osm.pbf
@@ -33,7 +33,7 @@ df -h /System/Volumes/Data
 
 Muut lähteet ovat valmiina kansiossa `lahteet/tieverkko-lahteet`. Digiroad on julkaisu 2/2026, R-irrotus, maakuntapaketit `UUSIMAA.zip`, `VARSINAIS-SUOMI.zip` ja Rovaniemelle `LAPPI.zip`. Taajama-alueet ovat Digiroadin WFS-tasolta `digiroad:dr_taajama_alueet` tiedostossa `taajama.json`. Helsingin kevyen liikenteen väylien leveydet ovat tiedostossa `helsinki-kevytliikenne.json`. Maanmittauslaitoksen maastotietokannan polut ja ajopolut haetaan skriptillä `scripts/hae-lahteet.py` ympäristömuuttujalla `MML_BBOX` kansioon `mml`. Postinumerorajat ovat Tilastokeskuksen Paavo-aineistoa kansiossa `rajat/postinumerot`, ja kuntarajat kansiossa `rajat/kunnat`. Pohjakartan lähde on Protomapsin kooste 20261203.
 
-**Päätetty 7.12.2026, toteutus kesken.** Lataus, tarkistussumma ja lähteiden haku siirtyvät Rust-ohjelmaan, ja `scripts/rakenna-tieverkot.sh`, `scripts/lahteet-duckdb.py` ja `scripts/hae-lahteet.py` poistuvat. **Peruste.** Käyttäjä: "miksi siellä on lukeva python jäljellä?", "okei onko tuossa jotain järkeä vai onko se vain tavallinen tapa?" ja hae-lahteet.py:stä "siirrä". Maastotietokanta otetaan käyttöön myös Uudellamaalla ja Varsinais-Suomessa, käyttäjä "niin", kun puute oli mitattu vain Rovaniemellä. Keskeneräinen työ on Gitean haarassa rust-lahteet, commit 09c6f27. Avoimet kohdat: onko Digiroadin paketeilla suora latausosoite, ja nimetäänkö OSM-ote päivämäärällä, jota ehdotin 7.12.2026.
+**Päätetty 7.12.2026, toteutus kesken.** Lataus, tarkistussumma ja lähteiden haku siirtyvät Rust-ohjelmaan, ja `scripts/lahteet-duckdb.py` ja `scripts/hae-lahteet.py` poistuvat. **Peruste.** Käyttäjä: "miksi siellä on lukeva python jäljellä?", "okei onko tuossa jotain järkeä vai onko se vain tavallinen tapa?" ja hae-lahteet.py:stä "siirrä". Maastotietokanta otetaan käyttöön myös Uudellamaalla ja Varsinais-Suomessa, käyttäjä "niin", kun puute oli mitattu vain Rovaniemellä. Keskeneräinen työ on Gitean haarassa rust-lahteet, commit 09c6f27. Avoimet kohdat: onko Digiroadin paketeilla suora latausosoite, ja nimetäänkö OSM-ote päivämäärällä, jota ehdotin 7.12.2026.
 
 **Miksi.** Tieverkko on yhtä hyvä kuin sen lähteet. Jos ote on vanha, uusi katu puuttuu, eikä puhelin tunnista sillä kuljettua matkaa segmentiksi. Jos tarkistussumma jätetään katsomatta, katkennut lataus voi tuottaa tieverkon, josta puuttuu kokonaisia alueita, ja käyttäjä näkee tyhjää karttaa. Versioiden kirjaaminen kertoo jälkikäteen, minkä päivän datalla julkaisu tehtiin.
 
@@ -52,20 +52,21 @@ Sama koskee Digiroadia. Jos paketti `UUSIMAA.zip` puuttuisi kansiosta, alueen 00
 **Mitä tehdään.** Uudenmaan ja Varsinais-Suomen tieverkot rakennetaan yhdellä ajolla.
 
 ```sh
-scripts/rakenna-tieverkot.sh ../sujuvuusvilkku-sessio/lahteet ../sujuvuusvilkku-sessio/lahteet/rajat alueet
+cd tieverkko
+APP_VERSION_NAME=<versio> cargo run --release -- tieverkot ../../sujuvuusvilkku-sessio/lahteet ../../sujuvuusvilkku-sessio/lahteet/rajat ../alueet
 ```
 
 Muu alue tarvitsee oman lähdekansion, rajakansion ja rajaussuorakulmion, esimerkiksi Rovaniemi.
 
 ```sh
-LAHDE_BBOX=24.2,27.9,65.9,67.5 scripts/rakenna-tieverkot.sh LAHDEKANSIO RAJAKANSIO ULOSKANSIO
+LAHDE_BBOX=24.2,27.9,65.9,67.5 APP_VERSION_NAME=<versio> cargo run --release -- tieverkot LAHDEKANSIO RAJAKANSIO ULOSKANSIO
 ```
 
-Vaihe 1 on `scripts/lahteet-duckdb.py`. Se lukee lähteet tiedostoon `alueet/tyo/lahteet.duckdb`, lisää maastotietokannan polut ja ajopolut OSM-teiksi ja kirjoittaa tauluun `lahde_meta` rivit `osm_base`, `area`, `digiroad` ja `mml`. Vaihe 2 on Rust-ohjelma kansiossa `tieverkko`. Se rakentaa koko alueen segmentit tietomallin säännöillä, harmonisoi kulkutieverkon kulkutaparyhmittäin, katkaisee taajaman yli 200 metrin segmentit noin 200 metrin välein ja katkaisee postinumeroalueen rajan ylittävän segmentin rajalla. Kukin osa tallentuu alueeseen, jonka sisällä sen keskipiste on. Ohjelma kirjoittaa jokaiselle alueelle tiedoston `ALUE.db`, jossa on taulut `segment` ja `meta`. Kesto on noin 2,5 minuuttia ja muistia kuluu 4,8 gigatavua, mitattu 7.12.2026.
+Vaihe 1 on `scripts/lahteet-duckdb.py`. Se lukee lähteet tiedostoon `alueet/tyo/lahteet.duckdb`, lisää maastotietokannan polut ja ajopolut OSM-teiksi ja kirjoittaa tauluun `lahde_meta` rivit `osm_base`, `area`, `digiroad` ja `mml`. Vaihe 2 on Rust-ohjelma kansiossa `tieverkko`. Se rakentaa koko alueen segmentit tietomallin säännöillä, harmonisoi kulkutieverkon kulkutaparyhmittäin, katkaisee taajaman yli 200 metrin segmentit noin 200 metrin välein ja katkaisee postinumeroalueen rajan ylittävän segmentin rajalla. Kukin osa tallentuu alueeseen, jonka sisällä sen keskipiste on. Ohjelma kirjoittaa jokaiselle alueelle tiedoston `<postinumero>-<sha256>-v<versio>.db`, versio ympäristömuuttujasta `APP_VERSION_NAME`, jossa on taulut `segment` ja `meta`. Kesto on noin 2,5 minuuttia ja muistia kuluu 4,8 gigatavua, mitattu 7.12.2026.
 
 **Päätetty 7.12.2026, toteutus kesken.** Rust-ohjelma pitää DuckDB-kannan muistissa ilman tiedostoa `lahteet.duckdb`, ja rakennus käynnistyy yhdellä komennolla `cargo run --release`. Pientareen kävely vastaantulevan liikenteen puolella, tietomalli.md päätös 8.12.2026, ei ole vielä Rust-ohjelmassa. Liitoksen 8 metriä ja 30 astetta ovat tietomallin oletuksia, joita ei ole kalibroitu, issue 34.
 
-**Miksi.** Puhelin tunnistaa kuljetun matkan segmenteiksi tämän tiedoston avulla. Ilman harmonisointia lyhyet palat pilkkoisivat matkan niin pieniksi, ettei keskinopeudesta tule luotettavaa. Ilman taajaman katkaisua pitkä katu näkyisi yhtenä värinä, vaikka ruuhka olisi vain sen toisessa päässä. Ilman rajakatkaisua sama segmentti olisi kahden alueen tiedostossa, ja nopeus näkyisi kahdesti. Kaikki alueet rakennetaan aina samalla skriptillä yhdellä ajolla, koska rajasolmut ja risteykset lasketaan koko verkosta. Meta-taulun lähdemaininta lasketaan tiedoston omista kohteista, päätös 7.12.2026, joten tiedosto ei väitä sisältävänsä aineistoa, jota siinä ei ole.
+**Miksi.** Puhelin tunnistaa kuljetun matkan segmenteiksi tämän tiedoston avulla. Ilman harmonisointia lyhyet palat pilkkoisivat matkan niin pieniksi, ettei keskinopeudesta tule luotettavaa. Ilman taajaman katkaisua pitkä katu näkyisi yhtenä värinä, vaikka ruuhka olisi vain sen toisessa päässä. Ilman rajakatkaisua sama segmentti olisi kahden alueen tiedostossa, ja nopeus näkyisi kahdesti. Kaikki alueet rakennetaan aina samalla ohjelmalla yhdellä ajolla, koska rajasolmut ja risteykset lasketaan koko verkosta. Meta-taulun lähdemaininta lasketaan tiedoston omista kohteista, päätös 7.12.2026, joten tiedosto ei väitä sisältävänsä aineistoa, jota siinä ei ole.
 
 Esimerkiksi alueen 00430 tiedostossa on 9 394 segmenttiä, joista 435:llä on rajasolmu, mitattu sessiorepon tiedostosta 7.12.2026.
 
@@ -77,13 +78,14 @@ Alueen 00430 meta-taulun rivi `osm_base` on `{"Helsinki": "2026-12-04T21:21:30Z"
 
 ## 3. Pohjakarttojen rakennus
 
-**Mitä tehdään.** Pohjakartat rakennetaan vain, kun Protomapsin kooste vaihtuu tai alueita tulee lisää. Skriptin argumentit ovat samat kuin tieverkoissa, vaikka lähdekansiota se ei käytä.
+**Mitä tehdään.** Pohjakartat rakennetaan vain, kun Protomapsin kooste vaihtuu tai alueita tulee lisää. Alikomento ei käytä lähdekansiota.
 
 ```sh
-scripts/rakenna-alueet.sh ../sujuvuusvilkku-sessio/lahteet ../sujuvuusvilkku-sessio/lahteet/rajat alueet
+cd tieverkko
+APP_VERSION_NAME=<versio> cargo run --release -- pohjakartat ../../sujuvuusvilkku-sessio/lahteet/rajat ../alueet
 ```
 
-Skripti kirjoittaa jokaisen alueen rajan omaksi GeoJSON-tiedostokseen ja ajaa jokaiselle alueelle komennon `pmtiles extract`, joka ottaa Protomapsin koosteesta jokaisen aluetta leikkaavan tiilen tasoilla 0–12.
+Ohjelma kirjoittaa jokaisen alueen rajan omaksi GeoJSON-tiedostokseen ja ajaa jokaiselle alueelle komennon `pmtiles extract`, joka ottaa Protomapsin koosteesta jokaisen aluetta leikkaavan tiilen tasoilla 0–12. Valmis ote nimetään `<postinumero>-<sha256>-v<versio>.pmtiles`.
 
 ```sh
 pmtiles extract https://build.protomaps.com/20261203.pmtiles alueet/00430.pmtiles --region=alueet/tyo/rajat/00430.geojson --maxzoom=12
@@ -91,7 +93,7 @@ pmtiles extract https://build.protomaps.com/20261203.pmtiles alueet/00430.pmtile
 
 Koosteen voi vaihtaa ympäristömuuttujalla `PROTOMAPS_URL` ja tason muuttujalla `MAXZOOM`. Uudenmaan ja Varsinais-Suomen 580 alueen pohjakartat ovat yhteensä 1,0 gigatavua, ja alueen 00430 pohjakartta on 2,4 megatavua.
 
-**Päätetty 7.12.2026, toteutus kesken.** Pohjakartat tehdään Rust-ohjelmassa, ja `scripts/rakenna-alueet.sh` poistuu. **Peruste.** Käyttäjä: "toteuta 1-5", kohta 1.
+**Päätetty 7.12.2026.** Pohjakartat tehdään Rust-ohjelmassa. **Peruste.** Käyttäjä: "toteuta 1-5", kohta 1.
 
 **Miksi.** Pohjakartta on se kartta, jonka päälle sovellus piirtää segmenttien värit. Ilman sitä käyttäjä näkee värillisiä viivoja tyhjällä taustalla eikä tunnista katuja. Pohjakartta ei tule sovelluksen mukana, koska koko Suomen kartta olisi liian suuri puhelimeen, ja siksi se rajataan postinumeroalueittain. Taso 12 riittää, koska Protomapsin säännöt antavat asuinkaduille ja luokittelemattomille teille alimmaksi tasoksi 12, ja kartta suurentuu sen yli venyttämällä tason 12 tiiliä, päätös 5.12.2026. Jos tasoa nostettaisiin, tiedostot kasvaisivat moninkertaisiksi ilman, että käyttäjä näkisi lisää katuja.
 
@@ -99,9 +101,9 @@ Käyttäjälle puuttuva tai väärin rajattu pohjakartta näkyy niin, että alue
 
 **Standardit.** Tiedosto on PMTiles-arkisto, [PMTiles-määrittely versio 3](https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md). Rajaus luetaan GeoJSON-tiedostosta, [RFC 7946](https://www.rfc-editor.org/rfc/rfc7946). Tasojen säännön lähde on Protomapsin [Roads.java](https://github.com/protomaps/basemaps/blob/main/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java). Protomapsin kooste on OpenStreetMapin dataa, joten siihen pätee [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
-**Nimet ja rajapinnat.** Rakennuksen tulos on `<postinumero>.pmtiles`, ja sama nimi on julkaisun liitteen nimi. Sovellus muodostaa latausosoitteen postinumerosta ja päätteestä, joten jos tiedosto olisi nimeltään esimerkiksi `00430-Lauttasaari.pmtiles`, puhelin saisi latauksesta virheen, eikä kartta näkyisi alueella lainkaan. Pohjakartan ja tieverkon postinumeron pitää olla sama, koska sovellus lataa alueelle molemmat ja pitää alueen puuttuvana, jos toinen puuttuu. Koosteen päivä kirjataan, koska kaksi eri koosteesta rakennettua naapurialuetta voisivat näyttää rajalla eri katuja.
+**Nimet ja rajapinnat.** Rakennuksen tulos on `<postinumero>-<sha256>-v<versio>.pmtiles`, ja sama nimi on julkaisun liitteen nimi, päätös 8.12.2026 julkaisu.md:ssä. Sovellus valitsee liitteen releasen liitelistasta etuliitteen `<postinumero>-` ja loppuosan `-v<versio>.pmtiles` perusteella, joten jos nimestä puuttuisi versio tai postinumero, puhelin ei löytäisi tiedostoa, eikä kartta näkyisi alueella lainkaan. Pohjakartan ja tieverkon postinumeron pitää olla sama, koska sovellus lataa alueelle molemmat ja pitää alueen puuttuvana, jos toinen puuttuu. Koosteen päivä kirjataan, koska kaksi eri koosteesta rakennettua naapurialuetta voisivat näyttää rajalla eri katuja.
 
-Esimerkiksi alueen 00430 pohjakartta on sessiorepossa `pohjakartat/00430.pmtiles`, julkaisussa `00430.pmtiles` ja puhelimessa `alueet/00430-pohjakartat-v0.1.0.pmtiles`. Kaikki kolme nimeä sisältävät saman viisinumeroisen postinumeron, ja juuri se yhdistää rajan, pohjakartan ja tieverkon toisiinsa. Jos jokin vaihe pudottaisi etunollan ja kirjoittaisi `430.pmtiles`, sovelluksen nimisääntö hylkäisi tiedoston, ja alue näkyisi aina puuttuvana.
+Esimerkiksi alueen 00430 pohjakartta on julkaisussa ja puhelimessa `00430-<sha256>-v0.1.0.pmtiles`, puhelimessa kansiossa `alueet`. Kaikki kolme nimeä sisältävät saman viisinumeroisen postinumeron, ja juuri se yhdistää rajan, pohjakartan ja tieverkon toisiinsa. Jos jokin vaihe pudottaisi etunollan ja kirjoittaisi `430.pmtiles`, sovelluksen nimisääntö hylkäisi tiedoston, ja alue näkyisi aina puuttuvana.
 
 Pohjakartan tasoraja koskee myös tiedostokokoa, jonka käyttäjä lataa mobiiliverkossa. Alueen 00430 pohjakartta on 2,4 megatavua, ja kaikki valitut alueet ladataan kerralla, kun valinta tallennetaan.
 
@@ -130,7 +132,7 @@ Sessiorepon tarkistustiedostoissa jokaisesta alueesta on yksi rivi, esimerkiksi 
 
 **Standardit.** Raportit noudattavat epistemic-answer-protocolia. Väite merkitään mitatuksi, lähteestä otetuksi tai oletukseksi, ja jokaisesta segmenttierosta nimetään segmentti, syy ja koodirivi. Tarkistukset nojaavat tietomallin sääntöihin, eivät ulkoiseen standardiin.
 
-**Nimet ja rajapinnat.** Vertailuskriptit lukevat kansioista tiedostot nimellä `<postinumero>.db` ja vertaavat samannimisiä tiedostoja keskenään. Jos uudessa kansiossa olisi eri nimet, vertailu näyttäisi jokaisen alueen kadonneen tai ilmestyneen, ja todellinen ero hukkuisi. Rajasolmujen määrä on hyvä tarkistusluku juuri siksi, että tunnisteet ovat negatiivisia ja pysyviä. Jos negatiivinen tunnistetila muuttuisi, rajasolmullisten määrä muuttuisi, ja naapurialueiden segmentit eivät enää liittyisi toisiinsa puhelimessa.
+**Nimet ja rajapinnat.** Vertailu yhdistää tiedostot postinumerosta. Jos postinumero puuttuisi nimestä, vertailu näyttäisi jokaisen alueen kadonneen tai ilmestyneen, ja todellinen ero hukkuisi. Rajasolmujen määrä on hyvä tarkistusluku juuri siksi, että tunnisteet ovat negatiivisia ja pysyviä. Jos negatiivinen tunnistetila muuttuisi, rajasolmullisten määrä muuttuisi, ja naapurialueiden segmentit eivät enää liittyisi toisiinsa puhelimessa.
 
 Jos tarkistusrivin muoto muuttuisi, rivejä ei voisi enää verrata edelliseen julkaisuun. Muoto pidetään samana, jotta esimerkiksi alueen 00430 rajasolmullisten määrää 435 voi verrata suoraan seuraavaan rakennukseen.
 
@@ -153,15 +155,15 @@ Käyttäjälle puuttuva tallennus näkyy vasta seuraavassa versiossa. Jos uusi r
 
 **Standardit.** Isot tiedostot tallentuvat Git LFS:n kautta. Oletus: tarkka LFS-sääntö on sessiorepon asetuksissa, eikä sitä ole tarkistettu tätä ohjetta varten. Sessiorepon push-tarkistus vaatii frontmatterin jokaiseen Markdown-tiedostoon.
 
-**Nimet ja rajapinnat.** Sessiorepon nimi ja julkaisun nimi ovat sama `<postinumero>.db`, joten rakennuksen tuloksen voi ladata julkaisuun sellaisenaan. Jos tiedostoon lisättäisiin alueen nimi, tiedostot pitäisi nimetä käsin uudelleen ennen julkaisua, ja nimeämisessä voisi syntyä virhe, joka jättää alueen lataamatta. README:n aikaleima ja commit ovat ainoa paikka, josta jälkikäteen näkee, millä koodilla julkaisu tehtiin, koska meta-taulu kertoo datan päivän mutta ei commitia.
+**Nimet ja rajapinnat.** Sessiorepon nimi ja julkaisun nimi ovat sama `<postinumero>-<sha256>-v<versio>.db`, joten rakennuksen tuloksen voi ladata julkaisuun sellaisenaan. Käsin nimeäminen rikkoisi tiivisteen ja tiedoston vastaavuuden. README:n aikaleima ja commit ovat ainoa paikka, josta jälkikäteen näkee, millä koodilla julkaisu tehtiin, koska meta-taulu kertoo datan päivän mutta ei commitia.
 
-Esimerkiksi tiedosto `tieverkot/00430.db` on 1 044 480 tavua. Kun se ladataan julkaisuun sellaisenaan, koon pitää pysyä samana, ja sama koko näkyy julkaisun liitteen tiedoissa vaiheessa 8. Kansion README kertoo esimerkiksi, että kaikki 627 aluetta rakennettiin 7.12.2026 haaran rovaniemi commitista 5be0789. Jos commit puuttuisi, seuraava rakentaja ei tietäisi, oliko rajasolmukorjaus mukana, ja joutuisi rakentamaan ja vertaamaan kaiken uudelleen. Nimen pitää aina olla viisinumeroinen postinumero ja pääte, koska julkaisun nimi on sama ja sovellus muodostaa latausosoitteen siitä.
+Esimerkiksi alueen 00430 tieverkko on 1 044 480 tavua. Kun se ladataan julkaisuun sellaisenaan, koon pitää pysyä samana, ja sama koko näkyy julkaisun liitteen tiedoissa vaiheessa 8. Kansion README kertoo esimerkiksi, että kaikki 627 aluetta rakennettiin 7.12.2026 haaran rovaniemi commitista 5be0789. Jos commit puuttuisi, seuraava rakentaja ei tietäisi, oliko rajasolmukorjaus mukana, ja joutuisi rakentamaan ja vertaamaan kaiken uudelleen. Nimen pitää aina alkaa viisinumeroisella postinumerolla ja päättyä versioon ja päätteeseen, koska sovellus valitsee liitteen niiden perusteella.
 
 Sessiorepon kansioiden nimet ovat myös rajapinta. Vertailuskriptit, siivousohje ja koordinaattorin lataus olettavat polut `lahteet/alueet/tieverkot` ja `lahteet/alueet/pohjakartat`. Jos kansio nimettäisiin esimerkiksi päivämäärän mukaan muotoon `lahteet/alueet-20261207`, siivousohje ei enää tunnistaisi sitä säilytettäväksi syötteeksi, ja edellinen julkaisu voisi kadota juuri ennen kuin sitä tarvitaan vertailuun.
 
 ## 6. Lataus GitHub Releaseen
 
-**Mitä tehdään.** Koordinaattori tekee jokaista sovellusversiota varten kaksi julkaisua, `tieverkot-v<versio>` ja `pohjakartat-v<versio>`. Versio on sovelluksen versio ilman v-kirjainta, esimerkiksi `0.1.0` tai `0.1.0-testi.5`. Liitteet nimetään postinumerolla, `<postinumero>.db` ja `<postinumero>.pmtiles`. Lataus tehdään yksi tiedosto kerrallaan skriptillä, joka luo julkaisun luonnoksena, ohittaa jo ladatut liitteet, yrittää epäonnistunutta latausta uudelleen 90 sekunnin välein ja julkaisee luonnoksen vasta, kun liitteitä on yhtä monta kuin paikallisia tiedostoja.
+**Mitä tehdään.** Koordinaattori tekee jokaista sovellusversiota varten kaksi julkaisua, `tieverkot-v<versio>` ja `pohjakartat-v<versio>`. Versio on sovelluksen versio ilman v-kirjainta, esimerkiksi `0.1.0` tai `0.1.0-testi.5`. Liitteet ovat rakennuksen nimillä `<postinumero>-<sha256>-v<versio>.db` ja `.pmtiles`, päätös 8.12.2026 julkaisu.md:ssä. Lataus tehdään yksi tiedosto kerrallaan skriptillä, joka luo julkaisun luonnoksena, ohittaa jo ladatut liitteet, yrittää epäonnistunutta latausta uudelleen 90 sekunnin välein ja julkaisee luonnoksen vasta, kun liitteitä on yhtä monta kuin paikallisia tiedostoja.
 
 ```sh
 gh auth switch -u jaakkokorhonen
@@ -176,9 +178,9 @@ Käyttäjälle keskeneräinen julkaisu näkyy satunnaisina aukkoina. Jos 580 tie
 
 **Standardit.** Yhteen julkaisuun mahtuu enintään 1000 liitettä, ja jokaisen tiedoston pitää olla alle 2 gibitavua, [GitHubin ohje](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases). Siksi tieverkot ja pohjakartat ovat eri julkaisuissa, kun tiedostoja on 1 254. Sisältöä luovia pyyntöjä rajoitetaan minuutti- ja tuntikohtaisesti, [GitHubin rajat](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). Oletus: liitteiden lataus lasketaan näihin rajoihin. Versio noudattaa [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) -määrittelyä, ja testiversiot ovat sen esiversioita. Lähdemaininnat noudattavat lisenssejä [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ja [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-**Nimet ja rajapinnat.** Sovellus muodostaa osoitteen muotoa `https://github.com/jaakkokorhonen/sujuvuusvilkku/releases/download/tieverkot-v0.1.0/00430.db`. Jos julkaisun nimi olisi esimerkiksi `tieverkot-20261206`, kuten kerran vahingossa ehdotettiin, jokainen lataus palauttaisi virheen, ja puhelin jäisi vanhoihin tiedostoihin. Jos versioon jäisi v-kirjain kahdesti tai liitteen nimeen alueen nimi, sama virhe toistuisi jokaisella alueella. Julkaisun nimi otetaan speksistä, ei vanhasta koodista.
+**Nimet ja rajapinnat.** Sovellus hakee liitelistan osoitteesta `https://api.github.com/repos/jaakkokorhonen/sujuvuusvilkku/releases/tags/tieverkot-v0.1.0`. Jos julkaisun nimi olisi esimerkiksi `tieverkot-20261206`, kuten kerran vahingossa ehdotettiin, haku palauttaisi virheen, ja puhelin jäisi vanhoihin tiedostoihin. Jos versioon jäisi v-kirjain kahdesti, sama virhe toistuisi jokaisella alueella. Julkaisun nimi otetaan speksistä, ei vanhasta koodista.
 
-Esimerkiksi alueen 00430 tieverkon latausosoite versiolle 0.1.0 on `https://github.com/jaakkokorhonen/sujuvuusvilkku/releases/download/tieverkot-v0.1.0/00430.db`, ja pohjakartan osoite on sama sanalla pohjakartat ja päätteellä `.pmtiles`.
+Esimerkiksi alueen 00430 tieverkko versiolle 0.1.0 on releasen `tieverkot-v0.1.0` liite, jonka nimi alkaa `00430-` ja päättyy `-v0.1.0.db`, ja pohjakartta on vastaava releasessa `pohjakartat-v0.1.0` päätteellä `.pmtiles`.
 
 Lähdemaininta kuvauksessa on lisenssiehto, ei koriste. Jos Digiroadin maininta puuttuisi, tiedostojen jakaminen rikkoisi CC BY 4.0 -lisenssin nimeämisehtoa, ja jos OpenStreetMapin maininta puuttuisi, ODbL:n ehtoa. Maininnat ovat kiinteitä ja samat kaikissa julkaisuissa, päätös 7.12.2026.
 
@@ -202,9 +204,9 @@ Esimerkiksi käyttäjä, jonka sovellus päivittyy versioon 0.1.0 Kuninkaantamme
 
 **Standardit.** Versio noudattaa [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) -määrittelyä. Tagi ilman väliviivaa on varsinainen julkaisu, ja se vaatii julkaisuavaimen. Julkaisun liitteiden rajat ovat [GitHubin ohjeessa](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
 
-**Nimet ja rajapinnat.** Puhelin tallentaa tiedoston nimellä `alueet/<postinumero>-tieverkot-v<versio>.db` ja `alueet/<postinumero>-pohjakartat-v<versio>.pmtiles`. Sovellus tunnistaa tiedostot säännöllisellä lausekkeella, joka vaatii viisinumeroisen postinumeron, lajin, v-kirjaimen ja päätteen. Jos muoto muuttuisi, sovellus ei tunnistaisi jo ladattuja tiedostoja, latasi kaikki alueet uudelleen ja jätti vanhat tiedostot viemään tilaa. Sovellus vertaa tiedostonimen versiota omaan versioonsa merkkijonona. Jos tagin ja aluejulkaisun versiot eroaisivat yhdenkin merkin verran, puhelin pitäisi kaikkia alueita vanhoina ja yrittäisi ladata ne joka kerta turhaan.
+**Nimet ja rajapinnat.** Puhelin tallentaa tiedoston release-nimellään kansioon `alueet`, esimerkiksi `alueet/<postinumero>-<sha256>-v<versio>.db`. Sovellus tunnistaa tiedostot säännöllisellä lausekkeella, joka vaatii viisinumeroisen postinumeron, tiivisteen, v-kirjaimen ja päätteen, ja tunnistaa myös aiemman muodon `<postinumero>-tieverkot-v<versio>.db`. Jos muoto muuttuisi, sovellus ei tunnistaisi jo ladattuja tiedostoja, latasi kaikki alueet uudelleen ja jätti vanhat tiedostot viemään tilaa. Sovellus vertaa tiedostonimen versiota omaan versioonsa merkkijonona. Jos tagin ja aluejulkaisun versiot eroaisivat yhdenkin merkin verran, puhelin pitäisi kaikkia alueita vanhoina ja yrittäisi ladata ne joka kerta turhaan.
 
-Esimerkiksi tagi `v0.1.0` antaa versionimen `0.1.0`, ja puhelimen tiedosto on `alueet/00430-tieverkot-v0.1.0.db`. Kesken latauksen nimi on `alueet/00430-tieverkot-v0.1.0.db.osa`. Ennen versiointia ladattu tiedosto `alueet/00430.db` tunnistetaan versiottomaksi ja korvataan. Testitagi `v0.1.0-testi.3` antaa nimen `00430-tieverkot-v0.1.0-testi.3.db`, joten testiversion ja varsinaisen version tiedostot eivät sekoitu.
+Esimerkiksi tagi `v0.1.0` antaa versionimen `0.1.0`, ja puhelimen tiedosto on `alueet/00430-<sha256>-v0.1.0.db`. Kesken latauksen nimen perään tulee `.osa`. Ennen versiointia ladattu tiedosto `alueet/00430.db` tunnistetaan versiottomaksi ja korvataan. Testitagi `v0.1.0-testi.3` antaa nimen `00430-<sha256>-v0.1.0-testi.3.db`, joten testiversion ja varsinaisen version tiedostot eivät sekoitu.
 
 Versionimi kulkee tagista käännökseen yhtä reittiä. Jos joku kääntäisi sovelluksen ilman muuttujaa `VITE_APP_VERSION`, versio olisi `0.1.0-dev`, ja puhelin yrittäisi ladata julkaisusta `tieverkot-v0.1.0-dev`, jota ei ole. Siksi puhelimeen asennetaan vain julkaisutyönkulun tekemä paketti.
 
@@ -216,7 +218,7 @@ Versionimi kulkee tagista käännökseen yhtä reittiä. Jos joku kääntäisi s
 gh run list --repo jaakkokorhonen/sujuvuusvilkku --limit 1
 gh release view tieverkot-v<versio> -R jaakkokorhonen/sujuvuusvilkku --json assets -q '.assets|length'
 gh release view tieverkot-v<versio> -R jaakkokorhonen/sujuvuusvilkku --json assets -q '.assets[]|"\(.name) \(.size)"' > koot.txt
-curl -fIL https://github.com/jaakkokorhonen/sujuvuusvilkku/releases/download/tieverkot-v<versio>/00430.db
+curl -fIL https://github.com/jaakkokorhonen/sujuvuusvilkku/releases/download/tieverkot-v<versio>/00430-<sha256>-v<versio>.db
 ```
 
 Puhelimessa tarkistetaan, että uuden version tiedosto ilmestyy kansioon `alueet` ja vanha poistuu, kun käyttäjä tallentaa. Puhelimeen asennetaan vain julkaisutyönkulun tekemä paketti. Lopuksi siivotaan levy sessiorepon ohjeen `loydokset/siivous/ohje.md` mukaan. Työkansio `alueet/tyo` ja kansio `julkaisu` ovat uudelleen tuotettavissa. Rakennuksen syötteet säilytetään, eli Digiroadin purut, `lahteet.duckdb`, Geofabrikin pbf ja sen tarkistussumma sekä sessiorepon `lahteet`-kansio. Opit kirjataan sessiorepon tiedostoon `lessons-learned.md`.
@@ -234,6 +236,6 @@ Esimerkiksi jos alueen 00430 liite olisi katkennut ja sen koko olisi 600 000 tav
 
 **Nimet ja rajapinnat.** Jälkitarkistus käyttää samaa osoitetta kuin puhelin, joten se todentaa juuri sen rajapinnan, josta sovellus riippuu. Jos tarkistuksessa käytettäisiin eri nimeä kuin sovelluksessa, tarkistus voisi mennä läpi, vaikka jokainen puhelin saisi virheen. Siivouksessa kansioiden nimet luetaan ohjeesta eikä muistista, koska `lahteet`-kansion tai pbf-tiedoston poisto pakottaisi lataamaan lähteet uudelleen, ja uusi ote olisi eri päivältä kuin julkaistu tieverkko.
 
-Esimerkiksi tarkistuksen tulosteessa rivi `00430.db 1044480` vastaa sessiorepon tiedoston kokoa. Jos liitteen nimessä olisi alueen nimi, esimerkiksi `00430-Maununneva-Kuninkaantammi.db`, tarkistus löytäisi tiedoston, mutta puhelin ei, koska puhelin pyytää nimeä `00430.db`.
+Esimerkiksi tarkistuksen tulosteessa rivi `00430-<sha256>-v<versio>.db 1044480` vastaa sessiorepon tiedoston kokoa. Jos liitteen nimestä puuttuisi versio, tarkistus löytäisi tiedoston, mutta puhelin ei, koska puhelin vaatii loppuosan `-v<versio>.db`.
 
 Siivousohjeen mukaan kloonin jokaisen paikallisen haaran commit tarkistetaan Gitean repositoriosta komennolla `git branch --contains` ennen kloonin poistoa, koska haarojen nimet voivat erota. Tiedostokopio todennetaan tarkistussummalla ennen alkuperäisen poistoa. Muuten esimerkiksi rakennuksessa käytetty commit voisi kadota, eikä julkaisua voisi enää toistaa samasta koodista. Vapaa tila luetaan sekä ennen siivousta että sen jälkeen, jotta tiedetään, riittääkö levy seuraavaan rakennukseen.

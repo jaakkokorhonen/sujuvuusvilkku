@@ -91,8 +91,35 @@ pub fn write(rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &s
         let path = std::path::Path::new(out).join(format!("{alue}.db"));
         let osm_base = serde_json::json!({ kunnan_nimi(&kunta): osm_ts }).to_string().replace("\":\"", "\": \"");
         write_db(&path, whole.into_iter().chain(extra.iter()), &format!("{alue}.geojson"), &osm_base);
-        eprintln!("valmis {alue}");
+        eprintln!("valmis {}", julkaisunimi(&path, alue, ".db").display());
     });
+}
+
+/// Sovellusversio, jonka kanssa aluetiedostot ovat yhteensopivia. Luetaan ympäristömuuttujasta
+/// APP_VERSION_NAME, jolla julkaisutyönkulku antaa saman versionimen Androidin käännökselle, julkaisu.md.
+/// Pakollinen, koska versio on osa julkaisunimeä, eikä oletusarvolle ole lähdettä.
+pub fn versio() -> String {
+    std::env::var("APP_VERSION_NAME").unwrap_or_else(|_| { eprintln!("anna sovellusversio ympäristömuuttujassa APP_VERSION_NAME, esimerkiksi 0.1.0"); std::process::exit(2) })
+}
+
+/// Nimeää valmiin aluetiedoston julkaisunimelle <postinumero>-<sha256>-v<versio><pääte>, käyttäjä 8.12.2026:
+/// "nimi on postinumero ja hashi. Ja sitten se sovelluksen versio, minkä kanssa se on yhteensopiva."
+/// Tiiviste on valmiin tiedoston SHA-256 kokonaan heksana, 64 merkkiä. GitHubin ohje ei mainitse
+/// liitenimelle pituusrajaa, https://docs.github.com/en/rest/releases/assets, tarkistettu 8.12.2026.
+/// Saman alueen vanhat tiedostot samassa kansiossa poistetaan, jotta kansioon jää yksi tiedosto alueelle.
+pub fn julkaisunimi(path: &std::path::Path, alue: &str, paate: &str) -> std::path::PathBuf {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(path).unwrap(), &mut h).unwrap();
+    let hex: String = h.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    let uusi = path.with_file_name(format!("{alue}-{hex}-v{}{paate}", versio()));
+    let dir = path.parent().unwrap();
+    for e in std::fs::read_dir(dir).unwrap().filter_map(|e| e.ok()) {
+        let n = e.file_name().to_string_lossy().to_string();
+        if n.starts_with(&format!("{alue}-")) && n.ends_with(paate) && e.path() != uusi { let _ = std::fs::remove_file(e.path()); }
+    }
+    std::fs::rename(path, &uusi).unwrap();
+    uusi
 }
 
 /// Yksi tieverkkotiedosto: segmentit ja meta-taulu, tietomalli.md Segmentti tieverkossa.

@@ -1,5 +1,5 @@
 //! Tieverkon rakennus Rustilla, issue 42: lukee lähdetietokannan ja rajakansion ja kirjoittaa
-//! ALUE.db-tiedostot. Korvaa aiemmat Python-skriptit build-network.py ja jaa-alueet.py.
+//! aluetiedostot. Korvaa aiemmat Python-skriptit build-network.py ja jaa-alueet.py.
 //! Säännöt: tietomalli.md osiot Segmentti tieverkossa, Tagit, Solmu ja Segmenttien rakennussäännöt.
 //! Ajo kansiossa tieverkko/: cargo run --release -- KOMENTO. Komennot:
 //!   LAHDEKANSIO RAJAKANSIO ULOSKANSIO [ALUE ...]  hakee puuttuvat lähteet, muodostaa tieverkot ALUE.db ja pohjakartat ALUE.pmtiles
@@ -10,7 +10,8 @@
 //!   vertaa VANHA_KANSIO UUSI_KANSIO [TULOS.csv]  vertaa.rs
 //!   tarkista KANSIO  julkaisun tarkistukset, tarkista.rs
 //!   taajama-alue DIGIROAD_KANSIO ULOS.geojson  taajama_alue.rs
-//! ALUE on postinumero, oletuksena kaikki rajakansion postinumerot/*.geojson.
+//! ALUE on postinumero, oletuksena kaikki rajakansion postinumerot/*.geojson. Aluetiedoston nimi on
+//! ALUE-SHA256-vVERSIO.db tai .pmtiles, versio ympäristömuuttujasta APP_VERSION_NAME, esimerkiksi 0.1.0.
 //! Yksi tiedosto rajauksen sisältä: LAHDEKANSIO RAJAKANSIO --polygon RAJAUS.geojson ULOS.db,
 //! esimerkiksi testien test/tieverkkoSQLite.db rajauksella scripts/kehitys-alue.geojson.
 //! Moduulit: lahteet (lähteet muistikantaan), osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
@@ -52,7 +53,7 @@ pub const LAHDE_HKI: u8 = 2;
 /// Digiroad-linkki tai Digiroadin nopeusrajoitusalue.
 pub const LAHDE_DR: u8 = 4;
 
-fn ohje() -> ! { eprintln!("{}", include_str!("main.rs").lines().skip(3).take(11).map(|l| &l[4.min(l.len())..]).collect::<Vec<_>>().join("\n")); std::process::exit(2) }
+fn ohje() -> ! { eprintln!("{}", include_str!("main.rs").lines().skip(3).take(13).map(|l| &l[4.min(l.len())..]).collect::<Vec<_>>().join("\n")); std::process::exit(2) }
 
 /// Rajakansion kaikki postinumerot, kun alueita ei annettu.
 fn kaikki_alueet(rajat: &str) -> Vec<String> {
@@ -101,6 +102,7 @@ fn tieverkot(mut a: Vec<String>) {
     hae::hae(std::path::Path::new(&a[1]));
     if !rajaus {
         if a.len() == 4 { let al = kaikki_alueet(&a[2]); a.extend(al); }
+        alueet::versio();
         std::fs::create_dir_all(std::path::Path::new(&a[3]).join("tyo")).unwrap();
         // Muodostus vie muistia noin 10 Gt ja levyä väliaikaistiedostoille muutaman gigatavun, mitattu 7.12.2026.
         if let Ok(o) = std::process::Command::new("df").arg("-h").arg(&a[3]).output() {
