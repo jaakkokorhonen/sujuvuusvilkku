@@ -13,6 +13,8 @@ last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
   - date: "2026-12-08"
+    change: "itinerary_watcher.ts merkitty poistetuksi commitissa ba75fe2"
+  - date: "2026-12-08"
     change: "Frontmatter lisätty, linkki puuttuvaan tiedostoon muutettu tekstiksi"
 ---
 
@@ -49,7 +51,7 @@ Lähde on [digitransit-ui](https://github.com/HSLdevcom/digitransit-ui) commitis
 
 Kansiossa on noin 2400 riviä, joista noin 700 on logiikkaa ja loput React-komponentteja ja tyylejä. Logiikkakin on kytketty Reactiin, Relayhin, react-intl-käännöksiin ja sovelluksen config-olioon. Sujuvuusvilkku on TypeScript-sovellus ilman Reactia.
 
-Sovelluksessa on jo reitin seuraaja. kulku.js:n siirretty `itinerary_watcher.ts` kertoo, onko sijainti reitillä, säteellä 50 metriä ja kolmen peräkkäisen poikkeaman rajalla. Se on AGPL-3.0-lisensoitu kuten sovellus.
+Sovelluksessa oli reitin seuraaja. kulku.js:stä siirretty `src/kulku/itinerary_watcher.ts` kertoi, onko sijainti reitillä, säteellä 50 metriä ja kolmen peräkkäisen poikkeaman rajalla. Se poistettiin commitissa ba75fe2 käyttäjän päätöksellä 6.12.2026: "poista itinerary watcher kokonaan". Tiedosto on git-historiassa commitissa ba75fe2^. Se oli AGPL-3.0-lisensoitu kuten sovellus.
 
 ## Ehdotetut käyttötapaukset
 
@@ -128,11 +130,11 @@ Jokainen käyttötapaus on ehdotus vahvistettavaksi.
 
 ## Ehdotus katselmointiin
 
-Ehdotus on rajapinta reittihakuun ja oma seuranta, joka käyttää sovelluksessa jo olevaa kulku.js:n reitin seuraajaa.
+Ehdotus on rajapinta reittihakuun ja oma seuranta, joka käyttää kulku.js:n reitin seuraajaa. Seuraaja on poistettu sovelluksesta commitissa ba75fe2.
 
 - Peruste 1. Pyyntö oli HSL-navigaattorin navigointi, ja se on joukkoliikennematkan seuraamista. Joukkoliikennereitit ja reaaliaika tulevat vain rajapinnasta, joten oma reititys ei täytä käyttötapausta myöhästyvästä vaihdosta.
 - Peruste 2. Rajapinta on HSL:n ja Digitransitin ylläpitämä tuote, ja se on maksuton.
-- Peruste 3. Reitiltä poikkeaminen on jo ratkaistu testatulla itinerary_watcherilla, joten forkista tarvittaisiin enintään `pathProgress` ja `findTransferProblems`. Niiden siirto on lisenssin puolesta sallittua, joten forkin ja rajapinnan välillä ei tarvitse valita. Fork on täydennys rajapinnalle eikä vaihtoehto sille.
+- Peruste 3. Reitiltä poikkeaminen ratkaistiin testatulla itinerary_watcherilla, joka on poistettu commitissa ba75fe2, joten forkista tarvittaisiin enintään `pathProgress` ja `findTransferProblems`. Niiden siirto on lisenssin puolesta sallittua, joten forkin ja rajapinnan välillä ei tarvitse valita. Fork on täydennys rajapinnalle eikä vaihtoehto sille.
 - Peruste 4. Oma reititys tieverkolla on ainoa vaihtoehto, joka pysyy kokonaan puhelimessa.
 - Peruste 5, päätösten 6.12.2026 jälkeen. Digitransit laskee reitit omilla oletusnopeuksillaan eikä voi käyttää sovelluksen omia segmenttinopeuksia painoina. Käyttötapaus 6 vaatii siksi oman reitityksen tieverkolla kävelylle, pyöräilylle ja autoilulle, jolloin tieverkon segmenttien painona on oma keskinopeus kyseiselle viikonpäivälle ja kellonajalle. Joukkoliikenne tulee edelleen rajapinnasta, ja sen kävelyosuuksien kesto voidaan laskea uudelleen omalla kävelyvauhdilla. Tarkistettu ehdotus on siis molemmat: oma reititys omilla nopeuksilla ja rajapinta joukkoliikenteelle.
 
@@ -194,7 +196,7 @@ Uudet moduulit tulevat kansioon `src/navigointi`. Alla on rajapintaluonnos ilman
 | Tiedosto | Tehtävä | Lähde |
 | --- | --- | --- |
 | `digitransit.ts` | Reittihaku `planConnection` ja osuuden päivitys `leg(id)` | Kyselyt [PlanConnection.js](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/queries/PlanConnection.js) ja [LegQuery.js](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/queries/LegQuery.js) |
-| `seuranta.ts` | Nykyinen osuus, kuljettu matka, poikkeama ja perillä olo | `pathProgress` ja `DESTINATION_RADIUS` NaviUtilsista, poikkeama `itinerary_watcher.ts`:stä |
+| `seuranta.ts` | Nykyinen osuus, kuljettu matka, poikkeama ja perillä olo | `pathProgress` ja `DESTINATION_RADIUS` NaviUtilsista, poikkeama poistetusta `src/kulku/itinerary_watcher.ts`:stä, git-historia ba75fe2^ |
 | `vaihdot.ts` | Myöhästyvän vaihdon tunnistus | `findTransferProblems` NaviUtilsista |
 | `ohje.ts` | Vaihekortin teksti osuudesta | NaviInstructions.jsx:n ohjetyypit |
 | `nakyma.ts` | Navigointi-näkymä näkymävalitsimeen: haku, kortti ja hälytys | Sovelluksen nykyinen käyttöliittymä |
