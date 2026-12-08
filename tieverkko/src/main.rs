@@ -173,16 +173,17 @@ fn tieverkot(mut a: Vec<String>) {
     drop(rows);
     alueet::kirjoita_segmentit(&con, &std::mem::take(&mut segs));
     let n = alueet::siivoa_kulkutavat(&con);
-    let segs = alueet::lue_segmentit(&con);
-    log(&format!("segmenttejä {}, kulkutapojen siivouksen delta {n} riviä", segs.len()));
+    let maara: i64 = con.query_row("SELECT count(*) FROM segmentti", [], |r| r.get(0)).unwrap();
+    log(&format!("segmenttejä {maara}, kulkutapojen siivouksen delta {n} riviä"));
     if rajaus {
+        let segs = alueet::lue_segmentit(&con);
         let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
         let osm_base = serde_json::json!({ "koko": o.osm_base }).to_string().replace("\":\"", "\": \"");
         alueet::luo_alue_segmentti(&con);
-        alueet::kirjoita_alue_segmentit(&con, &nimi, segs.iter());
+        alueet::kirjoita_alue_segmentit(&con, &nimi, 0, segs.iter());
         alueet::write_db(&con, std::path::Path::new(&a[4]), &nimi, &nimi, &osm_base);
     } else {
-        alueet::write(&con, &a[2], &a[3], &a[4..], &segs, &o.osm_base);
+        alueet::write(&con, &a[2], &a[3], &a[4..], &o.osm_base);
     }
     // Muistikanta ja väliaikaistiedostot vapautetaan, kun viimeinen kantaa käyttävä vaihe, aluetiedostojen kirjoitus, on valmis.
     drop(con);

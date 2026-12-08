@@ -36,31 +36,58 @@ fn kunnan_nimi(k: &str) -> String {
     match k { "091" => "Helsinki".into(), "049" => "Espoo".into(), "092" => "Vantaa".into(), "322" => "Kemionsaari".into(), "698" => "Rovaniemi".into(), _ => format!("k{k}") }
 }
 
-pub fn write(con: &duckdb::Connection, rajat: &str, out: &str, alueet: &[String], segs: &[Seg], osm_ts: &str) {
+/// Rajakatkaisu vuorottelee kannan ja Rustin kesken, toteutussuunnitelma-duckdb-rust.md luku 3.1 Rajakatkaisu ja
+/// rajasolmut. SQL luokittelee alueen ja segmentin parit varmoihin: segmentti on varmasti kokonaan alueen sisällä, kun
+/// alue sisältää sen aidosti (ST_ContainsProperly) ja sen etäisyys alueen rajaan on yli 1e-9 astetta, ja varmasti ulkona,
+/// kun sen etäisyys alueeseen on yli 1e-9 astetta. Varmasti sisällä olevat rivit SQL kirjoittaa itse. Muut parit,
+/// rajan ylittävät ja rajan lähellä olevat, Rust lukee kannasta ja luokittelee ja katkaisee GEOS:lla, kuten ennen.
+/// Alueen rivijärjestys on ennallaan: ensin kokonaan sisällä olevat segmentit tunnisteen järjestyksessä, sitten palat.
+pub fn write(con: &duckdb::Connection, rajat: &str, out: &str, alueet: &[String], osm_ts: &str) {
     std::fs::create_dir_all(out).unwrap();
     let dir = std::path::Path::new(rajat).join("postinumerot");
     let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
-    // Segmenttien rajaavat suorakulmiot kerran; alue käy läpi vain ne, jotka osuvat sen suorakulmioon.
-    let bb: Vec<[f64; 4]> = segs.iter().map(|s| {
-        let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
-        for p in s.ll.chunks(2) { b[0] = b[0].min(p[0]); b[1] = b[1].min(p[1]); b[2] = b[2].max(p[0]); b[3] = b[3].max(p[1]); }
-        b
-    }).collect();
     luo_alue_segmentti(con);
+    // Alueiden rajat samoista GeoJSON-tiedostoista, joista Rust lukee rajan.
+    con.execute_batch("CREATE OR REPLACE TABLE alueraja (alue VARCHAR, geom GEOMETRY); CREATE OR REPLACE TABLE alue_kokonaan (alue VARCHAR, id BIGINT, varma BOOLEAN)").unwrap();
+    let mut tiedostot = vec![];
+    for alue in alueet {
+        let f = files.iter().find(|p| p.file_name().unwrap().to_string_lossy().starts_with(&format!("{alue}-")) && p.extension().is_some_and(|e| e == "geojson")).unwrap_or_else(|| panic!("aluetta ei löytynyt: {alue}")).clone();
+        con.execute("INSERT INTO alueraja SELECT ?, geom FROM ST_Read(?) LIMIT 1", [alue.as_str(), f.to_str().unwrap()]).unwrap();
+        tiedostot.push((alue.clone(), f));
+    }
+    con.execute_batch("CREATE OR REPLACE TABLE alue_luokka AS
+WITH g AS (SELECT id, ST_MakeLine(list_transform(range(len(ll) // 2), lambda i: ST_Point(ll[2 * i + 1], ll[2 * i + 2]))) geom FROM segmentti)
+SELECT r.alue, g.id, ST_ContainsProperly(r.geom, g.geom) AND ST_Distance(ST_Boundary(r.geom), g.geom) > 1e-9 varma
+FROM g JOIN alueraja r ON ST_DWithin(r.geom, g.geom, 1e-9);
+INSERT INTO alue_kokonaan SELECT alue, id, true FROM alue_luokka WHERE varma").unwrap();
+    let varmat: i64 = con.query_row("SELECT count(*) FROM alue_kokonaan", [], |r| r.get(0)).unwrap();
+    let kaikki: i64 = con.query_row("SELECT count(*) FROM segmentti", [], |r| r.get(0)).unwrap();
+    // Rust lukee vain epävarmat parit, alue kerrallaan.
+    let mut raja: std::collections::HashMap<String, Vec<(i64, Seg)>> = std::collections::HashMap::new();
+    {
+        use duckdb::types::Value;
+        let mut st = con.prepare("SELECT l.alue, s.id, s.s, s.e, s.ll, s.tags, s.lim, s.lahteet FROM alue_luokka l JOIN segmentti s USING (id) WHERE NOT l.varma ORDER BY l.alue, s.id").unwrap();
+        let rivit = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?, r.get::<_, Value>(4)?, r.get::<_, String>(5)?, r.get::<_, Option<i64>>(6)?, r.get::<_, u8>(7)?))).unwrap();
+        for x in rivit {
+            let (alue, id, s, e, ll, tags, lim, lahteet) = x.unwrap();
+            let ll = match ll { Value::List(l) => l.into_iter().map(|v| match v { Value::Double(v) => v, v => panic!("segmentin {id} koordinaatti ei ole DOUBLE: {v:?}") }).collect(), v => panic!("segmentin {id} ll ei ole lista: {v:?}") };
+            raja.entry(alue).or_default().push((id, Seg { s, e, ll, tags, lim, lahteet }));
+        }
+    }
+    let luettu: usize = raja.values().map(|v| v.len()).sum();
+    eprintln!("rajakatkaisu: SQL luokitteli {varmat} paria varmasti sisälle, Rust luki {luettu} rajan lähellä olevaa paria, segmenttejä {kaikki}");
+    let tyhja = vec![];
     // Rajakatkaisu lasketaan GEOS:lla alueittain rinnakkain, ja alueen segmentit kulkevat taulun alue_segmentti kautta.
-    let tulos: Vec<(String, String, Vec<usize>, Vec<Seg>)> = alueet.par_iter().map(|alue| {
-        let f = files.iter().find(|p| p.file_name().unwrap().to_string_lossy().starts_with(&format!("{alue}-")) && p.extension().is_some_and(|e| e == "geojson")).unwrap_or_else(|| panic!("aluetta ei löytynyt: {alue}"));
+    let tulos: Vec<(String, String, Vec<i64>, Vec<Seg>)> = tiedostot.par_iter().map(|(alue, f)| {
         let gj: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
         let feat = &gj["features"][0];
         let kunta = feat["properties"]["kunta"].as_str().unwrap_or("").to_string();
         let poly = Geometry::new_from_wkt(&wkt(&feat["geometry"])).unwrap();
         let prep = poly.to_prepared_geom().unwrap();
         let boundary = poly.boundary().unwrap();
-        let mut whole: Vec<usize> = vec![];
+        let mut whole: Vec<i64> = vec![];
         let mut extra: Vec<Seg> = vec![];
-        let (ex, ey, eX, eY) = { let e = poly.envelope().unwrap(); (e.get_x_min().unwrap(), e.get_y_min().unwrap(), e.get_x_max().unwrap(), e.get_y_max().unwrap()) };
-        for (j, (s, b)) in segs.iter().zip(&bb).enumerate() {
-            if b[2] < ex || b[0] > eX || b[3] < ey || b[1] > eY { continue; }
+        for (j, s) in raja.get(alue).unwrap_or(&tyhja).iter().map(|(j, s)| (*j, s)) {
             let n = s.ll.len() / 2;
             let hits = (0..n).filter(|&i| prep.contains(&point(s.ll[2 * i], s.ll[2 * i + 1])).unwrap()).count();
             if hits == 0 { continue; }
@@ -93,8 +120,25 @@ pub fn write(con: &duckdb::Connection, rajat: &str, out: &str, alueet: &[String]
 
         (alue.clone(), kunta, whole, extra)
     }).collect();
+    {
+        let mut ap = con.appender("alue_kokonaan").unwrap();
+        for (alue, _, whole, _) in &tulos { for j in whole { ap.append_row(duckdb::params![alue, j, false]).unwrap(); } }
+    }
+    // Kokonaan sisällä olevat rivit SQL:llä; geometria aluetiedoston muodossa little-endian Int32, kiintopiste 1e-7 astetta.
+    let sql_rivit = con.execute("INSERT INTO alue_segmentti
+SELECT k.alue, row_number() OVER (PARTITION BY k.alue ORDER BY k.id) - 1, s.s, s.e,
+  unhex(array_to_string(list_transform(list_transform(s.ll, lambda v: lpad(to_hex(round(v * 1e7)::BIGINT & 4294967295), 8, '0')), lambda h: h[7:8] || h[5:6] || h[3:4] || h[1:2]), '')),
+  s.tags, s.lim, s.lahteet
+FROM alue_kokonaan k JOIN segmentti s USING (id)", []).unwrap();
+    eprintln!("rajakatkaisu: SQL kirjoitti {sql_rivit} kokonaan sisällä olevaa riviä, niistä varmoja {varmat}");
     let mut kunnat = vec![];
-    for (alue, kunta, whole, extra) in tulos { kirjoita_alue_segmentit(con, &alue, whole.iter().map(|&j| &segs[j]).chain(extra.iter())); kunnat.push((alue, kunta)); }
+    for (alue, kunta, _, extra) in tulos {
+        // Palat jatkavat alueen kokonaan sisällä olevien rivien perään.
+        let alku: i64 = con.query_row("SELECT count(*) FROM alue_segmentti WHERE alue = ?", [&alue], |r| r.get(0)).unwrap();
+        kirjoita_alue_segmentit(con, &alue, alku, extra.iter());
+        kunnat.push((alue, kunta));
+    }
+    con.execute_batch("DROP TABLE alueraja; DROP TABLE alue_kokonaan; DROP TABLE alue_luokka").unwrap();
     for (alue, kunta) in kunnat {
         let path = std::path::Path::new(out).join(format!("{alue}.db"));
         let osm_base = serde_json::json!({ kunnan_nimi(&kunta): osm_ts }).to_string().replace("\":\"", "\": \"");
@@ -109,11 +153,12 @@ pub fn luo_alue_segmentti(con: &duckdb::Connection) {
     con.execute_batch("CREATE OR REPLACE TABLE alue_segmentti (alue VARCHAR, n BIGINT, start_node BIGINT, end_node BIGINT, geometry BLOB, tags VARCHAR, nopeusrajoitus BIGINT, lahteet UTINYINT)").unwrap();
 }
 
-pub fn kirjoita_alue_segmentit<'a>(con: &duckdb::Connection, alue: &str, segs: impl Iterator<Item = &'a Seg>) {
+/// Rivit järjestysnumerosta alku alkaen.
+pub fn kirjoita_alue_segmentit<'a>(con: &duckdb::Connection, alue: &str, alku: i64, segs: impl Iterator<Item = &'a Seg>) {
     let mut ap = con.appender("alue_segmentti").unwrap();
     for (i, s) in segs.enumerate() {
         let blob: Vec<u8> = s.ll.iter().flat_map(|v| ((v * 1e7).round() as i32).to_le_bytes()).collect();
-        ap.append_row(duckdb::params![alue, i as i64, s.s, s.e, blob, s.tags, s.lim, s.lahteet]).unwrap();
+        ap.append_row(duckdb::params![alue, alku + i as i64, s.s, s.e, blob, s.tags, s.lim, s.lahteet]).unwrap();
     }
 }
 
