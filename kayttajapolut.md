@@ -11,6 +11,8 @@ review_interval_days: 90
 last_reviewed: "2026-12-07"
 next_review: "2027-03-07"
 changelog:
+  - date: "2026-12-08"
+    change: Nopeusrajoitusnäytölle oma polku koodin app/nopeusnaytto.ts mukaan
   - date: "2026-12-07"
     change: Frontmatter lisätty
 classification: public
@@ -86,17 +88,30 @@ Testit:
 ## Autoilun nopeusnäyttö
 
 - **Rooli:** autoilija.
-- **Tavoite:** nähdä autoillessa oma ajonopeus ja nopeusrajoitus lukitusnäytön päällä ilman, että puhelinta tarvitsee avata.
-- **Laukaisija:** kulkutapa on autoilu ja tallennus on päällä.
-- **Vaiheet:** nopeusnäyttö näyttää ajonopeuden. Nopeusrajoitusnäyttö näyttää juuri päättyneen segmentin nopeusrajoituksen aluetiedostosta. Näkymä on natiivi NopeusActivity, issue 25. Parhaillaan seurattavan segmentin rajoitus on issuessa 35.
-- **Ongelmat:** segmentillä ei ole nopeusrajoitusta, alueen tieverkkotiedostoa ei ole ladattu, tai näytetty rajoitus on edellisen segmentin.
-- **Onnistuminen:** autoilun aikana lukitusnäytöllä näkyvät ajonopeus ja kuljetun tien nopeusrajoitus.
+- **Tavoite:** nähdä autoillessa oma ajonopeus lukitusnäytön päällä ilman, että puhelinta tarvitsee avata.
+- **Laukaisija:** kulkutapa on autoilu ja tallennus on päällä. Näyttö avautuu tallennuksen alkaessa autoilulla tai kulkutavan vaihtuessa autoiluksi ja sulkeutuu, kun kulkutapa vaihtuu tai tallennus päättyy. Vain puhelimessa, ei selaimessa.
+- **Vaiheet:** jokainen sijaintipiste lähettää näytölle nopeuden km/h pyöristettynä. Näkymä on natiivi NopeusActivity, joka näkyy lukitusnäytön päällä, issue 25.
+- **Ongelmat:** sijaintipisteessä ei ole nopeutta, jolloin näytetty nopeus jää ennalleen.
+- **Onnistuminen:** autoilun aikana lukitusnäytöllä näkyy ajonopeus.
 - **Todiste:** näyttökuva lukitusnäytöstä autoilun aikana.
 
 Tietomallin elementit vaiheittain:
 
 - nopeusnäyttö: [Kuljettu segmentti](tietomalli.md#kuljettu-segmentti) kenttä `mode` arvolla `car`, [GPS-piste](tietomalli.md#gps-piste).
-- nopeusrajoitusnäyttö: [Segmentti tieverkossa](tietomalli.md#segmentti-tieverkossa) kenttä `nopeusrajoitus`, [Nopeusrajoitus](tietomalli.md#nopeusrajoitus).
+
+## Autoilun nopeusrajoitusnäyttö
+
+- **Rooli:** autoilija.
+- **Tavoite:** nähdä autoillessa kuljetun tien nopeusrajoitus samalla lukitusnäytön näkymällä kuin ajonopeus.
+- **Laukaisija:** sama kuin nopeusnäytöllä, eli autoilu tallennuksen ollessa päällä.
+- **Vaiheet:** autoilun alkaessa sovellus lukee ladattujen alueiden tieverkkotiedostoista segmentit, joilla on nopeusrajoitus ja tagi `car`. Kun autoilun segmentti päättyy, näytölle lähetetään sen segmentin rajoitus, jonka alku- ja loppusolmu vastaavat päättynyttä segmenttiä. Jos alueiden tiedostot vaihtuvat kesken autoilun, rajoitukset luetaan heti uudelleen. Koodi on tiedostossa `app/nopeusnaytto.ts`. Näytetään juuri päättyneen segmentin rajoitus, päätös 5.12.2026, issue 25. Parhaillaan seurattavan segmentin rajoitus on issuessa 35.
+- **Ongelmat:** segmentillä ei ole nopeusrajoitusta tai alueen tieverkkotiedostoa ei ole ladattu, jolloin edellinen rajoitus jää näkyviin. Näytetty rajoitus on aina edellisen, juuri päättyneen segmentin. Autoilun päättyessä rajoitus tyhjenee.
+- **Onnistuminen:** autoilun aikana lukitusnäytöllä näkyy kuljetun tien nopeusrajoitus.
+- **Todiste:** näyttökuva lukitusnäytöstä autoilun aikana.
+
+Tietomallin elementit vaiheittain:
+
+- nopeusrajoitusnäyttö: [Segmentti tieverkossa](tietomalli.md#segmentti-tieverkossa) kentät `start_node`, `end_node`, `tags` ja `nopeusrajoitus`, [Nopeusrajoitus](tietomalli.md#nopeusrajoitus).
 
 ## Oman sujuvuuden katselu
 
