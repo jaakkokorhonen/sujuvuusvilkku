@@ -41,19 +41,43 @@ fn files1(dir: &Path, suffix: &str) -> Vec<String> {
     v
 }
 
+/// Alueiden GeoJSON-geometrioiden pisteiden suorakulmio lon_min,lon_max,lat_min,lat_max, tai None ilman alueita.
+fn alueiden_suorakulmio(alueet: &[PathBuf]) -> Option<Vec<f64>> {
+    fn pisteet(c: &serde_json::Value, b: &mut [f64; 4]) {
+        match c.as_array() {
+            Some(a) if a.len() >= 2 && a[0].is_number() => {
+                let (x, y) = (a[0].as_f64().unwrap(), a[1].as_f64().unwrap());
+                *b = [b[0].min(x), b[1].max(x), b[2].min(y), b[3].max(y)];
+            }
+            Some(a) => for x in a { pisteet(x, b) },
+            None => {}
+        }
+    }
+    let mut b = [f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY];
+    for f in alueet {
+        let gj: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(f).unwrap()).unwrap();
+        let fs: Vec<&serde_json::Value> = match gj["features"].as_array() { Some(v) => v.iter().collect(), None => vec![&gj] };
+        for ft in fs { let g = if ft.get("geometry").is_some() { &ft["geometry"] } else { ft }; pisteet(&g["coordinates"], &mut b); }
+    }
+    b[0].is_finite().then(|| b.to_vec())
+}
+
 fn read_all(files: &[String]) -> String {
     if files.is_empty() { eprintln!("tiedostoja ei löytynyt"); std::process::exit(1); }
     files.iter().map(|f| format!("SELECT * FROM ST_Read({})", q(f))).collect::<Vec<_>>().join(" UNION ALL BY NAME ")
 }
 
 /// Avaa muistikannan, lukee lähteet ja palauttaa yhteyden. tmp on DuckDB:n temp_directory.
-pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
+/// alueet ovat rakennettavien alueiden GeoJSON-tiedostot, joiden rajoista lähteiden rajaussuorakulmio johdetaan.
+pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, alueet: &[PathBuf]) -> duckdb::Connection {
     let t0 = Instant::now();
     let pbf = lahde.join("geofabrik").join("finland-latest.osm.pbf");
     let tv = lahde.join("tieverkko-lahteet");
-    // Solmujen rajaussuorakulmio lon_min,lon_max,lat_min,lat_max ympäristömuuttujasta LAHDE_BBOX, esimerkiksi Rovaniemi 24.2,27.9,65.9,67.5.
-    // Oletus on koko Suomi eli ei rajausta, koska Geofabrikin finland-latest on Suomen ote, käyttäjä 8.12.2026.
-    let bbox: Option<Vec<f64>> = std::env::var("LAHDE_BBOX").ok().map(|v| v.split(',').map(|x| x.trim().parse().unwrap()).collect());
+    // Rajaussuorakulmio lon_min,lon_max,lat_min,lat_max johdetaan rakennettavien alueiden rajojen pisteistä, koordinaattori
+    // 8.12.2026. Ympäristömuuttuja LAHDE_BBOX, esimerkiksi Rovaniemi 24.2,27.9,65.9,67.5, ohittaa johdetun arvon.
+    let bbox: Option<Vec<f64>> = std::env::var("LAHDE_BBOX").ok().map(|v| v.split(',').map(|x| x.trim().parse().unwrap()).collect())
+        .or_else(|| alueiden_suorakulmio(alueet));
+    eprintln!("lähteiden rajaus {bbox:?}");
     let rajaus = |lon: &str, lat: &str| match &bbox { Some(b) => format!("AND {lon} BETWEEN {} AND {} AND {lat} BETWEEN {} AND {}", b[0], b[1], b[2], b[3]), None => String::new() };
     let con = match std::env::var("TIEVERKKO_KANTA") {
         Ok(f) => { let _ = std::fs::remove_file(&f); duckdb::Connection::open(&f).unwrap() }

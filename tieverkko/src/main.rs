@@ -66,6 +66,16 @@ fn kaikki_alueet(rajat: &str) -> Vec<String> {
     v
 }
 
+/// Postinumeroalueiden tiedostot RAJAKANSIO/postinumerot/<koodi>-*.geojson.
+fn alue_tiedostot(rajat: &str, koodit: &[String]) -> Vec<std::path::PathBuf> {
+    let d = std::path::Path::new(rajat).join("postinumerot");
+    let nimet: Vec<String> = std::fs::read_dir(&d).unwrap().filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).collect();
+    koodit.iter().map(|k| match nimet.iter().find(|n| n.starts_with(&format!("{k}-")) && n.ends_with(".geojson")) {
+        Some(n) => d.join(n),
+        None => { eprintln!("aluetta {k} ei löytynyt: {}", d.display()); std::process::exit(1) }
+    }).collect()
+}
+
 fn main() {
     let mut a: Vec<String> = std::env::args().collect();
     let k = a.get(1).cloned().unwrap_or_default();
@@ -113,7 +123,8 @@ fn tieverkot(mut a: Vec<String>) {
     let log = |m: &str| eprintln!("[{:7.1}s] {}", t0.elapsed().as_secs_f64(), m);
     // DuckDB:n väliaikaistiedostot: aluetiedostoilla ULOSKANSIO/tyo/duck-tmp, rajauksella ULOS.db:n kansion duck-tmp.
     let tmp = if rajaus { std::path::Path::new(&a[5]).parent().unwrap().join("duck-tmp") } else { std::path::Path::new(&a[3]).join("tyo").join("duck-tmp") };
-    let con = lahteet::lue(std::path::Path::new(&a[1]), std::path::Path::new(&a[2]), &tmp);
+    let alue_tiedostot = if rajaus { vec![std::path::PathBuf::from(&a[4])] } else { alue_tiedostot(&a[2], &a[4..]) };
+    let con = lahteet::lue(std::path::Path::new(&a[1]), std::path::Path::new(&a[2]), &tmp, &alue_tiedostot);
     // Rajauksessa rajakansio poistetaan argumenteista, jolloin muut indeksit pysyvät: a[3] RAJAUS ja a[4] ULOS.
     if rajaus { a.remove(2); }
     liikkumismuodot::luo(&con);
