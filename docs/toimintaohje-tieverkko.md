@@ -191,7 +191,6 @@ Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026
 
 - Pidetäänkö viiden bugin korjaus, commit c7e62f2, ja leikkausluonnosten poisto sessiorepossa, commit 4dc06e1. Ne tehtiin ennen kuin tehtävä rajattiin pois.
 - Toteutussuunnitelman maastotietokantavaihe edellyttää koko maan maastotietokantaa ja Rovaniemen ajoa, eikä tarkasti leikatussa aineistossa ole maastotietokantaa.
-- Ensimmäisen epistemic-katselmoinnin kymmenen kohtaa sessiorepon tiedostossa `loydokset/tieverkon-muodostus/raportit-2026-12-08/epistemic-review-haara-kasittely.md`.
 
 ## 6. Vaiheet
 
