@@ -82,7 +82,8 @@ fn main() {
     match k.as_str() {
         "tarkista" if a.len() == 3 => tarkista::tarkista(&a[2]),
         "taajama-alue" if a.len() == 4 => taajama_alue::taajama_alue(&a[2..]),
-        "hae" if a.len() == 3 => hae::hae(std::path::Path::new(&a[2])),
+        // Ilman alueita paketit annetaan muuttujassa DIGIROAD_PAKETIT.
+        "hae" if a.len() == 3 => hae::hae(std::path::Path::new(&a[2]), &hae::paketit(&[])),
         "postinumerot" if a.len() == 3 => hae::postinumerot(std::path::Path::new(&a[2])),
         "kunnat" if a.len() == 3 => hae::kunnat(std::path::Path::new(&a[2])),
         "pohjakartat" if a.len() >= 4 => {
@@ -110,9 +111,12 @@ fn main() {
 fn tieverkot(mut a: Vec<String>) {
     let t0 = Instant::now();
     let rajaus = a.len() == 6 && a[3] == "--polygon";
-    hae::hae(std::path::Path::new(&a[1]));
+    if !rajaus && a.len() == 4 { let al = kaikki_alueet(&a[2]); a.extend(al); }
+    let alue_tiedostot = if rajaus { vec![std::path::PathBuf::from(&a[4])] } else { alue_tiedostot(&a[2], &a[4..]) };
+    let paketit = hae::paketit(&hae::maakuntapaketit(&alue_tiedostot));
+    eprintln!("Digiroad-paketit {}", paketit.join(","));
+    hae::hae(std::path::Path::new(&a[1]), &paketit);
     if !rajaus {
-        if a.len() == 4 { let al = kaikki_alueet(&a[2]); a.extend(al); }
         alueet::versio();
         std::fs::create_dir_all(std::path::Path::new(&a[3]).join("tyo")).unwrap();
         // Muodostus vie muistia noin 10 Gt ja levyä väliaikaistiedostoille muutaman gigatavun, mitattu 7.12.2026.
@@ -123,8 +127,7 @@ fn tieverkot(mut a: Vec<String>) {
     let log = |m: &str| eprintln!("[{:7.1}s] {}", t0.elapsed().as_secs_f64(), m);
     // DuckDB:n väliaikaistiedostot: aluetiedostoilla ULOSKANSIO/tyo/duck-tmp, rajauksella ULOS.db:n kansion duck-tmp.
     let tmp = if rajaus { std::path::Path::new(&a[5]).parent().unwrap().join("duck-tmp") } else { std::path::Path::new(&a[3]).join("tyo").join("duck-tmp") };
-    let alue_tiedostot = if rajaus { vec![std::path::PathBuf::from(&a[4])] } else { alue_tiedostot(&a[2], &a[4..]) };
-    let con = lahteet::lue(std::path::Path::new(&a[1]), std::path::Path::new(&a[2]), &tmp, &alue_tiedostot);
+    let con = lahteet::lue(std::path::Path::new(&a[1]), std::path::Path::new(&a[2]), &tmp, &alue_tiedostot, &paketit);
     // Rajauksessa rajakansio poistetaan argumenteista, jolloin muut indeksit pysyvät: a[3] RAJAUS ja a[4] ULOS.
     if rajaus { a.remove(2); }
     liikkumismuodot::luo(&con);
