@@ -2,7 +2,9 @@
 //! - geofabrik/finland-latest.osm.pbf ja .md5: Geofabrikin Suomen ote, ODbL 1.0. Tarkistussumma verrataan, ja ero keskeyttää ajon.
 //! - tieverkko-lahteet/digiroad/<paketti>/<alue>/ ja liikennemerkit/<paketti>/<alue>/: Digiroad 2/2026 R-irrotuksen
 //!   maakuntapaketit, tietolajit DR_LINKKI, DR_LEVEYS, DR_NOPEUSRAJOITUS ja DR_LIIKENNEMERKIT, CC BY 4.0.
-//!   Paketit luetaan ympäristömuuttujasta DIGIROAD_PAKETIT, oletus UUSIMAA,VARSINAIS-SUOMI. Paketilla ei ole tarkistussummaa.
+//!   Paketit luetaan ympäristömuuttujasta DIGIROAD_PAKETIT, oletus UUSIMAA,VARSINAIS-SUOMI. Paketilla ei ole julkaistua tarkistussummaa,
+//!   joten ladatun zipin SHA-256 kirjoitetaan ennen purkua tiedostoon digiroad/<paketti>/<paketti>.zip.sha256 sha256sum-muodossa.
+//!   Tiiviste säilyy, vaikka zip poistetaan, ja tiedoston muokkauspäivä on hakupäivä. lahteet.rs kirjaa sen tauluun lahde_meta.
 //! - tieverkko-lahteet/taajama.json: Digiroad WFS, taso digiroad:dr_taajama_alueet, CC BY 4.0.
 //! - tieverkko-lahteet/helsinki-kevytliikenne.json: Helsingin avoin WFS, taso avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue, CC BY 4.0.
 //! - tieverkko-lahteet/mml/<nimi>-tieviiva.json: Maanmittauslaitoksen maastotietokanta, kokoelma tieviiva, kohdeluokat
@@ -11,11 +13,11 @@
 use std::io::Read;
 use std::path::Path;
 
-const GEOFABRIK: &str = "https://download.geofabrik.de/europe/finland-latest.osm.pbf";
-const DIGIROAD: &str = "https://tie.digitraffic.fi/roadnetwork/digiroad/2026_02/Maakuntajako_digiroad_R/";
-const TAAJAMA: &str = "https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=digiroad:dr_taajama_alueet&outputFormat=application/json&srsName=EPSG:4326";
-const HKI: &str = "https://kartta.hel.fi/ws/geoserver/avoindata/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue&outputFormat=application/json&srsName=EPSG:3067";
-const MML: &str = "https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1/collections/tieviiva/items";
+pub const GEOFABRIK: &str = "https://download.geofabrik.de/europe/finland-latest.osm.pbf";
+pub const DIGIROAD: &str = "https://tie.digitraffic.fi/roadnetwork/digiroad/2026_02/Maakuntajako_digiroad_R/";
+pub const TAAJAMA: &str = "https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=digiroad:dr_taajama_alueet&outputFormat=application/json&srsName=EPSG:4326";
+pub const HKI: &str = "https://kartta.hel.fi/ws/geoserver/avoindata/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue&outputFormat=application/json&srsName=EPSG:3067";
+pub const MML: &str = "https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1/collections/tieviiva/items";
 const UA: &str = "sujuvuusvilkku-tieverkko";
 
 fn agent() -> ureq::Agent {
@@ -40,6 +42,14 @@ fn lataa(url: &str, f: &Path) {
     eprintln!("ladattu {}", f.display());
 }
 
+/// Tiedoston SHA-256 heksana. Käyttäjä 8.12.2026: hashi kerätään, jotta tiedetään, mitä tiedostoa on käytetty.
+pub fn sha256_tiedosto(f: &Path) -> String {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    std::io::copy(&mut std::fs::File::open(f).unwrap(), &mut h).unwrap();
+    h.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
 fn md5_tiedosto(f: &Path) -> String {
     use md5::{Digest, Md5};
     let mut h = Md5::new();
@@ -60,7 +70,11 @@ pub fn hae(lahde: &Path) {
         if tv.join("digiroad").join(p).is_dir() { continue; }
         let zip = tv.join(format!("{p}.zip"));
         lataa(&format!("{DIGIROAD}{p}.zip"), &zip);
+        let tiiviste = sha256_tiedosto(&zip);
         pura(&zip, &tv, p);
+        let d = tv.join("digiroad").join(p);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join(format!("{p}.zip.sha256")), format!("{tiiviste}  {p}.zip\n")).unwrap();
         std::fs::remove_file(&zip).unwrap();
     }
     for (url, nimi) in [(TAAJAMA, "taajama.json"), (HKI, "helsinki-kevytliikenne.json")] {
@@ -107,7 +121,7 @@ fn mml(tv: &Path, v: &str) {
     std::fs::write(&f, serde_json::json!({"type": "FeatureCollection", "features": feats}).to_string()).unwrap();
 }
 
-const PAAVO: &str = "https://geo.stat.fi/geoserver/postialue/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=postialue:pno_2026&outputFormat=application/json&srsName=EPSG:4326";
+pub const PAAVO: &str = "https://geo.stat.fi/geoserver/postialue/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=postialue:pno_2026&outputFormat=application/json&srsName=EPSG:4326";
 const PNO_KENTAT: [&str; 7] = ["posti_alue", "nimi", "namn", "kunta", "kuntanro", "pinta_ala", "vuosi"];
 
 /// Tiedostonimi <postinumero>-<nimi>.geojson: " - " ja välilyönnit viivoiksi, peräkkäiset viivat yhdeksi.

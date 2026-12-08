@@ -4,7 +4,11 @@
 //! postinumero- ja kuntarajat. Korvaa aiemman skriptin scripts/lahteet-duckdb.py, lauseet ovat samat.
 //!   LAHDE  geofabrik/finland-latest.osm.pbf ja tieverkko-lahteet/ (digiroad, liikennemerkit, mml, taajama.json, helsinki-kevytliikenne.json)
 //!   RAJAT  postinumerot/*.geojson ja kunnat/*.geojson
-//! OSM:n aikaleima luetaan pbf:n otsakkeesta komennolla osmium fileinfo tauluun lahde_meta.
+//! OSM:n aikaleima luetaan pbf:n otsakkeesta tauluun lahde_meta.
+//! Jokaisesta lähteestä kirjataan tauluun lahde_meta avaimet <lähde>_url, <lähde>_haettu ja <lähde>_sha256, periaatteiden
+//! toimenpide 4. Käyttäjä 8.12.2026: kaikista lähteistä lähdeviittaus, mistä datan saa haettua, ja hashi, jotta tiedetään,
+//! mitä tiedostoa on käytetty, vaikka alkuperäistä ei olisi säilytetty. Hakupäivä on tiedoston muokkauspäivä, koska lataus
+//! kirjoittaa tiedoston kerran eikä hakupäivää tallenneta muualle.
 //! ST_Read ei hyväksy tähtipolkuja, joten tiedostot luetellaan yksitellen.
 //! Kanta on muistissa. Ympäristömuuttuja TIEVERKKO_KANTA=POLKU.duckdb tallentaa sen tiedostoon vianetsintää varten.
 use std::path::{Path, PathBuf};
@@ -57,18 +61,38 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
     let run = |name: &str, sql: &str| { let t = Instant::now(); con.execute_batch(sql).unwrap(); eprintln!("{name} {:.1} s", t.elapsed().as_secs_f64()); };
     con.execute_batch("INSTALL spatial; LOAD spatial").unwrap();
     con.execute_batch(&format!("SET temp_directory={}; SET preserve_insertion_order=false", q(tmp.to_string_lossy()))).unwrap();
-    let out = std::process::Command::new("osmium").args(["fileinfo", "-g", "header.option.osmosis_replication_timestamp"]).arg(&pbf).output().expect("osmium");
-    if !out.status.success() { eprintln!("osmium fileinfo epäonnistui: {}", String::from_utf8_lossy(&out.stderr)); std::process::exit(1); }
-    let ts = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let ts = osm_aikaleima(&pbf);
     con.execute_batch("CREATE TABLE lahde_meta (key VARCHAR PRIMARY KEY, value VARCHAR)").unwrap();
     let meta = |k: &str, v: &str| { con.execute("INSERT INTO lahde_meta VALUES (?, ?)", [k, v]).unwrap(); };
     meta("osm_base", &ts);
+    let lahde_viite = |nimi: &str, url: &str, haettu: &str, sha: &str| { meta(&format!("{nimi}_url"), url); meta(&format!("{nimi}_haettu"), haettu); meta(&format!("{nimi}_sha256"), sha); };
+    let tiedosto = |nimi: &str, url: &str, f: &Path| lahde_viite(nimi, url, &muokattu(f), &crate::hae::sha256_tiedosto(f));
+    tiedosto("osm", crate::hae::GEOFABRIK, &pbf);
     // Tieverkkotiedoston meta-rivit area ja digiroad kertovat OSM-otteen rajauksen ja Digiroadin maakuntapaketit. Alueen raja on rivillä polygon.
     let mut paketit: Vec<String> = files2(&tv.join("digiroad"), "DR_LINKKI.shp").iter()
         .map(|f| Path::new(f).parent().unwrap().parent().unwrap().file_name().unwrap().to_string_lossy().to_string()).collect();
     paketit.sort(); paketit.dedup();
     meta("area", "Geofabrik finland-latest rajattuna postinumeroalueen rajaan");
     meta("digiroad", &format!("Digiroad 2/2026, R-irrotus, maakuntapaketit {}, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/", paketit.iter().map(|p| format!("{p}.zip")).collect::<Vec<_>>().join(", ")));
+    // Digiroad-paketin zip poistetaan purun jälkeen, joten tiiviste luetaan tiedostosta, jonka hae.rs kirjoitti ennen purkua.
+    // Ennen tätä muutosta puretuilla paketeilla tiedostoa ei ole, ja arvo on puuttuu.
+    for p in &paketit {
+        let f = tv.join("digiroad").join(p).join(format!("{p}.zip.sha256"));
+        let (haettu, sha) = match std::fs::read_to_string(&f) {
+            Ok(s) => (muokattu(&f), s.split_whitespace().next().unwrap_or("").to_string()),
+            Err(_) => { eprintln!("Digiroad-paketin tiiviste puuttuu: {}", f.display()); ("puuttuu".into(), "puuttuu".into()) }
+        };
+        lahde_viite(&format!("digiroad_{p}"), &format!("{}{p}.zip", crate::hae::DIGIROAD), &haettu, &sha);
+    }
+    tiedosto("taajama", crate::hae::TAAJAMA, &tv.join("taajama.json"));
+    tiedosto("hki_kevytliikenne", crate::hae::HKI, &tv.join("helsinki-kevytliikenne.json"));
+    // Postinumeroalueet ovat yksi tiedosto aluetta kohden, ja Paavon vastausta ei säilytetä. Tiiviste lasketaan
+    // sha256sum-luettelosta, jossa on rivi tiiviste, kaksi välilyöntiä ja tiedostonimi kullekin tiedostolle nimijärjestyksessä,
+    // kuten komento sha256sum *.geojson | sha256sum antaa. Hakupäivä on uusimman tiedoston muokkauspäivä.
+    let pno = files1(&rajat.join("postinumerot"), ".geojson");
+    let luettelo: String = pno.iter().map(|f| format!("{}  {}\n", crate::hae::sha256_tiedosto(Path::new(f)), Path::new(f).file_name().unwrap().to_string_lossy())).collect();
+    let uusin = pno.iter().map(|f| muokattu(Path::new(f))).max().unwrap_or_default();
+    lahde_viite("postinumeroalue", crate::hae::PAAVO, &uusin, &{ use sha2::{Digest, Sha256}; Sha256::digest(luettelo.as_bytes()).iter().map(|b| format!("{b:02x}")).collect::<String>() });
     let hw = HW.split(' ').map(q).collect::<Vec<_>>().join(",");
     let p = q(pbf.to_string_lossy());
     let (b0, b1, b2, b3) = (bbox[0], bbox[1], bbox[2], bbox[3]);
@@ -117,6 +141,7 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
         run("mml osm_way", &format!("INSERT INTO osm_way SELECT {MML_WAY} + mtk_id, list_filter(l, lambda x, i: i = 1 OR x <> l[i - 1]), t FROM (SELECT m.rid, m.mtk_id, list(p.nid ORDER BY p.i) l,
       MAP {{'highway': CASE m.kl WHEN 12313 THEN 'path' ELSE 'track' END, 'source': 'Maanmittauslaitos maastotietokanta', 'mml:mtk_id': m.mtk_id::VARCHAR}}
       t FROM mml m JOIN mp2 p ON p.rid = m.rid GROUP BY m.rid, m.kl, m.mtk_id HAVING count(DISTINCT p.nid) > 1)"));
+        for f in &mml { let nimi = Path::new(f).file_name().unwrap().to_string_lossy().trim_end_matches("-tieviiva.json").to_string(); tiedosto(&format!("mml_{nimi}"), crate::hae::MML, Path::new(f)); }
         meta("mml", "Maanmittauslaitos, maastotietokanta, tieviiva kohdeluokat 12313 ja 12316, CC BY 4.0, https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1");
         let n = |s: &str| con.query_row(s, [], |r| r.get::<_, i64>(0)).unwrap();
         eprintln!("mml pois {} lisätty {}", n("SELECT count(*) FROM mml_pois"), n(&format!("SELECT count(*) FROM osm_way WHERE id >= {MML_WAY}")));
@@ -137,4 +162,89 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
     con.execute_batch("SET preserve_insertion_order=true").unwrap();
     eprintln!("lähteet luettu {:.0} s", t0.elapsed().as_secs_f64());
     con
+}
+
+/// Päivämäärä YYYY-MM-DD päivien määrästä vuoden 1970 alusta, algoritmi days_from_civil käänteisenä, Howard Hinnant,
+/// https://howardhinnant.github.io/date_algorithms.html.
+fn pvm(sek: i64) -> (i64, i64, i64, i64) {
+    let z = sek.div_euclid(86400) + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + (m <= 2) as i64, m, d, sek.rem_euclid(86400))
+}
+
+/// Tiedoston muokkauspäivä UTC:nä, hakupäivä.
+fn muokattu(f: &Path) -> String {
+    let s = std::fs::metadata(f).unwrap().modified().unwrap().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+    let (y, m, d, _) = pvm(s);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// Protobufin varint.
+fn varint(b: &[u8], i: &mut usize) -> u64 {
+    let (mut v, mut s) = (0u64, 0);
+    loop { let x = b[*i]; *i += 1; v |= ((x & 0x7f) as u64) << s; s += 7; if x < 0x80 { return v; } }
+}
+
+/// Protobuf-viestin kentät (numero, arvo): varint-kentän arvo on luku, pituuskentän arvo on tavut.
+fn kentat(b: &[u8]) -> Vec<(u64, u64, &[u8])> {
+    let (mut i, mut v) = (0, vec![]);
+    while i < b.len() {
+        let k = varint(b, &mut i);
+        match k & 7 {
+            0 => { let x = varint(b, &mut i); v.push((k >> 3, x, &b[0..0])); }
+            2 => { let n = varint(b, &mut i) as usize; v.push((k >> 3, 0, &b[i..i + n])); i += n; }
+            1 => i += 8,
+            5 => i += 4,
+            t => panic!("tuntematon protobuf-tyyppi {t}"),
+        }
+    }
+    v
+}
+
+/// OSM PBF -tiedoston aikaleima otsakkeesta, kuten osmium fileinfo -g header.option.osmosis_replication_timestamp.
+/// Rakenne https://wiki.openstreetmap.org/wiki/PBF_Format: 4 tavun pituus, BlobHeader (1 type = OSMHeader, 3 datasize),
+/// Blob (1 raw tai 3 zlib_data) ja sen sisällä HeaderBlock, jonka kenttä 32 osmosis_replication_timestamp on sekunteja vuoden 1970 alusta.
+/// Korvaa ulkoisen osmium-ohjelman, periaatteiden toimenpide 7.
+fn osm_aikaleima(pbf: &Path) -> String {
+    use std::io::Read;
+    let mut f = std::fs::File::open(pbf).unwrap_or_else(|e| { eprintln!("pbf puuttuu {}: {e}", pbf.display()); std::process::exit(1) });
+    let mut n = [0u8; 4];
+    f.read_exact(&mut n).unwrap();
+    let mut hdr = vec![0u8; u32::from_be_bytes(n) as usize];
+    f.read_exact(&mut hdr).unwrap();
+    let k = kentat(&hdr);
+    if !k.iter().any(|x| x.0 == 1 && x.2 == b"OSMHeader") { eprintln!("pbf ei ala OSMHeader-lohkolla: {}", pbf.display()); std::process::exit(1); }
+    let koko = k.iter().find(|x| x.0 == 3).unwrap().1 as usize;
+    let mut blob = vec![0u8; koko];
+    f.read_exact(&mut blob).unwrap();
+    let bk = kentat(&blob);
+    let data = if let Some(r) = bk.iter().find(|x| x.0 == 1) { r.2.to_vec() } else {
+        let z = bk.iter().find(|x| x.0 == 3).expect("otsake ei ole raw eikä zlib");
+        let mut v = vec![];
+        flate2::read::ZlibDecoder::new(z.2).read_to_end(&mut v).unwrap();
+        v
+    };
+    let Some(t) = kentat(&data).iter().find(|x| x.0 == 32).map(|x| x.1 as i64) else { eprintln!("pbf:n otsakkeessa ei ole aikaleimaa: {}", pbf.display()); std::process::exit(1) };
+    let (y, m, d, s) = pvm(t);
+    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", s / 3600, s / 60 % 60, s % 60)
+}
+
+#[cfg(test)]
+mod tests {
+    /// Aikaleima on sama kuin osmium fileinfo antaa sessiorepon otteelle, 2026-12-04T21:21:30Z 8.12.2026.
+    #[test]
+    fn osm_aikaleima_kuten_osmium() {
+        let pbf = std::path::Path::new("/Users/jaakkokorhonen/Claude/sujuvuusvilkku-sessio/lahteet/geofabrik/finland-latest.osm.pbf");
+        if !pbf.is_file() { return; }
+        let odotettu = std::process::Command::new("osmium").args(["fileinfo", "-g", "header.option.osmosis_replication_timestamp"]).arg(pbf).output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default();
+        if odotettu.is_empty() { return; }
+        assert_eq!(super::osm_aikaleima(pbf), odotettu);
+    }
 }
