@@ -3,8 +3,8 @@
 //! - tieverkko-lahteet/digiroad/<paketti>/<alue>/ ja liikennemerkit/<paketti>/<alue>/: Digiroadin uusimman julkaisun R-irrotuksen
 //!   maakuntapaketit, tietolajit DR_LINKKI, DR_LEVEYS, DR_NOPEUSRAJOITUS ja DR_LIIKENNEMERKIT, CC BY 4.0.
 //!   Julkaisu on aina Digitrafficin S3-listauksen uusin kansio digiroad/VVVV_NN/, ja paketit ovat sen Maakuntajako_digiroad_R-kansion
-//!   zipit. Ladataan vain rakennettavien alueiden maakuntien paketit, funktio maakuntapaketit, koordinaattori 8.12.2026: ei kaikkia
-//!   19:ää. Ympäristömuuttuja DIGIROAD_PAKETIT, esimerkiksi UUSIMAA,VARSINAIS-SUOMI, ohittaa johdetut paketit.
+//!   zipit. Ladataan vain rakennettavien alueiden maakuntien paketit, funktio maakuntapaketit. Ehdotus: kaikkia
+//!   19:ää ei ladata, koska koko maan paketit veivät levyä noin 9 Gt ja täyttivät levyn 8.12.2026. Ympäristömuuttuja DIGIROAD_PAKETIT, esimerkiksi UUSIMAA,VARSINAIS-SUOMI, ohittaa johdetut paketit.
 //!   Paketin osoite kirjoitetaan tiedostoon digiroad/<paketti>/<paketti>.zip.url, jotta julkaisu on tiedossa paketin vieressä. Paketilla ei ole julkaistua tarkistussummaa,
 //!   joten ladatun zipin SHA-256 kirjoitetaan ennen purkua tiedostoon digiroad/<paketti>/<paketti>.zip.sha256 sha256sum-muodossa.
 //!   Tiiviste säilyy, vaikka zip poistetaan, ja tiedoston muokkauspäivä on hakupäivä. lahteet.rs kirjaa sen tauluun lahde_meta.
@@ -143,7 +143,8 @@ pub fn hae(lahde: &Path, paketit: &[String]) {
     let tv = lahde.join("tieverkko-lahteet");
     let (julkaisu, kaikki) = digiroad_uusin();
     eprintln!("Digiroad-julkaisu {julkaisu}, paketteja {}", kaikki.len());
-    if paketit.is_empty() { eprintln!("Digiroad-paketteja ei annettu"); std::process::exit(1); }
+    // Ilman paketteja haetaan ote ja WFS-lähteet, ja Digiroad ohitetaan. scripts/rakenna-tieverkot.sh hakee näin puuttuvan otteen.
+    if paketit.is_empty() { eprintln!("Digiroad-paketteja ei annettu, Digiroad ohitetaan"); }
     for p in paketit {
         if !kaikki.iter().any(|k| k == p) { eprintln!("pakettia {p} ei ole julkaisussa {julkaisu}"); std::process::exit(1) }
     }

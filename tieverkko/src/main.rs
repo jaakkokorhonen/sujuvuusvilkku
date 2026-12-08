@@ -113,7 +113,13 @@ fn tieverkot(mut a: Vec<String>) {
     let rajaus = a.len() == 6 && a[3] == "--polygon";
     if !rajaus && a.len() == 4 { let al = kaikki_alueet(&a[2]); a.extend(al); }
     let alue_tiedostot = if rajaus { vec![std::path::PathBuf::from(&a[4])] } else { alue_tiedostot(&a[2], &a[4..]) };
-    let paketit = hae::paketit(&hae::maakuntapaketit(&alue_tiedostot));
+    // Rajauksen GeoJSON-tiedostossa, kuten scripts/kehitys-alue.geojson, ei ole kuntaa eikä vuotta, joten maakuntaa ei voi
+    // johtaa. Silloin paketit annetaan muuttujassa DIGIROAD_PAKETIT.
+    let paketit = if rajaus || std::env::var("DIGIROAD_PAKETIT").is_ok() {
+        let p = hae::paketit(&[]);
+        if p.is_empty() { eprintln!("anna rajauksessa Digiroad-paketit muuttujassa DIGIROAD_PAKETIT, esimerkiksi UUSIMAA"); std::process::exit(1); }
+        p
+    } else { hae::maakuntapaketit(&alue_tiedostot) };
     eprintln!("Digiroad-paketit {}", paketit.join(","));
     hae::hae(std::path::Path::new(&a[1]), &paketit);
     if !rajaus {
