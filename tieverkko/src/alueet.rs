@@ -144,7 +144,8 @@ pub fn write_db<'a>(path: &std::path::Path, segs: impl Iterator<Item = &'a Seg>,
         ];
         let mut attribution = String::from("© OpenStreetMapin tekijät, ODbL");
         if lahteet & LAHDE_DR != 0 {
-            meta.push(("digiroad", LAHDE.get().and_then(|l| l.1.clone()).unwrap_or_else(|| "Digiroad 2/2026, R-irrotus, maakuntapaketit UUSIMAA.zip ja VARSINAIS-SUOMI.zip, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/".into())));
+            // Rivi tulee lähdekannan lahde_meta-rivistä digiroad, jonka osoitteet lahteet.rs lukee pakettien .zip.url-tiedostoista.
+            meta.push(("digiroad", LAHDE.get().and_then(|l| l.1.clone()).unwrap_or_else(|| "puuttuu".into())));
             attribution.push_str("\nSource: Fintraffic, digitraffic.fi, license CC 4.0 BY");
         }
         meta.extend([

@@ -51,9 +51,10 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
     let t0 = Instant::now();
     let pbf = lahde.join("geofabrik").join("finland-latest.osm.pbf");
     let tv = lahde.join("tieverkko-lahteet");
-    // Solmujen rajaussuorakulmio lon_min,lon_max,lat_min,lat_max. Oletus on Uudenmaan ja Varsinais-Suomen
-    // suorakulmio, latauskoe 6.12.2026 issue 40. Muut alueet antavat ympäristömuuttujan LAHDE_BBOX, esimerkiksi Rovaniemi 24.2,27.9,65.9,67.5.
-    let bbox: Vec<f64> = std::env::var("LAHDE_BBOX").unwrap_or("20.9,26.7,59.7,61.2".into()).split(',').map(|x| x.trim().parse().unwrap()).collect();
+    // Solmujen rajaussuorakulmio lon_min,lon_max,lat_min,lat_max ympäristömuuttujasta LAHDE_BBOX, esimerkiksi Rovaniemi 24.2,27.9,65.9,67.5.
+    // Oletus on koko Suomi eli ei rajausta, koska Geofabrikin finland-latest on Suomen ote, käyttäjä 8.12.2026.
+    let bbox: Option<Vec<f64>> = std::env::var("LAHDE_BBOX").ok().map(|v| v.split(',').map(|x| x.trim().parse().unwrap()).collect());
+    let rajaus = |lon: &str, lat: &str| match &bbox { Some(b) => format!("AND {lon} BETWEEN {} AND {} AND {lat} BETWEEN {} AND {}", b[0], b[1], b[2], b[3]), None => String::new() };
     let con = match std::env::var("TIEVERKKO_KANTA") {
         Ok(f) => { let _ = std::fs::remove_file(&f); duckdb::Connection::open(&f).unwrap() }
         Err(_) => duckdb::Connection::open_in_memory().unwrap(),
@@ -73,16 +74,25 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
         .map(|f| Path::new(f).parent().unwrap().parent().unwrap().file_name().unwrap().to_string_lossy().to_string()).collect();
     paketit.sort(); paketit.dedup();
     meta("area", "Geofabrik finland-latest rajattuna postinumeroalueen rajaan");
-    meta("digiroad", &format!("Digiroad 2/2026, R-irrotus, maakuntapaketit {}, https://tie.digitraffic.fi/roadnetwork/#/digiroad/2026_02/", paketit.iter().map(|p| format!("{p}.zip")).collect::<Vec<_>>().join(", ")));
+    // Paketin osoite luetaan tiedostosta digiroad/<paketti>/<paketti>.zip.url, jonka hae.rs kirjoittaa latauksen yhteydessä,
+    // eikä julkaisua kirjoiteta koodiin. Puuttuva osoite kirjataan arvolla puuttuu.
+    let url = |p: &str| -> String {
+        let f = tv.join("digiroad").join(p).join(format!("{p}.zip.url"));
+        std::fs::read_to_string(&f).map(|s| s.trim().to_string()).unwrap_or_else(|_| { eprintln!("Digiroad-paketin osoite puuttuu: {}", f.display()); "puuttuu".into() })
+    };
+    meta("digiroad", &format!("Digiroad R-irrotus, maakuntapaketit {}", paketit.iter().map(|p| format!("{p}.zip {}", url(p))).collect::<Vec<_>>().join(", ")));
     // Digiroad-paketin zip poistetaan purun jälkeen, joten tiiviste luetaan tiedostosta, jonka hae.rs kirjoitti ennen purkua.
-    // Ennen tätä muutosta puretuilla paketeilla tiedostoa ei ole, ja arvo on puuttuu.
+    // Ennen tätä muutosta puretuilla paketeilla tiedostoa ei ole, ja silloin tiiviste lasketaan kansion digiroad-paketit
+    // zipistä, josta paketti purettiin, käyttäjä 8.12.2026. Hakupäivä on silloin zipin muokkauspäivä.
     for p in &paketit {
         let f = tv.join("digiroad").join(p).join(format!("{p}.zip.sha256"));
+        let zip = tv.join("digiroad-paketit").join(format!("{p}.zip"));
         let (haettu, sha) = match std::fs::read_to_string(&f) {
             Ok(s) => (muokattu(&f), s.split_whitespace().next().unwrap_or("").to_string()),
+            Err(_) if zip.is_file() => (muokattu(&zip), crate::hae::sha256_tiedosto(&zip)),
             Err(_) => { eprintln!("Digiroad-paketin tiiviste puuttuu: {}", f.display()); ("puuttuu".into(), "puuttuu".into()) }
         };
-        lahde_viite(&format!("digiroad_{p}"), &format!("{}{p}.zip", crate::hae::DIGIROAD), &haettu, &sha);
+        lahde_viite(&format!("digiroad_{p}"), &url(p), &haettu, &sha);
     }
     tiedosto("taajama", crate::hae::TAAJAMA, &tv.join("taajama.json"));
     tiedosto("hki_kevytliikenne", crate::hae::HKI, &tv.join("helsinki-kevytliikenne.json"));
@@ -95,11 +105,10 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
     lahde_viite("postinumeroalue", crate::hae::PAAVO, &uusin, &{ use sha2::{Digest, Sha256}; Sha256::digest(luettelo.as_bytes()).iter().map(|b| format!("{b:02x}")).collect::<String>() });
     let hw = HW.split(' ').map(q).collect::<Vec<_>>().join(",");
     let p = q(pbf.to_string_lossy());
-    let (b0, b1, b2, b3) = (bbox[0], bbox[1], bbox[2], bbox[3]);
     run("osm_way", &format!("CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ST_ReadOSM({p}) WHERE kind='way' AND tags['highway'] IS NOT NULL AND tags['highway'] IN ({hw})"));
     run("osm_node", &format!("CREATE TABLE osm_node AS SELECT n.id, n.lon, n.lat FROM ST_ReadOSM({p}) n
-  WHERE n.kind='node' AND n.lon BETWEEN {b0} AND {b1} AND n.lat BETWEEN {b2} AND {b3}
-  AND n.id IN (SELECT DISTINCT unnest(nodes) FROM osm_way)"));
+  WHERE n.kind='node' {}
+  AND n.id IN (SELECT DISTINCT unnest(nodes) FROM osm_way)", rajaus("n.lon", "n.lat")));
     run("osm_way rajaus", "DELETE FROM osm_way WHERE NOT EXISTS (SELECT 1 FROM osm_node WHERE osm_node.id = nodes[1]) AND NOT EXISTS (SELECT 1 FROM osm_node WHERE osm_node.id = nodes[len(nodes)])");
     // Maanmittauslaitoksen maastotietokannan polut ja ajopolut, tietomalli.md Maastotietokannan polut ja ajopolut.
     // Kohde jää pois, kun OSM-tie on enintään 8 m kohteen keskipisteestä ja suuntaero on enintään 30°. Muut kohteet
@@ -110,7 +119,7 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
     if !mml.is_empty() {
         let pp = |g: &str| format!("ST_Transform({g}, 'EPSG:4326', 'EPSG:3067', always_xy := true)");
         run("mml", &format!("CREATE TEMP TABLE mml AS SELECT row_number() OVER (ORDER BY mtk_id, kohdeluokka) rid, mtk_id, kohdeluokka kl, ST_Force2D(geom) g FROM ({})
-      WHERE kohdeluokka IN (12313, 12316) AND ST_X(ST_StartPoint(ST_Force2D(geom))) BETWEEN {b0} AND {b1} AND ST_Y(ST_StartPoint(ST_Force2D(geom))) BETWEEN {b2} AND {b3}", read_all(&mml)));
+      WHERE kohdeluokka IN (12313, 12316) {}", read_all(&mml), rajaus("ST_X(ST_StartPoint(ST_Force2D(geom)))", "ST_Y(ST_StartPoint(ST_Force2D(geom)))")));
         run("mml osm-viivat", &format!("CREATE TEMP TABLE ow AS SELECT w.id, {} g
       FROM osm_way w, unnest(w.nodes) WITH ORDINALITY u(nid, i) JOIN osm_node n ON n.id = u.nid GROUP BY w.id HAVING count(*) > 1", pp("ST_MakeLine(list(ST_Point(n.lon, n.lat) ORDER BY u.i))")));
         run("mml vertailu", &format!("CREATE TEMP TABLE mml_pois AS
@@ -136,6 +145,15 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
       uudet AS (SELECT rx, ry, {MML_NODE} + min(m.mtk_id * {MML_PISTEET} + pt.i) nid FROM pt JOIN mml m ON m.rid = pt.rid WHERE (rx, ry) NOT IN (SELECT rx, ry FROM kiinni) GROUP BY rx, ry)
       SELECT pt.rid, pt.i, pt.lon, pt.lat, coalesce(k.oid, u.nid) nid, k.oid IS NULL uusi FROM pt
       LEFT JOIN kiinni k ON k.rx = pt.rx AND k.ry = pt.ry LEFT JOIN uudet u ON u.rx = pt.rx AND u.ry = pt.ry"));
+        // Solmun paikan äänestys: OSM-solmu ja siihen liitetyt maastotietokannan pisteet ovat ehdokkaita, aanestys.rs.
+        crate::aanestys::luo_taulut(&con);
+        run("solmun paikka ehdokkaat", "INSERT INTO ehdokas SELECT e.kohde, 'solmun_paikka', e.lahde, e.arvo, s.paino FROM (
+      SELECT DISTINCT nid::VARCHAR kohde, 'mtk' lahde, ST_AsText(ST_Point(lon, lat)) arvo FROM mp2 WHERE NOT uusi
+      UNION ALL SELECT id::VARCHAR, 'osm', ST_AsText(ST_Point(lon, lat)) FROM osm_node WHERE id IN (SELECT nid FROM mp2 WHERE NOT uusi)) e
+      JOIN aanestys_saanto s ON s.ominaisuus = 'solmun_paikka' AND s.lahde = e.lahde");
+        let t = Instant::now();
+        let muuttui = crate::aanestys::solmun_paikka(&con);
+        eprintln!("solmun paikka äänestetty, muuttui {muuttui} {:.1} s", t.elapsed().as_secs_f64());
         run("mml osm_node", "INSERT INTO osm_node SELECT DISTINCT nid, any_value(lon) OVER (PARTITION BY nid), any_value(lat) OVER (PARTITION BY nid) FROM mp2 WHERE uusi");
         // Peräkkäiset pisteet, jotka liittyvät samaan solmuun, ovat yksi solmu, muuten syntyisi nollan mittainen silmukka.
         run("mml osm_way", &format!("INSERT INTO osm_way SELECT {MML_WAY} + mtk_id, list_filter(l, lambda x, i: i = 1 OR x <> l[i - 1]), t FROM (SELECT m.rid, m.mtk_id, list(p.nid ORDER BY p.i) l,
@@ -154,6 +172,7 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
     run("hki_kevytliikenne", &format!("CREATE TABLE hki_kevytliikenne AS {}", read_all(&[tv.join("helsinki-kevytliikenne.json").to_string_lossy().to_string()])));
     run("postinumeroalue", &format!("CREATE TABLE postinumeroalue AS {}", read_all(&files1(&rajat.join("postinumerot"), ".geojson"))));
     run("kunta", &format!("CREATE TABLE kunta AS {}", read_all(&files1(&rajat.join("kunnat"), ".geojson"))));
+    crate::aanestys::luo_taulut(&con);
     for t in ["osm_way", "osm_node", "dr_linkki", "dr_leveys", "dr_nopeusrajoitus", "dr_liikennemerkit", "taajama", "hki_kevytliikenne", "postinumeroalue", "kunta"] {
         eprintln!("{t} {}", con.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap());
     }

@@ -1,6 +1,6 @@
 //! Lähteiden haku kansioon LAHDEKANSIO. Kukin lähde ladataan vain, jos sitä ei ole paikallisesti.
 //! - geofabrik/finland-latest.osm.pbf ja .md5: Geofabrikin Suomen ote, ODbL 1.0. Tarkistussumma verrataan, ja ero keskeyttää ajon.
-//! - tieverkko-lahteet/digiroad/<paketti>/<alue>/ ja liikennemerkit/<paketti>/<alue>/: Digiroad 2/2026 R-irrotuksen
+//! - tieverkko-lahteet/digiroad/<paketti>/<alue>/ ja liikennemerkit/<paketti>/<alue>/: Digiroadin uusimman julkaisun R-irrotuksen
 //!   maakuntapaketit, tietolajit DR_LINKKI, DR_LEVEYS, DR_NOPEUSRAJOITUS ja DR_LIIKENNEMERKIT, CC BY 4.0.
 //!   Julkaisu on aina Digitrafficin S3-listauksen uusin kansio digiroad/VVVV_NN/, ja paketit ovat sen Maakuntajako_digiroad_R-kansion
 //!   kaikki zipit, käyttäjän hyväksymä ehdotus 8.12.2026. Ympäristömuuttuja DIGIROAD_PAKETIT, esimerkiksi UUSIMAA,VARSINAIS-SUOMI, rajaa paketit.
@@ -16,7 +16,6 @@ use std::io::Read;
 use std::path::Path;
 
 pub const GEOFABRIK: &str = "https://download.geofabrik.de/europe/finland-latest.osm.pbf";
-pub const DIGIROAD: &str = "https://tie.digitraffic.fi/roadnetwork/digiroad/2026_02/Maakuntajako_digiroad_R/";
 /// Digitrafficin roadnetwork-ämpärin S3-listaus, ListObjectsV2. Juuren /roadnetwork/digiroad/ ei listaa, vaan palauttaa NoSuchKey, tutkittu curlilla 8.12.2026.
 const DIGITRAFFIC_S3: &str = "https://tie.digitraffic.fi/roadnetwork/";
 pub const TAAJAMA: &str = "https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=digiroad:dr_taajama_alueet&outputFormat=application/json&srsName=EPSG:4326";
