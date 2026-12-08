@@ -1,3 +1,21 @@
+---
+title: "Reititys ja navigointi"
+tags:
+  - general
+category: sujuvuusvilkku
+type: guide
+status: draft
+version: "1.0"
+classification: public
+review_owner: jaakkokorhonen
+review_interval_days: 90
+last_reviewed: "2026-12-08"
+next_review: "2027-03-08"
+changelog:
+  - date: "2026-12-08"
+    change: "Frontmatter lisätty, linkki puuttuvaan tiedostoon muutettu tekstiksi"
+---
+
 # Reititys ja navigointi
 
 Tämä dokumentti suunnittelee reitityksen ja navigoinnin Sujuvuusvilkkuun. Käyttötapaukset ovat ehdotuksia, kunnes käyttäjä vahvistaa ne. Koodia ei kirjoiteta ennen vahvistusta. Avoimet kysymykset ovat käyttäjän tehtävinä issuessa [41](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/41).
@@ -31,7 +49,7 @@ Lähde on [digitransit-ui](https://github.com/HSLdevcom/digitransit-ui) commitis
 
 Kansiossa on noin 2400 riviä, joista noin 700 on logiikkaa ja loput React-komponentteja ja tyylejä. Logiikkakin on kytketty Reactiin, Relayhin, react-intl-käännöksiin ja sovelluksen config-olioon. Sujuvuusvilkku on TypeScript-sovellus ilman Reactia.
 
-Sovelluksessa on jo reitin seuraaja. kulku.js:n siirretty [itinerary_watcher.ts](src/kulku/itinerary_watcher.ts) kertoo, onko sijainti reitillä, säteellä 50 metriä ja kolmen peräkkäisen poikkeaman rajalla. Se on AGPL-3.0-lisensoitu kuten sovellus.
+Sovelluksessa on jo reitin seuraaja. kulku.js:n siirretty `itinerary_watcher.ts` kertoo, onko sijainti reitillä, säteellä 50 metriä ja kolmen peräkkäisen poikkeaman rajalla. Se on AGPL-3.0-lisensoitu kuten sovellus.
 
 ## Ehdotetut käyttötapaukset
 
@@ -176,7 +194,7 @@ Uudet moduulit tulevat kansioon `src/navigointi`. Alla on rajapintaluonnos ilman
 | Tiedosto | Tehtävä | Lähde |
 | --- | --- | --- |
 | `digitransit.ts` | Reittihaku `planConnection` ja osuuden päivitys `leg(id)` | Kyselyt [PlanConnection.js](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/queries/PlanConnection.js) ja [LegQuery.js](https://github.com/HSLdevcom/digitransit-ui/blob/936b80efc062e719d44f45d45f3b20957ce96fd9/src/client/component/itinerary/queries/LegQuery.js) |
-| `seuranta.ts` | Nykyinen osuus, kuljettu matka, poikkeama ja perillä olo | `pathProgress` ja `DESTINATION_RADIUS` NaviUtilsista, poikkeama [itinerary_watcher.ts](src/kulku/itinerary_watcher.ts):stä |
+| `seuranta.ts` | Nykyinen osuus, kuljettu matka, poikkeama ja perillä olo | `pathProgress` ja `DESTINATION_RADIUS` NaviUtilsista, poikkeama `itinerary_watcher.ts`:stä |
 | `vaihdot.ts` | Myöhästyvän vaihdon tunnistus | `findTransferProblems` NaviUtilsista |
 | `ohje.ts` | Vaihekortin teksti osuudesta | NaviInstructions.jsx:n ohjetyypit |
 | `nakyma.ts` | Navigointi-näkymä näkymävalitsimeen: haku, kortti ja hälytys | Sovelluksen nykyinen käyttöliittymä |
