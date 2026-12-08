@@ -163,11 +163,14 @@ Sessiorepon kansioiden nimet ovat myös rajapinta. Vertailuskriptit, siivousohje
 
 ## 6. Lataus GitHub Releaseen
 
-**Mitä tehdään.** Koordinaattori tekee jokaista sovellusversiota varten kaksi julkaisua, `tieverkot-v<versio>` ja `pohjakartat-v<versio>`. Versio on sovelluksen versio ilman v-kirjainta, esimerkiksi `0.1.0` tai `0.1.0-testi.5`. Liitteet ovat rakennuksen nimillä `<postinumero>-<sha256>-v<versio>.db` ja `.pmtiles`, päätös 8.12.2026 julkaisu.md:ssä. Lataus tehdään yksi tiedosto kerrallaan skriptillä, joka luo julkaisun luonnoksena, ohittaa jo ladatut liitteet, yrittää epäonnistunutta latausta uudelleen 90 sekunnin välein ja julkaisee luonnoksen vasta, kun liitteitä on yhtä monta kuin paikallisia tiedostoja.
+**Mitä tehdään.** Koordinaattori tekee jokaista sovellusversiota varten 20 julkaisua, `tieverkot-v<versio>-<0–9>` ja `pohjakartat-v<versio>-<0–9>`, joissa viimeinen numero on postinumeron ensimmäinen numero, ehdotus 15 hyväksytty 8.12.2026. Versio on sovelluksen versio ilman v-kirjainta, esimerkiksi `0.1.0` tai `0.1.0-testi.5`. Liitteet ovat rakennuksen nimillä `<postinumero>-<sha256>-v<versio>.db` ja `.pmtiles`, päätös 8.12.2026 julkaisu.md:ssä. Lataus tehdään yksi tiedosto kerrallaan skriptillä, joka luo julkaisun luonnoksena, ohittaa jo ladatut liitteet, yrittää epäonnistunutta latausta uudelleen 90 sekunnin välein ja julkaisee luonnoksen vasta, kun liitteitä on yhtä monta kuin paikallisia tiedostoja.
 
 ```sh
 gh auth switch -u jaakkokorhonen
-NOTES="Aluetiedostot sovellusversiolle <versio>. ..." lataa_release.sh tieverkot-v<versio> ../sujuvuusvilkku-sessio/lahteet/alueet/tieverkot '*.db'
+for n in 0 1 2 3 4 5 6 7 8 9; do
+  NOTES="Aluetiedostot sovellusversiolle <versio>. ..." lataa_release.sh tieverkot-v<versio>-$n ../sujuvuusvilkku-sessio/lahteet/alueet/tieverkot "$n*.db"
+  NOTES="Aluetiedostot sovellusversiolle <versio>. ..." lataa_release.sh pohjakartat-v<versio>-$n ../sujuvuusvilkku-sessio/lahteet/alueet/pohjakartat "$n*.pmtiles"
+done
 ```
 
 Julkaisun kuvaukseen kirjoitetaan lähdemaininnat ja OSM-otteen aikaleima. OpenStreetMap ODbL, Digiroad CC BY 4.0 muodossa "Source: Fintraffic, digitraffic.fi, license CC 4.0 BY", Helsingin kaupunki CC BY 4.0, Tilastokeskus CC BY 4.0 ja tieverkoissa Maanmittauslaitoksen maastotietokanta CC BY 4.0. Lopuksi jokaisen liitteen koko verrataan paikalliseen tiedostoon.
@@ -176,17 +179,17 @@ Julkaisun kuvaukseen kirjoitetaan lähdemaininnat ja OSM-otteen aikaleima. OpenS
 
 Käyttäjälle keskeneräinen julkaisu näkyy satunnaisina aukkoina. Jos 580 tiedostosta 440 ehti perille, osa käyttäjistä saa uuden version tiedostot ja osa jää vanhoihin, ja naapurialueiden rajalla segmentit voivat liittyä eri versioihin. Siksi luonnos julkaistaan vasta, kun liitteitä on yhtä monta kuin paikallisia tiedostoja.
 
-**Standardit.** Yhteen julkaisuun mahtuu enintään 1000 liitettä, ja jokaisen tiedoston pitää olla alle 2 gibitavua, [GitHubin ohje](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases). Siksi tieverkot ja pohjakartat ovat eri julkaisuissa, kun tiedostoja on 1 254. Sisältöä luovia pyyntöjä rajoitetaan minuutti- ja tuntikohtaisesti, [GitHubin rajat](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). Oletus: liitteiden lataus lasketaan näihin rajoihin. Versio noudattaa [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) -määrittelyä, ja testiversiot ovat sen esiversioita. Lähdemaininnat noudattavat lisenssejä [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ja [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+**Standardit.** Yhteen julkaisuun mahtuu enintään 1000 liitettä, ja jokaisen tiedoston pitää olla alle 2 gibitavua, [GitHubin ohje](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases). Kaikille 3018 postinumeroalueelle tulee yli 6000 tiedostoa, joten tieverkot ja pohjakartat ovat eri julkaisuissa ja jaettu postinumeron ensimmäisen numeron mukaan. Suurin ryhmä on 9 eli 425 aluetta, laskettu 8.12.2026 sessiorepon kansiosta `lahteet/rajat/postinumerot`. Sisältöä luovia pyyntöjä rajoitetaan minuutti- ja tuntikohtaisesti, [GitHubin rajat](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api). Oletus: liitteiden lataus lasketaan näihin rajoihin. Versio noudattaa [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) -määrittelyä, ja testiversiot ovat sen esiversioita. Lähdemaininnat noudattavat lisenssejä [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ja [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-**Nimet ja rajapinnat.** Sovellus hakee liitelistan osoitteesta `https://api.github.com/repos/jaakkokorhonen/sujuvuusvilkku/releases/tags/tieverkot-v0.1.0`. Jos julkaisun nimi olisi esimerkiksi `tieverkot-20261206`, kuten kerran vahingossa ehdotettiin, haku palauttaisi virheen, ja puhelin jäisi vanhoihin tiedostoihin. Jos versioon jäisi v-kirjain kahdesti, sama virhe toistuisi jokaisella alueella. Julkaisun nimi otetaan speksistä, ei vanhasta koodista.
+**Nimet ja rajapinnat.** Sovellus hakee liitelistan osoitteesta `https://api.github.com/repos/jaakkokorhonen/sujuvuusvilkku/releases/tags/tieverkot-v0.1.0-0` alueelle, jonka postinumero alkaa nollalla. Sovellus päättelee releasen postinumerosta ja hakee vain sen liitelistan. Jos julkaisun nimi olisi esimerkiksi `tieverkot-20261206`, kuten kerran vahingossa ehdotettiin, haku palauttaisi virheen, ja puhelin jäisi vanhoihin tiedostoihin. Jos versioon jäisi v-kirjain kahdesti, sama virhe toistuisi jokaisella alueella. Julkaisun nimi otetaan speksistä, ei vanhasta koodista.
 
-Esimerkiksi alueen 00430 tieverkko versiolle 0.1.0 on releasen `tieverkot-v0.1.0` liite, jonka nimi alkaa `00430-` ja päättyy `-v0.1.0.db`, ja pohjakartta on vastaava releasessa `pohjakartat-v0.1.0` päätteellä `.pmtiles`.
+Esimerkiksi alueen 00430 tieverkko versiolle 0.1.0 on releasen `tieverkot-v0.1.0-0` liite, jonka nimi alkaa `00430-` ja päättyy `-v0.1.0.db`, ja pohjakartta on vastaava releasessa `pohjakartat-v0.1.0-0` päätteellä `.pmtiles`.
 
 Lähdemaininta kuvauksessa on lisenssiehto, ei koriste. Jos Digiroadin maininta puuttuisi, tiedostojen jakaminen rikkoisi CC BY 4.0 -lisenssin nimeämisehtoa, ja jos OpenStreetMapin maininta puuttuisi, ODbL:n ehtoa. Maininnat ovat kiinteitä ja samat kaikissa julkaisuissa, päätös 7.12.2026.
 
 ## 7. Sovelluksen tagi, julkaisuajo ja alueiden lataus puhelimeen
 
-**Mitä tehdään.** Kun molemmat aluejulkaisut ovat valmiita, koordinaattori tekee sovelluksen versiotagin `main`-haaraan, esimerkiksi `v0.1.0` tai testiversiolle `v0.1.0-testi.N`. Jatkuva tarkistus on ajettu jo pull requestissa. Tagi käynnistää työnkulun `.github/workflows/release.yml`, joka johtaa versionimen tagista ilman v-kirjainta ja antaa sen web-käännökselle muuttujassa `VITE_APP_VERSION`. Työnkulku kääntää Android-paketit ja kirjoittaa julkaisun kuvaukseen, mistä aluejulkaisuista alueet ladataan, ja kiinteät lähdemaininnat.
+**Mitä tehdään.** Kun kaikki 20 aluejulkaisua ovat valmiita, koordinaattori tekee sovelluksen versiotagin `main`-haaraan, esimerkiksi `v0.1.0` tai testiversiolle `v0.1.0-testi.N`. Jatkuva tarkistus on ajettu jo pull requestissa. Tagi käynnistää työnkulun `.github/workflows/release.yml`, joka johtaa versionimen tagista ilman v-kirjainta ja antaa sen web-käännökselle muuttujassa `VITE_APP_VERSION`. Työnkulku kääntää Android-paketit ja kirjoittaa julkaisun kuvaukseen, mistä aluejulkaisuista alueet ladataan, ja kiinteät lähdemaininnat.
 
 ```sh
 git tag v0.1.0-testi.N <commit>
@@ -208,7 +211,7 @@ Esimerkiksi käyttäjä, jonka sovellus päivittyy versioon 0.1.0 Kuninkaantamme
 
 Esimerkiksi tagi `v0.1.0` antaa versionimen `0.1.0`, ja puhelimen tiedosto on `alueet/00430-<sha256>-v0.1.0.db`. Kesken latauksen nimen perään tulee `.osa`. Ennen versiointia ladattu tiedosto `alueet/00430.db` tunnistetaan versiottomaksi ja korvataan. Testitagi `v0.1.0-testi.3` antaa nimen `00430-<sha256>-v0.1.0-testi.3.db`, joten testiversion ja varsinaisen version tiedostot eivät sekoitu.
 
-Versionimi kulkee tagista käännökseen yhtä reittiä. Jos joku kääntäisi sovelluksen ilman muuttujaa `VITE_APP_VERSION`, versio olisi `0.1.0-dev`, ja puhelin yrittäisi ladata julkaisusta `tieverkot-v0.1.0-dev`, jota ei ole. Siksi puhelimeen asennetaan vain julkaisutyönkulun tekemä paketti.
+Versionimi kulkee tagista käännökseen yhtä reittiä. Jos joku kääntäisi sovelluksen ilman muuttujaa `VITE_APP_VERSION`, versio olisi `0.1.0-dev`, ja puhelin yrittäisi ladata julkaisusta `tieverkot-v0.1.0-dev-0`, jota ei ole. Siksi puhelimeen asennetaan vain julkaisutyönkulun tekemä paketti.
 
 ## 8. Jälkitarkistus ja siivous
 
@@ -216,9 +219,11 @@ Versionimi kulkee tagista käännökseen yhtä reittiä. Jos joku kääntäisi s
 
 ```sh
 gh run list --repo jaakkokorhonen/sujuvuusvilkku --limit 1
-gh release view tieverkot-v<versio> -R jaakkokorhonen/sujuvuusvilkku --json assets -q '.assets|length'
-gh release view tieverkot-v<versio> -R jaakkokorhonen/sujuvuusvilkku --json assets -q '.assets[]|"\(.name) \(.size)"' > koot.txt
-curl -fIL https://github.com/jaakkokorhonen/sujuvuusvilkku/releases/download/tieverkot-v<versio>/00430-<sha256>-v<versio>.db
+for laji in tieverkot pohjakartat; do for n in 0 1 2 3 4 5 6 7 8 9; do
+  gh release view $laji-v<versio>-$n -R jaakkokorhonen/sujuvuusvilkku --json assets -q '.assets[]|"\(.name) \(.size)"' >> koot.txt
+done; done
+wc -l koot.txt
+curl -fIL https://github.com/jaakkokorhonen/sujuvuusvilkku/releases/download/tieverkot-v<versio>-0/00430-<sha256>-v<versio>.db
 ```
 
 Puhelimessa tarkistetaan, että uuden version tiedosto ilmestyy kansioon `alueet` ja vanha poistuu, kun käyttäjä tallentaa. Puhelimeen asennetaan vain julkaisutyönkulun tekemä paketti. Lopuksi siivotaan levy sessiorepon ohjeen `loydokset/siivous/ohje.md` mukaan. Työkansio `alueet/tyo` ja kansio `julkaisu` ovat uudelleen tuotettavissa. Rakennuksen syötteet säilytetään, eli Digiroadin purut, `lahteet.duckdb`, Geofabrikin pbf ja sen tarkistussumma sekä sessiorepon `lahteet`-kansio. Opit kirjataan sessiorepon tiedostoon `lessons-learned.md`.
