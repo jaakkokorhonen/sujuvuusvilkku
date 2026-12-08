@@ -146,6 +146,8 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
             let js: HashSet<usize> = plan.iter().map(|p| p.1).collect();
             if js.len() != plan.len() { continue; }
             if plan.iter().any(|&(i, j)| fixed(&rows[i]) || fixed(&rows[j])) { continue; }
+            // Nopeusrajoituksen vaihtuminen on segmentin raja kuten risteys: eri rajoitukset eivät yhdisty.
+            if plan.iter().any(|&(i, j)| rows[i].lim != rows[j].lim) { continue; }
             if plan.iter().any(|&(i, j)| {
                 let gj = gm(&rows[j], group);
                 !gm(&rows[i], group).iter().any(|m| gj.contains(m))
@@ -410,4 +412,34 @@ pub fn kirjoita_harmonisointi(con: &duckdb::Connection, rows: &[Row]) -> i64 {
     }
     con.execute_batch("UPDATE rivi_delta d SET way = r.way FROM rivi r WHERE d.id = r.id AND d.muutos = 'muutos'").unwrap();
     crate::aanestys::sovella_delta(con, "rivi", &["id"])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rivi(s: i64, e: i64, x0: f64, x1: f64, lim: Option<i64>) -> Row {
+        let coords = vec![x0, 0.0, x1, 0.0];
+        Row { s, e, seq: vec![s, e], len: length(&coords), coords, changed: false, tag: "residential".into(),
+              modes: vec!["car".into()], lim, taaj: true, alive: true, lahteet: 0 }
+    }
+
+    fn elavat(lim2: Option<i64>) -> Vec<(i64, i64, Option<i64>)> {
+        // 1 -> 2 -> 3, solmu 2 on läpikulkusolmu
+        let mut rows = vec![rivi(1, 2, 0.0, 10.0, Some(30)), rivi(2, 3, 10.0, 15.0, lim2)];
+        let mut nodes = Map::default();
+        for (n, x) in [(1, 0.0), (2, 10.0), (3, 15.0)] { nodes.insert(n, (x, 0.0)); }
+        harmonize(&mut rows, &nodes, &HashSet::new(), &["car"], 30.0);
+        rows.iter().filter(|r| r.alive).map(|r| (r.s, r.e, r.lim)).collect()
+    }
+
+    #[test]
+    fn sama_rajoitus_yhdistyy_lapikulkusolmun_yli() {
+        assert_eq!(elavat(Some(30)), vec![(1, 3, Some(30))]);
+    }
+
+    #[test]
+    fn eri_rajoitus_ei_yhdisty() {
+        assert_eq!(elavat(Some(40)), vec![(1, 2, Some(30)), (2, 3, Some(40))]);
+    }
 }
