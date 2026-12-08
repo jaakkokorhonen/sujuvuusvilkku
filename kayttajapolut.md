@@ -18,7 +18,7 @@ classification: public
 
 # Käyttäjän polut ja niiden testit
 
-Polut on johdettu vahvistetuista käyttötapauksista ja päätöksistä tiedostossa [kayttotapaukset.md](kayttotapaukset.md). Jokaisesta polusta kerrotaan rooli, tavoite, laukaisija, vaiheet, mahdolliset ongelmat, onnistumisen ehto ja todiste, joka osoittaa onnistumisen. Polun jälkeen on lueteltu testit, joita se tarvitsee. Tämä on testien ainoa määrittely. Polut vastaavat käyttötapauksia Tallennus, Nopeusraja, Oma sujuvuuskartta, Datan poisto ja Raakadata. Jokainen testi tiedostoissa `test/oma-sujuvuus.test.ts`, `test/tieverkko.test.ts`, `test/datan-poisto.test.ts` ja `test/raakadata-asetukset.test.ts` vastaa yhtä alla olevaa riviä.
+Polut on johdettu vahvistetuista käyttötapauksista ja päätöksistä tiedostossa [kayttotapaukset.md](kayttotapaukset.md). Jokaisesta polusta kerrotaan rooli, tavoite, laukaisija, vaiheet, mahdolliset ongelmat, onnistumisen ehto ja todiste, joka osoittaa onnistumisen. Polun jälkeen on lueteltu testit, joita se tarvitsee. Tämä on testien ainoa määrittely. Polut vastaavat käyttötapauksia Tallennus, Autoilun nopeusnäyttö, Nopeusraja, Oma sujuvuuskartta, Datan poisto ja Raakadata. Jokainen testi tiedostoissa `test/oma-sujuvuus.test.ts`, `test/tieverkko.test.ts`, `test/datan-poisto.test.ts` ja `test/raakadata-asetukset.test.ts` vastaa yhtä alla olevaa riviä.
 
 Testit ovat ehdotus 5.12.2026 segmenttimallin mukaan, eikä käyttäjä ole vielä vahvistanut niitä.
 
@@ -82,6 +82,21 @@ Testit:
 | Laite | Nopeudet ja ohitusajat ovat uskottavia kuljettuun reittiin verrattuna. Todennetaan oikealla datalla. | Uskottavat nopeudet |
 | Laite | Jakso säilyy, vaikka sovellus sulkeutuu kesken tallennuksen. Todennetaan oikealla datalla. | Sulkeutuminen |
 | Laite | Alle 3 km/h kuljettu segmentti ei tallennu, ja yli 3 km/h kuljettu tallentuu. Todennetaan oikealla datalla. | Nopeusraja |
+
+## Autoilun nopeusnäyttö
+
+- **Rooli:** autoilija.
+- **Tavoite:** nähdä autoillessa oma ajonopeus ja nopeusrajoitus lukitusnäytön päällä ilman, että puhelinta tarvitsee avata.
+- **Laukaisija:** kulkutapa on autoilu ja tallennus on päällä.
+- **Vaiheet:** nopeusnäyttö näyttää ajonopeuden. Nopeusrajoitusnäyttö näyttää juuri päättyneen segmentin nopeusrajoituksen aluetiedostosta. Näkymä on natiivi NopeusActivity, issue 25. Parhaillaan seurattavan segmentin rajoitus on issuessa 35.
+- **Ongelmat:** segmentillä ei ole nopeusrajoitusta, alueen tieverkkotiedostoa ei ole ladattu, tai näytetty rajoitus on edellisen segmentin.
+- **Onnistuminen:** autoilun aikana lukitusnäytöllä näkyvät ajonopeus ja kuljetun tien nopeusrajoitus.
+- **Todiste:** näyttökuva lukitusnäytöstä autoilun aikana.
+
+Tietomallin elementit vaiheittain:
+
+- nopeusnäyttö: [Kuljettu segmentti](tietomalli.md#kuljettu-segmentti) kenttä `mode` arvolla `car`, [GPS-piste](tietomalli.md#gps-piste).
+- nopeusrajoitusnäyttö: [Segmentti tieverkossa](tietomalli.md#segmentti-tieverkossa) kenttä `nopeusrajoitus`, [Nopeusrajoitus](tietomalli.md#nopeusrajoitus).
 
 ## Oman sujuvuuden katselu
 
