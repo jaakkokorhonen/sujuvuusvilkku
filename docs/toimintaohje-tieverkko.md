@@ -34,7 +34,7 @@ Ohjeen toteutustapa on säännössä 7.
 
 Tämä ohje koskee sessioita ja agentteja, jotka kehittävät tieverkko-pakettia. Säännöt ovat operatiivista tekstiä, ja ne toteutetaan sanamuodon mukaan. Agentti ei muokkaa sääntöjä eikä tehtävää. Jos agentilla on huoli, se kirjataan raportin erilliseen huolet-osioon, ja käyttäjä päättää siitä. Jos ohje ja käyttäjä ovat ristiriidassa, käyttäjä ratkaisee.
 
-## 2. Säännöt 1–9
+## 2. Säännöt 1 9
 
 ### 1. Datan laajuuden ja tehtävän rajauksen päättää käyttäjä
 
@@ -237,7 +237,6 @@ Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026
 ### Käyttäjän ratkaistavat
 
 - Pidetäänkö viiden bugin korjaus, commit c7e62f2, ja leikkausluonnosten poisto sessiorepossa, commit 4dc06e1. Ne tehtiin ennen kuin tehtävä rajattiin pois.
-- Toteutussuunnitelman maastotietokantavaihe edellyttää koko maan maastotietokantaa ja Rovaniemen ajoa, eikä tarkasti leikatussa aineistossa ole maastotietokantaa.
 
 ## 6. Vaiheet
 
