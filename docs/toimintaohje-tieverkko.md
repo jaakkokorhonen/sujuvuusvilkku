@@ -6,12 +6,14 @@ category: sujuvuusvilkku
 type: guide
 status: published
 classification: public
-version: "3.0"
+version: "3.1"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
+  - date: "2026-12-08"
+    change: "Säännöille 10–14 idea, motiivi, periaatteet ja kirjallisuus, muistinvaraisuus vain Käsitteissä, käsitteet Ehdotuksiksi lähteineen, testien tila CI-ajosta"
   - date: "2026-12-08"
     change: "Konsolidoitu rakenne: ohjeen luonne, säännöt 1–9, uudet säännöt 10–14, käsitteet, päivittyvät osiot ja vaiheet"
   - date: "2026-12-08"
@@ -26,7 +28,7 @@ changelog:
 
 ## 1. Ohjeen luonne
 
-Ohje toteutetaan kirjaimellisesti, operatiivista tekstiä ei muokata, ja huolet kirjataan erilliseen osioon.
+Ohjeen toteutustapa on säännössä 7.
 
 Tämä ohje koskee sessioita ja agentteja, jotka kehittävät tieverkko-pakettia. Säännöt ovat operatiivista tekstiä, ja ne toteutetaan sanamuodon mukaan. Agentti ei muokkaa sääntöjä eikä tehtävää. Jos agentilla on huoli, se kirjataan raportin erilliseen huolet-osioon, ja käyttäjä päättää siitä. Jos ohje ja käyttäjä ovat ristiriidassa, käyttäjä ratkaisee.
 
@@ -62,7 +64,7 @@ Jokainen työkalu on tieverkko-paketin alikomento. Komentoskriptejä, Pythonia j
 
 Idea. Haku, postinumeroalueiden siivous, rakennus, tarkistukset ja tarvittaessa leikkaus ovat saman ohjelman alikomentoja. Data on DuckDB:n muistikannassa, ja Rust rikastaa siitä pieniä deltoja.
 
-Motiivi. Yksi versioitu ohjelma tekee saman työn samalla tavalla joka kerta, ja sen voi kääntää, testata ja toistaa kokonaisuutena. Erillisillä skripteillä on omat riippuvuutensa ja ajojärjestyksensä. Osmiumilla, zsh:lla ja Pythonilla tehty leikkaus tuotti testiaineiston, jonka laajuutta ei voinut todentaa koodista. Muistinvaraisuus tarkoittaa, että aktiivinen data on muistissa koko käsittelyn ajan. Sillä on ratkaiseva vaikutus laskemisnopeuteen, koska jokainen vaihe lukee ja kirjoittaa saman kannan tauluja ilman levykäsittelyä, ja Rust rikastaa vain pienen deltan kerrallaan.
+Motiivi. Yksi versioitu ohjelma tekee saman työn samalla tavalla joka kerta, ja sen voi kääntää, testata ja toistaa kokonaisuutena. Erillisillä skripteillä on omat riippuvuutensa ja ajojärjestyksensä. Osmiumilla, zsh:lla ja Pythonilla tehty leikkaus tuotti testiaineiston, jonka laajuutta ei voinut todentaa koodista. Muistinvaraisuus on määritelty osiossa Käsitteet. Sillä on ratkaiseva vaikutus laskemisnopeuteen, koska jokainen vaihe lukee ja kirjoittaa saman kannan tauluja ilman levykäsittelyä, ja Rust rikastaa vain pienen deltan kerrallaan.
 
 Suunnitteluperiaatteet. Rakennus on yksi Rust-ohjelma. Sama ohjelma tuottaa samoista lähteistä samat tiedostot. Tietokantafunktiot ja Rust vuorottelevat saman muistikannan päällä.
 
@@ -146,28 +148,70 @@ Kirjallisuus. POSIX- ja procps-dokumentaatio, `pkill` ja `kill`. Jerome Saltzer 
 
 Uutta mekanismia, kysymystä tai päätöstä ei lisätä ilman käyttäjän tarvetta. Ehdotus kirjataan huoleksi.
 
+Idea. Työ rajataan käyttäjän tarpeeseen. Mallin oma idea on ehdotus, ei toteutus eikä kysymys käyttäjälle.
+
+Motiivi. Käyttäjälle esitettiin päätettäviksi edellisen session keksimät kysymykset leikatun lähteen muodosta ja verkkohauista, vaikka kumpikaan ei ollut käyttäjän tarve, ja verkkohakujen muutos olisi muuttanut speksiä ilman syytä. Tieverkko-koodisessio aikoi lisätä ympäristömuuttujan TIEVERKKO_KANTA, vaikka tehtävä oli muistinvarainen kanta. Lähde: sessiorepon lessons-learned.md, Päätösten läpikäynti 8.12.2026 illalla ja Opit 8.12.2026, epistemic review -löydösten korjaus.
+
+Suunnitteluperiaatteet. Kenttä tarvitsee käyttötapauksen. Käsittely aloitetaan yksinkertaisimmasta. Oletetut ongelmat korjataan vasta, kun ne näkyvät datassa.
+
+Kirjallisuus. Martin Fowler, Yagni, 2015, https://martinfowler.com/bliki/Yagni.html. Ennakoivan ominaisuuden kustannukset ovat rakentaminen, viivästys, kantokustannus ja korjaus. Fowlerin mukaan todennäköisyys, että ominaisuus on turha, on "at least ⅔".
+
 ### 11. Briefin polku ja commit tarkistetaan
 
 Briefissä on koodin polku ja commit, ja ne tarkistetaan komennolla `git -C <polku> log -1` ennen lähettämistä.
+
+Idea. Vastaanottaja työskentelee samalla koodilla, jota lähettäjä tarkoittaa.
+
+Motiivi. Mallinnuskielisessio sai koodin polun pääkansiosta, joka oli commitissa e0764c9 ennen DuckDB-muistikantaa ja delta-tauluja, vaikka nykyinen koodi oli PR #67:n worktreessä. Sessio päätteli vanhasta koodista, että DuckDB on vain luku -tilassa eikä deltoja ole. Lähde: sessiorepon lessons-learned.md, Opit 8.12.2026, epistemic review -löydösten korjaus.
+
+Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Sama ohjelma tuottaa samoista lähteistä samat tiedostot.
+
+Kirjallisuus. Reproducible Builds, Definitions, https://reproducible-builds.org/docs/definition/. Tuki on vain osittainen, koska määritelmä koskee bitilleen samaa käännöstulosta samasta lähdekoodista, ympäristöstä ja ohjeista, eikä briefin tarkistusta.
 
 ### 12. Yksi muuttaja tiedostoa kohden
 
 Samoja tiedostoja muuttaa vain yksi sessio tai aliagentti kerrallaan. Koordinaattorin oma muutos tehdään erillisessä työpuussa, ja omistajalle kerrotaan commit, joka sen pitää yhdistää.
 
+Idea. Jokaisella tiedostolla on kerrallaan yksi muuttaja, eikä kahden session muutoksia sekoiteta.
+
+Motiivi. Jaetussa kansiossa tehty `--amend` osui toisen session commitiin, ja se peruttiin ennen pushia. Toimintaohjeen päivitys tehtiin erillisessä työpuussa haaran kärjestä, ja koodisessiolle kerrottiin yhdistettävä commit, eikä konfliktia syntynyt. Lähde: sessiorepon lessons-learned.md, Keruun pysäytysloki, 8.12.2026 ja Opit 8.12.2026, epistemic review -löydösten korjaus.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä. Fowlerin CodeOwnership ei tue sääntöä, eikä muita lähteitä luettu.
+
 ### 13. Tekemättä jätetylle määrittelyn kohta ja syy
 
 Jos jokin jätetään tekemättä, siihen liitetään määrittelyn kohta ja syy.
+
+Idea. Tekemättä jättäminen on päätös, jonka peruste näkyy.
+
+Motiivi. Alisessio pidätti kaksi skriptiä käyttäjän päätettäväksi kertomatta syytä. Lähde: sessiorepon lessons-learned.md, Opit 8.12.2026, epistemic review -löydösten korjaus.
+
+Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Nimen ja tietoelementin lähde kirjataan.
+
+Kirjallisuus. Michael Nygard, Documenting Architecture Decisions, 2011, https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions. Consequences-osioon listataan kaikki seuraukset, ei vain myönteisiä.
 
 ### 14. Ennen arkistointia
 
 Ennen arkistointia sessio kirjaa lessons learned -kohdan, pushaa kaikki tiedostot, pysäyttää taustatehtävänsä ja raportoi koordinaattorille.
 
+Idea. Session työ ja opit jäävät etärepoon ennen kuin sessio suljetaan.
+
+Motiivi. Arkistoinnin esti valmistuneen agentin taustakomento, joka oli jäänyt tehtävälistalle. Alisessioiden loppuraportit väittivät pushaamatta olevia committeja, jotka olivat jo Giteassa. Lähde: sessiorepon lessons-learned.md, Keruun pysäytysloki, 8.12.2026.
+
+Suunnitteluperiaatteet. GitHubiin menee vain avoin tuote, muu Giteaan.
+
+Kirjallisuus. Ei luettua lähdettä. Kerthin ja Gawanden alkuperäislähteet eivät olleet luettavissa.
+
 ## 4. Käsitteet
 
-- **Muistinvaraisuus.** Aktiivinen data on DuckDB:n muistikannassa koko käsittelyn ajan. Jokainen vaihe lukee ja kirjoittaa saman kannan tauluja ilman levykäsittelyä.
-- **Aluetiedosto.** Yhden postinumeroalueen julkaistava tiedosto, jonka nimessä ovat postinumero, sisällön tiiviste ja yhteensopiva sovellusversio, esimerkiksi `00430-<tiiviste>-v0.1.0.db`. Tiedosto ladataan sellaisenaan, ja sen skeema on tietomalli.md:n segmentti.
-- **Delta.** Joukko rivejä, jotka ovat vain uudessa, vain vanhassa tai muuttuneet. Rust lukee kannasta pienen deltan, rikastaa sen ja kirjoittaa sen takaisin kantaan. Lähteen muutosdelta tunnistetaan vertaamalla uutta ja vanhaa lähdetiedostoa.
-- **Ehdokas.** Yhden lähteen arvo kohteen ominaisuudelle, esimerkiksi solmun paikalle, leveydelle tai suojatielle. Ehdokkaat ovat taulussa `ehdokas` sarakkein kohde, ominaisuus, lähde, arvo ja paino, ja niistä äänestetään tulos taulun `aanestys_saanto` säännöillä.
+Jokainen käsite on **Ehdotus**, kunnes käyttäjä hyväksyy sen.
+
+- **Muistinvaraisuus.** **Ehdotus.** Aktiivinen data on DuckDB:n muistikannassa koko käsittelyn ajan. Jokainen vaihe lukee ja kirjoittaa saman kannan tauluja ilman levykäsittelyä. Lähde: toimintaohjeen 2.1 sääntö 3 ja sessiorepon lessons-learned.md, Opit 8.12.2026, epistemic review -löydösten korjaus.
+- **Aluetiedosto.** **Ehdotus.** Yhden postinumeroalueen julkaistava tiedosto, jonka nimessä ovat postinumero, sisällön tiiviste ja yhteensopiva sovellusversio, esimerkiksi `00430-<tiiviste>-v0.1.0.db`. Tiedosto ladataan sellaisenaan, ja sen skeema on tietomalli.md:n segmentti. Lähde: sessiorepon suunnitteluperiaatteet-data.md, periaatteet Alueen versio on sovelluksen versio, ja tiedosto uudistetaan jokaisessa versiossa ja Kannan skeema on lähteensä tietomalli.
+- **Delta.** **Ehdotus.** Joukko rivejä, jotka ovat vain uudessa, vain vanhassa tai muuttuneet. Rust lukee kannasta pienen deltan, rikastaa sen ja kirjoittaa sen takaisin kantaan. Lähteen muutosdelta tunnistetaan vertaamalla uutta ja vanhaa lähdetiedostoa. Lähde: sessiorepon toteutussuunnitelma-duckdb-rust.md, osio 3.2 Delta-protokolla, ja suunnitteluperiaatteet-data.md, periaate Tietokantafunktiot ja Rust vuorottelevat saman muistikannan päällä.
+- **Ehdokas.** **Ehdotus.** Yhden lähteen arvo kohteen ominaisuudelle, esimerkiksi solmun paikalle, leveydelle tai suojatielle. Ehdokkaat ovat taulussa `ehdokas` sarakkein kohde, ominaisuus, lähde, arvo ja paino, ja niistä äänestetään tulos taulun `aanestys_saanto` säännöillä. Lähde: sessiorepon toteutussuunnitelma-duckdb-rust.md, osio 3.3 Äänestys.
 
 ## 5. Päivittyvät osiot
 
@@ -182,7 +226,7 @@ Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026
 
 ### Tila
 
-- PR #67, haara keruun-pysaytysloki, sisältää keruun pysäytyslokin, lupien uudelleentarkistuksen, BOOT_COMPLETED-vastaanottimen, taustasijaintiluvan ja tieverkon korjaukset. Haara on Giteassa ja GitHubissa. cargo test menee läpi, 16/16.
+- PR #67, haara keruun-pysaytysloki, sisältää keruun pysäytyslokin, lupien uudelleentarkistuksen, BOOT_COMPLETED-vastaanottimen, taustasijaintiluvan ja tieverkon korjaukset. Haara on Giteassa ja GitHubissa. Testien tila: CI-ajo https://github.com/jaakkokorhonen/sujuvuusvilkku/actions/runs/48157305366, commit 7283fd3.
 - Alue 00430 tarkasti leikatulla aineistolla antaa 9188 segmenttiä. Tulostiedosto pysyi tavulleen samana rajauspolun poiston ja bugikorjausten jälkeen.
 - Tarkasti leikattu testiaineisto on sessiorepossa polussa `lahteet/tieverkko-testi-2026-12-08/lahteet-00430-raja`. Se on tehty osmiumilla, mikä on vastoin sääntöä 3.
 - 9439 segmentin luvun syytä ei voitu todentaa. Selvitys on sessiorepon tiedostossa `loydokset/tieverkon-muodostus/debug-9439.md`.
