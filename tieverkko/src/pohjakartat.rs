@@ -1,4 +1,4 @@
-//! Pohjakartat postinumeroalueittain, ALUE.pmtiles. Korvaa skriptin scripts/rakenna-alueet.sh.
+//! Pohjakartat postinumeroalueittain, julkaisunimellä ALUE-SHA256-vVERSIO.pmtiles, alueet::julkaisunimi.
 //! Alueen raja kirjoitetaan tiedostoon ULOSKANSIO/tyo/rajat/ALUE.geojson, ja ote tehdään ulkoisella komennolla
 //! pmtiles extract Protomapsin päivittäisestä koko maailman tiedostosta.
 //! Ympäristö: PROTOMAPS_URL, oletus https://build.protomaps.com/20261203.pmtiles, ja MAXZOOM, oletus 12.
@@ -7,6 +7,8 @@ use std::path::Path;
 pub fn pohjakartat(rajat: &Path, out: &Path, alueet: &[String]) {
     let url = std::env::var("PROTOMAPS_URL").unwrap_or("https://build.protomaps.com/20261203.pmtiles".into());
     let maxzoom = std::env::var("MAXZOOM").unwrap_or("12".into());
+    // Versio tarkistetaan ennen pitkää ajoa, ettei ote valmistu ilman nimeä.
+    crate::alueet::versio();
     let tyo = out.join("tyo").join("rajat");
     std::fs::create_dir_all(&tyo).unwrap();
     for alue in alueet {
@@ -22,6 +24,6 @@ pub fn pohjakartat(rajat: &Path, out: &Path, alueet: &[String]) {
             .stdout(std::fs::File::create(&log).unwrap()).stderr(std::fs::File::create(log.with_extension("err")).unwrap())
             .status().map(|s| s.success()).unwrap_or(false);
         if !ok { eprintln!("virhe {alue}.pmtiles, katso {}", log.display()); std::process::exit(1); }
-        eprintln!("valmis {alue}.pmtiles");
+        eprintln!("valmis {}", crate::alueet::julkaisunimi(&out.join(format!("{alue}.pmtiles")), alue, ".pmtiles").display());
     }
 }
