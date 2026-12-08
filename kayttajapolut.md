@@ -12,6 +12,8 @@ last_reviewed: "2026-12-07"
 next_review: "2027-03-07"
 changelog:
   - date: "2026-12-08"
+    change: "Epistemic review D1: polku Tiedon jalostaminen lisätty, sisältö puuttuu"
+  - date: "2026-12-08"
     change: Nopeusrajoitusnäytölle oma polku koodin app/nopeusnaytto.ts mukaan
   - date: "2026-12-07"
     change: Frontmatter lisätty
@@ -198,6 +200,12 @@ Testit:
 | Laite | Virta pysähtyy, kun sitä vierittää alaspäin, ja jatkuu palautuspainikkeella. | Virran pysäytys |
 | Laite | Puhelimen tunnistama kulkutapa vaihtaa kulkutapapainikkeen valinnan, ja painikkeen piste näyttää tunnistetun tavan. Todennetaan todellisella liikkeellä. | Automaattinen vaihto |
 | Laite | Näyttö pysyy päällä, kun sovellus on auki. | Näyttö päällä |
+
+## Tiedon jalostaminen
+
+Käyttäjä 8.12.2026 istunnossa 5385f802: "Eli tarvitaan uusi käyttäjän polku, joka on tiedon jalostaminen. Ja tietomallielementit, joille ei ole käyttäjän polkua, niin niille etsitään tarkoitus sillä tiedon jalostamisen käyttäjän polulla. Tai sitten niitä siivotaan pois."
+
+Polun vaiheet ja testit puuttuvat. Issue [64](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/64).
 
 ## Poistetut testit
 

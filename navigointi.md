@@ -13,6 +13,8 @@ last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
   - date: "2026-12-08"
+    change: "Ehdotus katselmointiin ja peruste 3 merkitty vanhentuneiksi"
+  - date: "2026-12-08"
     change: "itinerary_watcher.ts merkitty poistetuksi commitissa ba75fe2"
   - date: "2026-12-08"
     change: "Frontmatter lisätty, linkki puuttuvaan tiedostoon muutettu tekstiksi"
@@ -130,11 +132,11 @@ Jokainen käyttötapaus on ehdotus vahvistettavaksi.
 
 ## Ehdotus katselmointiin
 
-Ehdotus on rajapinta reittihakuun ja oma seuranta, joka käyttää kulku.js:n reitin seuraajaa. Seuraaja on poistettu sovelluksesta commitissa ba75fe2.
+Ehdotus on rajapinta reittihakuun ja oma seuranta, joka käyttää kulku.js:n reitin seuraajaa. Seuraaja on poistettu sovelluksesta commitissa ba75fe2, joten ehdotuksen seurantaosa on vanhentunut.
 
 - Peruste 1. Pyyntö oli HSL-navigaattorin navigointi, ja se on joukkoliikennematkan seuraamista. Joukkoliikennereitit ja reaaliaika tulevat vain rajapinnasta, joten oma reititys ei täytä käyttötapausta myöhästyvästä vaihdosta.
 - Peruste 2. Rajapinta on HSL:n ja Digitransitin ylläpitämä tuote, ja se on maksuton.
-- Peruste 3. Reitiltä poikkeaminen ratkaistiin testatulla itinerary_watcherilla, joka on poistettu commitissa ba75fe2, joten forkista tarvittaisiin enintään `pathProgress` ja `findTransferProblems`. Niiden siirto on lisenssin puolesta sallittua, joten forkin ja rajapinnan välillä ei tarvitse valita. Fork on täydennys rajapinnalle eikä vaihtoehto sille.
+- Peruste 3, vanhentunut, koska itinerary_watcher on poistettu. Reitiltä poikkeaminen ratkaistiin testatulla itinerary_watcherilla, joka on poistettu commitissa ba75fe2, joten forkista tarvittaisiin enintään `pathProgress` ja `findTransferProblems`. Niiden siirto on lisenssin puolesta sallittua, joten forkin ja rajapinnan välillä ei tarvitse valita. Fork on täydennys rajapinnalle eikä vaihtoehto sille.
 - Peruste 4. Oma reititys tieverkolla on ainoa vaihtoehto, joka pysyy kokonaan puhelimessa.
 - Peruste 5, päätösten 6.12.2026 jälkeen. Digitransit laskee reitit omilla oletusnopeuksillaan eikä voi käyttää sovelluksen omia segmenttinopeuksia painoina. Käyttötapaus 6 vaatii siksi oman reitityksen tieverkolla kävelylle, pyöräilylle ja autoilulle, jolloin tieverkon segmenttien painona on oma keskinopeus kyseiselle viikonpäivälle ja kellonajalle. Joukkoliikenne tulee edelleen rajapinnasta, ja sen kävelyosuuksien kesto voidaan laskea uudelleen omalla kävelyvauhdilla. Tarkistettu ehdotus on siis molemmat: oma reititys omilla nopeuksilla ja rajapinta joukkoliikenteelle.
 
