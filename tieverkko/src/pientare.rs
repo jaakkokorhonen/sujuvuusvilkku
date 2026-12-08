@@ -48,10 +48,13 @@ fn yes_or_designated(v: &str) -> bool {
     v == "yes" || v == "designated"
 }
 
-/// Erikseen piirretty jalkakäytävä tai pyörätie, jolla kävely on sallittu.
+/// Erikseen piirretty kävelyväylä: jalkakäytävä (ei suojatie), polku, jolla foot=yes tai designated,
+/// tai pyörätie, jolla ei ole foot=no tai use_sidepath (tieliikennelaki 13 § 1 mom).
 pub fn is_foot_line(t: &Tags) -> bool {
-    let h = tag(t, "highway");
-    (h == "footway" && tag(t, "footway") != "crossing") || (h == "cycleway" && yes_or_designated(tag(t, "foot")))
+    let (h, foot) = (tag(t, "highway"), tag(t, "foot"));
+    (h == "footway" && tag(t, "footway") != "crossing")
+        || (h == "path" && yes_or_designated(foot))
+        || (h == "cycleway" && foot != "no" && foot != "use_sidepath")
 }
 
 /// OSM width metreinä: ensimmäinen sana, desimaalipilkku sallittu.
@@ -678,6 +681,17 @@ mod tests {
         g.iter().map(|p| (p.0 + nx, p.1 + ny)).collect()
     }
     const ROAD: [Pt; 2] = [(0.0, 0.0), (0.0, 100.0)];
+
+    #[test]
+    fn foot_line_path_and_cycleway_per_spec() {
+        assert!(is_foot_line(&tags(&[("highway", "path"), ("foot", "yes")])));
+        assert!(is_foot_line(&tags(&[("highway", "path"), ("foot", "designated")])));
+        assert!(!is_foot_line(&tags(&[("highway", "path")])));
+        assert!(is_foot_line(&tags(&[("highway", "cycleway")])));
+        assert!(!is_foot_line(&tags(&[("highway", "cycleway"), ("foot", "no")])));
+        assert!(!is_foot_line(&tags(&[("highway", "cycleway"), ("foot", "use_sidepath")])));
+        assert!(!is_foot_line(&tags(&[("highway", "footway"), ("footway", "crossing")])));
+    }
 
     #[test]
     fn sidewalk_yes_without_side_is_unknown_side() {
