@@ -147,12 +147,39 @@ pub fn load(con: &duckdb::Connection) -> Osm {
         pieces = new;
         if splits == 0 { break; }
     }
+    // Toteutussuunnitelma vaihe 5: palat kirjoitetaan kantaan deltana ja luetaan takaisin taulusta pala.
+    kirjoita_palat(con, &ways, &pieces);
+    let pieces = lue_palat(con, &ways);
     let cross_ways = ways.iter().filter(|w| {
         let g = |k: &str| w.tags.get(k).map(|s| s.as_str());
         g("footway") == Some("crossing") || g("cycleway") == Some("crossing")
             || (matches!(g("highway"), Some("footway") | Some("cycleway") | Some("path")) && w.tags.contains_key("crossing"))
     }).map(|w| w.id).collect();
     Osm { ways, nodes_map, lonlat, uses, pieces, cross_ways, osm_base, fwd, inv_proj }
+}
+
+/// Palat tauluun pala deltana, toteutussuunnitelma kohta 3.2 ja vaihe 5. id on palan järjestysnumero,
+/// joten lukeminen id-järjestyksessä antaa saman järjestyksen kuin laskenta.
+fn kirjoita_palat(con: &duckdb::Connection, ways: &[Way], pieces: &[(usize, Vec<i64>)]) {
+    con.execute_batch("CREATE OR REPLACE TABLE pala (id BIGINT PRIMARY KEY, way_id BIGINT, nodes BIGINT[])").unwrap();
+    crate::aanestys::luo_delta(con, "pala");
+    {
+        let mut ap = con.appender("pala_delta").unwrap();
+        for (i, (wi, s)) in pieces.iter().enumerate() {
+            ap.append_row(duckdb::params![i as i64, ways[*wi].id, duckdb::types::Value::List(s.iter().map(|&n| duckdb::types::Value::BigInt(n)).collect()), "lisays"]).unwrap();
+        }
+    }
+    crate::aanestys::sovella_delta(con, "pala", &["id"]);
+}
+
+/// Palat taulusta pala id-järjestyksessä, way_id muunnetaan tien indeksiksi ways-listassa.
+pub fn lue_palat(con: &duckdb::Connection, ways: &[Way]) -> Vec<(usize, Vec<i64>)> {
+    let wi: HashMap<i64, usize> = ways.iter().enumerate().map(|(i, w)| (w.id, i)).collect();
+    let mut st = con.prepare("SELECT way_id, nodes::VARCHAR FROM pala ORDER BY id").unwrap();
+    st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))).unwrap().map(|r| {
+        let (w, n) = r.unwrap();
+        (wi[&w], n.trim_matches(|c| c == '[' || c == ']').split(',').filter_map(|x| x.trim().parse().ok()).collect())
+    }).collect()
 }
 
 /// Taajama-alueet ETRS-TM35FIN-koordinaateissa, tietomalli.md Nopeusrajoitus.

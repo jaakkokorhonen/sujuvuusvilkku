@@ -135,7 +135,7 @@ fn tieverkot(mut a: Vec<String>) {
     if rajaus { a.remove(2); }
     liikkumismuodot::luo(&con);
     let mut o = osm::load(&con);
-    if rajaus { let n = alueet::rajaa(&mut o, &alueet::rajaus(&a[3])); log(&format!("rajaus {} teitä {n}", a[3])); }
+    if rajaus { let n = alueet::rajaa(&con, &mut o, &alueet::rajaus(&a[3])); log(&format!("rajaus {} teitä {n}", a[3])); }
     log(&format!("OSM ways {} nodes {} palat {}", o.ways.len(), o.nodes_map.len(), o.pieces.len()));
     let dr = drload::Dr::load(&con);
     log("Digiroad luettu");
