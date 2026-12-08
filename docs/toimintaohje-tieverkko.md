@@ -13,6 +13,8 @@ last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
   - date: "2026-12-08"
+    change: "Tila: CodeQL:n Python-analyysin poisto"
+  - date: "2026-12-08"
     change: "Säännöille 10–14 idea, motiivi, periaatteet ja kirjallisuus, muistinvaraisuus vain Käsitteissä, käsitteet Ehdotuksiksi lähteineen, testien tila CI-ajosta"
   - date: "2026-12-08"
     change: "Konsolidoitu rakenne: ohjeen luonne, säännöt 1–9, uudet säännöt 10–14, käsitteet, päivittyvät osiot ja vaiheet"
@@ -227,6 +229,7 @@ Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026
 ### Tila
 
 - PR #67, haara keruun-pysaytysloki, sisältää keruun pysäytyslokin, lupien uudelleentarkistuksen, BOOT_COMPLETED-vastaanottimen, taustasijaintiluvan ja tieverkon korjaukset. Haara on Giteassa ja GitHubissa. Testien tila: CI-ajo https://github.com/jaakkokorhonen/sujuvuusvilkku/actions/runs/48157305366, commit 7283fd3.
+- CodeQL:n Python-analyysi poistettiin repon oletusasetuksista 8.12.2026, koska repossa ei ole Python-tiedostoja.
 - Alue 00430 tarkasti leikatulla aineistolla antaa 9188 segmenttiä. Tulostiedosto pysyi tavulleen samana rajauspolun poiston ja bugikorjausten jälkeen.
 - Tarkasti leikattu testiaineisto on sessiorepossa polussa `lahteet/tieverkko-testi-2026-12-08/lahteet-00430-raja`. Se on tehty osmiumilla, mikä on vastoin sääntöä 3.
 - 9439 segmentin luvun syytä ei voitu todentaa. Selvitys on sessiorepon tiedostossa `loydokset/tieverkon-muodostus/debug-9439.md`.
