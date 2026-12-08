@@ -200,8 +200,14 @@ fn fmt1(x: f64) -> String {
 
 /// Nopeusrajoitusalueet merkeistä C34 ja C35, tietomalli.md Nopeusrajoitus. LIIKSUUNTA 4 kohti
 /// linkin loppua, muut kohti alkua. Palauttaa linkin arvon; myöhempi merkki korvaa aiemman.
+#[cfg(test)]
 pub fn speed_areas(links: &Links, nop: &HashMap<String, Vec<NopRow>>, signs: &[Sign]) -> HashMap<String, i64> {
-    let signs: Vec<&Sign> = signs.iter().filter(|s| links.contains(&s.link_id)).collect();
+    speed_areas_lahde(links, nop, signs).into_iter().map(|(k, (v, _))| (k, v)).collect()
+}
+
+/// Kuten speed_areas, mutta arvon lisäksi lähtömerkin indeksi syötteessä `signs`.
+pub fn speed_areas_lahde(links: &Links, nop: &HashMap<String, Vec<NopRow>>, signs: &[Sign]) -> HashMap<String, (i64, usize)> {
+    let signs: Vec<(usize, &Sign)> = signs.iter().enumerate().filter(|(_, s)| links.contains(&s.link_id)).collect();
     let mut val: HashMap<&str, HashSet<i64>> = HashMap::new();
     for (lid, rows) in nop {
         let e = val.entry(lid.as_str()).or_default();
@@ -219,9 +225,9 @@ pub fn speed_areas(links: &Links, nop: &HashMap<String, Vec<NopRow>>, signs: &[S
     let parse = |s: &Sign| -> Option<i64> {
         s.arvo.as_deref().filter(|a| !a.is_empty()).map(|a| a.parse::<i64>().expect("C34 ARVO kokonaisluku"))
     };
-    let c35: HashSet<&str> = signs.iter().filter(|s| s.tyyppi == "C35").map(|s| s.link_id.as_str()).collect();
+    let c35: HashSet<&str> = signs.iter().filter(|(_, s)| s.tyyppi == "C35").map(|(_, s)| s.link_id.as_str()).collect();
     let mut c34: HashMap<&str, HashSet<i64>> = HashMap::new();
-    for s in &signs {
+    for (_, s) in &signs {
         if s.tyyppi == "C34" {
             if let Some(v) = parse(s) {
                 c34.entry(s.link_id.as_str()).or_default().insert(v);
@@ -230,7 +236,7 @@ pub fn speed_areas(links: &Links, nop: &HashMap<String, Vec<NopRow>>, signs: &[S
     }
     let mut area = HashMap::new();
     let empty = HashSet::new();
-    for s in &signs {
+    for &(si, s) in &signs {
         if s.tyyppi != "C34" {
             continue;
         }
@@ -256,7 +262,7 @@ pub fn speed_areas(links: &Links, nop: &HashMap<String, Vec<NopRow>>, signs: &[S
             }
         }
         for n in seen {
-            area.insert(links.list[n].id.clone(), v);
+            area.insert(links.list[n].id.clone(), (v, si));
         }
     }
     area
@@ -418,6 +424,17 @@ mod tests {
         k.sort();
         // c saa arvon, koska se nähdään, mutta ei jatka; z on merkin edessä.
         assert_eq!(k, vec!["a", "b", "c"]);
+    }
+
+    #[test]
+    fn alueen_lahde_on_myohempi_merkki() {
+        let l = links(vec![("a", vec![(0.0, 0.0), (100.0, 0.0)], 2, 1), ("b", vec![(100.0, 0.0), (200.0, 0.0)], 2, 1)]);
+        let row = vec![NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(1), arvo: Some(30) }];
+        let nop: HashMap<_, _> = ["a", "b"].into_iter().map(|k| (k.to_string(), row.clone())).collect();
+        let s = |id: &str| Sign { link_id: id.into(), tyyppi: "C34".into(), arvo: Some("30".into()), liiksuunta: Some(4) };
+        let a = speed_areas_lahde(&l, &nop, &[s("a"), s("b")]);
+        assert_eq!(a["a"], (30, 0));
+        assert_eq!(a["b"], (30, 1));
     }
 
     #[test]
