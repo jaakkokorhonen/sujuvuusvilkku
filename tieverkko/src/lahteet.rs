@@ -106,10 +106,29 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path) -> duckdb::Connection {
     let hw = HW.split(' ').map(q).collect::<Vec<_>>().join(",");
     let p = q(pbf.to_string_lossy());
     run("osm_way", &format!("CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ST_ReadOSM({p}) WHERE kind='way' AND tags['highway'] IS NOT NULL AND tags['highway'] IN ({hw})"));
+    // Rajaus tehdään teiden tasolla, jotta rajausalueen segmentit ovat samat kuin koko Suomen luvussa.
+    // Johdettu koodista: main.rs tieverkot kutsuu alueet::rajaa heti osm::load-funktion jälkeen, ja rajaa pitää tien,
+    // jos jokin sen solmu on rajauksen sisällä. Kaikki myöhemmät vaiheet, eli digiroad::node_areas, pientare-haku
+    // FOOT_DIST_BIG_M eli 12 m ja harm::harmonize_all, käsittelevät vain rajauksessa pidettyjä teitä, joten niiden
+    // ympäristö on jo rajattu ja ne eivät tarvitse ympäröivää OSM-dataa. Ympäröivää dataa käyttää vain osm::load:
+    //  1. Palat katkeavat solmuista, joiden käyttökerrat node_uses laskee kaikista teistä. Pidetyn tien K solmujen
+    //     käyttökerrat tarvitsevat kaikki tiet, joilla on yhteinen solmu K:n kanssa, joukko N1.
+    //  2. Renkaiden ja rinnakkaisten palojen katkaisu laskee palat, joilla on samat päätesolmut. Sellainen pala on
+    //     N1:n tiellä, ja sen rajat vaativat N1:n solmujen käyttökerrat eli tiet, joilla on yhteinen solmu N1:n kanssa, N2.
+    //  3. osm::load jättää palasta pois solmut, joita ei ole taulussa osm_node, joten luettujen teiden kaikki
+    //     solmut luetaan ilman suorakulmiota.
+    // K on suorakulmion sisällä solmun omaavat tiet. Suorakulmio on rajauksen ylijoukko, ja rajaa poistaa ylimääräiset.
+    if bbox.is_some() {
+        run("osm_way rajaus", &format!("CREATE TEMP TABLE wn AS SELECT id, unnest(nodes) nid FROM osm_way;
+      CREATE TEMP TABLE bn AS SELECT n.id FROM ST_ReadOSM({p}) n WHERE n.kind='node' {} AND n.id IN (SELECT nid FROM wn);
+      CREATE TEMP TABLE k AS SELECT DISTINCT id FROM wn WHERE nid IN (SELECT id FROM bn);
+      CREATE TEMP TABLE n1 AS SELECT DISTINCT id FROM wn WHERE nid IN (SELECT nid FROM wn WHERE id IN (SELECT id FROM k));
+      CREATE TEMP TABLE n2 AS SELECT DISTINCT id FROM wn WHERE nid IN (SELECT nid FROM wn WHERE id IN (SELECT id FROM n1));
+      DELETE FROM osm_way WHERE id NOT IN (SELECT id FROM n2);
+      DROP TABLE wn; DROP TABLE bn; DROP TABLE k; DROP TABLE n1; DROP TABLE n2", rajaus("n.lon", "n.lat")));
+    }
     run("osm_node", &format!("CREATE TABLE osm_node AS SELECT n.id, n.lon, n.lat FROM ST_ReadOSM({p}) n
-  WHERE n.kind='node' {}
-  AND n.id IN (SELECT DISTINCT unnest(nodes) FROM osm_way)", rajaus("n.lon", "n.lat")));
-    run("osm_way rajaus", "DELETE FROM osm_way WHERE NOT EXISTS (SELECT 1 FROM osm_node WHERE osm_node.id = nodes[1]) AND NOT EXISTS (SELECT 1 FROM osm_node WHERE osm_node.id = nodes[len(nodes)])");
+  WHERE n.kind='node' AND n.id IN (SELECT DISTINCT unnest(nodes) FROM osm_way)"));
     // Maanmittauslaitoksen maastotietokannan polut ja ajopolut, tietomalli.md Maastotietokannan polut ja ajopolut.
     // Kohde jää pois, kun OSM-tie on enintään 8 m kohteen keskipisteestä ja suuntaero on enintään 30°. Muut kohteet
     // lisätään OSM-teiksi: polku highway=path ja ajopolku highway=track. Päätepiste liitetään lähimpään OSM-solmuun
