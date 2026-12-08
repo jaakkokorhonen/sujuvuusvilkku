@@ -10,7 +10,7 @@
 //! mitä tiedostoa on käytetty, vaikka alkuperäistä ei olisi säilytetty. Hakupäivä on tiedoston muokkauspäivä, koska lataus
 //! kirjoittaa tiedoston kerran eikä hakupäivää tallenneta muualle.
 //! ST_Read ei hyväksy tähtipolkuja, joten tiedostot luetellaan yksitellen.
-//! Kanta on muistissa. Ympäristömuuttuja TIEVERKKO_KANTA=POLKU.duckdb tallentaa sen tiedostoon vianetsintää varten.
+//! Kanta on aina muistissa, periaate Tietokantafunktiot ja Rust vuorottelevat saman muistikannan päällä. temp_directory on vain ylivuotoa varten.
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -52,10 +52,7 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
     let t0 = Instant::now();
     let pbf = lahde.join("geofabrik").join("finland-latest.osm.pbf");
     let tv = lahde.join("tieverkko-lahteet");
-    let con = match std::env::var("TIEVERKKO_KANTA") {
-        Ok(f) => { let _ = std::fs::remove_file(&f); duckdb::Connection::open(&f).unwrap() }
-        Err(_) => duckdb::Connection::open_in_memory().unwrap(),
-    };
+    let con = duckdb::Connection::open_in_memory().unwrap();
     let run = |name: &str, sql: &str| { let t = Instant::now(); con.execute_batch(sql).unwrap(); eprintln!("{name} {:.1} s", t.elapsed().as_secs_f64()); };
     con.execute_batch("INSTALL spatial; LOAD spatial").unwrap();
     con.execute_batch(&format!("SET temp_directory={}; SET preserve_insertion_order=false", q(tmp.to_string_lossy()))).unwrap();
