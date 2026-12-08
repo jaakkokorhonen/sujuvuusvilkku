@@ -52,9 +52,10 @@ pub fn write(con: &duckdb::Connection, rajat: &str, out: &str, alueet: &[String]
     let mut tiedostot = vec![];
     for alue in alueet {
         let f = files.iter().find(|p| p.file_name().unwrap().to_string_lossy().starts_with(&format!("{alue}-")) && p.extension().is_some_and(|e| e == "geojson")).unwrap_or_else(|| panic!("aluetta ei löytynyt: {alue}")).clone();
-        con.execute("INSERT INTO alueraja SELECT ?, geom FROM ST_Read(?) LIMIT 1", [alue.as_str(), f.to_str().unwrap()]).unwrap();
+        lue_raja(con, alue, &f);
         tiedostot.push((alue.clone(), f));
     }
+    tarkista_pisteet(con);
     con.execute_batch("CREATE OR REPLACE TABLE alue_luokka AS
 WITH g AS (SELECT id, ST_MakeLine(list_transform(range(len(ll) // 2), lambda i: ST_Point(ll[2 * i + 1], ll[2 * i + 2]))) geom FROM segmentti)
 SELECT r.alue, g.id, ST_ContainsProperly(r.geom, g.geom) AND ST_Distance(ST_Boundary(r.geom), g.geom) > 1e-9 varma
@@ -142,6 +143,67 @@ FROM alue_kokonaan k JOIN segmentti s USING (id)"), []).unwrap();
         let osm_base = serde_json::json!({ kunnan_nimi(&kunta): osm_ts }).to_string().replace("\":\"", "\": \"");
         write_db(con, &path, &alue, &format!("{alue}.geojson"), &osm_base);
         eprintln!("valmis {}", julkaisunimi(&path, alue.as_str(), ".db").display());
+    }
+}
+
+/// Alueen raja tauluun alueraja. Rajatiedostossa ei ole saraketta, joka järjestäisi rivit, ja Rust lukee rajan
+/// features[0]:sta, joten tiedosto, jossa on muu kuin yksi rivi, pysäyttää ajon.
+fn lue_raja(con: &duckdb::Connection, alue: &str, f: &std::path::Path) {
+    let n: i64 = con.query_row("SELECT count(*) FROM ST_Read(?)", [f.to_str().unwrap()], |r| r.get(0)).unwrap();
+    assert!(n == 1, "aluerajatiedostossa {} on {n} riviä, odotettiin yhtä", f.display());
+    con.execute("INSERT INTO alueraja SELECT ?, geom FROM ST_Read(?)", [alue, f.to_str().unwrap()]).unwrap();
+}
+
+/// Segmentti, jonka ll:ssä on alle kaksi pistettä, ei ole viiva, joten se pysäyttää ajon ennen ST_MakeLinea.
+fn tarkista_pisteet(con: &duckdb::Connection) {
+    let huono: Option<i64> = con.query_row("SELECT min(id) FROM segmentti WHERE len(ll) < 4", [], |r| r.get(0)).unwrap();
+    if let Some(id) = huono { panic!("segmentin {id} ll:ssä on alle kaksi pistettä"); }
+}
+
+#[cfg(test)]
+mod pienet_testit {
+    use super::*;
+
+    fn kanta() -> duckdb::Connection {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("INSTALL spatial; LOAD spatial; CREATE TABLE alueraja (alue VARCHAR, geom GEOMETRY)").unwrap();
+        con
+    }
+
+    #[test]
+    #[should_panic(expected = "segmentin 7 ll:ssä on alle kaksi pistettä")]
+    fn yhden_pisteen_segmentti_pysayttaa() {
+        let con = kanta();
+        con.execute_batch("CREATE TABLE segmentti (id BIGINT, ll DOUBLE[]); INSERT INTO segmentti VALUES (1, [24.0, 60.0, 24.1, 60.1]), (7, [24.0, 60.0])").unwrap();
+        tarkista_pisteet(&con);
+    }
+
+    #[test]
+    fn kahden_pisteen_segmentti_kelpaa() {
+        let con = kanta();
+        con.execute_batch("CREATE TABLE segmentti (id BIGINT, ll DOUBLE[]); INSERT INTO segmentti VALUES (1, [24.0, 60.0, 24.1, 60.1])").unwrap();
+        tarkista_pisteet(&con);
+    }
+
+    fn rajatiedosto(nimi: &str, n: usize) -> std::path::PathBuf {
+        let f = std::env::temp_dir().join(format!("{nimi}-{}.geojson", std::process::id()));
+        let feat = r#"{"type":"Feature","properties":{"posti_alue":"00000"},"geometry":{"type":"Polygon","coordinates":[[[24,60],[25,60],[25,61],[24,60]]]}}"#;
+        std::fs::write(&f, format!(r#"{{"type":"FeatureCollection","features":[{}]}}"#, vec![feat; n].join(","))).unwrap();
+        f
+    }
+
+    #[test]
+    #[should_panic(expected = "on 2 riviä, odotettiin yhtä")]
+    fn kahden_rivin_rajatiedosto_pysayttaa() {
+        lue_raja(&kanta(), "00000", &rajatiedosto("raja2", 2));
+    }
+
+    #[test]
+    fn yhden_rivin_rajatiedosto_luetaan() {
+        let con = kanta();
+        lue_raja(&con, "00000", &rajatiedosto("raja1", 1));
+        let n: i64 = con.query_row("SELECT count(*) FROM alueraja", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1);
     }
 }
 
