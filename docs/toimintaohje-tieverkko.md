@@ -6,12 +6,14 @@ category: sujuvuusvilkku
 type: guide
 status: published
 classification: public
-version: "2.1"
+version: "3.0"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
+  - date: "2026-12-08"
+    change: "Konsolidoitu rakenne: ohjeen luonne, säännöt 1–9, uudet säännöt 10–14, käsitteet, päivittyvät osiot ja vaiheet"
   - date: "2026-12-08"
     change: "Ensimmäinen versio sessiorepossa"
   - date: "2026-12-08"
@@ -22,9 +24,13 @@ changelog:
 
 # Toimintaohje: Rust- ja DuckDB-tieverkon kehitys
 
+## 1. Ohjeen luonne
+
+Ohje toteutetaan kirjaimellisesti, operatiivista tekstiä ei muokata, ja huolet kirjataan erilliseen osioon.
+
 Tämä ohje koskee sessioita ja agentteja, jotka kehittävät tieverkko-pakettia. Säännöt ovat operatiivista tekstiä, ja ne toteutetaan sanamuodon mukaan. Agentti ei muokkaa sääntöjä eikä tehtävää. Jos agentilla on huoli, se kirjataan raportin erilliseen huolet-osioon, ja käyttäjä päättää siitä. Jos ohje ja käyttäjä ovat ristiriidassa, käyttäjä ratkaisee.
 
-## Säännöt
+## 2. Säännöt 1–9
 
 ### 1. Datan laajuuden ja tehtävän rajauksen päättää käyttäjä
 
@@ -134,27 +140,60 @@ Suunnitteluperiaatteet. Sama ohjelma tuottaa samoista lähteistä samat tiedosto
 
 Kirjallisuus. POSIX- ja procps-dokumentaatio, `pkill` ja `kill`. Jerome Saltzer ja Michael Schroeder, The Protection of Information in Computer Systems, 1975, vähimmän oikeuden periaate.
 
-## Päätökset 8.12.2026
+## 3. Uudet säännöt
+
+### 10. Ei uusia mekanismeja ilman tarvetta
+
+Uutta mekanismia, kysymystä tai päätöstä ei lisätä ilman käyttäjän tarvetta. Ehdotus kirjataan huoleksi.
+
+### 11. Briefin polku ja commit tarkistetaan
+
+Briefissä on koodin polku ja commit, ja ne tarkistetaan komennolla `git -C <polku> log -1` ennen lähettämistä.
+
+### 12. Yksi muuttaja tiedostoa kohden
+
+Samoja tiedostoja muuttaa vain yksi sessio tai aliagentti kerrallaan. Koordinaattorin oma muutos tehdään erillisessä työpuussa, ja omistajalle kerrotaan commit, joka sen pitää yhdistää.
+
+### 13. Tekemättä jätetylle määrittelyn kohta ja syy
+
+Jos jokin jätetään tekemättä, siihen liitetään määrittelyn kohta ja syy.
+
+### 14. Ennen arkistointia
+
+Ennen arkistointia sessio kirjaa lessons learned -kohdan, pushaa kaikki tiedostot, pysäyttää taustatehtävänsä ja raportoi koordinaattorille.
+
+## 4. Käsitteet
+
+- **Muistinvaraisuus.** Aktiivinen data on DuckDB:n muistikannassa koko käsittelyn ajan. Jokainen vaihe lukee ja kirjoittaa saman kannan tauluja ilman levykäsittelyä.
+- **Aluetiedosto.** Yhden postinumeroalueen julkaistava tiedosto, jonka nimessä ovat postinumero, sisällön tiiviste ja yhteensopiva sovellusversio, esimerkiksi `00430-<tiiviste>-v0.1.0.db`. Tiedosto ladataan sellaisenaan, ja sen skeema on tietomalli.md:n segmentti.
+- **Delta.** Joukko rivejä, jotka ovat vain uudessa, vain vanhassa tai muuttuneet. Rust lukee kannasta pienen deltan, rikastaa sen ja kirjoittaa sen takaisin kantaan. Lähteen muutosdelta tunnistetaan vertaamalla uutta ja vanhaa lähdetiedostoa.
+- **Ehdokas.** Yhden lähteen arvo kohteen ominaisuudelle, esimerkiksi solmun paikalle, leveydelle tai suojatielle. Ehdokkaat ovat taulussa `ehdokas` sarakkein kohde, ominaisuus, lähde, arvo ja paino, ja niistä äänestetään tulos taulun `aanestys_saanto` säännöillä.
+
+## 5. Päivittyvät osiot
+
+Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026.
+
+### Päätökset
 
 1. Kahden naapurihypyn sääntö poistetaan koko rajauspolun mukana: rajaussuorakulmio, `LAHDE_BBOX` ja teiden joukot K, N1 ja N2 `lahteet.rs`:ssä. Koko Suomen ajo lukee kaikki tiet, joten solmujen käyttökerrat ovat oikein ilman hyppyjä, eikä tarkasti leikatussa testiaineistossa ole ulkopuolisia teitä. Toteutettu PR #67:ssä, commit b51937e.
 2. Leikkausalikomentoa ei tehdä nyt. Tarkasti leikattu testiaineisto on sessiorepossa, ja alikomentoa tarvitaan, kun lähteet päivittyvät tai testialue vaihtuu.
 3. Verkkohaut pysyvät speksin mukaisina, eli tieverkot-komento kutsuu hakua.
 4. Gitean mainiin yhdistetään ilman merge-sanaa. Merge-sana koskee vain GitHubin mainia.
 
-## Tila 8.12.2026
+### Tila
 
 - PR #67, haara keruun-pysaytysloki, sisältää keruun pysäytyslokin, lupien uudelleentarkistuksen, BOOT_COMPLETED-vastaanottimen, taustasijaintiluvan ja tieverkon korjaukset. Haara on Giteassa ja GitHubissa. cargo test menee läpi, 16/16.
 - Alue 00430 tarkasti leikatulla aineistolla antaa 9188 segmenttiä. Tulostiedosto pysyi tavulleen samana rajauspolun poiston ja bugikorjausten jälkeen.
 - Tarkasti leikattu testiaineisto on sessiorepossa polussa `lahteet/tieverkko-testi-2026-12-08/lahteet-00430-raja`. Se on tehty osmiumilla, mikä on vastoin sääntöä 3.
 - 9439 segmentin luvun syytä ei voitu todentaa. Selvitys on sessiorepon tiedostossa `loydokset/tieverkon-muodostus/debug-9439.md`.
 
-## Käyttäjän ratkaistavat
+### Käyttäjän ratkaistavat
 
 - Pidetäänkö viiden bugin korjaus, commit c7e62f2, ja leikkausluonnosten poisto sessiorepossa, commit 4dc06e1. Ne tehtiin ennen kuin tehtävä rajattiin pois.
 - Toteutussuunnitelman maastotietokantavaihe edellyttää koko maan maastotietokantaa ja Rovaniemen ajoa, eikä tarkasti leikatussa aineistossa ole maastotietokantaa.
 - Ensimmäisen epistemic-katselmoinnin kymmenen kohtaa sessiorepon tiedostossa `loydokset/tieverkon-muodostus/raportit-2026-12-08/epistemic-review-haara-kasittely.md`.
 
-## Vaiheet
+## 6. Vaiheet
 
 1. Lue toteutussuunnitelma-duckdb-rust.md, suunnitteluperiaatteet-data.md, sessiorepon lessons-learned.md ja tämä ohje.
 2. Tee vain käyttäjän antama tehtävä käyttäjän antamalla datan laajuudella.
