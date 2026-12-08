@@ -1,0 +1,162 @@
+---
+title: "Toimintaohje: Rust- ja DuckDB-tieverkon kehitys"
+tags:
+  - general
+category: sujuvuusvilkku
+type: guide
+status: published
+classification: public
+version: "2.0"
+review_owner: jaakkokorhonen
+review_interval_days: 90
+last_reviewed: "2026-12-08"
+next_review: "2027-03-08"
+changelog:
+  - date: "2026-12-08"
+    change: "Ensimmäinen versio sessiorepossa"
+  - date: "2026-12-08"
+    change: "Laajennettu: jokaiselle säännölle idea, motiivi, kytkös suunnitteluperiaatteisiin ja kirjallisuus. Käyttäjän päätökset lisätty"
+---
+
+# Toimintaohje: Rust- ja DuckDB-tieverkon kehitys
+
+Tämä ohje koskee sessioita ja agentteja, jotka kehittävät tieverkko-pakettia. Säännöt ovat operatiivista tekstiä, ja ne toteutetaan sanamuodon mukaan. Agentti ei muokkaa sääntöjä eikä tehtävää. Jos agentilla on huoli, se kirjataan raportin erilliseen huolet-osioon, ja käyttäjä päättää siitä. Jos ohje ja käyttäjä ovat ristiriidassa, käyttäjä ratkaisee.
+
+## Säännöt
+
+### 1. Datan laajuuden ja tehtävän rajauksen päättää käyttäjä
+
+Käyttäjä antaa jokaiselle tehtävälle sen datan laajuuden ja rajauksen. Ensimmäisessä tehtävässä rakennetaan vain alue 00430, ja lähteinä käytetään vain sen rajaan leikattua aineistoa. Koko lähdekansiolla ei ajeta, eikä koko maata ladata. Rajaus koskee vain sitä tehtävää, jolle se annettiin. Seuraava tehtävä saa oman rajauksensa käyttäjältä. Kielimalli ei laajenna rajausta eikä siirrä edellisen tehtävän rajausta seuraavaan. Jos briefissä ei ole rajausta, siitä kysytään ennen ajoa.
+
+Idea. Koodi kehitetään ja hyväksytään pienellä alueella, ja isompi setti ajetaan vasta hyväksynnän jälkeen.
+
+Motiivi. Yhden alueen rakentaa sekunneissa, ja tuloksen voi katsoa läpi katu kerrallaan. Koko maan ajo kestää minuutteja, vie gigatavuja muistia, ja tuloksessa on niin paljon segmenttejä, ettei niitä voi tarkistaa. Pienellä alueella virhe näkyy heti ja on helppo paikantaa. Ajoaika ja muisti vaihtelevat ajosta toiseen, joten datan määrän käytön arvioi käyttäjä.
+
+Suunnitteluperiaatteet. Aluetiedostojen ketju kuljetaan vaihe kerrallaan. Käsittely aloitetaan yksinkertaisimmasta. Hyväksyntä tehdään käyttäjän hyväksyntätestissä.
+
+Kirjallisuus. Donald Reinertsen, The Principles of Product Development Flow, 2009, pienet eräkoot lyhentävät palautesykliä. Eric Ries, The Lean Startup, 2011, build–measure–learn-sykli.
+
+### 2. Leikkaus tarkasti rajaan
+
+Testiaineisto leikataan tarkasti alueen rajaan. Reunusta, puskuria tai liitosetäisyyttä ei käytetä. Jokainen raja, reunus tai etäisyys kysytään käyttäjältä yhdellä kysymyksellä ennen käyttöä.
+
+Idea. Testin syöte on yksiselitteinen: alue ja vain alue.
+
+Motiivi. Jokainen reunus on luku, joka muuttaa tulosta. 5,5 kilometrin reunus toi alueelle 00430 teitä sen ulkopuolelta, ja segmenttien määrä nousi 9188:sta 9394:ään. Arvattu reunus tekee tuloksesta selittämättömän, koska ei tiedetä, johtuuko ero koodista vai reunuksesta.
+
+Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Oletetut ongelmat korjataan vasta, kun ne näkyvät datassa. Käsittely aloitetaan yksinkertaisimmasta.
+
+Kirjallisuus. Steve McConnell, Code Complete, 2. painos, 2004, maagiset luvut. Wilkinson ym., The FAIR Guiding Principles, Scientific Data, 2016, datan alkuperän kuvaaminen.
+
+### 3. Kaikki on Rustia ja DuckDB:tä
+
+Jokainen työkalu on tieverkko-paketin alikomento. Komentoskriptejä, Pythonia ja osmiumia ei lisätä.
+
+Idea. Haku, postinumeroalueiden siivous, rakennus, tarkistukset ja tarvittaessa leikkaus ovat saman ohjelman alikomentoja. Data on DuckDB:n muistikannassa, ja Rust rikastaa siitä pieniä deltoja.
+
+Motiivi. Yksi versioitu ohjelma tekee saman työn samalla tavalla joka kerta, ja sen voi kääntää, testata ja toistaa kokonaisuutena. Erillisillä skripteillä on omat riippuvuutensa ja ajojärjestyksensä. Osmiumilla, zsh:lla ja Pythonilla tehty leikkaus tuotti testiaineiston, jonka laajuutta ei voinut todentaa koodista.
+
+Suunnitteluperiaatteet. Rakennus on yksi Rust-ohjelma. Sama ohjelma tuottaa samoista lähteistä samat tiedostot. Tietokantafunktiot ja Rust vuorottelevat saman muistikannan päällä.
+
+Kirjallisuus. Reproducible Builds -hanke, reproducible-builds.org. Jez Humble ja David Farley, Continuous Delivery, 2010.
+
+### 4. GitHubin mainiin yksi PR kerrallaan ja vain merge-sanalla
+
+GitHubin mainiin ei yhdistetä mitään ennen kuin käyttäjä sanoo "merge". Auki on yksi PR kerrallaan. Gitean mainiin yhdistetään suoraan, ja Giteassa sessioilla voi olla rinnakkain omat haaransa, PR:nsä tai repot.
+
+Idea. Rinnakkainen työ tehdään Giteassa. GitHubin mainiin integroidaan sarjassa käyttäjän hyväksymänä.
+
+Motiivi. GitHubin main on julkinen tuote, ja julkaisut tehdään sieltä CI:n tageilla puhelimiin. Jokainen PR testataan CI:ssä nykyistä mainia vasten. Kun auki on monta PR:ää, ensimmäisen yhdistäminen vanhentaa muiden testit, ja konfliktit kasaantuvat. Gitean main on sessioiden muisti, ja sen tarkoitus on, ettei mitään katoa.
+
+Suunnitteluperiaatteet. Hyväksyntä tehdään käyttäjän hyväksyntätestissä. GitHubiin menee vain avoin tuote, muu Giteaan. Sovellus testataan todellisessa maailmassa.
+
+Kirjallisuus. Reinertsen, 2009, ja kanban: keskeneräisen työn raja. Humble ja Farley, 2010: main on aina julkaisukelpoinen.
+
+### 5. Commitit remoteen
+
+Koodi pushataan heti Giteaan ja GitHubiin. Raakadata ja siitä johdetut tiedostot menevät vain Giteaan, eli sessiorepoon. Diff tarkistetaan ennen GitHub-pushia.
+
+Idea. Mikään työ ei jää yhden koneen kansioon, eikä ihmisen liikkumisdata päädy julkiseen repoon.
+
+Motiivi. Worktree tai scratchpad katoaa siivouksessa, levyn täyttyessä tai session päättyessä. Toiset sessiot ja käyttäjä näkevät vain etärepon. Raakadata on oikean ihmisen GPS-jälkeä, josta näkee, missä hän asuu ja liikkuu. Julkisesta reposta julkaistua ei voi luotettavasti perua, joten diffin tarkistus on viimeinen este.
+
+Suunnitteluperiaatteet. GitHubiin menee vain avoin tuote, muu Giteaan. Henkilötietoa ei tuoteta. Liikkumisdata pysyy puhelimessa, ja vienti on käyttäjän valinta. Aineisto säilytetään tai poistetaan sen mukaan, saako sen uudelleen.
+
+Kirjallisuus. EU:n tietosuoja-asetus 2016/679, 5 artiklan tietojen minimointi ja 25 artiklan sisäänrakennettu tietosuoja.
+
+### 6. Ei rebasea
+
+Haarat yhdistetään merge-commiteilla, eikä historiaa kirjoiteta uudelleen. Hylätty push ratkaistaan yhdistämällä etähaara tai kysymällä käyttäjältä.
+
+Idea. Testattu historia säilyy sellaisenaan.
+
+Motiivi. Rebase luo commiteille uudet tunnisteet ja vaatii force-pushin. Samoja haaroja käyttää usea sessio ja agentti, ja kloonit lainaavat objekteja pääreposta. Uudelleenkirjoitus voi hukata toisen session commitit ja rikkoa raporttien ja päätösten commit-viittaukset.
+
+Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Sama ohjelma tuottaa samoista lähteistä samat tiedostot.
+
+Kirjallisuus. Scott Chacon ja Ben Straub, Pro Git, 2. painos, 2014, luku 3.6.
+
+### 7. Vastaa ensimmäisellä lauseella
+
+Vastauksen ensimmäinen lause vastaa kysymykseen. Kun käyttäjä tekee päätöksen, se toteutetaan sellaisenaan ilman varaumia.
+
+Idea. Ehdot toteutetaan kirjaimellisesti, eikä operatiivista tekstiä muokata. Huolet kirjataan erilliseen osioon.
+
+Motiivi. Kun agentti pitää ohjetta lähtökohtana eikä koko vaatimuksena, se muuttaa ehtoja kertomatta siitä, ja muutos paljastuu vasta, kun käyttäjä vertaa tulosta ohjeeseen. Käyttäjän aika on kriittisen polun pullonkaula, koska jokainen vaihe odottaa hänen arviotaan. Erillinen huolet-osio säilyttää sekä ohjeen että huolen.
+
+Suunnitteluperiaatteet. Hyväksyntä tehdään käyttäjän hyväksyntätestissä. Oletetut ongelmat korjataan vasta, kun ne näkyvät datassa. Uusi toteutus kirjoitetaan säännöistä, ei vanhaa koodia kopioimalla.
+
+Kirjallisuus. Waseem AlShikh, Covert Paternalism, IntentBench, Writer Inc., ja i-know-better-than-you.com. Barbara Minto, The Pyramid Principle, 1987. H. P. Grice, Logic and Conversation, 1975. Scrum Guide, 2020.
+
+### 8. Toista agentin luvut ennen kirjaamista
+
+Agentin luvut toistetaan ennen kirjaamista. Myös agentin väite leikatun aineiston laajuudesta tarkistetaan koosta ja kohdemääristä.
+
+Idea. Agentin raportoima luku on väite. Se kirjataan vasta, kun versioitu Rust-alikomento tai committoitu DuckDB-kysely on tuottanut sen uudelleen, ja tulosteen vieressä ovat commit ja syöte. Agentit ohjaavat ajoja ja kantaa, mutta laskenta on koodia, joten se pysyy toistettavana ja idempotenttina. Segmenttien määrä, meta-rivit, aineiston koko ja kohdemäärät ovat deterministisiä. Ajoaika ja muisti vaihtelevat, joten niiden mittaus antaa vaihteluvälin eikä ole hyväksymisehto.
+
+Motiivi. Agentin raportoimaa 9439 segmentin lukua ei tuota yksikään säilynyt ajo, ja 5,5 kilometrin reunuksella leikattu aineisto raportoitiin tarkkana leikkauksena. Toistettu, koodista tuleva luku estää tällaisia väitteitä päätymästä dokumentteihin ja päätöksiin.
+
+Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Sama ohjelma tuottaa samoista lähteistä samat tiedostot.
+
+Kirjallisuus. National Academies of Sciences, Engineering, and Medicine, Reproducibility and Replicability in Science, 2019. Ji ym., Survey of Hallucination in Natural Language Generation, ACM Computing Surveys, 2023.
+
+### 9. Pysäytä vain oma prosessi
+
+Pysäytys tehdään prosessin tunnisteella, ei `pkill`-hakusanalla.
+
+Idea. Oman ajon tunniste otetaan talteen käynnistettäessä, ja vain se pysäytetään.
+
+Motiivi. Samalla koneella ajaa yhtä aikaa usea sessio samannimisiä ohjelmia. Nimihaku osuu kaikkiin, jolloin se voi katkaista toisen session rakennuksen tai jättää puolikkaan tiedoston, josta raportoidaan myöhemmin vääriä lukuja.
+
+Suunnitteluperiaatteet. Sama ohjelma tuottaa samoista lähteistä samat tiedostot. Data luetaan SQL-yhteydellä eikä kantatiedostoa kopioida.
+
+Kirjallisuus. POSIX- ja procps-dokumentaatio, `pkill` ja `kill`. Jerome Saltzer ja Michael Schroeder, The Protection of Information in Computer Systems, 1975, vähimmän oikeuden periaate.
+
+## Päätökset 8.12.2026
+
+1. Kahden naapurihypyn sääntö poistetaan koko rajauspolun mukana: rajaussuorakulmio, `LAHDE_BBOX` ja teiden joukot K, N1 ja N2 `lahteet.rs`:ssä. Koko Suomen ajo lukee kaikki tiet, joten solmujen käyttökerrat ovat oikein ilman hyppyjä, eikä tarkasti leikatussa testiaineistossa ole ulkopuolisia teitä. Toteutettu PR #67:ssä, commit b51937e.
+2. Leikkausalikomentoa ei tehdä nyt. Tarkasti leikattu testiaineisto on sessiorepossa, ja alikomentoa tarvitaan, kun lähteet päivittyvät tai testialue vaihtuu.
+3. Verkkohaut pysyvät speksin mukaisina, eli tieverkot-komento kutsuu hakua.
+4. Gitean mainiin yhdistetään ilman merge-sanaa. Merge-sana koskee vain GitHubin mainia.
+
+## Tila 8.12.2026
+
+- PR #67, haara keruun-pysaytysloki, sisältää keruun pysäytyslokin, lupien uudelleentarkistuksen, BOOT_COMPLETED-vastaanottimen, taustasijaintiluvan ja tieverkon korjaukset. Haara on Giteassa ja GitHubissa. cargo test menee läpi, 16/16.
+- Alue 00430 tarkasti leikatulla aineistolla antaa 9188 segmenttiä. Tulostiedosto pysyi tavulleen samana rajauspolun poiston ja bugikorjausten jälkeen.
+- Tarkasti leikattu testiaineisto on sessiorepossa polussa `lahteet/tieverkko-testi-2026-12-08/lahteet-00430-raja`. Se on tehty osmiumilla, mikä on vastoin sääntöä 3.
+- 9439 segmentin luvun syytä ei voitu todentaa. Selvitys on sessiorepon tiedostossa `loydokset/tieverkon-muodostus/debug-9439.md`.
+
+## Käyttäjän ratkaistavat
+
+- Pidetäänkö viiden bugin korjaus, commit c7e62f2, ja leikkausluonnosten poisto sessiorepossa, commit 4dc06e1. Ne tehtiin ennen kuin tehtävä rajattiin pois.
+- Toteutussuunnitelman maastotietokantavaihe edellyttää koko maan maastotietokantaa ja Rovaniemen ajoa, eikä tarkasti leikatussa aineistossa ole maastotietokantaa.
+- Ensimmäisen epistemic-katselmoinnin kymmenen kohtaa sessiorepon tiedostossa `loydokset/tieverkon-muodostus/raportit-2026-12-08/epistemic-review-haara-kasittely.md`.
+
+## Vaiheet
+
+1. Lue toteutussuunnitelma-duckdb-rust.md, suunnitteluperiaatteet-data.md, sessiorepon lessons-learned.md ja tämä ohje.
+2. Tee vain käyttäjän antama tehtävä käyttäjän antamalla datan laajuudella.
+3. Aja jokaisen muutoksen jälkeen cargo test ja yksi rakennus tehtävän aineistolla. Raportoi segmenttien määrä, meta-rivit ja ero edelliseen tulokseen koodin tuottamina, ja mittaa ajo komennolla `/usr/bin/time -l`.
+4. Commit ja push sääntöjen 4 ja 5 mukaan.
+5. Pysähdy jokaisen toteutussuunnitelman vaiheen jälkeen käyttäjän arviota varten.
+6. Lopuksi kirjaa lessons learned sessiorepoon, pushaa kaikki tiedostot ja raportoi koordinaattorille.
