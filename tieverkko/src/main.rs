@@ -16,6 +16,7 @@
 //! esimerkiksi testien test/tieverkkoSQLite.db rajauksella scripts/kehitys-alue.geojson.
 //! Moduulit: lahteet (lähteet muistikantaan), osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
 //! pientareet, alueet), harm (harmonisointi), alueet (aluetiedostot), geom (viivafunktiot).
+mod aanestys;
 mod alueet;
 mod digiroad;
 mod drload;
@@ -122,14 +123,16 @@ fn tieverkot(mut a: Vec<String>) {
     let pt = pientare::Pientare::new(&con, &o);
     log("pientare-aineistot luettu");
     let taajama = osm::Taajama::load(&con, &o.fwd);
-    // Lähteet on luettu, muistikanta ja väliaikaistiedostot vapautetaan ennen rakennusta.
-    drop(con);
-    let _ = std::fs::remove_dir_all(&tmp);
-    let mut b = Build { o: &o, rows: vec![], cross_pairs: HashSet::new() };
     let matches: Vec<Option<digiroad::Match>> = o.pieces.iter().map(|(wi, ids)| {
         let c = o.coords(ids);
         if geom::length(&c) > 0.0 { dr.match_piece(&c, &o.ways[*wi].tags) } else { None }
     }).collect();
+    ehdokkaat(&con, &o, &dr, &pt, &matches);
+    log("leveys- ja suojatie-ehdokkaat tallennettu");
+    // Lähteet on luettu, muistikanta ja väliaikaistiedostot vapautetaan ennen rakennusta.
+    drop(con);
+    let _ = std::fs::remove_dir_all(&tmp);
+    let mut b = Build { o: &o, rows: vec![], cross_pairs: HashSet::new() };
     let ends: Vec<(i64, i64)> = o.pieces.iter().map(|(_, s)| (s[0], *s.last().unwrap())).collect();
     let node_area = digiroad::node_areas(&ends, &matches, &dr.area);
     for (pi, (wi, ids)) in o.pieces.iter().enumerate() {
@@ -164,6 +167,34 @@ fn tieverkot(mut a: Vec<String>) {
         alueet::write(&a[2], &a[3], &a[4..], &segs, &o.osm_base);
     }
     log("valmis");
+}
+
+/// Leveys- ja suojatie-ehdokkaat paloittain tauluun ehdokas, toteutussuunnitelma-duckdb-rust.md kohta 3.3. Kohde on palan
+/// solmupari, kohdan 6 ehdotus. Nykyinen valinta säilyy funktiossa piece, joten ehdokkaat eivät muuta tieverkkoa.
+/// Lähteet: OSM width ja crossing-tagit, Helsingin osan_leveys, Digiroadin DR_LEVEYS ARVO ja liikennemerkki E1 Suojatie
+/// palaan liitetyllä linkillä. Arvot ovat lähteen kenttiä sellaisinaan, aanestys.rs.
+fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pientare::Pientare, matches: &[Option<digiroad::Match>]) {
+    let mut e1: HashSet<String> = HashSet::new();
+    let mut st = con.prepare("SELECT DISTINCT LINK_ID::VARCHAR FROM dr_liikennemerkit WHERE TYYPPI = 'E1' AND LINK_ID IS NOT NULL").unwrap();
+    for r in st.query_map([], |r| r.get::<_, String>(0)).unwrap() { e1.insert(r.unwrap()); }
+    let mut rivit: Vec<(String, &str, &str, String)> = vec![];
+    for ((wi, ids), mt) in o.pieces.iter().zip(matches) {
+        let w = &o.ways[*wi];
+        let t = &w.tags;
+        let kohde = format!("{} {}", ids[0], ids.last().unwrap());
+        if let Some(v) = t.get("width") { rivit.push((kohde.clone(), "leveys", "osm", v.clone())); }
+        let g = o.coords(ids);
+        if geom::length(&g) > 0.0 { if let Some(x) = pt.hki_width(&g) { rivit.push((kohde.clone(), "leveys", "hki_kevytliikenne", x.to_string())); } }
+        if let Some(v) = mt.as_ref().and_then(|m| digiroad::width_at(&dr.lev, m)) { rivit.push((kohde.clone(), "leveys", "digiroad", v.to_string())); }
+        if o.cross_ways.contains(&w.id) {
+            let tagi = ["footway", "cycleway", "crossing"].iter().find_map(|k| t.get(*k).filter(|v| *k == "crossing" || v.as_str() == "crossing").map(|v| format!("{k}={v}")));
+            rivit.push((kohde.clone(), "suojatie", "osm", tagi.unwrap_or_default()));
+        }
+        if let Some(m) = mt { if e1.contains(&m.link_id) { rivit.push((kohde.clone(), "suojatie", "digiroad", "E1".into())); } }
+    }
+    aanestys::lisaa_ehdokkaat(con, &rivit);
+    let n = |s: &str| con.query_row(s, [], |r| r.get::<_, i64>(0)).unwrap();
+    eprintln!("ehdokkaita leveys {} suojatie {}", n("SELECT count(*) FROM ehdokas WHERE ominaisuus = 'leveys'"), n("SELECT count(*) FROM ehdokas WHERE ominaisuus = 'suojatie'"));
 }
 
 struct Build<'a> {
