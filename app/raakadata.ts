@@ -54,6 +54,8 @@ export interface RaakadataPlugin {
   ongelmat(): Promise<{ ongelmat: Ongelma[] }>;
   /** Avaa ongelman korjaavan asetuksen. */
   avaaAsetus(options: { toiminto: string }): Promise<void>;
+  /** Taustasijainnin lupa; etuala kertoo, onko käytön aikainen sijaintilupa myönnetty. */
+  taustasijainti(): Promise<{ granted: boolean; etuala: boolean }>;
 }
 
 /**
@@ -82,6 +84,8 @@ function kaannettava(key: string) {
 
 let natiiviOngelmat: Ongelma[] = [];
 let lupaOngelmat: Ongelma[] = [];
+/** Puuttuva taustasijainti: keruu ei käynnisty puhelimen käynnistyttyä ilman sovelluksen avaamista. */
+let taustaOngelmat: Ongelma[] = [];
 let kerataan = false;
 /** Kuitatut tiedotteet istunnon ajan, jotta kaatumistieto ei palaa näkyviin. */
 const kuitatut = new Set<string>();
@@ -100,7 +104,7 @@ function piirraOngelmat() {
   const alue = document.getElementById('ongelmat');
   if (!alue) return;
   alue.replaceChildren();
-  const kaikki = kerataan ? [...lupaOngelmat, ...natiiviOngelmat] : natiiviOngelmat.filter((o) => o.tila === 'tiedote');
+  const kaikki = kerataan ? [...lupaOngelmat, ...taustaOngelmat, ...natiiviOngelmat] : natiiviOngelmat.filter((o) => o.tila === 'tiedote');
   for (const o of kaikki) {
     const avain = `${o.lahde}/${o.syy}`;
     if (o.tila === 'tiedote' && kuitatut.has(avain)) continue;
@@ -128,6 +132,8 @@ kieliMuuttui(piirraOngelmat);
 export async function paivitaOngelmat() {
   if (!Capacitor.isNativePlatform()) return;
   natiiviOngelmat = (await Raakadata.ongelmat()).ongelmat;
+  const tausta = await Raakadata.taustasijainti();
+  taustaOngelmat = tausta.granted ? [] : [{ lahde: 'taustasijainti', tila: 'rajoitettu', syy: t('ongelma.syy.taustasijainti'), toiminto: 'taustasijainti' }];
   piirraOngelmat();
 }
 
@@ -162,6 +168,7 @@ export async function stopCollection() {
   if (!Capacitor.isNativePlatform()) return;
   kerataan = false;
   lupaOngelmat = [];
+  taustaOngelmat = [];
   piirraOngelmat();
   await Raakadata.stop();
 }

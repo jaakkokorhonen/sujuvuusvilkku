@@ -36,6 +36,9 @@ import java.util.List;
         @Permission(alias = "microphone", strings = { android.Manifest.permission.RECORD_AUDIO }),
         // Issue 24: kojelautakamera tallentaa videon äänen kanssa.
         @Permission(alias = "camera", strings = { android.Manifest.permission.CAMERA }),
+        // Taustasijainti pyydetään erikseen käytön aikaisen sijaintiluvan jälkeen. Android 11+ ohjaa pyynnön asetussivulle
+        // (developer.android.com/develop/sensors-and-location/location/permissions/background).
+        @Permission(alias = "taustasijainti", strings = { android.Manifest.permission.ACCESS_BACKGROUND_LOCATION }),
     }
 )
 public class RaakadataPlugin extends Plugin {
@@ -577,6 +580,14 @@ public class RaakadataPlugin extends Plugin {
             case "virransaasto": i = new android.content.Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS); break;
             case "sijainti": i = new android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS); break;
             case "bluetooth": i = new android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS); break;
+            case "taustasijainti":
+                // Käytön aikainen lupa ensin: ilman sitä taustasijaintia ei voi myöntää, joten avataan sovelluksen luvat.
+                if (getContext().checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                        == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    requestPermissionForAlias("taustasijainti", call, "taustasijaintiVastattu");
+                    return;
+                }
+                // fall through
             case "luvat":
                 i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         android.net.Uri.fromParts("package", getContext().getPackageName(), null));
@@ -586,6 +597,23 @@ public class RaakadataPlugin extends Plugin {
         i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(i);
         call.resolve();
+    }
+
+    @PermissionCallback
+    private void taustasijaintiVastattu(PluginCall call) {
+        RaakadataCollector c = collector;
+        if (c != null) c.recheckPermissions();
+        call.resolve();
+    }
+
+    /** Taustasijainnin tila: granted, ja etuala kertoo, onko käytön aikainen sijaintilupa jo myönnetty. */
+    @PluginMethod
+    public void taustasijainti(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("granted", getPermissionState("taustasijainti") == PermissionState.GRANTED);
+        ret.put("etuala", getContext().checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED);
+        call.resolve(ret);
     }
 
     static final int MAX_RANGE_ROWS = 2000;
