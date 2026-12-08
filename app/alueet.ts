@@ -2,11 +2,15 @@
 // postinumeroalueittain, päätös 5.12.2026, kayttotapaukset.md, osio Päätetyt valinnat.
 // Tiedostot rakentaa Rust-ohjelma, cd tieverkko && cargo run --release -- tieverkot ja pohjakartat, ja ne julkaistaan GitHub Releasen
 // liitteinä, koska ne ovat tuotetta, päätös 6.12.2026. Yhteen releaseen mahtuu enintään
-// 1000 liitettä, joten pohjakartat ja tieverkot ovat omissa releaseissaan.
+// 1000 liitettä, joten pohjakartat ja tieverkot ovat omissa releaseissaan, ja kumpikin jaetaan
+// postinumeron ensimmäisen numeron mukaan kymmeneen releaseen, käyttäjä hyväksyi 8.12.2026 ehdotuksen 15:
+// 3018 alueelle tulee yli 6000 tiedostoa. Suurin ryhmä, 9, on 425 aluetta, laskettu 8.12.2026
+// sessiorepon kansiosta lahteet/rajat/postinumerot.
 //
 // Alueiden päivitys, päätökset 6.12. ja 7.12.2026: aluetiedoston versio on sama kuin sen
 // sovelluksen versio, jonka mukana se on julkaistu ja testattu. Releaset ovat
-// tieverkot-v<versio> ja pohjakartat-v<versio>. Liitteen nimi on <postinumero>-<sha256>-v<versio>.db
+// tieverkot-v<versio>-<0–9> ja pohjakartat-v<versio>-<0–9>, esimerkiksi alue 00430 on releasessa
+// tieverkot-v0.1.0-0. Liitteen nimi on <postinumero>-<sha256>-v<versio>.db
 // tai .pmtiles, käyttäjä 8.12.2026: "nimi on postinumero ja hashi. Ja sitten se sovelluksen versio,
 // minkä kanssa se on yhteensopiva." Puhelin tallentaa tiedoston release-nimellään kansioon alueet. Uusi tiedosto otetaan käyttöön vasta
 // onnistuneen latauksen jälkeen, ja sitten alueen vanha versio poistetaan. Siihen asti
@@ -35,7 +39,7 @@ interface Liite { nimi: string; url: string }
 
 /**
  * Releasen liitteet GitHubin julkisesta API:sta. Sovellus ei voi muodostaa nimeä itse, koska ei tiedä
- * tiivistettä. Liitteitä on yli 600, joten ne haetaan releasen assets_url-osoitteesta sivuittain 100 kerrallaan, API:n suurin sivukoko.
+ * tiivistettä. Releasessa voi olla satoja liitteitä, joten ne haetaan releasen assets_url-osoitteesta sivuittain 100 kerrallaan, API:n suurin sivukoko.
  * Lista välimuistitetaan ajon ajaksi, koska kirjautumaton käyttäjä saa tehdä 60 pyyntöä tunnissa,
  * https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api.
  */
@@ -71,8 +75,12 @@ async function liite(n: string, p: Paate, v: string): Promise<Liite | null> {
   const kehitys = import.meta.env.VITE_ALUEET_URL;
   if (kehitys) return { nimi: `${n}-kehitys-v${v}${p}`, url: kehitys + n + p };
   const loppu = `-v${v}${p}`;
-  return (await liitelista(`${LAJI[p]}-v${v}`)).find((a) => a.nimi.startsWith(`${n}-`) && a.nimi.endsWith(loppu)) ?? null;
+  // Release päätellään postinumeron ensimmäisestä numerosta, joten sovellus hakee vain sen liitelistan.
+  return (await liitelista(releaseTag(n, p, v))).find((a) => a.nimi.startsWith(`${n}-`) && a.nimi.endsWith(loppu)) ?? null;
 }
+
+/** Alueen release: <laji>-v<versio>-<postinumeron ensimmäinen numero>. */
+export const releaseTag = (n: string, p: Paate, v: string) => `${LAJI[p]}-v${v}-${n[0]}`;
 
 /** Puhelimen aluetiedosto. Nimi ilman versiota on ennen versiointia ladattu tiedosto. */
 interface Tiedosto { nimi: string; numero: string; paate: Paate; versio: string | null; osa: boolean }
