@@ -78,6 +78,16 @@ map.on('load', () => {
   map.addLayer({ id: 'valittu', type: 'circle', source: 'paat', filter: ['==', ['get', 'n'], -1], paint: { 'circle-radius': 12, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#ffff00', 'circle-stroke-width': 3 } });
   // Valinnainen tiedosto <alue>-merkit.geojson: Digiroadin nopeusrajoitusmerkit C32–C35 vertailuun. Neliö on
   // aluemerkki C34 tai sen päättyminen C35, ympyrä tienkohtainen C32 tai C33; väri on merkin arvo.
+  // Valinnainen tiedosto <alue>-nopeusalueet.geojson: Digiroadin DR_NOPEUSRAJOITUS-viivat sellaisenaan leveänä
+  // läpikuultavana alustana, jotta segmentin arvoa voi verrata Digiroadin arvoon samassa kohdassa.
+  fetch(`/kehitys-alueet/${ALUE}-nopeusalueet.geojson`).then((r) => (r.ok ? r.json() : null)).then((a) => {
+    if (!a) return;
+    for (const f of a.features) f.properties.lim = Number(f.properties.arvo);
+    map.addSource('nopeusalueet', { type: 'geojson', data: a });
+    map.addLayer({ id: 'nopeusalueet', type: 'line', source: 'nopeusalueet', paint: { 'line-color': vari, 'line-opacity': 0.35, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 6, 18, 22] } }, 'verkko');
+    document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="aluevalinta" checked> Digiroadin nopeusrajoitukset (leveä alusta)</label>');
+    document.getElementById('aluevalinta').addEventListener('change', (e) => map.setLayoutProperty('nopeusalueet', 'visibility', e.target.checked ? 'visible' : 'none'));
+  });
   fetch(`/kehitys-alueet/${ALUE}-merkit.geojson`).then((r) => (r.ok ? r.json() : null)).then((m) => {
     if (!m) return;
     for (const f of m.features) f.properties.lim = f.properties.arvo == null ? -1 : Number(f.properties.arvo);
