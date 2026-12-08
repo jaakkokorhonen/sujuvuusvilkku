@@ -17,7 +17,7 @@
   },
   {
    "id": "U3",
-   "name": "segmenttivertailu: scripts/vertaa-alueet.py VANHA UUSI",
+   "name": "segmenttivertailu ja tarkistus: cd tieverkko && cargo run --release -- vertaa VANHA UUSI ja tarkista UUSI",
    "kind": "script",
    "repo": "jaakkokorhonen/sujuvuusvilkku",
    "needs": [

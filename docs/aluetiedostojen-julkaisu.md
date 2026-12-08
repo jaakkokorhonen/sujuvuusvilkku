@@ -115,7 +115,7 @@ git log --oneline HEAD..origin/<haara> -- tieverkko scripts
 Sitten jokaisesta tieverkosta lasketaan päällekkäiset segmentit, samaan solmuun palaavat segmentit eli silmukat, taajaman yli 200 metrin segmentit ja rajasolmullisten segmenttien määrä. Edellisen julkaisun tulokset ovat sessiorepon tiedostoissa `lahteet/alueet/uusimaa-vs-tarkistus.txt` ja `lahteet/alueet/rovaniemi-tarkistus.txt`. Oletus: näiden lukujen laskentaskripti ei ole sovellusrepossa, joten tarkistuksen komento kirjataan, kun skripti lisätään. Lopuksi uutta rakennusta verrataan edelliseen ja ajetaan yksikkötestit uudella tieverkolla.
 
 ```sh
-python3 -I scripts/vertaa-alueet.py VANHA_KANSIO alueet
+cd tieverkko && cargo run --release -- vertaa VANHA_KANSIO ../alueet [TULOS.csv]
 npm run network
 npm test
 ```
