@@ -181,16 +181,22 @@ pub fn rajaus(path: &str) -> Geometry {
 /// Tie on mukana, jos jokin sen solmu on rajauksen sisällä, sama sääntö kuin aiemman
 /// Python-rakennuksen --polygon, issue 29. Risteykset ja renkaiden katkaisu on laskettu
 /// kaikista teistä ennen rajausta, joten tie katkeaa samoista solmuista kuin aluetiedostoissa.
+/// Rajauksen ulkopuolisten teiden palat poistetaan taulusta pala deltana, toteutussuunnitelma vaihe 5.
 /// Palauttaa mukaan tulleiden teiden määrän.
-pub fn rajaa(o: &mut crate::osm::Osm, alue: &Geometry) -> usize {
+pub fn rajaa(con: &duckdb::Connection, o: &mut crate::osm::Osm, alue: &Geometry) -> usize {
     let prep = alue.to_prepared_geom().unwrap();
     let keep: Vec<bool> = o.ways.iter().map(|w| w.nodes.iter().any(|n| o.lonlat.get(n).is_some_and(|p| prep.contains(&point(p.0, p.1)).unwrap()))).collect();
-    let mut uusi = vec![usize::MAX; keep.len()];
-    let mut k = 0;
-    for (i, &v) in keep.iter().enumerate() { if v { uusi[i] = k; k += 1; } }
+    crate::aanestys::luo_delta(con, "pala");
+    {
+        // Palan id on sen järjestysnumero taulussa pala, osm::lue_palat lukee id-järjestyksessä.
+        let mut ap = con.appender("pala_delta").unwrap();
+        for (pi, (wi, _)) in o.pieces.iter().enumerate() {
+            if !keep[*wi] { ap.append_row(duckdb::params![pi as i64, o.ways[*wi].id, duckdb::types::Value::Null, "poisto"]).unwrap(); }
+        }
+    }
+    crate::aanestys::sovella_delta(con, "pala", &["id"]);
     let mut i = 0;
     o.ways.retain(|_| { i += 1; keep[i - 1] });
-    o.pieces.retain(|(wi, _)| keep[*wi]);
-    for (wi, _) in o.pieces.iter_mut() { *wi = uusi[*wi]; }
-    k
+    o.pieces = crate::osm::lue_palat(con, &o.ways);
+    o.ways.len()
 }
