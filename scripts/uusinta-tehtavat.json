@@ -10,7 +10,7 @@
   },
   {
    "id": "U2",
-   "name": "pohjakartat: scripts/rakenna-alueet.sh, vain kun Protomapsin kooste vaihtuu",
+   "name": "pohjakartat: cd tieverkko && cargo run --release -- pohjakartat RAJAKANSIO ULOSKANSIO, vain kun Protomapsin kooste vaihtuu",
    "kind": "script",
    "repo": "jaakkokorhonen/sujuvuusvilkku",
    "needs": []

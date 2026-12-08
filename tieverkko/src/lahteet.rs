@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-// Sama highway-lista kuin scripts/rakenna-alueet.sh osmium tags-filter
+// Luettavat highway-arvot
 const HW: &str = "motorway motorway_link trunk trunk_link primary primary_link secondary secondary_link tertiary tertiary_link unclassified residential living_street service track path steps pedestrian platform footway cycleway bridleway winter_road ice_road";
 // Tunnisteet johdetaan kentästä mtk_id, päätös 7.12.2026 tietomallissa: tie MML_WAY + mtk_id ja solmu
 // MML_NODE + mtk_id * MML_PISTEET + pisteen järjestysnumero.
