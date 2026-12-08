@@ -161,10 +161,8 @@ fn tieverkot(mut a: Vec<String>) {
     let (mut rows, cross) = harm::lue_rivit(&con, &o.cross_ways);
     log(&format!("rivejä ennen harmonisointia {}", rows.len()));
     // Harmonisointi laskee Rustissa verkon läpikäynnillä, ja tulos kulkee taulun rivi kautta deltana.
-    let ennen: Vec<harm::Row> = rows.clone();
     harm::harmonize_all(&mut rows, &o.nodes_map, &cross);
-    let n = harm::kirjoita_harmonisointi(&con, &ennen, &rows);
-    drop(ennen);
+    let n = harm::kirjoita_harmonisointi(&con, &rows);
     let (rows, _) = harm::lue_rivit(&con, &HashSet::new());
     log(&format!("harmonisointi valmis, delta {n} riviä"));
     // Taajaman katkaisu tuottaa segmentit Rustissa, ja ne kulkevat taulun segmentti kautta; kulkutapojen siivous on SQL-delta.

@@ -350,21 +350,30 @@ pub fn kirjoita_rivit(con: &duckdb::Connection, rivit: &[(Row, Option<i64>)]) {
 /// Rivit taulusta rivi tunnisteen järjestyksessä ja suojatieparit: rivien päätesolmuparit, joiden tie on suojatietie cross_ways.
 /// Listan alkio, joka ei ole odotettua tyyppiä, pysäyttää ajon, jotta arvo ei katoa hiljaa.
 pub fn lue_rivit(con: &duckdb::Connection, cross_ways: &HashSet<i64>) -> (Vec<Row>, HashSet<(i64, i64)>) {
+    let mut cross = HashSet::new();
+    let mut rows = vec![];
+    kay_rivit(con, |_, r, way| {
+        if way.is_some_and(|w| cross_ways.contains(&w)) { cross.insert((r.s, r.e)); }
+        rows.push(r);
+    });
+    (rows, cross)
+}
+
+/// Käy taulun rivi rivit tunnisteen järjestyksessä yksi kerrallaan, jotta kutsuja ei tarvitse kaikkia rivejä muistiin.
+fn kay_rivit(con: &duckdb::Connection, mut f: impl FnMut(i64, Row, Option<i64>)) {
     use duckdb::types::Value;
     let lista = |id: i64, v: Value| -> Vec<Value> { match v { Value::List(l) => l, v => panic!("rivin {id} lista ei ole lista: {v:?}") } };
-    let mut cross = HashSet::new();
     let mut st = con.prepare("SELECT id, s, e, seq, coords, len, changed, tag, modes, lim, taaj, alive, lahteet, way FROM rivi ORDER BY id").unwrap();
     let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, Value>(3)?, r.get::<_, Value>(4)?,
         r.get::<_, f64>(5)?, r.get::<_, bool>(6)?, r.get::<_, String>(7)?, r.get::<_, Value>(8)?, r.get::<_, Option<i64>>(9)?,
-        r.get::<_, bool>(10)?, r.get::<_, bool>(11)?, r.get::<_, u8>(12)?, r.get::<_, Option<i64>>(13)?))).unwrap().map(|x| {
+        r.get::<_, bool>(10)?, r.get::<_, bool>(11)?, r.get::<_, u8>(12)?, r.get::<_, Option<i64>>(13)?))).unwrap();
+    for x in rows {
         let (id, s, e, seq, coords, len, changed, tag, modes, lim, taaj, alive, lahteet, way) = x.unwrap();
-        if way.is_some_and(|w| cross_ways.contains(&w)) { cross.insert((s, e)); }
         let seq = lista(id, seq).into_iter().map(|x| match x { Value::BigInt(v) => v, x => panic!("rivin {id} solmu ei ole BIGINT: {x:?}") }).collect();
         let coords = lista(id, coords).into_iter().map(|x| match x { Value::Double(v) => v, x => panic!("rivin {id} koordinaatti ei ole DOUBLE: {x:?}") }).collect();
         let modes = lista(id, modes).into_iter().map(|x| match x { Value::Text(v) => v, x => panic!("rivin {id} kulkutapa ei ole teksti: {x:?}") }).collect();
-        Row { s, e, seq, coords, len, changed, tag, modes, lim, taaj, alive, lahteet }
-    }).collect();
-    (rows, cross)
+        f(id, Row { s, e, seq, coords, len, changed, tag, modes, lim, taaj, alive, lahteet }, way);
+    }
 }
 
 /// Harmonisoinnin tulos tauluun rivi deltana, toteutussuunnitelma-duckdb-rust.md kohta 3.2. Harmonisointi muuttaa
@@ -374,19 +383,26 @@ pub fn lue_rivit(con: &duckdb::Connection, cross_ways: &HashSet<i64>) -> (Vec<Ro
 /// ja alive, ajo pysähtyy, koska delta ei kirjoittaisi muutosta. Uuden rivin way jää NULLiksi: uusi rivi yhdistää
 /// kaksi riviä tai jatkaa riviä muiden rivien polulla, joten sillä ei ole yksikäsitteistä OSM-tietä.
 /// Palauttaa deltan rivimäärän.
-pub fn kirjoita_harmonisointi(con: &duckdb::Connection, ennen: &[Row], rows: &[Row]) -> i64 {
+pub fn kirjoita_harmonisointi(con: &duckdb::Connection, rows: &[Row]) -> i64 {
     use duckdb::types::Value;
-    assert!(rows.len() >= ennen.len(), "harmonisointi poisti rivejä: ennen {}, jälkeen {}", ennen.len(), rows.len());
-    for (i, (a, b)) in ennen.iter().zip(rows).enumerate() {
+    // Ennen-tila luetaan taulusta rivi kerrallaan eikä Rust-kopiosta; muistiin jää vain muuttuneiden rivien tunnisteet.
+    let mut ennen = 0usize;
+    let mut muuttuneet = HashSet::new();
+    kay_rivit(con, |id, a, _| {
+        let i = id as usize;
+        assert!(i == ennen, "taulun rivi tunniste {id} ei ole järjestysnumero {ennen}");
+        ennen += 1;
+        let b = rows.get(i).unwrap_or_else(|| panic!("harmonisointi poisti rivejä: taulussa rivi {i}, jälkeen {}", rows.len()));
         let sama = a.s == b.s && a.e == b.e && a.seq == b.seq && a.coords == b.coords && a.len.to_bits() == b.len.to_bits()
             && a.changed == b.changed && a.tag == b.tag && a.lim == b.lim && a.taaj == b.taaj && a.lahteet == b.lahteet;
         assert!(sama, "harmonisointi muutti rivistä {i} muuta kuin kentät modes ja alive");
-    }
+        if a.modes != b.modes || a.alive != b.alive { muuttuneet.insert(i); }
+    });
     crate::aanestys::luo_delta(con, "rivi");
     {
         let mut ap = con.appender("rivi_delta").unwrap();
         for (i, r) in rows.iter().enumerate() {
-            let muutos = match ennen.get(i) { Some(a) if a.modes == r.modes && a.alive == r.alive => continue, Some(_) => "muutos", None => "lisays" };
+            let muutos = if i >= ennen { "lisays" } else if muuttuneet.contains(&i) { "muutos" } else { continue };
             ap.append_row(duckdb::params![i as i64, r.s, r.e, Value::List(r.seq.iter().map(|&n| Value::BigInt(n)).collect()),
                 Value::List(r.coords.iter().map(|&x| Value::Double(x)).collect()), r.len, r.changed, r.tag,
                 Value::List(r.modes.iter().map(|m| Value::Text(m.clone())).collect()), r.lim, r.taaj, r.alive, r.lahteet, Value::Null, muutos]).unwrap();
