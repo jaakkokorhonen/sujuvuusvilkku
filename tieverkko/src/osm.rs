@@ -173,12 +173,16 @@ fn kirjoita_palat(con: &duckdb::Connection, ways: &[Way], pieces: &[(usize, Vec<
 }
 
 /// Palat taulusta pala id-järjestyksessä, way_id muunnetaan tien indeksiksi ways-listassa.
+/// Solmut luetaan listatyyppinä; muu kuin BIGINT-arvo pysäyttää ajon, jotta solmu ei katoa palasta hiljaa.
 pub fn lue_palat(con: &duckdb::Connection, ways: &[Way]) -> Vec<(usize, Vec<i64>)> {
+    use duckdb::types::Value;
     let wi: HashMap<i64, usize> = ways.iter().enumerate().map(|(i, w)| (w.id, i)).collect();
-    let mut st = con.prepare("SELECT way_id, nodes::VARCHAR FROM pala ORDER BY id").unwrap();
-    st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))).unwrap().map(|r| {
-        let (w, n) = r.unwrap();
-        (wi[&w], n.trim_matches(|c| c == '[' || c == ']').split(',').filter_map(|x| x.trim().parse().ok()).collect())
+    let mut st = con.prepare("SELECT id, way_id, nodes FROM pala ORDER BY id").unwrap();
+    st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Value>(2)?))).unwrap().map(|r| {
+        let (id, w, n) = r.unwrap();
+        let Value::List(l) = n else { panic!("palan {id} solmut eivät ole lista: {n:?}") };
+        let nodes = l.into_iter().map(|x| match x { Value::BigInt(v) => v, x => panic!("palan {id} solmu ei ole BIGINT: {x:?}") }).collect();
+        (*wi.get(&w).unwrap_or_else(|| panic!("palan {id} tie {w} puuttuu")), nodes)
     }).collect()
 }
 
@@ -212,5 +216,17 @@ mod tests {
         let uses = node_uses(&[Way { id: 32654393, nodes, tags: Tags::default(), allowed: HashSet::new() }]);
         assert_eq!(uses[&367111517], 2);
         assert_eq!(uses[&367111518], 1);
+    }
+
+    /// Palat säilyvät kannan kautta kulkiessaan, toteutussuunnitelma vaihe 5: sama Rovaniemen tie 32654393
+    /// katkaistuna risteyssolmusta 367111517, kirjoitettuna tauluun pala ja luettuna takaisin id-järjestyksessä.
+    #[test]
+    fn palat_kannan_kautta_samat() {
+        let nodes = vec![367111515, 12923550001, 6050805837, 367111516, 367111517, 367111518, 6050805829, 6050805830, 6050805831, 6050805832, 6050805833, 6050805834, 6050805835, 6050805836, 367111517];
+        let ways = vec![Way { id: 32654393, nodes: nodes.clone(), tags: Tags::default(), allowed: HashSet::new() }];
+        let pieces = vec![(0, nodes[..5].to_vec()), (0, nodes[4..].to_vec())];
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        kirjoita_palat(&con, &ways, &pieces);
+        assert_eq!(lue_palat(&con, &ways), pieces);
     }
 }
