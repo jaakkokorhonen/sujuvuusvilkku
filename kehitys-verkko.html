@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8" />
+<title>Tieverkon kehitysnäkymä</title>
+<style>
+  html, body, #kartta { margin: 0; height: 100%; background: #0a0a0a; font: 13px system-ui; color: #eee; }
+  #paneeli { position: absolute; top: 8px; left: 8px; z-index: 2; background: #1a1a1acc; padding: 8px 10px; border-radius: 6px; max-width: 320px; }
+  #paneeli label { display: block; }
+  #tiedot { margin-top: 6px; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px; }
+  .selite span { display: inline-block; width: 18px; height: 4px; margin-right: 4px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div id="paneeli">
+  <b id="otsikko">Tieverkko</b> <span id="maara"></span>
+  <div id="suodattimet"></div>
+  <div class="selite" id="selite"></div>
+  <div id="tiedot">Klikkaa segmenttiä.</div>
+</div>
+<div id="kartta"></div>
+<script type="module">
+import * as maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { layers, namedFlavor } from '@protomaps/basemaps';
+import { Protocol } from 'pmtiles';
+import initSqlJs from 'sql.js';
+import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
+
+// Testityökalu: aluetiedoston tieverkko pohjakartan päällä silmämääräistä tarkistusta varten, ei osa sovellusta.
+// Alue valitaan osoitteella kehitys-verkko.html?alue=00430, ja tiedostot ovat kansiossa public/kehitys-alueet
+// nimillä <alue>.db ja <alue>.pmtiles, samoin kuin sovelluksen kehitystilassa VITE_ALUEET_URL=/kehitys-alueet/.
+const ALUE = new URLSearchParams(location.search).get('alue') ?? '00430';
+document.getElementById('otsikko').textContent = 'Tieverkko ' + ALUE;
+maplibregl.setWorkerUrl(workerUrl);
+maplibregl.addProtocol('pmtiles', new Protocol().tile);
+const SQL = await initSqlJs({ locateFile: () => wasmUrl });
+const db = new SQL.Database(new Uint8Array(await (await fetch(`/kehitys-alueet/${ALUE}.db`)).arrayBuffer()));
+const res = db.exec('SELECT rowid, start_node, end_node, geometry, tags, nopeusrajoitus FROM segment')[0];
+const features = res.values.map(([id, s, e, g, tags, lim]) => {
+  const v = new DataView(g.buffer, g.byteOffset, g.byteLength);
+  const c = [];
+  for (let i = 0; i < g.byteLength; i += 8) c.push([v.getInt32(i, true) / 1e7, v.getInt32(i + 4, true) / 1e7]);
+  const t = tags.split(',');
+  return { type: 'Feature', properties: { id, s, e, tags, lim: lim ?? -1, luokka: t[0], car: t.includes('car'), bicycle: t.includes('bicycle'), walk: t.includes('walk') }, geometry: { type: 'LineString', coordinates: c } };
+});
+document.getElementById('maara').textContent = `${features.length} riviä`;
+const solmut = new Map();
+for (const f of features) for (const n of [f.properties.s, f.properties.e]) solmut.set(n, (solmut.get(n) ?? 0) + 1);
+const paat = features.flatMap((f) => [[f.properties.s, f.geometry.coordinates[0]], [f.properties.e, f.geometry.coordinates.at(-1)]])
+  .filter(([n]) => solmut.get(n) === 1).map(([n, c]) => ({ type: 'Feature', properties: { n }, geometry: { type: 'Point', coordinates: c } }));
+
+const VARIT = [[-1, '#888888'], [20, '#d73027'], [30, '#fc8d59'], [40, '#fee08b'], [50, '#d9ef8b'], [60, '#91cf60'], [80, '#1a9850'], [100, '#4575b4']];
+const vari = ['step', ['get', 'lim'], '#888888', ...VARIT.slice(1).flatMap(([l, c]) => [l, c])];
+document.getElementById('selite').innerHTML = 'nopeusrajoitus: ' + VARIT.map(([l, c]) => `<span style="background:${c}"></span>${l < 0 ? 'ei' : l} `).join(' ');
+
+const map = new maplibregl.Map({
+  container: 'kartta',
+  style: { version: 8, glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'tausta', type: 'background', paint: { 'background-color': '#0a0a0a' } }] },
+  center: [24.89, 60.25], zoom: 14,
+});
+map.on('load', () => {
+  map.addSource('pohja', { type: 'vector', url: 'pmtiles://' + location.origin + `/kehitys-alueet/${ALUE}.pmtiles` });
+  for (const l of layers('pohja', namedFlavor('black'), { lang: 'fi' }).filter((l) => l.type !== 'symbol' && l.type !== 'background')) map.addLayer(l);
+  map.addSource('verkko', { type: 'geojson', data: { type: 'FeatureCollection', features } });
+  map.addSource('paat', { type: 'geojson', data: { type: 'FeatureCollection', features: paat } });
+  map.addLayer({ id: 'verkko', type: 'line', source: 'verkko', paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5] } });
+  map.addLayer({ id: 'paat', type: 'circle', source: 'paat', paint: { 'circle-radius': 3, 'circle-color': '#ff00ff' } });
+  const b = new maplibregl.LngLatBounds();
+  for (const f of features) for (const c of f.geometry.coordinates) b.extend(c);
+  map.fitBounds(b, { padding: 20, animate: false });
+});
+const suodata = () => {
+  const valitut = [...document.querySelectorAll('#suodattimet input:checked')].map((i) => i.value);
+  map.setFilter('verkko', ['any', ...valitut.map((m) => ['get', m])]);
+};
+document.getElementById('suodattimet').innerHTML = ['car', 'bicycle', 'walk'].map((m) => `<label><input type="checkbox" value="${m}" checked> ${m}</label>`).join('')
+  + '<label><input type="checkbox" id="paatvalinta" checked> umpikujat ja reunasolmut (magenta)</label>';
+document.querySelectorAll('#suodattimet input[value]').forEach((i) => i.addEventListener('change', suodata));
+document.getElementById('paatvalinta').addEventListener('change', (e) => map.setLayoutProperty('paat', 'visibility', e.target.checked ? 'visible' : 'none'));
+map.on('click', 'verkko', (e) => {
+  const p = e.features[0].properties;
+  document.getElementById('tiedot').textContent = `rivi ${p.id}\n${p.s} → ${p.e}\n${p.tags}\nnopeusrajoitus ${p.lim < 0 ? 'ei' : p.lim}`;
+});
+window.verkko = { features, paat };
+</script>
+</body>
+</html>
