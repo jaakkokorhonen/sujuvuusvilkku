@@ -21,10 +21,8 @@
 <div id="kartta"></div>
 <script type="module">
 import * as maplibregl from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { layers, namedFlavor } from '@protomaps/basemaps';
-import { Protocol } from 'pmtiles';
+import { createMap, MODE_STYLE } from './app/map';
+import { esikatseluViivat } from './app/vienti';
 import initSqlJs from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 
@@ -33,8 +31,6 @@ import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 // nimillä <alue>.db ja <alue>.pmtiles, samoin kuin sovelluksen kehitystilassa VITE_ALUEET_URL=/kehitys-alueet/.
 const ALUE = new URLSearchParams(location.search).get('alue') ?? '00430';
 document.getElementById('otsikko').textContent = 'Tieverkko ' + ALUE;
-maplibregl.setWorkerUrl(workerUrl);
-maplibregl.addProtocol('pmtiles', new Protocol().tile);
 const SQL = await initSqlJs({ locateFile: () => wasmUrl });
 const db = new SQL.Database(new Uint8Array(await (await fetch(`/kehitys-alueet/${ALUE}.db`)).arrayBuffer()));
 const res = db.exec('SELECT rowid, start_node, end_node, geometry, tags, nopeusrajoitus FROM segment')[0];
@@ -87,14 +83,13 @@ document.getElementById('selite').insertAdjacentHTML('beforeend', '<br>kävelyri
 const KAVELY = ['all', ['get', 'walk'], ['!', ['get', 'car']]];
 const VERKKO = ['verkko', ...TASOT.map(([t]) => 'verkko-' + t)];
 
-const map = new maplibregl.Map({
-  container: 'kartta',
-  style: { version: 8, glyphs: 'https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf', sources: {}, layers: [{ id: 'tausta', type: 'background', paint: { 'background-color': '#0a0a0a' } }] },
-  center: [24.89, 60.25], zoom: 14,
-});
-map.on('load', () => {
-  map.addSource('pohja', { type: 'vector', url: 'pmtiles://' + location.origin + `/kehitys-alueet/${ALUE}.pmtiles` });
-  for (const l of layers('pohja', namedFlavor('black'), { lang: 'fi' }).filter((l) => l.type !== 'symbol' && l.type !== 'background')) map.addLayer(l);
+// Kartta ja pohjakartta tulevat sovelluksen omasta createMap-funktiosta, samoin kuin sovelluksessa.
+const kartta = await createMap(document.getElementById('kartta'));
+const map = kartta.map;
+// Symbolitasot (alueen arvo) tarvitsevat kirjasimet, joita sovelluksen tyyli ei aseta.
+map.setGlyphs('https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf');
+kartta.showPohjakartat([{ postinumero: ALUE, bytes: new Uint8Array(await (await fetch(`/kehitys-alueet/${ALUE}.pmtiles`)).arrayBuffer()) }]);
+{
   map.addSource('verkko', { type: 'geojson', data: { type: 'FeatureCollection', features: [...features.filter((f) => !f.properties.walk || f.properties.car), ...osat] } });
   map.addSource('paat', { type: 'geojson', data: { type: 'FeatureCollection', features: paat } });
   // Päällekkäisistä riveistä kävelyrivi päällimmäiseksi, pyörä sen alle ja auto alimmaksi.
@@ -141,7 +136,13 @@ map.on('load', () => {
   const b = new maplibregl.LngLatBounds();
   for (const f of features) for (const c of f.geometry.coordinates) b.extend(c);
   map.fitBounds(b, { padding: 20, animate: false });
-});
+  // Nauhoitetut matkat piirretään sovelluksen showViivat-polulla ja samoilla kulkutapatyyleillä kuin sovelluksessa.
+  // Matkat ovat verkon ja muiden tasojen päällä.
+  const matkat = (await Promise.all(['vienti-77207f07', 'vienti-409a180e'].map((n) => fetch(`/kehitys-alueet/${n}.geojson`).then((r) => r.json())))).flatMap((g) => g.features);
+  for (const m of Object.keys(MODE_STYLE)) map.moveLayer('nopeudet-' + m);
+  kartta.showViivat(esikatseluViivat(matkat));
+  window.matkat = matkat;
+}
 const suodata = () => {
   const valitut = [...document.querySelectorAll('#suodattimet input[data-ryhma]:checked')].map((i) => i.value);
   const ryhmat = ['any', ...valitut.map((m) => ['get', m])];

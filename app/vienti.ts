@@ -93,6 +93,14 @@ export function kuittaa(rajat: Record<string, number>, viedyt: Iterable<string>,
   return uudet;
 }
 
+/**
+ * Viennin kohteet kartan viivoiksi: average_speed m/s muutetaan km/h, ja kartta piirtää ne samalla
+ * createMap().showViivat-polulla kuin esikatselu. Käyttää myös katselin kehitys-verkko.html.
+ */
+export function esikatseluViivat<F extends { properties: { average_speed: number } }>(kohteet: F[]) {
+  return kohteet.map((f) => ({ ...f, properties: { ...f.properties, speedKmh: f.properties.average_speed * 3.6 } }));
+}
+
 /** Tiedoston nimi. Satunnainen tunniste, jotta nimi ei kerro aikaa eikä korvaa toisen lähettäjän tiedostoa. */
 const tiedostonNimi = () => `sujuvuus-${crypto.randomUUID().slice(0, 8)}.geojson`;
 
@@ -171,7 +179,7 @@ export function setupVienti(y: VientiYhteys) {
         },
       );
       // Esikatselu piirtää samat kohteet kuin tiedostoon tulee.
-      map.showViivat(mukana.map((f) => ({ ...f, properties: { ...f.properties, speedKmh: f.properties.average_speed * 3.6 } })));
+      map.showViivat(esikatseluViivat(mukana));
       maara.textContent = t('vienti.maara', { kohteet: mukana.length });
       tallennaNappi.disabled = !mukana.length;
       return mukana;
