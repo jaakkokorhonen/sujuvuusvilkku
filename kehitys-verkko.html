@@ -83,6 +83,22 @@ document.getElementById('selite').insertAdjacentHTML('beforeend', '<br>kävelyri
 const KAVELY = ['all', ['get', 'walk'], ['!', ['get', 'car']]];
 const VERKKO = ['verkko', ...TASOT.map(([t]) => 'verkko-' + t)];
 
+// Suodattimet täytetään ennen kuin alueen tiedostot ladataan: alla fetch-takaisinkutsut lisäävät omat valintaruutunsa
+// #suodattimet-kenttään, ja innerHTML asetettaisiin muuten vasta niiden jälkeen ja pyyhkisi ne pois.
+const suodata = () => {
+  const valitut = [...document.querySelectorAll('#suodattimet input[data-ryhma]:checked')].map((i) => i.value);
+  const ryhmat = ['any', ...valitut.map((m) => ['get', m])];
+  map.setFilter('verkko', ['all', ['!', KAVELY], ryhmat]);
+  for (const [t] of TASOT) map.setFilter('verkko-' + t, ['all', KAVELY, ['==', ['get', 'taso'], t], ryhmat]);
+  for (const l of ['paat', 'paat-osuma']) map.setFilter(l, ['in', ['get', 'ryhma'], ['literal', valitut]]);
+};
+document.getElementById('suodattimet').innerHTML = ['car', 'bicycle', 'walk'].map((m) => `<label><input type="checkbox" data-ryhma value="${m}" checked> ${m}</label>`).join('')
+  + '<label><input type="checkbox" id="paatvalinta" checked> kulkutavan umpipäät ja rajasolmut (magenta)</label>';
+document.querySelectorAll('#suodattimet input[data-ryhma]').forEach((i) => i.addEventListener('change', suodata));
+document.getElementById('paatvalinta').addEventListener('change', (e) => {
+  for (const l of ['paat', 'paat-osuma', 'valittu']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none');
+});
+
 // Kartta ja pohjakartta tulevat sovelluksen omasta createMap-funktiosta, samoin kuin sovelluksessa.
 const kartta = await createMap(document.getElementById('kartta'));
 const map = kartta.map;
@@ -157,19 +173,6 @@ let AJORATA_VALINTA = '';
   kartta.showViivat(esikatseluViivat(matkat));
   window.matkat = matkat;
 }
-const suodata = () => {
-  const valitut = [...document.querySelectorAll('#suodattimet input[data-ryhma]:checked')].map((i) => i.value);
-  const ryhmat = ['any', ...valitut.map((m) => ['get', m])];
-  map.setFilter('verkko', ['all', ['!', KAVELY], ryhmat]);
-  for (const [t] of TASOT) map.setFilter('verkko-' + t, ['all', KAVELY, ['==', ['get', 'taso'], t], ryhmat]);
-  for (const l of ['paat', 'paat-osuma']) map.setFilter(l, ['in', ['get', 'ryhma'], ['literal', valitut]]);
-};
-document.getElementById('suodattimet').innerHTML = ['car', 'bicycle', 'walk'].map((m) => `<label><input type="checkbox" data-ryhma value="${m}" checked> ${m}</label>`).join('')
-  + '<label><input type="checkbox" id="paatvalinta" checked> kulkutavan umpipäät ja rajasolmut (magenta)</label>';
-document.querySelectorAll('#suodattimet input[data-ryhma]').forEach((i) => i.addEventListener('change', suodata));
-document.getElementById('paatvalinta').addEventListener('change', (e) => {
-  for (const l of ['paat', 'paat-osuma', 'valittu']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none');
-});
 // Ajoradan valintaruutu muiden valintaruutujen joukkoon. innerHTML yllä pyyhkisi sen, jos se lisättäisiin aiemmin.
 if (AJORATA_VALINTA) {
   document.getElementById('suodattimet').insertAdjacentHTML('beforeend', AJORATA_VALINTA);
