@@ -189,6 +189,22 @@ pub fn siirra_pisteittain(c: &[f64], d: &[f64]) -> Vec<f64> {
 /// Ajorata-alueen reunojen mittausväli, käyttäjän päätös 9.12.2026, sanamuoto sessiorepossa, 5 m välein.
 pub const TIHENNYS_M: f64 = 5.0;
 
+/// Leveyden oletus, kun reunapolygonia eikä Digiroadin leveyttä ole: kaksi 3 m kaistaa, käyttäjä 9.12.2026.
+pub const OLETUS_W_M: f64 = 6.0;
+/// Yhteisen pyörä- ja kävelytien siirto w/4, kun w = 3 m, käyttäjä 9.12.2026.
+pub const KEVYT_SIIRTO_M: f64 = 0.75;
+/// Kävelyn keskikohta ajoradan reunan ulkopuolella pientareella, käyttäjä 9.12.2026.
+pub const KAVELY_ULKONA_M: f64 = 0.2;
+
+/// Liukuva mediaani viidestä naapurista (reunoilla lyhyempi ikkuna).
+pub fn mediaani5(x: &[f64]) -> Vec<f64> {
+    (0..x.len()).map(|i| {
+        let mut w: Vec<f64> = x[i.saturating_sub(2)..(i + 3).min(x.len())].to_vec();
+        w.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        w[w.len() / 2]
+    }).collect()
+}
+
 /// Viiva tihennettynä: alkuperäiset kärjet säilyvät, ja kukin sivu jaetaan yhtä pitkiin osiin, enintään `vali` metriä.
 /// Tasajako antaa käännetylle viivalle käännetyt pisteet, joten molemmat kulkusuunnat käyttävät samoja mittauksia.
 pub fn tihenna(c: &[f64], vali: f64) -> Vec<f64> {
@@ -216,7 +232,12 @@ impl Reunat {
     /// Viiva siirrettynä osuudella f leveydestä W kulkusuunnan oikealle, kun W on kaksi kertaa oman puolen d: f > 0 siirtää
     /// oikealle 2 f d_O ja f < 0 vasemmalle 2 |f| d_V. Auto 0,25, pyörä 0,375 ja kävely -0,5 ovat siis 0,5 d, 0,75 d ja d.
     pub fn siirra(&self, c: &[f64], f: f64) -> Vec<f64> {
-        let d: Vec<f64> = (if f >= 0.0 { &self.o } else { &self.v }).iter().map(|x| -2.0 * f * x).collect();
+        // Pisteittäiset reunat tasoitetaan mediaanilla viidestä naapurista, jotta liittymän levennys ei tee viivaan piikkiä.
+        let puoli = if f >= 0.0 { &self.o } else { &self.v };
+        let r = if self.tihea { mediaani5(puoli) } else { puoli.clone() };
+        // Kävely (f = -0,5) pientareella: keskikohta KAVELY_ULKONA_M ajoradan reunan ulkopuolella, käyttäjä 9.12.2026.
+        let lisa = if f <= -0.5 + 1e-9 { KAVELY_ULKONA_M } else { 0.0 };
+        let d: Vec<f64> = r.iter().map(|x| -2.0 * f * x + lisa).collect();
         if self.tihea { siirra_pisteittain(&tihenna(c, TIHENNYS_M), &d) } else { siirra_pisteittain(c, &d) }
     }
 }

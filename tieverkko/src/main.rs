@@ -377,7 +377,9 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
         let (ro, rv) = aanestys::reunat_arvosta(a);
         Some(geom::Reunat { o: ro, v: rv, tihea: true })
     } else {
-        lev_m("digiroad").map(|a| geom::Reunat::vakio(ids.len(), a.parse::<i64>().unwrap() as f64 / 200.0))
+        Some(lev_m("digiroad").map(|a| geom::Reunat::vakio(ids.len(), a.parse::<i64>().unwrap() as f64 / 200.0))
+            // Käyttäjä 9.12.2026: väylällä on aina vähintään kaksi kaistaa; leveys tuntematon -> oletus W = 6 m.
+            .unwrap_or_else(|| geom::Reunat::vakio(ids.len(), geom::OLETUS_W_M / 2.0)))
     };
     // emit: direction 1 = OSM-järjestys, -1 = vastaan
     let emit = |b: &mut Build, direction: i32, kind: &str, offset_frac: f64, rakennettu: bool, modes: &[&str], keep_right: f64, shift: f64| {
@@ -473,7 +475,13 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
             }
         } else {
             // Pyörä ja kävely omina riveinään samalle viivalle, tietomalli.md osio Kulkutapojen sivuttainen sijainti.
-            for dv in [1, -1] { for m in kevyen_rivit(&modes) { emit(b, dv, &tag, 0.0, false, &m, kr, 0.0); } }
+            for dv in [1, -1] { for m in kevyen_rivit(&modes) {
+                // Käyttäjä 9.12.2026: kaksi kulkutapaa ei koskaan samalla viivalla; yhteisellä väylällä pyörä w/4 oikealle, kävely w/4 vasemmalle.
+                let yhteinen = kevyen_rivit(&modes).len() > 1;
+                let w4 = if kr > 0.0 { kr } else { geom::KEVYT_SIIRTO_M };
+                let s = if !yhteinen { 0.0 } else if m.contains(&"bicycle") { -w4 } else { w4 };
+                emit(b, dv, &tag, 0.0, false, &m, if yhteinen { 0.0 } else { kr }, if dv == 1 { s } else { -s });
+            } }
         }
     }
 }
