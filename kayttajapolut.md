@@ -11,6 +11,8 @@ review_interval_days: 90
 last_reviewed: "2026-12-07"
 next_review: "2027-03-07"
 changelog:
+  - date: "2026-12-09"
+    change: "Uusi polku: Tieverkon kehityskartta"
   - date: "2026-12-08"
     change: "Epistemic review D1: polku Tiedon jalostaminen lisätty, sisältö puuttuu"
   - date: "2026-12-08"
@@ -206,6 +208,29 @@ Testit:
 Käyttäjä 8.12.2026 istunnossa 5385f802: "Eli tarvitaan uusi käyttäjän polku, joka on tiedon jalostaminen. Ja tietomallielementit, joille ei ole käyttäjän polkua, niin niille etsitään tarkoitus sillä tiedon jalostamisen käyttäjän polulla. Tai sitten niitä siivotaan pois."
 
 Polun vaiheet ja testit puuttuvat. Issue [64](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/64).
+
+## Tieverkon kehityskartta
+
+- **Rooli:** tieverkon kehittäjä.
+- **Tavoite:** nähdä yhden alueen rakennettu tieverkko kartalla kulkutavoittain ja tarkistaa, että segmentit, pinnat, ajorata-alueet ja nauhoitetut matkat ovat oikeissa paikoissa ennen julkaisua.
+- **Laukaisija:** kehittäjä rakentaa alueen tieverkon ja avaa kehityskartan osoitteessa `kehitys-verkko.html?alue=<postinumero>`.
+- **Vaiheet:** kartta lataa alueen kannan `<alue>.db`, pohjakartan `<alue>.pmtiles` ja valinnaiset tiedostot: pinnat, ajorata-alueet, lasketun nopeusrajoitusalueen kehän, nopeusmerkit ja matkojen viennit. Kehittäjä valitsee suodattimista näytettävät kulkutavat ja tasot. Segmenttiä napsauttamalla näkyvät solmupari, rivinumero, tagit ja nopeusrajoitus tai pinta. Nauhoitetut matkat piirretään sovelluksen omalla sujuvuustasolla kaikkien muiden tasojen päälle.
+- **Ongelmat:** taso tai valintaruutu katoaa muutoksen jälkeen, kahden kulkutavan rivit peittävät toisensa, väri ei kerro lähteen tietoa, kartta näyttää vanhan kannan.
+- **Onnistuminen:** jokainen kulkutapa näkyy omana viivanaan oikealla etäisyydellä keskiviivasta. Kaikki valintaruudut ovat suodattimissa ja kytkevät tasonsa. Matkat näkyvät samannäköisinä kuin sovelluksessa.
+- **Todiste:** kuvakaappaus ja suodattimien valintaruutujen lista ennen ja jälkeen jokaisen kehityskartan muutoksen.
+
+Tietomallin elementit vaiheittain:
+
+- verkon lataus: [Segmentti tieverkossa](tietomalli.md#segmentti-tieverkossa), kenttä `tags`, osio Kulkutapojen sivuttainen sijainti.
+- matkojen piirto: [Kuljettu segmentti](tietomalli.md#kuljettu-segmentti).
+
+Testit:
+
+| Taso | Testi | Vartioi |
+| --- | --- | --- |
+| Selain | Suodattimissa ovat car, bicycle, walk, umpipäät ja rajasolmut, laskettu nopeusrajoitusalue, nopeusmerkit ja ajorata-alueet, kun tiedostot ovat olemassa, latausjärjestyksestä riippumatta. | Kadonneet valintaruudut |
+| Selain | Sujuvuustasot ovat kartan tasojärjestyksessä viimeisinä. | Matkat päällimmäisinä |
+| Selain | Kävely-, pyörä- ja autorivit piirtyvät järjestyksessä kävely, pyörä, auto ylhäältä alas. | Peittyminen |
 
 ## Poistetut testit
 
