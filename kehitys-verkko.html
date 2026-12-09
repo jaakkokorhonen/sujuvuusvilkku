@@ -134,7 +134,7 @@ let AJORATA_VALINTA = '';
   }
   // Kävelyrivit tason värillä, leveydellä ja katkolla, muiden rivien päällä.
   for (const [t, , c, w, d] of TASOT) map.addLayer({ id: 'verkko-' + t, type: 'line', source: 'verkko', filter: ['all', KAVELY, ['==', ['get', 'taso'], t]],
-    paint: { 'line-color': c, 'line-width': w, ...(d ? { 'line-dasharray': d } : {}) } });
+    paint: { 'line-color': c, 'line-width': w, ...(d ? { 'line-dasharray': d } : {}) } }, 'verkko');
   // Umpipäät ja valinnan korostus ovat oletuksena piilossa, kunnes niiden valintaruutu valitaan.
   map.addLayer({ id: 'paat', type: 'circle', source: 'paat', layout: { visibility: 'none' }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 4, 18, 9], 'circle-color': '#ff00ff', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 } });
   // Läpinäkyvä isompi kosketusalue, jotta pisteen saa valittua ilman tarkkaa osumaa.
