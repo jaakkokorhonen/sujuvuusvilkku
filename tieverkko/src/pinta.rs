@@ -121,7 +121,7 @@ pub fn pinta(lahde: &Path, db: &Path, ulos: &Path) {
     for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Vec<u8>>(2)?, r.get::<_, String>(3)?))).unwrap() {
         let (s, e, g, tags) = r.unwrap();
         let t: Vec<&str> = tags.split(',').collect();
-        if !t.contains(&"walk") || t.contains(&"car") { continue; }
+        if !(t.contains(&"walk") || t.contains(&"bicycle")) || t.contains(&"car") { continue; }
         let pisteet: Vec<(i32, i32)> = g.chunks_exact(8)
             .map(|c| (i32::from_le_bytes(c[0..4].try_into().unwrap()), i32::from_le_bytes(c[4..8].try_into().unwrap()))).collect();
         let osat = rivin_osat(&pisteet, &solmu, &kaari);
