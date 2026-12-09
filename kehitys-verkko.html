@@ -115,6 +115,8 @@ let AJORATA_VALINTA = '';
   map.addSource('paat', { type: 'geojson', data: { type: 'FeatureCollection', features: paat } });
   // Päällekkäisistä riveistä kävelyrivi päällimmäiseksi, pyörä sen alle ja auto alimmaksi.
   map.addLayer({ id: 'verkko', type: 'line', source: 'verkko', filter: ['all', ['!', KAVELY], ['!', ['all', ['get', 'bicycle'], ['!', ['get', 'car']]]]],
+    // Nopeusrajoitukselliset rivit harmaiden (ei rajoitusta) päälle.
+    layout: { 'line-sort-key': ['get', 'lim'] },
     paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5] } });
   // Pyörärivit sovelluksen pyörätyylillä (MODE_STYLE.bicycle, viiva-piste), jotta ne erottuvat autoriveistä.
   map.addLayer({ id: 'verkko-pyora', type: 'line', source: 'verkko', filter: ['all', ['get', 'bicycle'], ['!', ['get', 'car']]],
