@@ -52,8 +52,9 @@ const MIN_JANNE_M: f64 = 1.0;
 /// Nopeusrajoitusalue, tietomalli.md Nopeusrajoitusalue, SQL:n rekursiivisena CTE:nä tauluun nopeusalue_sql
 /// (link_id, arvo, merkki), merkki on lähtömerkin ord taulussa dr_valittu_merkki. Alku C34-merkin linkki, LIIKSUUNTA 4
 /// kohti linkin loppua ja muut kohti alkua; eteneminen yhteisen päätepisteen (0,1 m pyöristys printf '%.1f') kautta
-/// linkkeihin, joiden nopeusriveillä on merkin arvo; C35-linkki tai toisen arvon C34-linkki saa arvon mutta ei jatka;
-/// lähtölinkkiin ei palata; myöhempi merkki korvaa aiemman. Palauttaa linkin arvon, joka ohjaa aluetiedostoja.
+/// linkkeihin, joiden nopeusriveillä on merkin arvo; alue ei etene linkille, jolla on C35 tai eri arvon C34
+/// (tietomalli.md Nopeusrajoitusalue); lähtölinkkiin ei palata. Taulussa rivi linkin ja arvon parille, jolloin
+/// vastakkaisten merkkien linkki kuuluu molempiin alueisiin. Palauttaa linkin arvon, myöhempi merkki voittaa.
 pub fn nopeusalue(con: &duckdb::Connection) -> HashMap<String, i64> {
     con.execute_batch("
 CREATE OR REPLACE TABLE nopeusalue_sql AS
@@ -68,16 +69,15 @@ c35 AS (SELECT DISTINCT link_id FROM dr_valittu_merkki WHERE tyyppi = 'C35'),
 k(merkki, arvo, alku, link_id, piste) AS (
   SELECT s.ord, s.arvo, s.link_id, s.link_id, CASE WHEN s.liiksuunta = 4 THEN l.b ELSE l.a END FROM c34 s JOIN l USING (link_id)
   UNION
-  SELECT k.merkki, k.arvo, k.alku, n.link_id,
-         CASE WHEN n.link_id IN (SELECT link_id FROM c35) OR (cl.arvot IS NOT NULL AND NOT list_contains(cl.arvot, k.arvo)) THEN NULL
-              WHEN n.a = k.piste THEN n.b ELSE n.a END
+  SELECT k.merkki, k.arvo, k.alku, n.link_id, CASE WHEN n.a = k.piste THEN n.b ELSE n.a END
   FROM k JOIN l n ON n.a = k.piste OR n.b = k.piste
   JOIN v ON v.link_id = n.link_id AND v.arvo = k.arvo
   LEFT JOIN c34l cl ON cl.link_id = n.link_id
-  WHERE n.link_id <> k.alku)
-SELECT link_id, arg_max(arvo, merkki) arvo, max(merkki) merkki FROM k GROUP BY link_id ORDER BY link_id;
+  WHERE n.link_id <> k.alku AND n.link_id NOT IN (SELECT link_id FROM c35)
+    AND (cl.arvot IS NULL OR (len(cl.arvot) = 1 AND cl.arvot[1] = k.arvo)))
+SELECT link_id, arvo, max(merkki) merkki FROM k GROUP BY link_id, arvo ORDER BY link_id, arvo;
 ").unwrap();
-    let mut st = con.prepare("SELECT link_id, arvo FROM nopeusalue_sql").unwrap();
+    let mut st = con.prepare("SELECT link_id, arg_max(arvo, merkki) FROM nopeusalue_sql GROUP BY link_id").unwrap();
     let area: HashMap<String, i64> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|x| x.unwrap()).collect();
     eprintln!("nopeusalue: linkkejä {}", area.len());
     area
@@ -282,8 +282,8 @@ CREATE TABLE dr_valittu_merkki (ord BIGINT, link_id VARCHAR, tyyppi VARCHAR, arv
         let a = nopeusalue(&con);
         let mut k: Vec<_> = a.keys().cloned().collect();
         k.sort();
-        // c saa arvon, koska se nähdään, mutta ei jatka; z on merkin edessä.
-        assert_eq!(k, vec!["a", "b", "c"]);
+        // Alue ei etene C35-linkille c, tietomalli.md Nopeusrajoitusalue; z on merkin edessä.
+        assert_eq!(k, vec!["a", "b"]);
     }
 
     #[test]
