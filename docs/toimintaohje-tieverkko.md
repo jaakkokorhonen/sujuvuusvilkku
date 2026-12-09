@@ -243,7 +243,6 @@ Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026
 
 ### Käyttäjän ratkaistavat
 
-
 ## 6. Vaiheet
 
 1. Lue toteutussuunnitelma-duckdb-rust.md, suunnitteluperiaatteet-data.md, sessiorepon lessons-learned.md ja tämä ohje.
