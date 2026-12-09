@@ -8,6 +8,8 @@ use std::collections::HashMap;
 
 /// Suurin siirto metreinä, noin kaksi kertaa reunaetäisyys.
 pub const RAJA_M: f64 = 6.0;
+/// Matka metreinä, jolla pään siirto liukuu nollaan.
+pub const LIUKU_M: f64 = 10.0;
 
 fn ryhma(tags: &str) -> &'static str {
     let t: Vec<&str> = tags.split(',').collect();
@@ -91,9 +93,23 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
     for &(i, alku, x) in &uudet {
         let r = &mut rivit[i];
         let n = r.3.len() / 2;
-        let j = if alku { 0 } else { n - 1 };
-        r.3[2 * j] = x.0 / (111320.0 * k);
-        r.3[2 * j + 1] = x.1 / 111320.0;
+        // Siirto liukuu pois LIUKU_M:n matkalla, jotta viivaan ei tule taitetta pään viereen; enintään puoli riviä.
+        let j0 = if alku { 0 } else { n - 1 };
+        let (dx, dy) = (x.0 / (111320.0 * k) - r.3[2 * j0], x.1 / 111320.0 - r.3[2 * j0 + 1]);
+        let pit: f64 = (1..n).map(|i| (((r.3[2 * i] - r.3[2 * i - 2]) * 111320.0 * k).powi(2) + ((r.3[2 * i + 1] - r.3[2 * i - 1]) * 111320.0).powi(2)).sqrt()).sum();
+        let liuku = LIUKU_M.min(pit / 2.0).max(1e-6);
+        let mut matka = 0.0;
+        for s in 0..n {
+            let j = if alku { s } else { n - 1 - s };
+            if s > 0 {
+                let jp = if alku { j - 1 } else { j + 1 };
+                matka += (((r.3[2 * j] - r.3[2 * jp]) * 111320.0 * k).powi(2) + ((r.3[2 * j + 1] - r.3[2 * jp + 1]) * 111320.0).powi(2)).sqrt();
+            }
+            let w = 1.0 - matka / liuku;
+            if w <= 0.0 { break; }
+            r.3[2 * j] += dx * w;
+            r.3[2 * j + 1] += dy * w;
+        }
     }
     let mut up = con.prepare("UPDATE segmentti SET ll = ?::DOUBLE[] WHERE id = ?").unwrap();
     let mut muuttuneet: Vec<usize> = uudet.iter().map(|u| u.0).collect();

@@ -160,6 +160,7 @@ pub fn kohtaamattomat(rows: &[(i64, i64, Vec<u8>, String)]) -> [(usize, usize, u
         let d = l.iter().filter(|(j, _)| *j != i && !(rows[*j].1 == rows[i].0 && rows[*j].0 == rows[i].1)).map(|(_, q)| (((p.0 - q.0) * 111320.0 * k).powi(2) + ((p.1 - q.1) * 111320.0).powi(2)).sqrt()).fold(f64::INFINITY, f64::min);
         if d.is_infinite() { continue; }
         tulos[g].0 += 1;
+        if d > 0.5 && std::env::var("KOHTAAMATTOMAT").is_ok() { eprintln!("kohtaamaton {} {} -> {} {} lähtöjä {} etäisyys {d:.1}", ["auto", "pyörä", "kävely"][g], rows[i].0, rows[i].1, rows[i].3, l.len()); }
         if d > 0.5 { tulos[g].1 += 1; }
         if d > 2.0 { tulos[g].2 += 1; }
     }
