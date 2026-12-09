@@ -14,6 +14,7 @@
 //! Yksi tiedosto rajauksen sisältä: LAHDEKANSIO RAJAKANSIO --polygon RAJAUS.geojson ULOS.db,
 //! esimerkiksi testien test/tieverkkoSQLite.db rajauksella scripts/kehitys-alue.geojson.
 //! Valitsin --nopeusalueet ETULIITE kirjoittaa nopeusrajoitusalueen linkit ETULIITE-sql.geojson.
+//! Valitsin --salli-lataus sallii verkkohaun. Ilman sitä ohjelma tulostaa, mitä ladataan, arvioidun koon ja keston sekä kohteen, ja pysähtyy.
 //! Moduulit: lahteet (lähteet muistikantaan), osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
 //! pientareet, alueet), harm (harmonisointi), alueet (aluetiedostot), geom (viivafunktiot).
 mod aanestys;
@@ -84,6 +85,7 @@ static NOPEUSALUEET: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
 fn main() {
     let mut a: Vec<String> = std::env::args().collect();
+    if let Some(i) = a.iter().position(|x| x == "--salli-lataus") { a.remove(i); hae::salli_lataus(); }
     if let Some(i) = a.iter().position(|x| x == "--nopeusalueet") {
         if i + 1 >= a.len() { ohje() }
         let e = a.remove(i + 1);
@@ -100,6 +102,7 @@ fn main() {
         // Kehitysnäkymän pintatiedosto: tieverkko pinta LAHDEKANSIO ALUE.db ULOS.json, pinta.rs.
         "pinta" if a.len() == 5 => pinta::pinta(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), std::path::Path::new(&a[4])),
         "pohjakartat" if a.len() >= 4 => {
+            pohjakartat_lupa(&a[3]);
             let al = if a.len() > 4 { a[4..].to_vec() } else { kaikki_alueet(&a[2]) };
             pohjakartat::pohjakartat(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), &al);
         }
@@ -108,6 +111,7 @@ fn main() {
             let polygon = a.len() == 6 && a[3] == "--polygon";
             let (rajat, out) = (a[2].clone(), a[3].clone());
             let al = if a.len() > 4 { a[4..].to_vec() } else { kaikki_alueet(&rajat) };
+            if !polygon { pohjakartat_lupa(&out); }
             tieverkot(a);
             if !polygon {
                 let t = Instant::now();
@@ -116,6 +120,14 @@ fn main() {
             }
         }
         _ => ohje(),
+    }
+}
+
+/// Pohjakartan ote luetaan Protomapsin kokoelmasta verkosta, ellei PROTOMAPS_URL osoita paikalliseen tiedostoon. Lupa tarkistetaan
+/// ennen pitkää tieverkkovaihetta, jotta ajo ei pysähdy vasta lopussa.
+fn pohjakartat_lupa(out: &str) {
+    if std::env::var("PROTOMAPS_URL").map_or(true, |u| u.starts_with("http")) {
+        hae::vaadi_lupa("Protomaps-kokoelman listaus build-metadata.protomaps.dev ja pmtiles-ote", &format!("{out}/ALUE.pmtiles"));
     }
 }
 
