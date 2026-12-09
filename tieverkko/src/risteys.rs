@@ -52,7 +52,8 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
     // Saapuva pää (rivin loppu) ja lähtevä pää (toisen rivin alku) pariutetaan ahneesti pienimmän siirron mukaan,
     // ja kumpikin pää siirtyy parin kohtaamispisteeseen. Vastasuunnan rivi (U-käännös) ei ole pari.
     // Pariton pää siirtyy lähimpään jo valittuun vastakkaisen roolin pisteeseen RAJA_M:n sisällä.
-    for paat in solmut.values() {
+    // Solmut avainjärjestyksessä: saman rivin molempien päiden siirrot vaikuttavat toisiinsa, joten järjestys ei saa riippua HashMapista.
+    for paat in jarjestyksessa(&solmut) {
         if paat.len() < 2 { continue; }
         let mut parit: Vec<(f64, usize, usize, (f64, f64))> = vec![];
         for (ia, a) in paat.iter().enumerate() {
@@ -272,4 +273,26 @@ pub fn chaikin(ll: &[f64], kierrokset: usize) -> Vec<f64> {
         v = u;
     }
     v.iter().flat_map(|p| [p.0, p.1]).collect()
+}
+
+/// HashMapin arvot avainjärjestyksessä, jotta ajojen tulos ei riipu satunnaisesta iterointijärjestyksestä.
+fn jarjestyksessa<K: Ord, V>(m: &HashMap<K, V>) -> Vec<&V> {
+    let mut v: Vec<(&K, &V)> = m.iter().collect();
+    v.sort_by(|a, b| a.0.cmp(b.0));
+    v.into_iter().map(|(_, x)| x).collect()
+}
+
+#[cfg(test)]
+mod testit {
+    use super::*;
+
+    #[test]
+    fn solmut_kasitellaan_avainjarjestyksessa() {
+        for _ in 0..20 {
+            let mut m: HashMap<(i64, &'static str), i64> = HashMap::new();
+            for i in (0..50).rev() { m.insert((i, if i % 2 == 0 { "a" } else { "b" }), i); }
+            let v: Vec<i64> = jarjestyksessa(&m).into_iter().copied().collect();
+            assert_eq!(v, (0..50).collect::<Vec<_>>());
+        }
+    }
 }
