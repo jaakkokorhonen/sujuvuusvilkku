@@ -1,5 +1,5 @@
-{"juuri": "lue",
- "funktiot": {"lue": [151, 157], "luo_taulut": null, "solmun_paikka": null, "luo_delta": null, "sovella_delta": null},
+{"juuri": "lahteet::lue",
+ "funktiot": {"lahteet::lue": ["Solmun paikan äänestys:", "crate::aanestys::solmun_paikka(&con)"], "aanestys::luo_taulut": null, "aanestys::solmun_paikka": null, "aanestys::luo_delta": null, "aanestys::sovella_delta": null},
  "taulut": ["ehdokas", "aanestys_saanto", "osm_node", "osm_node_delta", "lahde_meta"],
  "ryhmat": {
    "Äänestys": {"vari": "#009E73", "taulut": ["ehdokas", "aanestys_saanto"]},
