@@ -90,7 +90,7 @@ for (const f of features) {
 const nayte = (c, w, d) => `<span style="height:${w}px;background:${d ? `repeating-linear-gradient(90deg,${c} 0 ${d[0] * w}px,transparent ${d[0] * w}px ${(d[0] + d[1]) * w}px)` : c}"></span>`;
 document.getElementById('selite').insertAdjacentHTML('beforeend', '<br>kävelyrivit (walk ilman car), pinta: ' + TASOT.map(([, s, c, w, d]) => nayte(c, w, d) + s).join(' '));
 const KAVELY = ['all', ['get', 'walk'], ['!', ['get', 'car']]];
-const VERKKO = ['verkko', ...TASOT.map(([t]) => 'verkko-' + t)];
+const VERKKO = ['verkko', 'verkko-pyora', ...TASOT.map(([t]) => 'verkko-' + t)];
 
 // Suodattimet täytetään ennen kuin alueen tiedostot ladataan: alla fetch-takaisinkutsut lisäävät omat valintaruutunsa
 // #suodattimet-kenttään, ja innerHTML asetettaisiin muuten vasta niiden jälkeen ja pyyhkisi ne pois.
