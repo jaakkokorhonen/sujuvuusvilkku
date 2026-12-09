@@ -264,8 +264,17 @@ pub fn sidewalks(osm_id: i64, t: &Tags, centre: &[Pt], width_cm: Option<f64>, no
         if side == "right" { foot.parallel_footway(centre, &sl, dist) } else { foot.parallel_footway(&reversed(centre), &reversed(&sl), dist) }
     };
     let nonempty = |k: &str| t.get(k).map(|v| v.as_str()).filter(|v| !v.is_empty());
+    // Puoli ilman mitään sidewalk-tietoa tiellä, jolla toinen puoli on tagattu: sidewalk:left=separate
+    // kattaa vain vasemman puolen. Ilman rinnakkaista jalkakäytävää kävely jää ajoradalle, tietomalli.md.
+    let mut gap = false;
     for side in ["right", "left"] {
         let sw = nonempty(&format!("sidewalk:{side}")).or(nonempty("sidewalk:both")).unwrap_or(tag(t, "sidewalk"));
+        if sw.is_empty() && has_side_keys && !no_foot {
+            if !parallel(side, width.unwrap_or(0.0)) {
+                gap = true;
+            }
+            continue;
+        }
         if matches!(sw, "both" | "yes") || sw == side || tag(t, "sidewalk") == "both" || tag(t, "sidewalk") == side {
             if no_foot {
                 continue;
@@ -286,6 +295,9 @@ pub fn sidewalks(osm_id: i64, t: &Tags, centre: &[Pt], width_cm: Option<f64>, no
                 }
             }
         }
+    }
+    if gap {
+        s.walk_elsewhere = false;
     }
     s
 }
@@ -840,6 +852,18 @@ mod tests {
         let t = tags(&[("highway", "residential")]);
         assert!(sidewalks(1, &t, &ROAD, Some(800.0), false, &foot, shift).walk_elsewhere);
         assert!(!sidewalks(1, &t, &ROAD, None, false, &foot, shift).walk_elsewhere);
+    }
+
+    #[test]
+    fn separate_on_one_side_leaves_walk_on_road() {
+        // Kuninkaantammentie: sidewalk:left=separate, oikea puoli merkitsemättä
+        let t = tags(&[("highway", "tertiary"), ("foot", "yes"), ("sidewalk:left", "separate")]);
+        assert!(!sidewalks(1, &t, &ROAD, Some(800.0), false, &FootIndex::new(vec![]), shift).walk_elsewhere);
+        // oikealla piirretty jalkakäytävä kattaa puuttuvan puolen
+        let foot = FootIndex::new(vec![vec![(6.0, 0.0), (6.0, 100.0)]]);
+        assert!(sidewalks(1, &t, &ROAD, Some(800.0), false, &foot, shift).walk_elsewhere);
+        let t2 = tags(&[("highway", "tertiary"), ("sidewalk:left", "separate"), ("sidewalk:right", "no")]);
+        assert!(sidewalks(1, &t2, &ROAD, Some(800.0), false, &FootIndex::new(vec![]), shift).walk_elsewhere);
     }
 
     #[test]
