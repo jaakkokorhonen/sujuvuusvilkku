@@ -91,6 +91,7 @@ const suodata = () => {
   map.setFilter('verkko', ['all', ['!', KAVELY], ryhmat]);
   for (const [t] of TASOT) map.setFilter('verkko-' + t, ['all', KAVELY, ['==', ['get', 'taso'], t], ryhmat]);
   for (const l of ['paat', 'paat-osuma']) map.setFilter(l, ['in', ['get', 'ryhma'], ['literal', valitut]]);
+  if (map.getLayer('suunnitelma')) map.setFilter('suunnitelma', ['in', ['get', 'kulkutapa'], ['literal', valitut]]);
 };
 document.getElementById('suodattimet').innerHTML = ['car', 'bicycle', 'walk'].map((m) => `<label><input type="checkbox" data-ryhma value="${m}" checked> ${m}</label>`).join('')
   + '<label><input type="checkbox" id="paatvalinta"> kulkutavan umpipäät ja rajasolmut (magenta)</label>';
@@ -162,6 +163,18 @@ let AJORATA_VALINTA = '';
     map.on('mouseleave', 'merkit', () => { map.getCanvas().style.cursor = ''; });
     document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="merkkivalinta"> nopeusmerkit C32–C35 (iso = alue C34/C35, musta reuna = päättyy)</label>');
     document.getElementById('merkkivalinta').addEventListener('change', (e) => map.setLayoutProperty('merkit', 'visibility', e.target.checked ? 'visible' : 'none'));
+  });
+  // Suunnitelmataso <alue>-suunnitelma.geojson (kulkutapojen tavoiteviivat, tietomalli.md Tavoitteet): valkoinen katkoviiva
+  // verkon päällä mutta nauhoitettujen matkojen (nopeudet-*) alla. Kulkutapojen valintaruudut rajaavat sitä kuten verkkoa.
+  // Puuttuvaa tiedostoa ei piirretä, eikä silloin ole valintaruutuakaan.
+  fetch(`/kehitys-alueet/${ALUE}-suunnitelma.geojson`).then((r) => (r.ok ? r.json() : null)).then((s) => {
+    if (!s) return;
+    map.addSource('suunnitelma', { type: 'geojson', data: s });
+    map.addLayer({ id: 'suunnitelma', type: 'line', source: 'suunnitelma', paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-dasharray': [2, 2] } }, 'paat');
+    sujuvuusYlos();
+    suodata();
+    document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="suunnitelmavalinta" checked> suunnitelma (katkoviiva)</label>');
+    document.getElementById('suunnitelmavalinta').addEventListener('change', (e) => map.setLayoutProperty('suunnitelma', 'visibility', e.target.checked ? 'visible' : 'none'));
   });
   for (const l of ['paat-osuma', ...VERKKO]) {
     map.on('mouseenter', l, () => { map.getCanvas().style.cursor = 'pointer'; });
