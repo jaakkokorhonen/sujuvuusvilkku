@@ -115,6 +115,8 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
     run("osm_way", &format!("CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ({tiet})"));
     run("osm_node", &format!("CREATE TABLE osm_node AS SELECT n.id, n.lon, n.lat FROM ST_ReadOSM({p}) n
   WHERE n.kind='node' AND n.id IN (SELECT DISTINCT unnest(nodes) FROM osm_way)"));
+    // OSM-kääntöpaikat, käyttäjä 10.12.2026: umpipää, jossa ei ole kääntöpaikkaa, on pisto eikä siihen tehdä U-käännöstä, risteys.rs.
+    run("kaantopaikka", &format!("CREATE TABLE kaantopaikka AS SELECT id, lon, lat FROM ST_ReadOSM({p}) WHERE kind='node' AND tags['highway'] IN ('turning_circle', 'turning_loop')"));
     // Kääntöpaikka, käyttäjä 9.12.2026: umpikadun päätysolmu highway=turning_circle saa lenkin, koska OSM:ssä se on
     // pelkkä piste. Lenkki on KAANTO_R_M säteinen ympyrä tien jatkeella, kulkee päätysolmun kautta vastapäivään
     // (oneway=yes) ja saa tien tagit. Välisolmut ovat KAANTO_SOLMU + päätysolmu * 10 + 1..7, tie KAANTO_SOLMU + päätysolmu.

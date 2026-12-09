@@ -10,10 +10,25 @@ use std::collections::HashMap;
 pub const RAJA_M: f64 = 6.0;
 /// Matka metreinä, jolla pään siirto liukuu nollaan.
 pub const LIUKU_M: f64 = 10.0;
+/// Suurin etäisyys metreinä umpipään ja OSM-kääntöpaikan välillä, jotta umpipäässä on kääntöpaikka.
+pub const KAANTOPAIKKA_M: f64 = 10.0;
 
 fn ryhma(tags: &str) -> &'static str {
     let t: Vec<&str> = tags.split(',').collect();
     if t.contains(&"car") { "car" } else if t.contains(&"bicycle") { "bicycle" } else { "walk" }
+}
+
+/// Käyttäjä 10.12.2026: pistoke on umpipää, jossa ei käännytä, eikä pistoon tehdä U-käännöstä. Umpipää, jonka päätesolmussa
+/// tai sen lähellä (KAANTOPAIKKA_M) on OSM-kääntöpaikka (highway=turning_circle tai turning_loop), säilyttää U-käännöksen.
+/// Sääntö koskee kaikkia tieluokkia.
+fn u_sallittu(paita: usize, p: (f64, f64), kaantopaikat: &[(f64, f64)]) -> bool {
+    paita == 2 && kaantopaikat.iter().any(|q| ((q.0 - p.0).powi(2) + (q.1 - p.1).powi(2)).sqrt() <= KAANTOPAIKKA_M)
+}
+
+/// OSM-kääntöpaikat paikallisessa metrikoordinaatistossa. Taulu kaantopaikka syntyy lähteiden luvussa.
+fn lue_kaantopaikat(con: &duckdb::Connection, k: f64) -> Vec<(f64, f64)> {
+    let Ok(mut st) = con.prepare("SELECT lon, lat FROM kaantopaikka ORDER BY id") else { return vec![] };
+    st.query_map([], |r| Ok(m(r.get(0)?, r.get(1)?, k))).unwrap().map(|x| x.unwrap()).collect()
 }
 
 struct Paa { rivi: usize, alku: bool, p: (f64, f64), d: (f64, f64) }
@@ -47,14 +62,18 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
         }
     }
     let pol = lue_polygonit(con, &rivit, k);
+    let kaantopaikat: Vec<(f64, f64)> = lue_kaantopaikat(con, k);
+    let (mut u_ehdokkaat, mut u_ennen) = (0usize, 0usize);
     eprintln!("risteys: ajoratapolygoneja {}", pol.len());
     let mut uudet: Vec<(usize, bool, Vec<(f64, f64)>)> = vec![];
+    let (mut u_tehty, mut u_umpipaat) = (0usize, 0usize);
     // Saapuva pää (rivin loppu) ja lähtevä pää (toisen rivin alku) pariutetaan ahneesti pienimmän siirron mukaan,
     // ja kumpikin pää siirtyy parin kohtaamispisteeseen. Vastasuunnan rivi (U-käännös) ei ole pari.
     // Pariton pää siirtyy lähimpään jo valittuun vastakkaisen roolin pisteeseen RAJA_M:n sisällä.
     // Solmut avainjärjestyksessä: saman rivin molempien päiden siirrot vaikuttavat toisiinsa, joten järjestys ei saa riippua HashMapista.
     for paat in jarjestyksessa(&solmut) {
         if paat.len() < 2 { continue; }
+        if paat.len() == 2 && !u_sallittu(2, paat[0].p, &kaantopaikat) && rivit[paat[0].rivi].1 == rivit[paat[1].rivi].2 && rivit[paat[0].rivi].2 == rivit[paat[1].rivi].1 { u_umpipaat += 1; }
         let mut parit: Vec<(f64, usize, usize, (f64, f64))> = vec![];
         for (ia, a) in paat.iter().enumerate() {
             if a.alku { continue; }
@@ -64,7 +83,8 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
                 let u = ra.1 == rb.2 && ra.2 == rb.1;
                 if u {
                     // U-käännös vain umpipäässä, ja vain polygonin reunaa seuraten.
-                    if paat.len() == 2 { parit.push((0.0, ia, ib, a.p)); }
+                    if paat.len() == 2 { u_ennen += 1; }
+                    if u_sallittu(paat.len(), a.p, &kaantopaikat) { parit.push((0.0, ia, ib, a.p)); u_ehdokkaat += 1; }
                     continue;
                 }
                 let cos = a.d.0 * b.d.0 + a.d.1 * b.d.1;
@@ -95,7 +115,7 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
             let (ra, rb) = (&rivit[paat[ia].rivi], &rivit[paat[ib].rivi]);
             let u = ra.1 == rb.2 && ra.2 == rb.1;
             match polku(&pol, &paat[ia], &paat[ib], u) {
-                Some((pa, pb)) => { piste[ia] = Some(*pa.last().unwrap()); piste[ib] = piste[ia]; polut[ia] = Some(pa); polut[ib] = Some(pb); }
+                Some((pa, pb)) => { if u { u_tehty += 1; } piste[ia] = Some(*pa.last().unwrap()); piste[ib] = piste[ia]; polut[ia] = Some(pa); polut[ib] = Some(pb); }
                 None if !u => { piste[ia] = Some(x); piste[ib] = Some(x); }
                 None => {}
             }
@@ -109,6 +129,7 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
             if let Some(x) = x { if ((x.0 - p.p.0).powi(2) + (x.1 - p.p.1).powi(2)).sqrt() > 0.01 { uudet.push((p.rivi, p.alku, vec![x])); } }
         }
     }
+    eprintln!("risteys: U-käännösehdokkaita ennen sääntöä {u_ennen}, sääntöä noudattavia {u_ehdokkaat}, polku löytyi {u_tehty}, pistoja (ei U-käännöstä) {u_umpipaat}");
     for (i, alku, v) in &uudet {
         let (i, alku) = (*i, *alku);
         let x = if alku { *v.last().unwrap() } else { v[0] };
@@ -285,6 +306,15 @@ fn jarjestyksessa<K: Ord, V>(m: &HashMap<K, V>) -> Vec<&V> {
 #[cfg(test)]
 mod testit {
     use super::*;
+
+    #[test]
+    fn pisto_ei_saa_u_kaantoa_kaantopaikka_saa() {
+        let kp = [(100.0, 100.0)];
+        assert!(u_sallittu(2, (103.0, 100.0), &kp));
+        assert!(!u_sallittu(2, (150.0, 100.0), &kp));
+        assert!(!u_sallittu(2, (100.0, 100.0), &[]));
+        assert!(!u_sallittu(3, (100.0, 100.0), &kp));
+    }
 
     #[test]
     fn solmut_kasitellaan_avainjarjestyksessa() {
