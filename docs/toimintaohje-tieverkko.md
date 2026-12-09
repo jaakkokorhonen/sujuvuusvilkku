@@ -13,6 +13,8 @@ last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
   - date: "2026-12-09"
+    change: "Säännöt 15–22"
+  - date: "2026-12-09"
     change: "Tila: CodeQL-rivi rajapinnan todellisen tilan mukaan"
   - date: "2026-12-08"
     change: "Viiden bugin korjaus ja luonnosten poisto siirretty ratkaistavista päätöksiin"
@@ -210,6 +212,102 @@ Suunnitteluperiaatteet. GitHubiin menee vain avoin tuote, muu Giteaan.
 
 Kirjallisuus. Ei luettua lähdettä. Kerthin ja Gawanden alkuperäislähteet eivät olleet luettavissa.
 
+### 15. Oma lähde ensin, ulkoinen lataus vain käyttäjän luvalla
+
+Ensin tarkistetaan oma lähde: lahteet-kansio, Gitea ja GCS. Jos tiedostoa ei ole, käyttäjälle kerrotaan ennen yhteyttä ulkoiseen palveluun, mitä ladataan, arvioitu kesto ja minne tieto tallennetaan, ja lataus tehdään vasta hänen luvallaan. Ladattu tiedosto tallennetaan kerran `.lahde`-tiedoston kanssa (url, haettu, sha256), ja kaikki käyttävät sitä kopiota.
+
+Idea. Sama data ladataan kerran, eikä työ odota verkkoa.
+
+Motiivi. overpass-api.de esti kyselymme pysyvästi 9.12.2026 vähintään 92 pyynnön jälkeen 4.–9.12., vaikka sama data oli levyllä Geofabrikin tiedostona. Agentti haki Helsingin ajorata-aineiston kahdesti. Rakennus hakee Digiroadin julkaisulistan jokaisella ajolla, `hae.rs:157`. Lähde: lessons-learned.md 9.12., issuet 74 ja 75. Käyttäjän sanamuoto: sessiorepon toimintaohje-saannot-15-22.md.
+
+Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Sama ohjelma tuottaa samoista lähteistä samat tiedostot.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 16. Spesifikaatio luetaan sanatarkasti
+
+Spesifikaatiota ei tulkita. Vastauksessa lainataan sanatarkka kohta rivinumeroineen. Jos kaksi kohtaa ovat ristiriidassa, molemmat näytetään käyttäjälle, eikä malli ratkaise ristiriitaa itse. Vertailukohta on spesifikaation teksti, ei eilinen tila.
+
+Idea. Malli ei ole asiantuntija, joka päättelee spesifikaation ohi.
+
+Motiivi. Malli väitti rivin `residential,car,bicycle,walk,running` olevan spesifikaation mukainen, vaikka rivi 448 sanoo "Kävely tehdään kumpaankin suuntaan omana segmenttinään". Lähde: lessons-learned.md 9.12. Käyttäjän sanamuoto: sessiorepon toimintaohje-saannot-15-22.md.
+
+Suunnitteluperiaatteet. Jokaisella luvulla on lähde.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 17. "Ei ole" vasta haun jälkeen
+
+Ennen kuin sanotaan, ettei jotain ole, haetaan sessiorepo, omat worktreet ja niiden gitignoretut kansiot, scratchpad sekä päätös- ja keskusteluhistoria.
+
+Idea. Puuttuminen on väite, jolla on lähde.
+
+Motiivi. Malli väitti, ettei nauhoitettuja matkoja ole tallessa, vaikka ne olivat worktreen gitignoretussa kansiossa `public/kehitys-alueet/`. Malli väitti myös, ettei kävelijän sijoittamisen ohjetta ole, vaikka se oli sessiorepon tiedostossa kayttotapaukset.md. Lähde: lessons-learned.md 9.12. Käyttäjän sanamuoto: sessiorepon toimintaohje-saannot-15-22.md.
+
+Suunnitteluperiaatteet. Jokaisella luvulla on lähde.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 18. Visualisointi samoilla komponenteilla kuin klientissa
+
+Kehityskatselin ja visualisointidatan tuotanto käyttävät sovelluksen omia funktioita, esimerkiksi `app/map.ts` ja `src/`, tuomalla ne. Niitä ei kopioida. Jos funktiota ei voi tuoda, se muutetaan vietäväksi niin, että sovellus toimii kuten ennen.
+
+Idea. Yksi koodipohja: kun klientti kehittyy, visualisoinnit kehittyvät mukana.
+
+Motiivi. Katselimella oli omat tasonsa, eikä se käyttänyt `app/map.ts`:ää. Toteutus commit eded0ae. Käyttäjän sanamuoto: sessiorepon toimintaohje-saannot-15-22.md.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 19. Puhelimesta vain nimetyt tiedot sovittuna aikana
+
+Työasemalla on kopio puhelimen SQLite-kannasta samalla skeemalla. Siihen ladataan vain käyttäjän nimeämät tiedot sovittuna aikana. Ennen latausta näytetään rivimäärä ja koko. Kantatiedostoa ei kopioida, ja visualisoinnit ajetaan työaseman kopiosta.
+
+Idea. Puhelimen dataa ei ladata kokonaan, eikä samaa dataa haeta kahdesti.
+
+Motiivi. Käyttäjän sanamuoto: sessiorepon toimintaohje-saannot-15-22.md.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 20. Agentit Haikulla, koordinaattori ei tee työtä itse
+
+Kaikki työ annetaan agenteille, ja oletusmalli on Haiku. Koordinaattori kirjoittaa ohjeet, tarkistaa agenttien diffit ja kertoo käyttäjälle, mutta ei aja raskaita komentoja itse.
+
+Idea. Tokenit kuluvat halvimmalla mallilla, joka riittää.
+
+Motiivi. Käyttäjän sanamuoto: sessiorepon toimintaohje-saannot-15-22.md.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 21. Agenttien huolet eivät mene käyttäjälle
+
+Agentin avaamat päätökset ja huolet käsittelee koordinaattori. Käyttäjälle esitetään vain hänen tavoitteeseensa liittyvät asiat ilman sisäisiä koodeja, kuten R1 tai F11, eikä häneltä kysytä mitään, mitä hän ei ole pyytänyt.
+
+Idea. Käyttäjän aika menee hänen omiin päätöksiinsä.
+
+Motiivi. Käyttäjän sanamuoto: sessiorepon toimintaohje-saannot-15-22.md.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 22. Kokonaisuus kartalla ennen korjausehdotuksia
+
+Muutos rakennetaan koko alueelle ja katsotaan kartalla kokonaisuutena ennen kuin yksittäisiä kohtia ehdotetaan korjattaviksi. Julkaisun ajankohdan päättää käyttäjä.
+
+Idea. Ei mikromanagerointia ennen kuin on tehty mitään.
+
+Motiivi. Malli ehdotti Heinäsuontien viivahypyn tasoitusta, vaikka kukaan ei ollut nähnyt hyppyä kartalla, sekä julkaisua ja värimuutosta, joita käyttäjä ei pyytänyt. Käyttäjän sanamuoto: sessiorepon toimintaohje-saannot-15-22.md.
+
+Suunnitteluperiaatteet. Oletetut ongelmat korjataan vasta, kun ne näkyvät datassa.
+
+Kirjallisuus. Ei luettua lähdettä.
+
 ## 4. Käsitteet
 
 Jokainen käsite on **Ehdotus**, kunnes käyttäjä hyväksyy sen.
@@ -240,7 +338,6 @@ Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026
 - 9439 segmentin luvun syytä ei voitu todentaa. Selvitys on sessiorepon tiedostossa `loydokset/tieverkon-muodostus/debug-9439.md`.
 
 ### Käyttäjän ratkaistavat
-
 
 ## 6. Vaiheet
 
