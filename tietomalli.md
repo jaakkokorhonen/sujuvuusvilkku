@@ -470,6 +470,45 @@ Poistettu virheellinen data: OSM-tie 8034120 Minervankatu, `sidewalk=both`, on k
 
 Alueet, `area=yes`: aukio tai muu alue rakennetaan kuten OpenTripPlanner asetuksella `areaVisibility`. Alueen reuna on segmentteinä, ja lisäksi segmentit rakennetaan kumpaankin suuntaan kaikkien niiden reunasolmujen välille, jotka ovat yhteisiä muiden teiden kanssa, kun suora viiva niiden välillä pysyy alueen sisällä. Lähde: [OTP Build Configuration, areaVisibility](https://github.com/opentripplanner/OpenTripPlanner/blob/dev-2.x/doc/user/BuildConfiguration.md): "OTP attempts to calculate a path straight through an OSM area using the shortest way rather than around the edge of it". **Päätös 5.12.2026.** Noudatetaan tätä parasta käytäntöä, ja se kirjataan speksiin. Esimerkki: Lepakonaukio OSM 24693404, 34 reunasolmua, joista 11 on yhteisiä, eli enintään 55 yhteyttä. Alue, jolla on yli 200 solmua, jää ilman poikittaisia segmenttejä; 200 on OTP:n `maxAreaNodes`-oletusarvo ja tässä oletus, jota kalibroidaan myöhemmin.
 
+### Kulkutapojen sivuttainen sijainti
+
+**Standardi.** Tieliikennelaki 729/2018 13, 14, 18, 19 ja 58 §.
+
+**Käyttötarkoitus.** Mihin kohtaan poikkileikkausta kunkin kulkutavan segmentin viiva piirretään.
+
+**Historia.** Kaavio ja taulukko 9.12.2026.
+
+Kullakin kulkutavalla on oma segmenttinsä ja oma viivansa. Etäisyys mitataan keskiviivasta kulkusuunnan oikealle, W on Digiroadin ajoradan leveys. Auto on lähimpänä keskiviivaa, pyörä sen ja reunan välissä ja kävely uloimpana.
+
+```text
+keskiviiva 0                    0,25 W        0,375 W       reuna 0,5 W
+|                               |             |             |
+1 katu ilman jalkakäytävää      auto          pyörä         kävely
+2 maantie pientareella          auto                        | piennar: pyörä ajosuuntaan, kävely vastasuuntaan
+3 katu, jalkakäytävä tagina     auto          pyörä         jalkakäytävä
+4 katu, jalkakäytävä erikseen   auto          pyörä         ... oma OSM-geometria
+7 moottoritie                   auto
+```
+
+| Skenaario | Ehto | Auto | Pyörä | Kävely | Lähde |
+|---|---|---|---|---|---|
+| 1 katu ilman jalkakäytävää | `sidewalk=no`, ei piirrettyä kävelyväylää | 0,25 W | 0,375 W | 0,5 W, vastaantulevaa liikennettä kohti | 13 § 2 ja 3 mom, 19 § |
+| 2 maantie pientareella | `shoulder=*` | 0,25 W | pientareella ajosuuntaan | pientareella vastasuuntaan | 13 §, 18 § 2 mom |
+| 3 katu, jalkakäytävä tagina | `sidewalk=both/left/right/yes` | 0,25 W | 0,375 W, ellei pyöräkaistaa tai pyörätietä | jalkakäytävä 0,5 W | 13 § 1 mom |
+| 4 katu, jalkakäytävä erikseen | `sidewalk=separate` tai rinnakkain tunnistettu | 0,25 W | 0,375 W, ellei pyöräkaistaa tai pyörätietä | oma OSM-geometria | 13 § 1 mom |
+| 5 pyöräkaista tai pyörätie tagina | `cycleway:*=lane/track` | 0,25 W | oma segmentti sille puolelle | kuten 1, 3 tai 4 | 18 § |
+| 6 eroteltu pyörä- ja kävelytie | `segregated=yes` | – | w/4 kadun puolelle | w/4 kadusta poispäin | rivi `segregated=yes` |
+| 7 moottoritie | `highway=motorway` | 0,25 W | – | – | 58 § |
+| 8 pihakatu | `highway=living_street` | keskiviiva | keskiviiva | keskiviiva | 14 § |
+| 9 yksisuuntainen ajorata | `oneway=yes` tai `AJOSUUNTA` 3/4 | 0 | 0,375 W | 0,5 W | 19 § |
+| leveys tuntematon | ei Digiroadin leveyttä | keskiviiva | keskiviiva | keskiviiva | päätös 5.12.2026 |
+
+**Päätös 9.12.2026.** Kävely, pyöräily ja autoilu tehdään ajoradalla omina segmentteinään omille viivoilleen, kävely uloimpana. **Peruste.** Käyttäjä 9.12.2026: jalankulkija uloimmaksi, pyöräilijä keskikohtaa lähemmäksi ja autokaistat keskelle; rivi kävelyn segmentti, kaksisuuntainen väylä: "Kävely tehdään kumpaankin suuntaan omana segmenttinään".
+
+**Oletus.** Pyörän etäisyys 0,375 W on ajokaistan ulomman puolikkaan keskikohta. Laki sanoo vain "niin lähellä ajoradan oikeaa reunaa kuin turvallisuutta vaarantamatta on mahdollista", 19 §, eikä lukua ole muualla.
+
+**Oletus.** Pientareen leveyttä ei ole Digiroadissa, joten piennar piirretään ajoradan reunaan 0,5 W.
+
 ### Liikkumismuodot tageista
 
 **Käyttäjän polku.** [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus
