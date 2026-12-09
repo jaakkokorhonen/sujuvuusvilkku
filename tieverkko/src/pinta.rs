@@ -1,11 +1,10 @@
-//! Kehitysnäkymän sivutiedosto: OSM-teiden pinta kävely- ja juoksuverkon väritystä varten, F8.
-//! Pintatieto ei kuulu tieverkon tuotantoformaattiin, joten se kirjoitetaan erilliseen GeoJSON-tiedostoon,
-//! jonka kehitys-verkko.html piirtää. Ajo: tieverkko pinta LAHDEKANSIO ULOS.geojson, jossa LAHDEKANSIO sisältää
-//! tiedoston geofabrik/finland-latest.osm.pbf. Ei verkkolatauksia eikä rajausta: lähde on jo valmiiksi rajattu.
+//! Kehitysnäkymän sivutiedosto: OSM-teiden pinta verkon kävelyrivien väritystä varten, F8 ja F11.
+//! Pintatieto ei kuulu tieverkon tuotantoformaattiin, joten se kirjoitetaan erilliseen JSON-tiedostoon
+//! <alue>-pinta.json, map 'start_node>end_node' -> taso, jonka kehitys-verkko.html lukee. Ajo: tieverkko pinta
+//! LAHDEKANSIO ALUE.db ULOS.json, jossa LAHDEKANSIO sisältää tiedoston geofabrik/finland-latest.osm.pbf.
+//! Ei verkkolatauksia eikä rajausta: lähde on jo valmiiksi rajattu.
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
-
-/// Kävely- ja juoksuverkon tietyypit, joille pinta piirretään; osm.rs NONMOTOR ilman ylityksiä ja laitureita.
-pub const TYYPIT: [&str; 7] = ["footway", "cycleway", "path", "pedestrian", "steps", "track", "bridleway"];
 
 /// Pintaluokka OSM-tageista. Pururata ensin, koska sen pinta voi puuttua ja nimi kertoo sen.
 /// Sitten surface-luokka, ja ilman tunnettua surfacea penger (embankment=yes).
@@ -21,7 +20,7 @@ pub fn luokka(surface: Option<&str>, embankment: Option<&str>, name: Option<&str
 /// Katselimen piirtotaso käyttäjän 9.12.2026 hyväksymän taulukon mukaan, ensimmäinen osuva: pururata; track ajopolkuna;
 /// path päällystettynä, pyöräily sallittuna (bicycle=designated tai yes) tai polkuna; muut päällystettyinä asfalttina,
 /// päällystämättöminä sorana ja ilman pintaa tuntemattomana. Penger (embankment=yes ilman tunnettua pintaa) piirretään
-/// polkuna käyttäjän 9.12.2026 tarkennuksen mukaan. Reitti tai latu on erillinen lisäkaista.
+/// polkuna käyttäjän 9.12.2026 tarkennuksen mukaan.
 pub fn taso(highway: &str, pinta: &str, bicycle: Option<&str>) -> &'static str {
     if pinta == "pururata" { return "pururata"; }
     if pinta == "penger" && !matches!(highway, "track" | "path") { return "polku"; }
@@ -36,51 +35,101 @@ pub fn taso(highway: &str, pinta: &str, bicycle: Option<&str>) -> &'static str {
 
 fn q(s: &str) -> String { format!("'{}'", s.replace('\'', "''")) }
 
-pub fn pinta(lahde: &Path, ulos: &Path) {
+/// Ruudukon solun koko 1e-7 asteen yksiköissä naapurisolmun hakuun.
+const SOLU: i32 = 200;
+/// Suurin etäisyys rivin pisteestä OSM-solmuun 1e-7 asteen leveysyksiköissä, noin 5 m. Suunnattujen rivien geometria
+/// on siirretty sivuun OSM-solmuista (mitattu 00430: noin 2 m), joten piste ei osu solmuun täsmälleen.
+const SALLITTU: f64 = 450.0;
+
+/// OSM-solmut ruudukossa: solu -> [(x, y, solmu)].
+pub type Ruudukko = HashMap<(i32, i32), Vec<(i32, i32, i64)>>;
+
+/// Lähin OSM-solmu enintään SALLITTU päässä pisteestä.
+fn lahin(r: &Ruudukko, p: (i32, i32)) -> Option<i64> {
+    let k = (p.1 as f64 / 1e7).to_radians().cos();
+    let (cx, cy) = (p.0.div_euclid(SOLU), p.1.div_euclid(SOLU));
+    let mut paras: Option<(f64, i64)> = None;
+    for dx in -2..=2 { for dy in -1..=1 {
+        for &(x, y, id) in r.get(&(cx + dx, cy + dy)).map_or(&[][..], |v| v) {
+            let d = (((x - p.0) as f64 * k).powi(2) + ((y - p.1) as f64).powi(2)).sqrt();
+            if d <= SALLITTU && paras.is_none_or(|(e, _)| d < e) { paras = Some((d, id)); }
+        }
+    } }
+    paras.map(|(_, id)| id)
+}
+
+/// Rivin taso sen OSM-teiden kaarista: kukin rivin piste liitetään lähimpään OSM-solmuun, ja kullekin peräkkäiselle
+/// solmuparille, joka on jonkin tien kaari, sen tien taso; pisin yhteispituus voittaa. Yhdistetyllä rivillä tämä on
+/// pidemmän osan pinta. Ilman yhtään tunnistettua kaarta taso on tuntematon.
+pub fn rivin_taso(pisteet: &[(i32, i32)], solmut: &Ruudukko, kaari: &HashMap<(i64, i64), &'static str>) -> &'static str {
+    let mut pituus: BTreeMap<&'static str, f64> = BTreeMap::new();
+    let ids: Vec<Option<i64>> = pisteet.iter().map(|&p| lahin(solmut, p)).collect();
+    for (w, i) in pisteet.windows(2).zip(ids.windows(2)) {
+        let (Some(a), Some(b)) = (i[0], i[1]) else { continue };
+        let Some(&t) = kaari.get(&(a.min(b), a.max(b))) else { continue };
+        let k = ((w[0].1 + w[1].1) as f64 / 2e7).to_radians().cos();
+        let (dx, dy) = ((w[1].0 - w[0].0) as f64 * k, (w[1].1 - w[0].1) as f64);
+        *pituus.entry(t).or_default() += (dx * dx + dy * dy).sqrt();
+    }
+    pituus.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).map_or("tuntematon", |(t, _)| t)
+}
+
+pub fn pinta(lahde: &Path, db: &Path, ulos: &Path) {
     let pbf = lahde.join("geofabrik").join("finland-latest.osm.pbf");
     if !pbf.is_file() { eprintln!("pbf puuttuu: {}", pbf.display()); std::process::exit(1); }
     let con = duckdb::Connection::open_in_memory().unwrap();
     con.execute_batch("INSTALL spatial; LOAD spatial").unwrap();
     let p = q(&pbf.to_string_lossy());
-    let hw = TYYPIT.iter().map(|t| q(t)).collect::<Vec<_>>().join(",");
-    let sql = format!("WITH w AS (SELECT id, refs, tags FROM ST_ReadOSM({p}) WHERE kind='way' AND tags['highway'] IN ({hw})),
-      n AS (SELECT id, lon, lat FROM ST_ReadOSM({p}) WHERE kind='node' AND id IN (SELECT unnest(refs) FROM w)),
-      u AS (SELECT id, unnest(refs) r, generate_subscripts(refs, 1) i FROM w),
-      rj AS (SELECT unnest(refs) wid, unnest(ref_types) t, tags['route'] || ':' || coalesce(tags['name'], '') rn FROM ST_ReadOSM({p})
-        WHERE kind='relation' AND tags['route'] IN ('hiking','foot','walking','running','fitness_trail','piste')),
-      rel AS (SELECT wid, string_agg(DISTINCT rn, ';') rn FROM rj WHERE t='way' GROUP BY wid)
-      SELECT w.id, w.tags['highway'], w.tags['surface'], w.tags['embankment'], w.tags['name'],
-        string_agg(n.lon::VARCHAR || ' ' || n.lat::VARCHAR, ',' ORDER BY u.i),
-        w.tags['bicycle'], w.tags['tracktype'], w.tags['piste:type'], any_value(rel.rn)
-      FROM w JOIN u ON u.id = w.id JOIN n ON n.id = u.r LEFT JOIN rel ON rel.wid = w.id
-      GROUP BY w.id, w.tags HAVING count(*) >= 2 ORDER BY w.id");
-    let mut st = con.prepare(&sql).unwrap();
-    let mut maarat: std::collections::BTreeMap<&str, usize> = Default::default();
+    let mut solmu: Ruudukko = HashMap::new();
+    let mut st = con.prepare(&format!("SELECT id, round(lon * 1e7)::INTEGER, round(lat * 1e7)::INTEGER FROM ST_ReadOSM({p}) WHERE kind='node'")).unwrap();
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i32>(1)?, r.get::<_, i32>(2)?))).unwrap() {
+        let (id, x, y) = r.unwrap();
+        solmu.entry((x.div_euclid(SOLU), y.div_euclid(SOLU))).or_default().push((x, y, id));
+    }
+    let mut kaari: HashMap<(i64, i64), &'static str> = HashMap::new();
+    let mut st = con.prepare(&format!("SELECT refs, tags['highway'], tags['surface'], tags['embankment'], tags['name'], tags['bicycle']
+      FROM ST_ReadOSM({p}) WHERE kind='way' AND tags['highway'] IS NOT NULL")).unwrap();
     let o = |r: &duckdb::Row, i| r.get::<_, Option<String>>(i);
-    let fs: Vec<serde_json::Value> = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, o(r, 2)?, o(r, 3)?, o(r, 4)?,
-        r.get::<_, String>(5)?, o(r, 6)?, o(r, 7)?, o(r, 8)?, o(r, 9)?))).unwrap()
-        .map(|x| {
-            let (id, h, s, e, nm, c, bi, tt, piste, rel) = x.unwrap();
-            let l = luokka(s.as_deref(), e.as_deref(), nm.as_deref());
-            let t = taso(&h, l, bi.as_deref());
-            let reitti = piste.is_some() || rel.is_some();
-            *maarat.entry(t).or_default() += 1;
-            if reitti { *maarat.entry("reitti (lisäkaista)").or_default() += 1; }
-            let coords: Vec<[f64; 2]> = c.split(',').map(|p| { let mut it = p.split(' ').map(|v| v.parse::<f64>().unwrap()); [it.next().unwrap(), it.next().unwrap()] }).collect();
-            serde_json::json!({ "type": "Feature",
-                "properties": { "osm_id": id, "highway": h, "surface": s, "embankment": e, "name": nm, "pinta": l, "taso": t,
-                    "reitti": reitti, "bicycle": bi, "tracktype": tt, "piste_type": piste, "relaatio": rel },
-                "geometry": { "type": "LineString", "coordinates": coords } })
-        }).collect();
-    let n = fs.len();
-    std::fs::write(ulos, serde_json::to_string(&serde_json::json!({ "type": "FeatureCollection", "features": fs })).unwrap()).unwrap();
+    for r in st.query_map([], |r| Ok((r.get::<_, duckdb::types::Value>(0)?, r.get::<_, String>(1)?, o(r, 2)?, o(r, 3)?, o(r, 4)?, o(r, 5)?))).unwrap() {
+        let (refs, h, s, e, nm, bi) = r.unwrap();
+        let duckdb::types::Value::List(refs) = refs else { continue };
+        let refs: Vec<i64> = refs.into_iter().filter_map(|v| if let duckdb::types::Value::BigInt(i) = v { Some(i) } else { None }).collect();
+        let t = taso(&h, luokka(s.as_deref(), e.as_deref(), nm.as_deref()), bi.as_deref());
+        for w in refs.windows(2) { kaari.insert((w[0].min(w[1]), w[0].max(w[1])), t); }
+    }
+    let sq = rusqlite::Connection::open(db).unwrap();
+    let mut st = sq.prepare("SELECT start_node, end_node, geometry, tags FROM segment").unwrap();
+    let mut kartta = serde_json::Map::new();
+    let mut maarat: BTreeMap<&str, usize> = BTreeMap::new();
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Vec<u8>>(2)?, r.get::<_, String>(3)?))).unwrap() {
+        let (s, e, g, tags) = r.unwrap();
+        let t: Vec<&str> = tags.split(',').collect();
+        if !t.contains(&"walk") || t.contains(&"car") { continue; }
+        let pisteet: Vec<(i32, i32)> = g.chunks_exact(8)
+            .map(|c| (i32::from_le_bytes(c[0..4].try_into().unwrap()), i32::from_le_bytes(c[4..8].try_into().unwrap()))).collect();
+        let taso = rivin_taso(&pisteet, &solmu, &kaari);
+        *maarat.entry(taso).or_default() += 1;
+        kartta.insert(format!("{s}>{e}"), taso.into());
+    }
+    std::fs::write(ulos, serde_json::to_string(&kartta).unwrap()).unwrap();
     for (l, m) in &maarat { eprintln!("{l} {m}"); }
-    eprintln!("yhteensä {n} tietä, {}", ulos.display());
+    eprintln!("yhteensä {} kävelyriviä, {}", maarat.values().sum::<usize>(), ulos.display());
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{luokka, taso};
+    use super::{luokka, rivin_taso, taso, Ruudukko, SOLU};
+    use std::collections::HashMap;
+    #[test]
+    fn rivin_taso_pidemman_osan_mukaan() {
+        let mut solmut: Ruudukko = HashMap::new();
+        for (x, y, id) in [(0, 0, 1), (1000, 0, 2), (4000, 0, 3)] { solmut.entry((x / SOLU, y / SOLU)).or_default().push((x, y, id)); }
+        let kaari: HashMap<(i64, i64), &str> = [((1, 2), "sora"), ((2, 3), "asfaltti")].into_iter().collect();
+        assert_eq!(rivin_taso(&[(0, 0), (1000, 0), (4000, 0)], &solmut, &kaari), "asfaltti");
+        // Sivuun siirretty suunnattu rivi, noin 2 m solmuista.
+        assert_eq!(rivin_taso(&[(1010, 17), (10, 17)], &solmut, &kaari), "sora");
+        assert_eq!(rivin_taso(&[(0, 0), (0, 3000)], &solmut, &kaari), "tuntematon");
+    }
     #[test]
     fn tasot() {
         assert_eq!(taso("footway", "asfaltti", None), "asfaltti");
