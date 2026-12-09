@@ -71,7 +71,9 @@ map.on('load', () => {
   for (const l of layers('pohja', namedFlavor('black'), { lang: 'fi' }).filter((l) => l.type !== 'symbol' && l.type !== 'background')) map.addLayer(l);
   map.addSource('verkko', { type: 'geojson', data: { type: 'FeatureCollection', features } });
   map.addSource('paat', { type: 'geojson', data: { type: 'FeatureCollection', features: paat } });
-  map.addLayer({ id: 'verkko', type: 'line', source: 'verkko', paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5] } });
+  // Päällekkäisistä riveistä autorivi päällimmäiseksi, sitten pyörä, alimmaisena kävely.
+  map.addLayer({ id: 'verkko', type: 'line', source: 'verkko',
+    layout: { 'line-sort-key': ['case', ['get', 'car'], 3, ['get', 'bicycle'], 2, 1] }, paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5] } });
   map.addLayer({ id: 'paat', type: 'circle', source: 'paat', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 4, 18, 9], 'circle-color': '#ff00ff', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 } });
   // Läpinäkyvä isompi kosketusalue, jotta pisteen saa valittua ilman tarkkaa osumaa.
   map.addLayer({ id: 'paat-osuma', type: 'circle', source: 'paat', paint: { 'circle-radius': 14, 'circle-opacity': 0 } });
