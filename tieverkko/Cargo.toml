@@ -20,3 +20,8 @@ flate2 = "1"
 [profile.release]
 opt-level = 3
 codegen-units = 16
+
+# Työaseman kopion testit ajetaan omana kohteenaan, kunnes moduuli kytketään main.rs:ään.
+[[test]]
+name = "tyoasema"
+path = "src/tyoasema.rs"
