@@ -421,7 +421,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
         }
         // Jalkakäytävät: pientare-moduuli päättää, rakennetaanko ja millä puolilla.
         let sw = pt.sidewalks(o, w, ids, reunat.as_ref(), no_foot);
-        if sw.walk_elsewhere { KAVELY_MUUALLA.fetch_add(1, std::sync::atomic::Ordering::Relaxed); if std::env::var("KM").is_ok() { eprintln!("KM {} {:?}", w.id, reunat.as_ref().map(|r| format!("{:?}", r))); } }
+        if sw.walk_elsewhere { KAVELY_MUUALLA.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
         let cyc = |side: &str| -> Option<&str> {
             tv(&format!("cycleway:{side}")).or(tv("cycleway:both")).or(if side == "right" || ow == 0 { tv("cycleway") } else { None })
         };
