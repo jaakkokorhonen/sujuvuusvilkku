@@ -112,6 +112,17 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
         let (i, alku) = (*i, *alku);
         let x = if alku { *v.last().unwrap() } else { v[0] };
         let r = &mut rivit[i];
+        // Polun alkua pidemmälle menevät pisteet pois, jotta viiva ei mene ensin ohi ja palaa.
+        if v.len() > 1 {
+            let t = (x.0 / (111320.0 * k), x.1 / 111320.0);
+            let d = |r: &[f64], j: usize| ((r[2 * j] - t.0) * k).powi(2) + (r[2 * j + 1] - t.1).powi(2);
+            loop {
+                let n = r.3.len() / 2;
+                if n <= 2 { break; }
+                if alku { if d(&r.3, 1) < d(&r.3, 0) { r.3.drain(0..2); } else { break; } }
+                else if d(&r.3, n - 2) < d(&r.3, n - 1) { r.3.truncate(2 * n - 2); } else { break; }
+            }
+        }
         let n = r.3.len() / 2;
         // Siirto liukuu pois LIUKU_M:n matkalla, jotta viivaan ei tule taitetta pään viereen; enintään puoli riviä.
         let j0 = if alku { 0 } else { n - 1 };
@@ -221,7 +232,8 @@ fn polku(pol: &Polygonit, a: &Paa, b: &Paa, u: bool) -> Option<(Vec<(f64, f64)>,
     let (d, ring) = paras?;
     if d > if u { 20.0 } else { 6.0 } { return None; }
     let l = ring.length().ok()?;
-    let (ta, tb) = (ring.project(&pa).ok()?, ring.project(&pb).ok()?);
+    // Kääntöpaikalla polku alkaa kohdasta, jossa rivi vielä kulkee kaistallaan, eikä tien päästä, joka on levennyksen keskellä.
+    let (ta, tb) = if u { (ring.project(&qa).ok()?, ring.project(&qb).ok()?) } else { (ring.project(&pa).ok()?, ring.project(&pb).ok()?) };
     let eteen = (tb - ta).rem_euclid(l);
     let naytteet = |pit: f64, suunta: f64| -> Vec<(f64, f64)> {
         let n = (pit.ceil() as usize).max(1);

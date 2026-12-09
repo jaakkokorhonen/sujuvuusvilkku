@@ -103,6 +103,10 @@ pub fn pinta(lahde: &Path, db: &Path, ulos: &Path) {
         solmu.entry((x.div_euclid(SOLU), y.div_euclid(SOLU))).or_default().push((x, y, id));
     }
     let mut kaari: Kaaret = HashMap::new();
+    // Solmun tiet ja tien taso: varalla, kun rivin pisteitä ei voi liittää OSM-solmuihin, koska risteyssovitus tai
+    // tasoitus on siirtänyt niitä. Silloin taso on tien, jolla ovat rivin molemmat päätesolmut.
+    let mut solmun_tiet: HashMap<i64, Vec<u32>> = HashMap::new();
+    let mut tien_taso: HashMap<u32, &'static str> = HashMap::new();
     let mut st = con.prepare(&format!("SELECT refs, tags['highway'], tags['surface'], tags['embankment'], tags['name'], tags['bicycle']
       FROM ST_ReadOSM({p}) WHERE kind='way' AND tags['highway'] IS NOT NULL")).unwrap();
     let o = |r: &duckdb::Row, i| r.get::<_, Option<String>>(i);
@@ -111,6 +115,8 @@ pub fn pinta(lahde: &Path, db: &Path, ulos: &Path) {
         let duckdb::types::Value::List(refs) = refs else { continue };
         let refs: Vec<i64> = refs.into_iter().filter_map(|v| if let duckdb::types::Value::BigInt(i) = v { Some(i) } else { None }).collect();
         let t = taso(&h, luokka(s.as_deref(), e.as_deref(), nm.as_deref()), bi.as_deref());
+        tien_taso.insert(tie as u32, t);
+        for &n in &refs { solmun_tiet.entry(n).or_default().push(tie as u32); }
         for w in refs.windows(2) { kaari.entry((w[0].min(w[1]), w[0].max(w[1]))).or_default().push((tie as u32, t)); }
     }
     let sq = rusqlite::Connection::open(db).unwrap();
@@ -124,7 +130,11 @@ pub fn pinta(lahde: &Path, db: &Path, ulos: &Path) {
         if !(t.contains(&"walk") || t.contains(&"bicycle")) || t.contains(&"car") { continue; }
         let pisteet: Vec<(i32, i32)> = g.chunks_exact(8)
             .map(|c| (i32::from_le_bytes(c[0..4].try_into().unwrap()), i32::from_le_bytes(c[4..8].try_into().unwrap()))).collect();
-        let osat = rivin_osat(&pisteet, &solmu, &kaari);
+        let mut osat = rivin_osat(&pisteet, &solmu, &kaari);
+        if osat.len() == 1 && osat[0].2 == "tuntematon" {
+            let te = solmun_tiet.get(&e).cloned().unwrap_or_default();
+            if let Some(w) = solmun_tiet.get(&s).and_then(|ts| ts.iter().find(|w| te.contains(w))) { osat[0].2 = tien_taso[w]; }
+        }
         if osat.len() > 1 { osiin += 1; }
         for o in &osat { *maarat.entry(o.2).or_default() += 1; }
         kartta.insert(format!("{s}>{e}"), serde_json::json!(osat.iter().map(|o| serde_json::json!([o.0, o.1, o.2])).collect::<Vec<_>>()));
