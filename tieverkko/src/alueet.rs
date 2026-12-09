@@ -275,6 +275,24 @@ INSERT INTO segmentti VALUES (0, 1, 2, [], 'tertiary,car', NULL, 0), (1, 2, 1, [
         assert_eq!(m, 8);
     }
 
+    /// Digiroadiin liitetty yksisuuntainen tie 9->3, jolle ei pääse pääosasta, säilyttää car-merkinnän, koska siitä
+    /// pääsee pääosaan. Sama OSM-tie 10->3 ilman Digiroadia ja Digiroadin tie 11->12, joka ei yhdy pääosaan, menettävät sen.
+    #[test]
+    fn digiroadin_yksisuuntainen_tulotie_jaa() {
+        let con = kanta();
+        con.execute_batch("CREATE TABLE osm_node (id BIGINT); INSERT INTO osm_node VALUES (1), (2), (3), (9), (10), (11), (12);
+CREATE TABLE osm_way (id BIGINT, nodes BIGINT[]); INSERT INTO osm_way VALUES (1, [100, 1, 2, 3]);
+CREATE TABLE pala (id BIGINT, way_id BIGINT, nodes BIGINT[]); INSERT INTO pala VALUES (0, 1, [1, 2, 3]);
+CREATE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT);
+INSERT INTO segmentti VALUES (0, 1, 2, [], 'tertiary,car', NULL, 0), (1, 2, 1, [], 'tertiary,car', NULL, 0),
+ (2, 2, 3, [], 'tertiary,car', NULL, 0), (3, 3, 2, [], 'tertiary,car', NULL, 0),
+ (4, 9, 3, [], 'residential,car', NULL, 4), (5, 10, 3, [], 'residential,car', NULL, 0), (6, 11, 12, [], 'residential,car', NULL, 4)").unwrap();
+        assert_eq!(poista_saavuttamaton_auto(&con), 2);
+        let v: Vec<i64> = con.prepare("SELECT id FROM segmentti ORDER BY id").unwrap()
+            .query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
+        assert_eq!(v, vec![0, 1, 2, 3, 4]);
+    }
+
     #[test]
     #[should_panic(expected = "segmentin 7 ll:ssä on alle kaksi pistettä")]
     fn yhden_pisteen_segmentti_pysayttaa() {
@@ -540,12 +558,15 @@ FROM segmentti g JOIN uusi u USING (id) WHERE NOT u.jaa OR u.tags <> g.tags").un
 /// taulussa pala, eli rajauksessa pois jääneellä tiellä. Jos rajasolmuja ei ole, lähtösolmu on
 /// solmu, jossa on eniten car-segmenttien päitä, tasatilanteessa pienin tunniste. Pääosa on lähtösolmuista
 /// eteenpäin ja taaksepäin saavutettavien solmujen leikkaus. Segmentti kuuluu pääosaan, kun molemmat päät ovat
-/// pääosassa tai jompikumpi pää on rajasolmu. Muilta car-segmenteiltä poistetaan car; segmentti, jolle ei jää muuta
+/// pääosassa tai jompikumpi pää on rajasolmu. Digiroadiin liitetty segmentti, lahteet-bitti LAHDE_DR, säilyy myös, kun
+/// kumpikin pää on yhteydessä pääosaan ainakin toiseen suuntaan, eli lähtösolmuista pääsee päähän tai päästä lähtösolmuihin:
+/// Digiroad näyttää yksisuuntaisen ajoneuvotien, esim. Asetelmankuja AJOSUUNTA 3, vaikka sisääntulo puuttuu aineistosta.
+/// Muilta car-segmenteiltä poistetaan car; segmentti, jolle ei jää muuta
 /// kulkutapaa kuin taajama, poistetaan. Palauttaa deltan rivimäärän eli car-merkinnän menettäneiden segmenttien määrän.
 pub fn poista_saavuttamaton_auto(con: &duckdb::Connection) -> i64 {
     crate::aanestys::luo_delta(con, "segmentti");
-    con.execute_batch("CREATE OR REPLACE TEMP TABLE auto_reuna AS
-SELECT g.id, g.s, g.e FROM segmentti g WHERE list_contains(string_split(g.tags, ',')[2:], 'car');
+    con.execute_batch(&format!("CREATE OR REPLACE TEMP TABLE auto_reuna AS
+SELECT g.id, g.s, g.e, g.lahteet FROM segmentti g WHERE list_contains(string_split(g.tags, ',')[2:], 'car');
 CREATE OR REPLACE TEMP TABLE auto_raja AS
 WITH solmut AS (SELECT s x FROM auto_reuna UNION SELECT e FROM auto_reuna),
 w AS (SELECT nodes::BIGINT[] n FROM osm_way),
@@ -564,11 +585,12 @@ WHERE NOT EXISTS (SELECT 1 FROM auto_raja);
 CREATE OR REPLACE TEMP TABLE auto_paa AS
 WITH RECURSIVE eteen(x) AS (SELECT x FROM auto_alku UNION SELECT r.e FROM auto_reuna r JOIN eteen ON r.s = eteen.x),
 taakse(x) AS (SELECT x FROM auto_alku UNION SELECT r.s FROM auto_reuna r JOIN taakse ON r.e = taakse.x)
-SELECT x FROM eteen INTERSECT SELECT x FROM taakse;
+SELECT x, count(*) = 2 paa FROM (SELECT DISTINCT x, 1 k FROM eteen UNION ALL SELECT DISTINCT x, 2 FROM taakse) GROUP BY x;
 INSERT INTO segmentti_delta BY NAME
 WITH irti AS (
   SELECT id FROM auto_reuna r
-  WHERE NOT ((r.s IN (SELECT x FROM auto_paa) AND r.e IN (SELECT x FROM auto_paa))
+  WHERE NOT ((r.s IN (SELECT x FROM auto_paa WHERE paa) AND r.e IN (SELECT x FROM auto_paa WHERE paa))
+    OR (r.lahteet & {LAHDE_DR} <> 0 AND r.s IN (SELECT x FROM auto_paa) AND r.e IN (SELECT x FROM auto_paa))
     OR r.s IN (SELECT x FROM auto_raja) OR r.e IN (SELECT x FROM auto_raja))),
 uusi AS (
   SELECT g.*, list_concat([t[1]], list_filter(t[2:], lambda x: x <> 'car')) u
@@ -576,7 +598,7 @@ uusi AS (
 SELECT * EXCLUDE (u, t) REPLACE (array_to_string(u, ',') AS tags),
   CASE WHEN len(list_filter(u[2:], lambda x: x <> 'taajama')) = 0 THEN 'poisto' ELSE 'muutos' END muutos
 FROM uusi;
-DROP TABLE auto_reuna; DROP TABLE auto_raja; DROP TABLE auto_alku; DROP TABLE auto_paa").unwrap();
+DROP TABLE auto_reuna; DROP TABLE auto_raja; DROP TABLE auto_alku; DROP TABLE auto_paa")).unwrap();
     crate::aanestys::sovella_delta(con, "segmentti", &["id"])
 }
 
