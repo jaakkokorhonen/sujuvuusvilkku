@@ -93,9 +93,9 @@ map.on('load', () => {
   // Kävelyrivit tason värillä, leveydellä ja katkolla, muiden rivien alla.
   for (const [t, , c, w, d] of TASOT) map.addLayer({ id: 'verkko-' + t, type: 'line', source: 'verkko', filter: ['all', KAVELY, ['==', ['get', 'taso'], t]],
     paint: { 'line-color': c, 'line-width': w, ...(d ? { 'line-dasharray': d } : {}) } });
-  // Päällekkäisistä riveistä autorivi päällimmäiseksi, sitten pyörä.
+  // Päällekkäisistä riveistä kävelyrivi päällimmäiseksi, pyörä sen alle ja auto alimmaksi.
   map.addLayer({ id: 'verkko', type: 'line', source: 'verkko', filter: ['!', KAVELY],
-    layout: { 'line-sort-key': ['case', ['get', 'car'], 3, ['get', 'bicycle'], 2, 1] }, paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5] } });
+    layout: { 'line-sort-key': ['case', ['get', 'walk'], 3, ['get', 'bicycle'], 2, 1] }, paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5] } });
   map.addLayer({ id: 'paat', type: 'circle', source: 'paat', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 4, 18, 9], 'circle-color': '#ff00ff', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 } });
   // Läpinäkyvä isompi kosketusalue, jotta pisteen saa valittua ilman tarkkaa osumaa.
   map.addLayer({ id: 'paat-osuma', type: 'circle', source: 'paat', paint: { 'circle-radius': 14, 'circle-opacity': 0 } });
