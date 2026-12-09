@@ -139,6 +139,7 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
     let mut muuttuneet: Vec<usize> = uudet.iter().map(|u| u.0).collect();
     muuttuneet.sort(); muuttuneet.dedup();
     for i in muuttuneet {
+        rivit[i].3 = chaikin(&rivit[i].3, 2);
         let r = &rivit[i];
         let lista = format!("[{}]", r.3.iter().map(|v| format!("{v:.9}")).collect::<Vec<_>>().join(","));
         up.execute(duckdb::params![lista, r.0]).unwrap();
@@ -241,4 +242,22 @@ fn polku(pol: &Polygonit, a: &Paa, b: &Paa, u: bool) -> Option<(Vec<(f64, f64)>,
     };
     let m = p.len() / 2;
     Some((p[..=m].to_vec(), p[m..].to_vec()))
+}
+
+/// Chaikinin kulmanleikkaus, käyttäjä 9.12.2026: jokainen väli korvataan pisteillä 1/4 ja 3/4, päätepisteet pysyvät.
+/// Affiininen, joten toimii suoraan lon,lat-pareille.
+pub fn chaikin(ll: &[f64], kierrokset: usize) -> Vec<f64> {
+    let mut v: Vec<(f64, f64)> = ll.chunks(2).map(|p| (p[0], p[1])).collect();
+    for _ in 0..kierrokset {
+        if v.len() < 3 { break; }
+        let mut u = vec![v[0]];
+        for w in v.windows(2) {
+            let ((x0, y0), (x1, y1)) = (w[0], w[1]);
+            u.push((0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1));
+            u.push((0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1));
+        }
+        u.push(*v.last().unwrap());
+        v = u;
+    }
+    v.iter().flat_map(|p| [p.0, p.1]).collect()
 }
