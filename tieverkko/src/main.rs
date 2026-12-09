@@ -18,6 +18,7 @@
 //! Moduulit: lahteet (lähteet muistikantaan), osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
 //! pientareet, alueet), harm (harmonisointi), alueet (aluetiedostot), geom (viivafunktiot).
 mod aanestys;
+mod ajolinja;
 mod ajorata;
 mod alueet;
 mod digiroad;
@@ -225,6 +226,8 @@ fn tieverkot(mut a: Vec<String>) {
     log(&format!("segmenttejä {maara}, kulkutapojen siivouksen delta {n} riviä"));
     let nr = risteys::sovita(&con);
     log(&format!("risteyspäät sovitettu {nr}"));
+    let nl = ajolinja::ketjut(&con);
+    log(&format!("ajolinjoja {nl}"));
     if rajaus {
         let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
         let osm_base = serde_json::json!({ "koko": o.osm_base }).to_string().replace("\":\"", "\": \"");
