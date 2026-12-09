@@ -166,7 +166,7 @@ fn tieverkot(mut a: Vec<String>) {
     log(&format!("leveys- ja suojatie-ehdokkaat tallennettu, leveys äänestetty {} palalle", leveys.len()));
     let mut b = Build { o: &o, rows: vec![] };
     let ends: Vec<(i64, i64)> = o.pieces.iter().map(|(_, s)| (s[0], *s.last().unwrap())).collect();
-    let ajoneuvo: Vec<bool> = o.pieces.iter().map(|(wi, _)| o.ways[*wi].tags.get("highway").is_some_and(|h| digiroad::VEHICLE.contains(&h.as_str()))).collect();
+    let ajoneuvo: Vec<bool> = o.pieces.iter().map(|(wi, _)| o.ways[*wi].tags.get("highway").is_some_and(|h| h != "service" && digiroad::VEHICLE.contains(&h.as_str()))).collect();
     let node_area = digiroad::node_areas(&ends, &matches, &dr.area, &ajoneuvo);
     for (pi, (wi, ids)) in o.pieces.iter().enumerate() {
         piece(&mut b, &dr, &pt, &taajama, &node_area, *wi, ids, matches[pi].as_ref(), leveys.get(&pala_id[pi].to_string()));
@@ -326,9 +326,10 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
         let mut lahteet = lahde0.get();
         if kind != "shoulder" && !rakennettu && VEHICLE.contains(h) {
             let len = geom::length(&g); let mp = geom::interpolate(&g, len * 0.5);
-            let (v, lahde) = digiroad::speed_limit(mt, &dr.nop, direction as i8, node_area.get(&ids[0]).cloned(), node_area.get(ids.last().unwrap()).cloned(), h, taajama.contains(mp.0, mp.1));
-            lim = Some(v);
-            if lahde == "digiroad" || lahde == "alue" { lahteet |= LAHDE_DR; }
+            if let Some((v, lahde)) = digiroad::speed_limit(mt, &dr.nop, direction as i8, node_area.get(&ids[0]).cloned(), node_area.get(ids.last().unwrap()).cloned(), h, taajama.contains(mp.0, mp.1)) {
+                lim = Some(v);
+                if lahde == "digiroad" || lahde == "alue" { lahteet |= LAHDE_DR; }
+            }
         }
         let changed = (offset_frac != 0.0 && width.is_some()) || keep_right != 0.0 || shift != 0.0;
         b.out_lim(seq, line, changed, kind.to_string(), modes, lim, Some(w.id), lahteet, taajama);

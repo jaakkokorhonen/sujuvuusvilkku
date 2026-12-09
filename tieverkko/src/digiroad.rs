@@ -312,30 +312,36 @@ pub fn speed_limit(
     node_area_end: Option<i64>,
     highway: &str,
     mid_in_taajama: bool,
-) -> (i64, &'static str) {
+) -> Option<(i64, &'static str)> {
     if let Some(m) = mt {
         let dirv = if direction == 1 { m.agree } else { !m.agree };
         let want = if dirv { 2 } else { 3 };
         let rows = nop.get(&m.link_id).map(|v| v.as_slice()).unwrap_or(&[]);
         if let Some(r) = at(rows, m.m).into_iter().find(|r| matches!(r.vaik_suunt, Some(1)) || r.vaik_suunt == Some(want)) {
             if let Some(lim) = r.arvo.filter(|&v| v != 0) {
-                return (lim, "digiroad");
+                return Some((lim, "digiroad"));
             }
         }
-    } else if highway != "living_street" && highway != "pedestrian" {
+    }
+    // Pihatie ja ajopistoke: vain Digiroadin oma arvo, ei aluetta eikä oletusta (tietomalli.md, päätös
+    // 9.12.2026; tieliikennelaki 1 § ja 2 § 1 kohta).
+    if highway == "service" {
+        return None;
+    }
+    if mt.is_none() && highway != "living_street" && highway != "pedestrian" {
         // Pihakatu ja kävelykatu: laki 43 § ja 44 § voittavat alueen arvon, kun Digiroadissa ei ole arvoa.
         let a = node_area_start.filter(|&v| v != 0).or(node_area_end.filter(|&v| v != 0));
         if let Some(v) = a {
-            return (v, "alue");
+            return Some((v, "alue"));
         }
     }
-    if highway == "living_street" || highway == "pedestrian" {
+    Some(if highway == "living_street" || highway == "pedestrian" {
         (20, "laki20")
     } else if mid_in_taajama {
         (50, "taajama50")
     } else {
         (80, "ulko80")
-    }
+    })
 }
 
 #[cfg(test)]
@@ -352,9 +358,20 @@ mod tests {
     #[test]
     fn liittymaton_tie_saa_alueen_arvon_solmusta() {
         let nop = HashMap::new();
-        assert_eq!(speed_limit(None, &nop, 1, None, Some(30), "service", true), (30, "alue"));
-        assert_eq!(speed_limit(None, &nop, 1, None, None, "living_street", true), (20, "laki20"));
-        assert_eq!(speed_limit(None, &nop, 1, None, None, "residential", false), (80, "ulko80"));
+        assert_eq!(speed_limit(None, &nop, 1, None, Some(30), "residential", true), Some((30, "alue")));
+        assert_eq!(speed_limit(None, &nop, 1, None, None, "living_street", true), Some((20, "laki20")));
+        assert_eq!(speed_limit(None, &nop, 1, None, None, "residential", false), Some((80, "ulko80")));
+    }
+
+    #[test]
+    fn service_ilman_digiroadia_ei_saa_rajoitusta() {
+        let nop = HashMap::new();
+        assert_eq!(speed_limit(None, &nop, 1, Some(30), Some(30), "service", true), None);
+        assert_eq!(speed_limit(None, &nop, 1, None, None, "service", false), None);
+        let mt = Match { link_id: "a".into(), dist: 0.0, m: 50.0, agree: true, ajosuunta: 2 };
+        assert_eq!(speed_limit(Some(&mt), &nop, 1, Some(30), None, "service", true), None);
+        let nop: HashMap<_, _> = [("a".to_string(), vec![NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(1), arvo: Some(20) }])].into_iter().collect();
+        assert_eq!(speed_limit(Some(&mt), &nop, 1, None, None, "service", true), Some((20, "digiroad")));
     }
 
     #[test]
@@ -364,8 +381,8 @@ mod tests {
             NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(2), arvo: Some(60) },
             NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(3), arvo: Some(40) },
         ])].into_iter().collect();
-        assert_eq!(speed_limit(Some(&mt), &nop, 1, None, None, "primary", true), (40, "digiroad"));
-        assert_eq!(speed_limit(Some(&mt), &nop, -1, None, None, "primary", true), (60, "digiroad"));
+        assert_eq!(speed_limit(Some(&mt), &nop, 1, None, None, "primary", true), Some((40, "digiroad")));
+        assert_eq!(speed_limit(Some(&mt), &nop, -1, None, None, "primary", true), Some((60, "digiroad")));
     }
 
     #[test]
