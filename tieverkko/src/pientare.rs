@@ -583,6 +583,59 @@ pub fn area_crossings(
     out
 }
 
+// ---------- pyöräyhteys rinnakkaiselle pyörätielle ----------
+/// Rinnakkainen pyörätie: `highway=cycleway` tai `highway=path` ja `bicycle=designated` tai `yes`.
+pub fn is_cycle_line(t: &Tags) -> bool {
+    let h = tag(t, "highway");
+    h == "cycleway" || (h == "path" && yes_or_designated(tag(t, "bicycle")))
+}
+
+/// Tie solmussa: (tien id, solmut, tagit, salliiko pyörän).
+pub type NodeWay<'a> = (i64, &'a [i64], &'a Tags, bool);
+
+/// Pyöräyhteydet `bicycle=use_sidepath`-tien rinnakkaiselle pyörätielle. Pyörän sallivan tien
+/// päätesolmu `e` saa yhteyden, kun solmun kautta kulkee ajoneuvotie, jolla on `bicycle=use_sidepath`,
+/// eikä solmussa ole muuta pyörän sallivaa tietä. Kohde on lähin `targets`-solmu enintään
+/// rinnakkaisen jalkakäytävän rajan päässä solmusta: `FOOT_DIST_M` asuin- ja luokittelemattomille
+/// teille, muille `FOOT_DIST_BIG_M`; tasatilanteessa pienempi solmun tunniste. Ilman kohdetta umpipää jää.
+/// `ways` ovat kaikki tiet, `at(n)` solmun teiden indeksit, `pt(n)` solmun metrikoordinaatit ja
+/// `targets` pyörätiesolmut. Palauttaa parit (e, kohde) tien ja solmun järjestyksessä, kukin päätesolmu kerran.
+pub fn sidepath_links(ways: &[NodeWay], at: impl Fn(i64) -> Vec<usize>, pt: impl Fn(i64) -> Option<Pt>, targets: &[(i64, Pt)]) -> Vec<(i64, i64)> {
+    let grid = Grid::new(targets.iter().map(|t| [t.1 .0, t.1 .1, t.1 .0, t.1 .1]).collect(), 50.0);
+    let mut out = vec![];
+    let mut seen = HashSet::new();
+    for (wi, &(_, nodes, _, bike)) in ways.iter().enumerate() {
+        if !bike || nodes.len() < 2 {
+            continue;
+        }
+        for e in [nodes[0], nodes[nodes.len() - 1]] {
+            let Some(p) = pt(e) else { continue };
+            if seen.contains(&e) {
+                continue;
+            }
+            let others: Vec<usize> = at(e).into_iter().filter(|&j| j != wi).collect();
+            if others.iter().any(|&j| ways[j].3) {
+                continue;
+            }
+            let side = others.iter().map(|&j| ways[j].2).filter(|t| is_vehicle(tag(t, "highway")) && tag(t, "bicycle") == "use_sidepath");
+            let Some(dist) = side.map(|t| if matches!(tag(t, "highway"), "residential" | "unclassified") { FOOT_DIST_M } else { FOOT_DIST_BIG_M }).reduce(f64::max) else { continue };
+            let mut best: Option<(f64, i64)> = None;
+            for i in grid.query([p.0 - dist, p.1 - dist, p.0 + dist, p.1 + dist]) {
+                let (n, q) = targets[i];
+                let d = d2(p, q);
+                if n != e && d <= dist && best.is_none_or(|b| (d, n) < b) {
+                    best = Some((d, n));
+                }
+            }
+            if let Some((_, n)) = best {
+                seen.insert(e);
+                out.push((e, n));
+            }
+        }
+    }
+    out
+}
+
 // ---------- liitos runkoon ----------
 #[cfg(not(pientare_vertailu))]
 pub use runko::Pientare;
@@ -662,6 +715,40 @@ mod runko {
                     }
                 }
             }
+            out.extend(self.sidepath_rows(o));
+            out
+        }
+        /// Pyöräyhteydet `bicycle=use_sidepath`-tieltä rinnakkaiselle pyörätielle kumpaankin suuntaan,
+        /// tagi `cycleway` ja kulkutapa `bicycle`. Kohteena vain pyörätien palojen päätesolmut, jotta yhteys
+        /// liittyy verkon solmuun.
+        pub fn sidepath_rows(&self, o: &Osm) -> Vec<(Vec<i64>, Vec<f64>, bool, String, Vec<String>)> {
+            let ways: Vec<NodeWay> = o.ways.iter().map(|w| (w.id, w.nodes.as_slice(), &w.tags, w.allowed.contains("bicycle"))).collect();
+            let mut at: HashMap<i64, Vec<usize>> = HashMap::new();
+            for (i, w) in o.ways.iter().enumerate() {
+                for &n in &w.nodes {
+                    let v = at.entry(n).or_default();
+                    if v.last() != Some(&i) {
+                        v.push(i);
+                    }
+                }
+            }
+            let mut targets: Vec<(i64, Pt)> = o
+                .pieces
+                .iter()
+                .filter(|(wi, _)| is_cycle_line(&o.ways[*wi].tags) && o.ways[*wi].allowed.contains("bicycle"))
+                .flat_map(|(_, s)| [s[0], *s.last().unwrap()])
+                .filter_map(|n| o.nodes_map.get(&n).map(|p| (n, *p)))
+                .collect();
+            targets.sort_by_key(|t| t.0);
+            targets.dedup_by_key(|t| t.0);
+            let links = sidepath_links(&ways, |n| at.get(&n).cloned().unwrap_or_default(), |n| o.nodes_map.get(&n).copied(), &targets);
+            let mut out = vec![];
+            for (a, b) in links {
+                for seq in [vec![a, b], vec![b, a]] {
+                    let line = o.coords(&seq);
+                    out.push((seq, line, false, "cycleway".to_string(), vec!["bicycle".to_string()]));
+                }
+            }
             out
         }
     }
@@ -681,6 +768,37 @@ mod tests {
         g.iter().map(|p| (p.0 + nx, p.1 + ny)).collect()
     }
     const ROAD: [Pt; 2] = [(0.0, 0.0), (0.0, 100.0)];
+
+    // huoltotie 1 päättyy solmuun 10 use_sidepath-tiellä 2; pyörätien solmu 20 etäisyydellä `d`
+    fn sidepath_case(road: &str, d: f64, extra_bike: bool) -> Vec<(i64, i64)> {
+        let service = tags(&[("highway", "service")]);
+        let side = tags(&[("highway", road), ("bicycle", "use_sidepath")]);
+        let cyc = tags(&[("highway", "cycleway")]);
+        let (n1, n2, n3) = ([1i64, 10], [11i64, 10, 12], [10i64, 13]);
+        let mut ways: Vec<NodeWay> = vec![(1, &n1, &service, true), (2, &n2, &side, false)];
+        if extra_bike {
+            ways.push((3, &n3, &cyc, true));
+        }
+        let pt = |n: i64| -> Option<Pt> { Some(match n { 1 => (0.0, -50.0), 10 => (0.0, 0.0), 11 => (-50.0, 0.0), 12 => (50.0, 0.0), 13 => (0.0, 30.0), _ => (5.0, d) }) };
+        let at = |n: i64| -> Vec<usize> { ways.iter().enumerate().filter(|(_, w)| w.1.contains(&n)).map(|(i, _)| i).collect() };
+        sidepath_links(&ways, at, pt, &[(20, (5.0, d)), (21, (100.0, 100.0))])
+    }
+
+    #[test]
+    fn sidepath_link_within_foot_limit() {
+        assert_eq!(sidepath_case("secondary", 10.0, false), vec![(10, 20)]);
+        // 5 m sivulle ja 11 m eteen on yli 12 m
+        assert!(sidepath_case("secondary", 11.0, false).is_empty());
+        // asuinkadulla raja on 8 m
+        assert!(sidepath_case("residential", 7.0, false).is_empty());
+        assert_eq!(sidepath_case("residential", 6.0, false), vec![(10, 20)]);
+        // solmussa jatkuu muu pyörärivi
+        assert!(sidepath_case("secondary", 10.0, true).is_empty());
+        // ilman use_sidepath ei yhteyttä
+        assert!(sidepath_case("tertiary_no", 10.0, false).is_empty());
+        assert!(is_cycle_line(&tags(&[("highway", "path"), ("bicycle", "yes")])));
+        assert!(!is_cycle_line(&tags(&[("highway", "path")])));
+    }
 
     #[test]
     fn foot_line_path_and_cycleway_per_spec() {
