@@ -151,7 +151,7 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
     let mut muuttuneet: Vec<usize> = uudet.iter().map(|u| u.0).collect();
     muuttuneet.sort(); muuttuneet.dedup();
     for i in muuttuneet {
-        rivit[i].3 = chaikin(&rivit[i].3, 2);
+        rivit[i].3 = chaikin(&rivit[i].3, 4);
         let r = &rivit[i];
         let lista = format!("[{}]", r.3.iter().map(|v| format!("{v:.9}")).collect::<Vec<_>>().join(","));
         up.execute(duckdb::params![lista, r.0]).unwrap();
