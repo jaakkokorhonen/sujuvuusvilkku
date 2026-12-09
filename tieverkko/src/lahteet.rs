@@ -2,7 +2,7 @@
 //! Lukee OSM:n tiet ja niiden solmut Geofabrikin pbf:stä, Digiroadin linkit, leveydet, nopeusrajoitukset ja
 //! liikennemerkit, taajama-alueet, Helsingin kevytliikennealueet, maastotietokannan polut ja ajopolut sekä
 //! postinumero- ja kuntarajat. Korvaa aiemman skriptin scripts/lahteet-duckdb.py, lauseet ovat samat.
-//!   LAHDE  geofabrik/finland-latest.osm.pbf ja tieverkko-lahteet/ (digiroad, liikennemerkit, mml, taajama.json, helsinki-kevytliikenne.json)
+//!   LAHDE  geofabrik/finland-latest.osm.pbf ja tieverkko-lahteet/ (digiroad, liikennemerkit, mml, taajama.json, helsinki-kevytliikenne.json, helsinki-ajorata.json)
 //!   RAJAT  postinumerot/*.geojson ja kunnat/*.geojson
 //! OSM:n aikaleima luetaan pbf:n otsakkeesta tauluun lahde_meta.
 //! Jokaisesta lähteestä kirjataan tauluun lahde_meta avaimet <lähde>_url, <lähde>_haettu ja <lähde>_sha256, periaatteiden
@@ -95,6 +95,8 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
     }
     tiedosto("taajama", crate::hae::TAAJAMA, &tv.join("taajama.json"));
     tiedosto("hki_kevytliikenne", crate::hae::HKI, &tv.join("helsinki-kevytliikenne.json"));
+    let ajorata = tv.join("helsinki-ajorata.json");
+    if ajorata.is_file() { tiedosto("hki_ajorata", crate::hae::HKI_AJORATA, &ajorata); }
     // Postinumeroalueet ovat yksi tiedosto aluetta kohden, ja Paavon vastausta ei säilytetä. Tiiviste lasketaan
     // sha256sum-luettelosta, jossa on rivi tiiviste, kaksi välilyöntiä ja tiedostonimi kullekin tiedostolle nimijärjestyksessä,
     // kuten komento sha256sum *.geojson | sha256sum antaa. Hakupäivä on uusimman tiedoston muokkauspäivä.
@@ -169,11 +171,15 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
     }
     run("taajama", &format!("CREATE TABLE taajama AS {}", read_all(&[tv.join("taajama.json").to_string_lossy().to_string()])));
     run("hki_kevytliikenne", &format!("CREATE TABLE hki_kevytliikenne AS {}", read_all(&[tv.join("helsinki-kevytliikenne.json").to_string_lossy().to_string()])));
+    // Helsingin ajorata-alue, ajoradan reunat, tietomalli.md osio Kulkutapojen sivuttainen sijainti. Puuttuva tiedosto antaa
+    // tyhjän taulun, jolloin reunat tulevat Digiroadin leveydestä kuten ennen lähteen lisäystä.
+    if ajorata.is_file() { run("hki_ajorata", &format!("CREATE TABLE hki_ajorata AS {}", read_all(&[ajorata.to_string_lossy().to_string()]))); }
+    else { eprintln!("hki_ajorata tyhjä, tiedosto puuttuu: {}", ajorata.display()); run("hki_ajorata", "CREATE TABLE hki_ajorata (geom GEOMETRY)"); }
     run("postinumeroalue", &format!("CREATE TABLE postinumeroalue AS {}", read_all(&files1(&rajat.join("postinumerot"), ".geojson"))));
     run("kunta", &format!("CREATE TABLE kunta AS {}", read_all(&files1(&rajat.join("kunnat"), ".geojson"))));
     kunta_kieli(&con, &lahde.join("kunnat-kieli"));
     crate::aanestys::luo_taulut(&con);
-    for t in ["osm_way", "osm_node", "dr_linkki", "dr_leveys", "dr_nopeusrajoitus", "dr_liikennemerkit", "taajama", "hki_kevytliikenne", "postinumeroalue", "kunta"] {
+    for t in ["osm_way", "osm_node", "dr_linkki", "dr_leveys", "dr_nopeusrajoitus", "dr_liikennemerkit", "taajama", "hki_kevytliikenne", "hki_ajorata", "postinumeroalue", "kunta"] {
         eprintln!("{t} {}", con.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap());
     }
     // Rakennus lukee taulut tallennusjärjestyksessä kuten aiemmin erillisestä tiedostosta. Ilman tätä rinnakkainen
@@ -204,7 +210,7 @@ fn kunta_kieli(con: &duckdb::Connection, dir: &Path) {
 
 /// Päivämäärä YYYY-MM-DD päivien määrästä vuoden 1970 alusta, algoritmi days_from_civil käänteisenä, Howard Hinnant,
 /// https://howardhinnant.github.io/date_algorithms.html.
-fn pvm(sek: i64) -> (i64, i64, i64, i64) {
+pub(crate) fn pvm(sek: i64) -> (i64, i64, i64, i64) {
     let z = sek.div_euclid(86400) + 719468;
     let era = z.div_euclid(146097);
     let doe = z - era * 146097;

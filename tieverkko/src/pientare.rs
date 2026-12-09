@@ -139,9 +139,6 @@ fn reversed(g: &[Pt]) -> Vec<Pt> {
 pub fn to_pts(c: &[f64]) -> Vec<Pt> {
     c.chunks(2).map(|p| (p[0], p[1])).collect()
 }
-pub fn to_flat(g: &[Pt]) -> Vec<f64> {
-    g.iter().flat_map(|p| [p.0, p.1]).collect()
-}
 
 // ---------- ruudukkoindeksi ----------
 struct Grid {
@@ -240,13 +237,12 @@ pub struct Sidewalks {
     pub walk_elsewhere: bool,
 }
 
-/// Jalkakäytävien säännöt, tietomalli.md, Segmenttien rakennussäännöt. `width_cm` on
-/// Digiroadin leveys; rinnakkaisen jalkakäytävän testi tehdään ajoradan reunasta, joka on
-/// leveyden puolikas keskiviivasta. Tagatulla tiellä ilman leveyttä testi tehdään keskiviivasta. `offset(g, d)` siirtää viivaa
-/// d metriä vasemmalle.
-pub fn sidewalks(osm_id: i64, t: &Tags, centre: &[Pt], width_cm: Option<f64>, no_foot: bool, foot: &FootIndex, offset: impl Fn(&[Pt], f64) -> Vec<Pt>) -> Sidewalks {
+/// Jalkakäytävien säännöt, tietomalli.md, Segmenttien rakennussäännöt. Rinnakkaisen jalkakäytävän testi tehdään ajoradan
+/// reunasta `reuna(puoli)`, OSM-järjestyksessä: reunat ovat samat kuin ajoradan kulkutapojen viivoilla, Helsingin ajorata-alueesta
+/// tai Digiroadin leveyden puolikkaana, tietomalli.md osio Kulkutapojen sivuttainen sijainti. `leveys` kertoo, onko reuna tunnettu;
+/// tagatulla tiellä ilman leveyttä `reuna` antaa keskiviivan.
+pub fn sidewalks(osm_id: i64, t: &Tags, centre: &[Pt], leveys: bool, no_foot: bool, foot: &FootIndex, reuna: impl Fn(&str) -> Vec<Pt>) -> Sidewalks {
     let h = tag(t, "highway");
-    let width = width_cm.filter(|w| *w > 0.0);
     let bad = NO_SIDEWALK_WAYS.contains(&osm_id);
     let has_side_keys = t.keys().any(|k| k.starts_with("sidewalk:"));
     let mut s = Sidewalks::default();
@@ -259,8 +255,8 @@ pub fn sidewalks(osm_id: i64, t: &Tags, centre: &[Pt], width_cm: Option<f64>, no
         return s;
     }
     let dist = if h == "residential" || h == "unclassified" { FOOT_DIST_M } else { FOOT_DIST_BIG_M };
-    let parallel = |side: &str, w: f64| {
-        let sl = offset(centre, if side == "right" { -1.0 } else { 1.0 } * w / 200.0);
+    let parallel = |side: &str| {
+        let sl = reuna(side);
         if side == "right" { foot.parallel_footway(centre, &sl, dist) } else { foot.parallel_footway(&reversed(centre), &reversed(&sl), dist) }
     };
     let nonempty = |k: &str| t.get(k).map(|v| v.as_str()).filter(|v| !v.is_empty());
@@ -270,7 +266,7 @@ pub fn sidewalks(osm_id: i64, t: &Tags, centre: &[Pt], width_cm: Option<f64>, no
     for side in ["right", "left"] {
         let sw = nonempty(&format!("sidewalk:{side}")).or(nonempty("sidewalk:both")).unwrap_or(tag(t, "sidewalk"));
         if sw.is_empty() && has_side_keys && !no_foot {
-            if !parallel(side, width.unwrap_or(0.0)) {
+            if !parallel(side) {
                 gap = true;
             }
             continue;
@@ -282,17 +278,15 @@ pub fn sidewalks(osm_id: i64, t: &Tags, centre: &[Pt], width_cm: Option<f64>, no
             s.walk_elsewhere = true;
             // tagattu jalkakäytävä, joka on myös piirretty erikseen, ei generoida toista kertaa
             // ilman tunnettua leveyttä testi tehdään keskiviivasta, päätös 6.12.2026
-            if parallel(side, width.unwrap_or(0.0)) {
+            if parallel(side) {
                 continue;
             }
             s.built_sides.push(side.to_string());
         } else if sw == "separate" {
             s.walk_elsewhere = true;
         } else if !t.contains_key("sidewalk") && !has_side_keys {
-            if let Some(w) = width {
-                if parallel(side, w) {
-                    s.walk_elsewhere = true;
-                }
+            if leveys && parallel(side) {
+                s.walk_elsewhere = true;
             }
         }
     }
@@ -698,9 +692,12 @@ mod runko {
                 .collect();
             Pientare { foot, veh, hki: HkiIndex::new(areas) }
         }
-        pub fn sidewalks(&self, _o: &Osm, w: &Way, ids: &[i64], width: Option<f64>, no_foot: bool) -> Sidewalks {
-            let c = to_pts(&_o.coords(ids));
-            sidewalks(w.id, &w.tags, &c, width, no_foot, &self.foot, |g, d| to_pts(&crate::geom::offset_curve(&to_flat(g), d)))
+        pub fn sidewalks(&self, _o: &Osm, w: &Way, ids: &[i64], reunat: Option<&crate::geom::Reunat>, no_foot: bool) -> Sidewalks {
+            let g = _o.coords(ids);
+            let c = to_pts(&g);
+            let nolla = crate::geom::Reunat::vakio(ids.len(), 0.0);
+            let r = reunat.unwrap_or(&nolla);
+            sidewalks(w.id, &w.tags, &c, reunat.is_some(), no_foot, &self.foot, |side| to_pts(&r.siirra(&g, if side == "right" { 0.5 } else { -0.5 })))
         }
         pub fn hki_width(&self, g: &[f64]) -> Option<f64> {
             self.hki.width(&to_pts(g))
@@ -780,6 +777,10 @@ mod tests {
         g.iter().map(|p| (p.0 + nx, p.1 + ny)).collect()
     }
     const ROAD: [Pt; 2] = [(0.0, 0.0), (0.0, 100.0)];
+    // ajoradan reunat leveydestä w cm, puolikas kummallekin puolelle
+    fn rw(w: f64) -> impl Fn(&str) -> Vec<Pt> {
+        move |side| shift(&ROAD, if side == "right" { -1.0 } else { 1.0 } * w / 200.0)
+    }
 
     // huoltotie 1 päättyy solmuun 10 use_sidepath-tiellä 2; pyörätien solmu 20 etäisyydellä `d`
     fn sidepath_case(road: &str, d: f64, extra_bike: bool) -> Vec<(i64, i64)> {
@@ -826,14 +827,14 @@ mod tests {
     #[test]
     fn sidewalk_yes_without_side_is_unknown_side() {
         let t = tags(&[("highway", "residential"), ("sidewalk", "yes")]);
-        let s = sidewalks(1, &t, &ROAD, Some(800.0), false, &FootIndex::new(vec![]), shift);
+        let s = sidewalks(1, &t, &ROAD, true, false, &FootIndex::new(vec![]), rw(800.0));
         assert!(s.unknown_side && s.walk_elsewhere && s.built_sides.is_empty());
     }
 
     #[test]
     fn sidewalk_both_builds_both_sides() {
         let t = tags(&[("highway", "residential"), ("sidewalk", "both")]);
-        let s = sidewalks(1, &t, &ROAD, Some(800.0), false, &FootIndex::new(vec![]), shift);
+        let s = sidewalks(1, &t, &ROAD, true, false, &FootIndex::new(vec![]), rw(800.0));
         assert_eq!(s.built_sides, vec!["right", "left"]);
     }
 
@@ -842,7 +843,7 @@ mod tests {
         // katu pohjoiseen, leveys 8 m, jalkakäytävä 6 m itään eli oikealle
         let foot = FootIndex::new(vec![vec![(6.0, 0.0), (6.0, 100.0)]]);
         let t = tags(&[("highway", "residential"), ("sidewalk", "right")]);
-        let s = sidewalks(1, &t, &ROAD, Some(800.0), false, &foot, shift);
+        let s = sidewalks(1, &t, &ROAD, true, false, &foot, rw(800.0));
         assert!(s.built_sides.is_empty() && s.walk_elsewhere);
     }
 
@@ -850,20 +851,31 @@ mod tests {
     fn untagged_road_with_parallel_footway_has_walk_elsewhere_only_with_width() {
         let foot = FootIndex::new(vec![vec![(6.0, 0.0), (6.0, 100.0)]]);
         let t = tags(&[("highway", "residential")]);
-        assert!(sidewalks(1, &t, &ROAD, Some(800.0), false, &foot, shift).walk_elsewhere);
-        assert!(!sidewalks(1, &t, &ROAD, None, false, &foot, shift).walk_elsewhere);
+        assert!(sidewalks(1, &t, &ROAD, true, false, &foot, rw(800.0)).walk_elsewhere);
+        assert!(!sidewalks(1, &t, &ROAD, false, false, &foot, rw(0.0)).walk_elsewhere);
+    }
+
+    #[test]
+    fn parallel_footway_from_polygon_edge_not_half_width() {
+        // Jalkakäytävä 11 m oikealla: Digiroadin 4 m leveydellä reuna 2 m, etäisyys 9 m yli asuinkadun 8 m rajan.
+        // Ajorata-alueen reuna 5 m oikealla tuo sen 6 m päähän, ja kävely on muualla.
+        let foot = FootIndex::new(vec![vec![(11.0, 0.0), (11.0, 100.0)]]);
+        let t = tags(&[("highway", "residential")]);
+        assert!(!sidewalks(1, &t, &ROAD, true, false, &foot, rw(400.0)).walk_elsewhere);
+        let reuna = |side: &str| shift(&ROAD, if side == "right" { -5.0 } else { 4.0 });
+        assert!(sidewalks(1, &t, &ROAD, true, false, &foot, reuna).walk_elsewhere);
     }
 
     #[test]
     fn separate_on_one_side_leaves_walk_on_road() {
         // Kuninkaantammentie: sidewalk:left=separate, oikea puoli merkitsemättä
         let t = tags(&[("highway", "tertiary"), ("foot", "yes"), ("sidewalk:left", "separate")]);
-        assert!(!sidewalks(1, &t, &ROAD, Some(800.0), false, &FootIndex::new(vec![]), shift).walk_elsewhere);
+        assert!(!sidewalks(1, &t, &ROAD, true, false, &FootIndex::new(vec![]), rw(800.0)).walk_elsewhere);
         // oikealla piirretty jalkakäytävä kattaa puuttuvan puolen
         let foot = FootIndex::new(vec![vec![(6.0, 0.0), (6.0, 100.0)]]);
-        assert!(sidewalks(1, &t, &ROAD, Some(800.0), false, &foot, shift).walk_elsewhere);
+        assert!(sidewalks(1, &t, &ROAD, true, false, &foot, rw(800.0)).walk_elsewhere);
         let t2 = tags(&[("highway", "tertiary"), ("sidewalk:left", "separate"), ("sidewalk:right", "no")]);
-        assert!(sidewalks(1, &t2, &ROAD, Some(800.0), false, &FootIndex::new(vec![]), shift).walk_elsewhere);
+        assert!(sidewalks(1, &t2, &ROAD, true, false, &FootIndex::new(vec![]), rw(800.0)).walk_elsewhere);
     }
 
     #[test]

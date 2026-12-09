@@ -454,7 +454,7 @@ pub fn write_db(con: &duckdb::Connection, path: &std::path::Path, alue: &str, po
         ("rules", "tieverkko/ (Rust), tietomalli.md Segmenttien rakennussäännöt ja Liikkumismuodot tageista".into()),
     ]);
     if lahteet & LAHDE_HKI != 0 {
-        meta.push(("helsinki", "Helsinki avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue osan_leveys, CC BY 4.0".into()));
+        meta.push(("helsinki", "Helsinki avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue osan_leveys ja avoindata:YLRE_Katu_ja_viherosat_ajorata_alue ajoradan reunat, CC BY 4.0".into()));
         attribution.push_str("\nHelsingin kaupunki, CC BY 4.0");
     }
     if lahteet & LAHDE_MML != 0 {

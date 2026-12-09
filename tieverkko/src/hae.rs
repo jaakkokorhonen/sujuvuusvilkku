@@ -10,6 +10,8 @@
 //!   Tiiviste säilyy, vaikka zip poistetaan, ja tiedoston muokkauspäivä on hakupäivä. lahteet.rs kirjaa sen tauluun lahde_meta.
 //! - tieverkko-lahteet/taajama.json: Digiroad WFS, taso digiroad:dr_taajama_alueet, CC BY 4.0.
 //! - tieverkko-lahteet/helsinki-kevytliikenne.json: Helsingin avoin WFS, taso avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue, CC BY 4.0.
+//! - tieverkko-lahteet/helsinki-ajorata.json: Helsingin avoin WFS, taso avoindata:YLRE_Katu_ja_viherosat_ajorata_alue, CC BY 4.0,
+//!   ja sen vieressä helsinki-ajorata.json.lahde riveillä url:, haettu: ja sha256:. Ajoradan reunat, tietomalli.md osio Kulkutapojen sivuttainen sijainti.
 //! - tieverkko-lahteet/mml/<nimi>-tieviiva.json: Maanmittauslaitoksen maastotietokanta, kokoelma tieviiva, kohdeluokat
 //!   12313 polku ja 12316 ajopolku, CC BY 4.0. Haetaan, kun ympäristömuuttuja MML_BBOX on muodossa
 //!   nimi:lon_min,lat_min,lon_max,lat_max, esimerkiksi Rovaniemi:24.73,66.15,27.33,67.18. API-avain luetaan avainnipusta nimellä mml-api-key.
@@ -21,6 +23,7 @@ pub const GEOFABRIK: &str = "https://download.geofabrik.de/europe/finland-latest
 const DIGITRAFFIC_S3: &str = "https://tie.digitraffic.fi/roadnetwork/";
 pub const TAAJAMA: &str = "https://avoinapi.vaylapilvi.fi/vaylatiedot/digiroad/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=digiroad:dr_taajama_alueet&outputFormat=application/json&srsName=EPSG:4326";
 pub const HKI: &str = "https://kartta.hel.fi/ws/geoserver/avoindata/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=avoindata:YLRE_Katu_ja_viherosat_kevytliikenne_alue&outputFormat=application/json&srsName=EPSG:3067";
+pub const HKI_AJORATA: &str = "https://kartta.hel.fi/ws/geoserver/avoindata/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=avoindata:YLRE_Katu_ja_viherosat_ajorata_alue&outputFormat=application/json&srsName=EPSG:3067";
 pub const MML: &str = "https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1/collections/tieviiva/items";
 const UA: &str = "sujuvuusvilkku-tieverkko";
 
@@ -88,6 +91,15 @@ pub fn digiroad_uusin() -> (String, Vec<String>) {
         .filter_map(|k| k.strip_prefix(&kansio).and_then(|n| n.strip_suffix(".zip")).map(str::to_string)).collect();
     if paketit.is_empty() { eprintln!("julkaisussa ei paketteja: {DIGITRAFFIC_S3}{kansio}"); std::process::exit(1); }
     (format!("{DIGITRAFFIC_S3}{kansio}"), paketit)
+}
+
+/// .lahde-tiedoston rivit url:, haettu: ja sha256:.
+pub fn lahde_rivit(url: &str, haettu: &str, sha: &str) -> String { format!("url: {url}\nhaettu: {haettu}\nsha256: {sha}\n") }
+
+/// Tämä päivä muodossa VVVV-KK-PP UTC:nä.
+fn paiva() -> String {
+    let (y, m, d, _) = crate::lahteet::pvm(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64);
+    format!("{y:04}-{m:02}-{d:02}")
 }
 
 fn md5_tiedosto(f: &Path) -> String {
@@ -164,6 +176,11 @@ pub fn hae(lahde: &Path, paketit: &[String]) {
     for (url, nimi) in [(TAAJAMA, "taajama.json"), (HKI, "helsinki-kevytliikenne.json")] {
         let f = tv.join(nimi);
         if !f.is_file() { hae_wfs(url, &f); }
+    }
+    let f = tv.join("helsinki-ajorata.json");
+    if !f.is_file() {
+        hae_wfs(HKI_AJORATA, &f);
+        std::fs::write(f.with_extension("json.lahde"), lahde_rivit(HKI_AJORATA, &paiva(), &sha256_tiedosto(&f))).unwrap();
     }
     if let Ok(v) = std::env::var("MML_BBOX") { mml(&tv, &v); }
 }
@@ -280,6 +297,11 @@ mod testit {
     #[test]
     fn tiedostonimi_kuten_sessiorepossa() {
         assert_eq!(pno_tiedostonimi("00100", "Helsinki keskusta - Etu-Töölö"), "00100-Helsinki-keskusta-Etu-Töölö.geojson");
+    }
+    #[test]
+    fn lahde_rivit_url_haettu_sha() {
+        assert_eq!(lahde_rivit("u", "2026-12-09", "ab"), "url: u\nhaettu: 2026-12-09\nsha256: ab\n");
+        assert_eq!(paiva().len(), 10);
     }
     #[test]
     fn ulkokeha_vastapaivaan() {
