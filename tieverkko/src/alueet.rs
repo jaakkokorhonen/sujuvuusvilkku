@@ -176,11 +176,11 @@ mod pienet_testit {
     fn segmentit_sql_rivista() {
         let con = kanta();
         con.execute_batch("CREATE TABLE osm_node (id BIGINT, lon DOUBLE, lat DOUBLE); INSERT INTO osm_node VALUES (1, 24.0, 60.0), (2, 24.1, 60.1), (3, 24.2, 60.2);
-CREATE TABLE rivi (id BIGINT, s BIGINT, e BIGINT, seq BIGINT[], coords DOUBLE[], len DOUBLE, changed BOOLEAN, tag VARCHAR, modes VARCHAR[], lim BIGINT, taaj BOOLEAN, alive BOOLEAN, lahteet UTINYINT);
-INSERT INTO rivi VALUES (0, 1, 2, [1, 2], [], 100, false, 'tie', ['car', 'walk'], 30, true, true, 0),
- (1, 2, 3, [2, 3], [], 100, false, 'tie', [], NULL, false, false, 0),
- (2, 2, 3, [2, 3], [], 300, false, 'tie', [], NULL, true, true, 0),
- (3, 3, 1, [3, 1], [], 300, false, 'polku', ['walk'], NULL, false, true, 2)").unwrap();
+CREATE TABLE rivi (id BIGINT, s BIGINT, e BIGINT, seq BIGINT[], coords DOUBLE[], len DOUBLE, changed BOOLEAN, tag VARCHAR, modes VARCHAR[], lim BIGINT, taaj BOOLEAN, alive BOOLEAN, lahteet UTINYINT, nimi VARCHAR[]);
+INSERT INTO rivi VALUES (0, 1, 2, [1, 2], [], 100, false, 'tie', ['car', 'walk'], 30, true, true, 0, []),
+ (1, 2, 3, [2, 3], [], 100, false, 'tie', [], NULL, false, false, 0, []),
+ (2, 2, 3, [2, 3], [], 300, false, 'tie', [], NULL, true, true, 0, []),
+ (3, 3, 1, [3, 1], [], 300, false, 'polku', ['walk'], NULL, false, true, 2, [])").unwrap();
         let k = katkaistavat_rivit(&con);
         assert_eq!(k.iter().map(|(i, _)| *i).collect::<Vec<_>>(), vec![2]);
         let seg = |s, e| Seg { s, e, ll: vec![0.0, 0.0, 1.0, 1.0], tags: "x".into(), lim: None, lahteet: 0 };
@@ -319,6 +319,33 @@ INSERT INTO segmentti VALUES (0, 1, 2, [], 'tertiary,car', NULL, 0), (1, 2, 1, [
     #[should_panic(expected = "on 2 riviä, odotettiin yhtä")]
     fn kahden_rivin_rajatiedosto_pysayttaa() {
         lue_raja(&kanta(), "00000", &rajatiedosto("raja2", 2));
+    }
+
+    /// Nimitagit kunnan kielillä ensisijainen ensin, Ahvenanmaalla vain ruotsiksi, OSM name ensisijaiselle kielelle,
+    /// pilkku välilyönniksi, ilman kuntaa ei nimeä, ja sarake nimi poistuu.
+    #[test]
+    fn nimet_kunnan_kielilla() {
+        let con = kanta();
+        con.execute_batch("CREATE TABLE kunta (kunta VARCHAR, geom GEOMETRY);
+INSERT INTO kunta VALUES ('091', ST_GeomFromText('POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))')), ('478', ST_GeomFromText('POLYGON((10 0, 20 0, 20 10, 10 10, 10 0))')),
+  ('005', ST_GeomFromText('POLYGON((20 0, 30 0, 30 10, 20 10, 20 0))')), ('599', ST_GeomFromText('POLYGON((30 0, 40 0, 40 10, 30 10, 30 0))'));
+CREATE TABLE kunta_kieli (kuntanumero VARCHAR, ensisijainen VARCHAR, toissijainen VARCHAR);
+INSERT INTO kunta_kieli VALUES ('091', 'fi', 'sv'), ('478', 'sv', NULL), ('005', 'fi', NULL), ('599', 'sv', 'fi');
+CREATE TABLE segmentti (id BIGINT, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT, nimi VARCHAR[]);
+INSERT INTO segmentti VALUES (1, 1, 2, [1, 1, 2, 2], 'residential,car', NULL, 0, ['Turvapolku', 'Värnstigen', '']),
+  (2, 1, 2, [11, 1, 12, 2], 'residential,car', NULL, 0, ['Torikatu', 'Torggatan', '']),
+  (3, 1, 2, [21, 1, 22, 2], 'residential,car', NULL, 0, ['', '', 'Kylä, tie']),
+  (4, 1, 2, [31, 1, 32, 2], 'residential,car', NULL, 0, ['Kauppakatu', 'Handelsgatan', '']),
+  (5, 1, 2, [41, 1, 42, 2], 'residential,car', NULL, 0, ['Ulkona', '', '']),
+  (6, 1, 2, [1, 1, 2, 2], 'footway,walk', NULL, 0, ['', '', '']),
+  (7, 1, 2, [1, 1, 2, 2], 'footway,walk', NULL, 0, NULL)").unwrap();
+        let n = lisaa_nimet(&con);
+        let v: Vec<String> = con.prepare("SELECT tags FROM segmentti ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
+        assert_eq!(v, vec!["residential,car,name:fi:Turvapolku,name:sv:Värnstigen", "residential,car,name:sv:Torggatan",
+            "residential,car,name:fi:Kylä  tie", "residential,car,name:sv:Handelsgatan,name:fi:Kauppakatu", "residential,car", "footway,walk", "footway,walk"]);
+        assert_eq!(n, (3, 3, 2, 3, 1, 1));
+        let sarake: i64 = con.query_row("SELECT count(*) FROM duckdb_columns() WHERE table_name = 'segmentti' AND column_name = 'nimi'", [], |r| r.get(0)).unwrap();
+        assert_eq!(sarake, 0);
     }
 
     #[test]
@@ -481,14 +508,15 @@ pub fn rajaa(con: &duckdb::Connection, o: &mut crate::osm::Osm, alue: &Geometry)
 pub fn katkaistavat_rivit(con: &duckdb::Connection) -> Vec<(i64, crate::harm::Row)> {
     use duckdb::types::Value;
     let lista = |v: Value| -> Vec<Value> { match v { Value::List(l) => l, v => panic!("rivin lista ei ole lista: {v:?}") } };
-    let mut st = con.prepare("SELECT id, s, e, seq, coords, len, changed, tag, modes, lim, taaj, lahteet FROM rivi WHERE alive AND taaj AND len > 200 ORDER BY id").unwrap();
+    let mut st = con.prepare("SELECT id, s, e, seq, coords, len, changed, tag, modes, lim, taaj, lahteet, nimi FROM rivi WHERE alive AND taaj AND len > 200 ORDER BY id").unwrap();
     st.query_map([], |r| Ok((r.get::<_, i64>(0)?, crate::harm::Row {
         s: r.get(1)?, e: r.get(2)?,
         seq: lista(r.get(3)?).into_iter().map(|x| match x { Value::BigInt(v) => v, x => panic!("solmu ei ole BIGINT: {x:?}") }).collect(),
         coords: lista(r.get(4)?).into_iter().map(|x| match x { Value::Double(v) => v, x => panic!("koordinaatti ei ole DOUBLE: {x:?}") }).collect(),
         len: r.get(5)?, changed: r.get(6)?, tag: r.get(7)?,
         modes: lista(r.get(8)?).into_iter().map(|x| match x { Value::Text(v) => v, x => panic!("kulkutapa ei ole teksti: {x:?}") }).collect(),
-        lim: r.get(9)?, taaj: r.get(10)?, alive: true, lahteet: r.get(11)? }))).unwrap().map(|x| x.unwrap()).collect()
+        lim: r.get(9)?, taaj: r.get(10)?, alive: true, lahteet: r.get(11)?,
+        nimi: lista(r.get(12)?).into_iter().map(|x| match x { Value::Text(v) => v, x => panic!("nimi ei ole teksti: {x:?}") }).collect() }))).unwrap().map(|x| x.unwrap()).collect()
 }
 
 /// Taulu segmentti taulusta rivi delta-protokollalla, toteutussuunnitelma-duckdb-rust.md kohta 3.2. katk on Rustin
@@ -515,11 +543,47 @@ p AS (
 l AS (SELECT id, flatten(list([x, y] ORDER BY i)) ll FROM p GROUP BY id)
 SELECT r.id, 0, r.s, r.e, l.ll, array_to_string(list_concat([r.tag], r.modes, CASE WHEN r.taaj THEN ['taajama'] ELSE [] END), ','), r.lim, r.lahteet
 FROM r JOIN l USING (id);
-CREATE OR REPLACE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT)").unwrap();
+CREATE OR REPLACE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT, nimi VARCHAR[])").unwrap();
     crate::aanestys::luo_delta(con, "segmentti");
-    con.execute_batch("INSERT INTO segmentti_delta SELECT row_number() OVER (ORDER BY rivi, osa) - 1, s, e, ll, tags, lim, lahteet, 'lisays' FROM segmentti_osa;
+    con.execute_batch("INSERT INTO segmentti_delta SELECT row_number() OVER (ORDER BY o.rivi, o.osa) - 1, o.s, o.e, o.ll, o.tags, o.lim, o.lahteet, r.nimi, 'lisays'
+FROM segmentti_osa o LEFT JOIN rivi r ON r.id = o.rivi;
 DROP TABLE segmentti_osa").unwrap();
     crate::aanestys::sovella_delta(con, "segmentti", &["id"]);
+}
+
+/// Kadun nimen tagit, käyttäjä 9.12.2026 ja tietomalli.md Segmentti: segmentin tags-listan loppuun name:<kieli>:<nimi>
+/// segmentin kunnan kielillä taulusta kunta_kieli, ensisijainen kieli ensin. Kunta on se taulun kunta kunta, jonka
+/// sisällä segmentin keskipiste on; päällekkäisistä pienin kuntanumero. Nimi kielellä on sarakkeen nimi fi- tai sv-alkio;
+/// kun kumpaakaan ei ole, OSM name on ensisijaisen kielen nimi. Pilkku korvataan välilyönnillä, koska tags on pilkuin
+/// eroteltu. Segmentti ilman kuntaa tai nimeä ei saa name-tagia. Sarake nimi poistetaan lopuksi. Palauttaa
+/// (name:fi, name:sv, molemmat, ei nimeä, pilkkuja korvattu, ei kuntaa).
+pub fn lisaa_nimet(con: &duckdb::Connection) -> (i64, i64, i64, i64, i64, i64) {
+    let kieli: i64 = con.query_row("SELECT count(*) FROM duckdb_tables() WHERE table_name = 'kunta_kieli'", [], |r| r.get(0)).unwrap();
+    let k = if kieli > 0 { "SELECT ensisijainen, toissijainen, kuntanumero FROM kunta_kieli" } else { "SELECT NULL::VARCHAR ensisijainen, NULL::VARCHAR toissijainen, NULL::VARCHAR kuntanumero WHERE false" };
+    con.execute_batch(&format!("CREATE OR REPLACE TEMP TABLE seg_nimi AS
+WITH g AS (SELECT id, nimi, ST_LineInterpolatePoint(ST_MakeLine(list_transform(range(len(ll) // 2), lambda i: ST_Point(ll[2 * i + 1], ll[2 * i + 2]))), 0.5) p
+  FROM segmentti WHERE nimi IS NOT NULL AND len(list_filter(nimi, lambda x: x <> '')) > 0),
+kk AS ({k}),
+gk AS (SELECT g.id, g.nimi, kk.ensisijainen e1, nullif(kk.toissijainen, '') e2 FROM g JOIN kunta ku ON ST_Within(g.p, ku.geom) JOIN kk ON kk.kuntanumero = ku.kunta
+  QUALIFY row_number() OVER (PARTITION BY g.id ORDER BY ku.kunta) = 1),
+n AS (SELECT id, e1, e2, CASE WHEN nimi[1] = '' AND nimi[2] = '' THEN [nimi[3], ''] ELSE [nimi[1], nimi[2]] END nn,
+  nimi[1] = '' AND nimi[2] = '' osm FROM gk),
+l AS (SELECT id, list_filter([[e1, CASE WHEN osm THEN nn[1] WHEN e1 = 'fi' THEN nn[1] WHEN e1 = 'sv' THEN nn[2] END],
+  [e2, CASE WHEN osm OR e2 IS NULL THEN NULL WHEN e2 = 'fi' THEN nn[1] WHEN e2 = 'sv' THEN nn[2] END]], lambda x: x[1] IS NOT NULL AND coalesce(x[2], '') <> '') t FROM n)
+SELECT id, t FROM l WHERE len(t) > 0")).unwrap();
+    let q = |s: &str| con.query_row(s, [], |r| r.get::<_, i64>(0)).unwrap();
+    let ei_kuntaa = q(&format!("SELECT count(*) FROM segmentti g WHERE nimi IS NOT NULL AND len(list_filter(nimi, lambda x: x <> '')) > 0
+  AND NOT EXISTS (SELECT 1 FROM kunta ku JOIN ({k}) kk ON kk.kuntanumero = ku.kunta
+    WHERE ST_Within(ST_LineInterpolatePoint(ST_MakeLine(list_transform(range(len(g.ll) // 2), lambda i: ST_Point(g.ll[2 * i + 1], g.ll[2 * i + 2]))), 0.5), ku.geom))"));
+    let pilkku = q("SELECT count(*) FROM seg_nimi, unnest(t) u(x) WHERE contains(x[2], ',')");
+    let fi = q("SELECT count(*) FROM seg_nimi WHERE list_contains(list_transform(t, lambda x: x[1]), 'fi')");
+    let sv = q("SELECT count(*) FROM seg_nimi WHERE list_contains(list_transform(t, lambda x: x[1]), 'sv')");
+    let mol = q("SELECT count(*) FROM seg_nimi WHERE len(t) = 2");
+    con.execute_batch("UPDATE segmentti g SET tags = g.tags || ',' || array_to_string(list_transform(n.t, lambda x: 'name:' || x[1] || ':' || replace(x[2], ',', ' ')), ',')
+FROM seg_nimi n WHERE g.id = n.id;
+DROP TABLE seg_nimi; ALTER TABLE segmentti DROP COLUMN nimi").unwrap();
+    let ei = q("SELECT count(*) FROM segmentti WHERE NOT contains(tags, ',name:')");
+    (fi, sv, mol, ei, pilkku, ei_kuntaa)
 }
 
 /// Nopeusrajoitus vain ajoneuvon segmentille: tieliikennelaki 729/2018 liite, C32 ja C34 osoittavat ajoneuvon

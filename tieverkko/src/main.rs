@@ -191,6 +191,8 @@ fn tieverkot(mut a: Vec<String>) {
     log(&format!("nopeusrajoitus poistettu {nr} segmentiltä, joilla ei ole ajoneuvoa"));
     let (kok, kpuuttui) = korjaukset::sovella(&con, &korjaukset::lue(korjaukset::CSV));
     log(&format!("korjaukset.csv: sovellettu {kok}, kohde puuttui {kpuuttui}"));
+    let (nfi, nsv, nmol, nei, npilkku, nkunta) = alueet::lisaa_nimet(&con);
+    log(&format!("kadun nimet: name:fi {nfi}, name:sv {nsv}, molemmat {nmol}, ei nimeä {nei}, pilkku korvattu {npilkku}, nimellinen ilman kuntaa {nkunta}"));
     let maara: i64 = con.query_row("SELECT count(*) FROM segmentti", [], |r| r.get(0)).unwrap();
     log(&format!("segmenttejä {maara}, kulkutapojen siivouksen delta {n} riviä"));
     if rajaus {
@@ -252,17 +254,17 @@ struct Build<'a> {
 impl<'a> Build<'a> {
     /// Rivi muistiin, ja kaikki rivit kirjoitetaan tauluun rivi; harmonisointi ajetaan ennen taajaman katkaisua. tag on segmentin tagi, modes kulkutavat.
     fn out(&mut self, seq: Vec<i64>, mut line: Vec<f64>, mut changed: bool, tag: String, modes: Vec<String>, taajama: &osm::Taajama) {
-        self.out_lim(seq, std::mem::take(&mut line), changed, tag, modes, None, None, 0, taajama);
+        self.out_lim(seq, std::mem::take(&mut line), changed, tag, modes, None, None, 0, vec![], taajama);
         let _ = &mut changed;
     }
     #[allow(clippy::too_many_arguments)]
-    fn out_lim(&mut self, seq: Vec<i64>, mut line: Vec<f64>, mut changed: bool, tag: String, modes: Vec<String>, lim: Option<i64>, way: Option<i64>, lahteet: u8, taajama: &osm::Taajama) {
+    fn out_lim(&mut self, seq: Vec<i64>, mut line: Vec<f64>, mut changed: bool, tag: String, modes: Vec<String>, lim: Option<i64>, way: Option<i64>, lahteet: u8, nimi: Vec<String>, taajama: &osm::Taajama) {
         let (s, e) = (seq[0], *seq.last().unwrap());
         if changed && line.len() < 4 { line = self.o.coords(&seq); changed = false; }
         let len = geom::length(&line);
         let mid = geom::interpolate(&line, len * 0.5);
         let taaj = taajama.contains(mid.0, mid.1);
-        self.rows.push((Row { s, e, seq, coords: line, len, changed, tag, modes, lim, taaj, alive: true, lahteet }, way));
+        self.rows.push((Row { s, e, seq, coords: line, len, changed, tag, modes, lim, taaj, alive: true, lahteet, nimi }, way));
     }
 }
 
@@ -274,6 +276,17 @@ fn has_vehicle(modes: &[String]) -> bool { modes.iter().any(|m| m == "car" || m 
 mod lim_tests {
     use super::has_vehicle;
     fn v(a: &[&str]) -> Vec<String> { a.iter().map(|s| s.to_string()).collect() }
+    /// Nimi Digiroadista liitetyllä palalla, muuten name:fi ja name:sv, ja OSM name vain kun ne puuttuvat.
+    #[test]
+    fn kadun_nimen_lahde() {
+        use super::{kadun_nimi, Tags};
+        let t = |kv: &[(&str, &str)]| -> Tags { kv.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect() };
+        let osm = t(&[("name", "Turvapolku"), ("name:fi", "Turvapolku"), ("name:sv", "Värnstigen")]);
+        assert_eq!(kadun_nimi(&osm, Some(("Asetelmankuja".into(), "Stillebengränden".into()))), v(&["Asetelmankuja", "Stillebengränden", ""]));
+        assert_eq!(kadun_nimi(&osm, None), v(&["Turvapolku", "Värnstigen", ""]));
+        assert_eq!(kadun_nimi(&t(&[("name", "Storgatan")]), None), v(&["", "", "Storgatan"]));
+        assert_eq!(kadun_nimi(&t(&[]), None), v(&["", "", ""]));
+    }
     #[test]
     fn kavelyrivi_ei_saa_rajoitusta() {
         assert!(!has_vehicle(&v(&["walk", "running"])));
@@ -312,6 +325,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
     // tai Helsingin osan_leveys metreinä. Ehdokkaat kirjaa funktio ehdokkaat.
     let lev_m = |lahde: &str| lev.filter(|(l, _)| l == lahde).map(|(_, a)| a.as_str());
     let width: Option<f64> = lev_m("digiroad").map(|a| a.parse::<i64>().unwrap() as f64);
+    let nimi = kadun_nimi(t, mt.map(|m| dr.nimet.get(&m.link_id).cloned().unwrap_or_default()));
     let lahde0 = std::cell::Cell::new(if t.contains_key("mml:mtk_id") { LAHDE_MML } else { 0 } | if mt.is_some() { LAHDE_DR } else { 0 });
     // emit: direction 1 = OSM-järjestys, -1 = vastaan
     let emit = |b: &mut Build, direction: i32, kind: &str, offset_frac: f64, rakennettu: bool, modes: &[&str], keep_right: f64, shift: f64| {
@@ -332,7 +346,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
             }
         }
         let changed = (offset_frac != 0.0 && width.is_some()) || keep_right != 0.0 || shift != 0.0;
-        b.out_lim(seq, line, changed, kind.to_string(), modes, lim, Some(w.id), lahteet, taajama);
+        b.out_lim(seq, line, changed, kind.to_string(), modes, lim, Some(w.id), lahteet, nimi.clone(), taajama);
     };
     if VEHICLE.contains(h) {
         let mut ow = oneway(t);
@@ -406,6 +420,17 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
             for dv in [1, -1] { emit(b, dv, &tag, 0.0, false, &modes, kr, 0.0); }
         }
     }
+}
+
+/// Kadun nimi [fi, sv, OSM name], käyttäjä 9.12.2026: Digiroadiin liitetyllä palalla linkin TIENIMI_SU ja TIENIMI_RU,
+/// muuten OSM-tien name:fi ja name:sv. OSM name otetaan vain, kun name:fi ja name:sv puuttuvat; sen kielen valitsee
+/// segmentin kunta, alueet::lisaa_nimet.
+fn kadun_nimi(t: &Tags, dr: Option<(String, String)>) -> Vec<String> {
+    if let Some((fi, sv)) = dr { return vec![fi, sv, String::new()]; }
+    let g = |k: &str| t.get(k).map(|s| s.trim().to_string()).unwrap_or_default();
+    let (fi, sv) = (g("name:fi"), g("name:sv"));
+    let n = if fi.is_empty() && sv.is_empty() { g("name") } else { String::new() };
+    vec![fi, sv, n]
 }
 
 /// Ajoneuvotien pyöräilysuunnat: `oneway:bicycle=no` molemmat, `yes`/`1`/`true` OSM-järjestys,

@@ -8,6 +8,8 @@ pub struct Dr {
     pub lev: HashMap<String, Vec<LevRow>>,
     pub nop: HashMap<String, Vec<NopRow>>,
     pub area: HashMap<String, i64>,
+    /// Linkin kadun nimi (TIENIMI_SU, TIENIMI_RU), tyhjä kun puuttuu.
+    pub nimet: HashMap<String, (String, String)>,
 }
 
 fn coords(g: &Geometry) -> Vec<(f64, f64)> {
@@ -108,7 +110,7 @@ CREATE OR REPLACE TABLE dr_valittu AS
 WITH alue AS (SELECT ST_XMin(e) - 100 minx, ST_YMin(e) - 100 miny, ST_XMax(e) + 100 maxx, ST_YMax(e) + 100 maxy
               FROM (SELECT ST_Transform(ST_Envelope(geom), 'EPSG:4326', 'EPSG:3067', always_xy := true) e FROM kunta)),
 r AS (SELECT row_number() OVER (ORDER BY OGC_FID, rowid) ord, LINK_ID::VARCHAR link_id, COALESCE(AJOSUUNTA::BIGINT, 0) ajosuunta,
-             COALESCE(LINKKITYYP::BIGINT, 0) linkkityyppi, TIENIMI_SU::VARCHAR tienimi, ST_Force2D(geom) geom FROM dr_linkki)
+             COALESCE(LINKKITYYP::BIGINT, 0) linkkityyppi, TIENIMI_SU::VARCHAR tienimi, TIENIMI_RU::VARCHAR tienimi_ru, ST_Force2D(geom) geom FROM dr_linkki)
 SELECT * FROM r WHERE EXISTS (SELECT 1 FROM alue a WHERE ST_Intersects(r.geom, ST_MakeEnvelope(a.minx, a.miny, a.maxx, a.maxy)))
 QUALIFY row_number() OVER (PARTITION BY link_id ORDER BY ord) = 1 ORDER BY ord;
 CREATE OR REPLACE TABLE dr_valittu_leveys AS SELECT row_number() OVER (ORDER BY OGC_FID, rowid) ord, LINK_ID::VARCHAR link_id, ALKU_M::DOUBLE alku_m, LOPPU_M::DOUBLE loppu_m, ARVO::BIGINT arvo
@@ -129,7 +131,12 @@ CREATE OR REPLACE TABLE dr_valittu_merkki AS SELECT row_number() OVER (ORDER BY 
             let (id, r) = x.unwrap(); nop.entry(id).or_default().push(r);
         }
         let area = nopeusalue(con);
-        Dr { lev, nop, area }
+        let mut nimet: HashMap<String, (String, String)> = HashMap::new();
+        let mut st = con.prepare("SELECT link_id, coalesce(trim(tienimi), ''), coalesce(trim(tienimi_ru), '') FROM dr_valittu WHERE coalesce(trim(tienimi), '') <> '' OR coalesce(trim(tienimi_ru), '') <> ''").unwrap();
+        for x in st.query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get::<_, String>(1)?, r.get::<_, String>(2)?)))).unwrap() {
+            let (id, n) = x.unwrap(); nimet.insert(id, n);
+        }
+        Dr { lev, nop, area, nimet }
     }
     /// Palojen liitos linkkeihin, toteutussuunnitelma vaihe 6 ja kohta 3.1 "Ehdokkaat ... SQL, tilaliitos".
     /// Rust kirjoittaa palojen keskipisteet tauluun pala_keskipiste (pala on palan järjestysnumero o.pieces-listassa,
