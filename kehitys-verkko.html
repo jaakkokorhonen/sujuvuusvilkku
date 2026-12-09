@@ -89,12 +89,24 @@ const map = kartta.map;
 // Symbolitasot (alueen arvo) tarvitsevat kirjasimet, joita sovelluksen tyyli ei aseta.
 map.setGlyphs('https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf');
 kartta.showPohjakartat([{ postinumero: ALUE, bytes: new Uint8Array(await (await fetch(`/kehitys-alueet/${ALUE}.pmtiles`)).arrayBuffer()) }]);
+// Ajoradan valintaruudun HTML, lisätään suodattimiin kun tiedosto on olemassa (ks. alla).
+let AJORATA_VALINTA = '';
 {
   map.addSource('verkko', { type: 'geojson', data: { type: 'FeatureCollection', features: [...features.filter((f) => !f.properties.walk || f.properties.car), ...osat] } });
   map.addSource('paat', { type: 'geojson', data: { type: 'FeatureCollection', features: paat } });
   // Päällekkäisistä riveistä kävelyrivi päällimmäiseksi, pyörä sen alle ja auto alimmaksi.
   map.addLayer({ id: 'verkko', type: 'line', source: 'verkko', filter: ['!', KAVELY],
     layout: { 'line-sort-key': ['case', ['get', 'walk'], 3, ['get', 'bicycle'], 2, 1] }, paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5] } });
+  // Sujuvuusnavigointi (nopeudet-<kulkutapa>) on kaikkien tasojen päällä: siirretään viimeisiksi aina kun tasoja lisätään.
+  const sujuvuusYlos = () => { for (const m of Object.keys(MODE_STYLE)) map.moveLayer('nopeudet-' + m); };
+  // Ajoradan reunaviiva <alue>-ajorata.geojson (tieverkko ajorata, ajorata.rs): ohut beesi viiva, verkon viivojen alla.
+  // Puuttuvaa tiedostoa ei piirretä, eikä silloin ole valintaruutuakaan.
+  const AJORATA = await fetch(`/kehitys-alueet/${ALUE}-ajorata.geojson`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (AJORATA) {
+    map.addSource('ajorata', { type: 'geojson', data: AJORATA });
+    map.addLayer({ id: 'ajorata', type: 'line', source: 'ajorata', paint: { 'line-color': '#d8c8a8', 'line-width': 0.5 } }, 'verkko');
+    AJORATA_VALINTA = '<label><input type="checkbox" id="ajoratavalinta" checked> ajorata-alueet</label>';
+  }
   // Kävelyrivit tason värillä, leveydellä ja katkolla, muiden rivien päällä.
   for (const [t, , c, w, d] of TASOT) map.addLayer({ id: 'verkko-' + t, type: 'line', source: 'verkko', filter: ['all', KAVELY, ['==', ['get', 'taso'], t]],
     paint: { 'line-color': c, 'line-width': w, ...(d ? { 'line-dasharray': d } : {}) } });
@@ -114,6 +126,7 @@ kartta.showPohjakartat([{ postinumero: ALUE, bytes: new Uint8Array(await (await 
     map.addLayer({ id: 'laskettu-alue-reuna', type: 'line', source: 'laskettu-alue', paint: { 'line-color': '#ffffff', 'line-width': 7 } }, VERKKO[1]);
     map.addLayer({ id: 'laskettu-alue', type: 'line', source: 'laskettu-alue', paint: { 'line-color': vari, 'line-width': 4 } }, VERKKO[1]);
     map.addLayer({ id: 'laskettu-alue-arvo', type: 'symbol', source: 'laskettu-alue', layout: { 'text-field': ['concat', ['to-string', ['get', 'arvo']], ' km/h alue'], 'text-size': 16 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#000000', 'text-halo-width': 2 } });
+    sujuvuusYlos();
     document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="laskettuvalinta" checked> laskettu nopeusrajoitusalue (kehä)</label>');
     document.getElementById('laskettuvalinta').addEventListener('change', (e) => { for (const l of ['laskettu-alue-tayttö', 'laskettu-alue-reuna', 'laskettu-alue', 'laskettu-alue-arvo']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'); });
   });
@@ -124,6 +137,7 @@ kartta.showPohjakartat([{ postinumero: ALUE, bytes: new Uint8Array(await (await 
     map.addLayer({ id: 'merkit', type: 'circle', source: 'merkit', paint: {
       'circle-radius': ['match', ['get', 'tyyppi'], ['C34', 'C35'], 8, 5], 'circle-color': vari,
       'circle-stroke-color': ['match', ['get', 'tyyppi'], ['C35', 'C33'], '#000000', '#ffffff'], 'circle-stroke-width': ['match', ['get', 'tyyppi'], ['C34', 'C35'], 3, 1] } });
+    sujuvuusYlos();
     map.on('mouseenter', 'merkit', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'merkit', () => { map.getCanvas().style.cursor = ''; });
     document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="merkkivalinta" checked> nopeusmerkit C32–C35 (iso = alue C34/C35, musta reuna = päättyy)</label>');
@@ -139,7 +153,7 @@ kartta.showPohjakartat([{ postinumero: ALUE, bytes: new Uint8Array(await (await 
   // Nauhoitetut matkat piirretään sovelluksen showViivat-polulla ja samoilla kulkutapatyyleillä kuin sovelluksessa.
   // Matkat ovat verkon ja muiden tasojen päällä.
   const matkat = (await Promise.all(['vienti-77207f07', 'vienti-409a180e'].map((n) => fetch(`/kehitys-alueet/${n}.geojson`).then((r) => r.json())))).flatMap((g) => g.features);
-  for (const m of Object.keys(MODE_STYLE)) map.moveLayer('nopeudet-' + m);
+  sujuvuusYlos();
   kartta.showViivat(esikatseluViivat(matkat));
   window.matkat = matkat;
 }
@@ -156,6 +170,11 @@ document.querySelectorAll('#suodattimet input[data-ryhma]').forEach((i) => i.add
 document.getElementById('paatvalinta').addEventListener('change', (e) => {
   for (const l of ['paat', 'paat-osuma', 'valittu']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none');
 });
+// Ajoradan valintaruutu muiden valintaruutujen joukkoon. innerHTML yllä pyyhkisi sen, jos se lisättäisiin aiemmin.
+if (AJORATA_VALINTA) {
+  document.getElementById('suodattimet').insertAdjacentHTML('beforeend', AJORATA_VALINTA);
+  document.getElementById('ajoratavalinta').addEventListener('change', (e) => map.setLayoutProperty('ajorata', 'visibility', e.target.checked ? 'visible' : 'none'));
+}
 // Piste voittaa segmentin, kun klikkaus osuu molempiin.
 map.on('click', (e) => {
   const piste = map.queryRenderedFeatures(e.point, { layers: ['paat-osuma'] })[0];
