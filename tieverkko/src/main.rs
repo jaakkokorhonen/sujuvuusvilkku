@@ -226,8 +226,10 @@ fn tieverkot(mut a: Vec<String>) {
     log(&format!("segmenttejä {maara}, kulkutapojen siivouksen delta {n} riviä"));
     let nr = risteys::sovita(&con);
     log(&format!("risteyspäät sovitettu {nr}"));
+    let ulk0 = ajolinja::ulkona(&con);
     let nl = ajolinja::ketjut(&con);
-    log(&format!("ajolinjoja {nl}"));
+    let nt = ajolinja::tasoita(&con);
+    log(&format!("ajolinjoja {nl}, tasoitettu {nt} riviä, autorivejä ajorata-alueen ulkona ennen {ulk0:?} jälkeen {:?}", ajolinja::ulkona(&con)));
     if rajaus {
         let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
         let osm_base = serde_json::json!({ "koko": o.osm_base }).to_string().replace("\":\"", "\": \"");
