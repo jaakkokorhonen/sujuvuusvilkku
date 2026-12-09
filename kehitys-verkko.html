@@ -45,9 +45,16 @@ const features = res.values.map(([id, s, e, g, tags, lim]) => {
   const t = tags.split(',');
   return { type: 'Feature', properties: { id, s, e, tags, lim: lim ?? -1, luokka: t[0], car: t.includes('car'), bicycle: t.includes('bicycle'), walk: t.includes('walk') }, geometry: { type: 'LineString', coordinates: c } };
 });
-// Kävelyrivien pintataso sivutiedostosta <alue>-pinta.json, map 'start_node>end_node' -> taso (tieverkko pinta, pinta.rs).
+// Kävelyrivien pintaosat sivutiedostosta <alue>-pinta.json, map 'start_node>end_node' -> [[alkupiste, loppupiste, taso], ...]
+// (tieverkko pinta, pinta.rs). Kävelyrivi piirretään osina, kukin oman tasonsa tyylillä; klikkaus näyttää koko rivin.
 const PINTA = await fetch(`/kehitys-alueet/${ALUE}-pinta.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-for (const f of features) f.properties.taso = PINTA[`${f.properties.s}>${f.properties.e}`] ?? 'tuntematon';
+const osat = [];
+for (const f of features) {
+  if (!f.properties.walk || f.properties.car) continue;
+  const o = PINTA[`${f.properties.s}>${f.properties.e}`] ?? [[0, f.geometry.coordinates.length - 1, 'tuntematon']];
+  f.properties.taso = o.map(([a, b, t]) => `${t} ${a}-${b}`).join(', ');
+  for (const [a, b, t] of o) osat.push({ type: 'Feature', properties: { ...f.properties, taso: t }, geometry: { type: 'LineString', coordinates: f.geometry.coordinates.slice(a, b + 1) } });
+}
 document.getElementById('maara').textContent = `${features.length} riviä`;
 // Umpipää lasketaan kulkutaparyhmittäin, koska harmonisointi yhdistää rivit ryhmittäin (tietomalli.md, kulkutieverkon
 // harmonisointi): muiden ryhmien rivit voivat jatkua solmun yli, vaikka ryhmän oma rivi päättyy siihen.
@@ -88,7 +95,7 @@ const map = new maplibregl.Map({
 map.on('load', () => {
   map.addSource('pohja', { type: 'vector', url: 'pmtiles://' + location.origin + `/kehitys-alueet/${ALUE}.pmtiles` });
   for (const l of layers('pohja', namedFlavor('black'), { lang: 'fi' }).filter((l) => l.type !== 'symbol' && l.type !== 'background')) map.addLayer(l);
-  map.addSource('verkko', { type: 'geojson', data: { type: 'FeatureCollection', features } });
+  map.addSource('verkko', { type: 'geojson', data: { type: 'FeatureCollection', features: [...features.filter((f) => !f.properties.walk || f.properties.car), ...osat] } });
   map.addSource('paat', { type: 'geojson', data: { type: 'FeatureCollection', features: paat } });
   // Päällekkäisistä riveistä kävelyrivi päällimmäiseksi, pyörä sen alle ja auto alimmaksi.
   map.addLayer({ id: 'verkko', type: 'line', source: 'verkko', filter: ['!', KAVELY],
@@ -183,7 +190,7 @@ map.on('click', (e) => {
     .map((f) => `rivi ${f.properties.id} ${f.properties.tags}, ${f.properties.walk && !f.properties.car ? 'pinta ' + f.properties.taso : 'nopeusrajoitus ' + (f.properties.lim < 0 ? 'ei' : f.properties.lim)}`);
   document.getElementById('tiedot').textContent = `${p.s} → ${p.e}\n${rivit.join('\n')}`;
 });
-window.verkko = { features, paat, map };
+window.verkko = { features, osat, paat, map };
 </script>
 </body>
 </html>

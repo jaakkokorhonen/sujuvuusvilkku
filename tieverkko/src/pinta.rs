@@ -1,6 +1,6 @@
 //! Kehitysnäkymän sivutiedosto: OSM-teiden pinta verkon kävelyrivien väritystä varten, F8 ja F11.
 //! Pintatieto ei kuulu tieverkon tuotantoformaattiin, joten se kirjoitetaan erilliseen JSON-tiedostoon
-//! <alue>-pinta.json, map 'start_node>end_node' -> taso, jonka kehitys-verkko.html lukee. Ajo: tieverkko pinta
+//! <alue>-pinta.json, map 'start_node>end_node' -> [[alkupisteindeksi, loppupisteindeksi, taso], ...], jonka kehitys-verkko.html lukee. Ajo: tieverkko pinta
 //! LAHDEKANSIO ALUE.db ULOS.json, jossa LAHDEKANSIO sisältää tiedoston geofabrik/finland-latest.osm.pbf.
 //! Ei verkkolatauksia eikä rajausta: lähde on jo valmiiksi rajattu.
 use std::collections::{BTreeMap, HashMap};
@@ -58,20 +58,36 @@ fn lahin(r: &Ruudukko, p: (i32, i32)) -> Option<i64> {
     paras.map(|(_, id)| id)
 }
 
-/// Rivin taso sen OSM-teiden kaarista: kukin rivin piste liitetään lähimpään OSM-solmuun, ja kullekin peräkkäiselle
-/// solmuparille, joka on jonkin tien kaari, sen tien taso; pisin yhteispituus voittaa. Yhdistetyllä rivillä tämä on
-/// pidemmän osan pinta. Ilman yhtään tunnistettua kaarta taso on tuntematon.
-pub fn rivin_taso(pisteet: &[(i32, i32)], solmut: &Ruudukko, kaari: &HashMap<(i64, i64), &'static str>) -> &'static str {
-    let mut pituus: BTreeMap<&'static str, f64> = BTreeMap::new();
+/// Kaari 'pienempi solmu, suurempi solmu' -> [(tien indeksi, taso)] kaikille teille, joihin kaari kuuluu.
+pub type Kaaret = HashMap<(i64, i64), Vec<(u32, &'static str)>>;
+
+/// Rivin osat sen OSM-teiden kaarista: kukin rivin piste liitetään lähimpään OSM-solmuun, ja kullekin peräkkäiselle
+/// solmuparille, joka on jonkin tien kaari, sen tien taso. Kun kaari kuuluu useaan tiehen, valitaan tie, jonka kaaria
+/// rivillä on eniten, eli tie jota rivin pisteet seuraavat; tasapelissä pienin tien indeksi. Tunnistamaton kaari saa
+/// edellisen tunnistetun kaaren tason, rivin alussa seuraavan. Peräkkäiset samantasoiset kaaret yhdistetään osaksi
+/// [alkupisteindeksi, loppupisteindeksi, taso]. Ilman yhtään tunnistettua kaarta koko rivi on yksi tuntematon osa.
+pub fn rivin_osat(pisteet: &[(i32, i32)], solmut: &Ruudukko, kaari: &Kaaret) -> Vec<(usize, usize, &'static str)> {
+    let n = pisteet.len();
+    if n < 2 { return vec![]; }
     let ids: Vec<Option<i64>> = pisteet.iter().map(|&p| lahin(solmut, p)).collect();
-    for (w, i) in pisteet.windows(2).zip(ids.windows(2)) {
-        let (Some(a), Some(b)) = (i[0], i[1]) else { continue };
-        let Some(&t) = kaari.get(&(a.min(b), a.max(b))) else { continue };
-        let k = ((w[0].1 + w[1].1) as f64 / 2e7).to_radians().cos();
-        let (dx, dy) = ((w[1].0 - w[0].0) as f64 * k, (w[1].1 - w[0].1) as f64);
-        *pituus.entry(t).or_default() += (dx * dx + dy * dy).sqrt();
+    let ehdokkaat: Vec<&[(u32, &'static str)]> = ids.windows(2).map(|i| match (i[0], i[1]) {
+        (Some(a), Some(b)) if a != b => kaari.get(&(a.min(b), a.max(b))).map_or(&[][..], |v| &v[..]),
+        _ => &[][..],
+    }).collect();
+    let mut tiet: HashMap<u32, usize> = HashMap::new();
+    for e in &ehdokkaat { for &(w, _) in e.iter() { *tiet.entry(w).or_default() += 1; } }
+    let tasot: Vec<Option<&'static str>> = ehdokkaat.iter().map(|e| {
+        e.iter().max_by(|x, y| tiet[&x.0].cmp(&tiet[&y.0]).then(y.0.cmp(&x.0))).map(|&(_, t)| t)
+    }).collect();
+    let Some(ensimmainen) = tasot.iter().flatten().next().copied() else { return vec![(0, n - 1, "tuntematon")] };
+    let mut osat: Vec<(usize, usize, &'static str)> = Vec::new();
+    let mut edellinen = ensimmainen;
+    for (i, t) in tasot.iter().enumerate() {
+        let t = t.unwrap_or(edellinen);
+        edellinen = t;
+        match osat.last_mut() { Some(o) if o.2 == t => o.1 = i + 1, _ => osat.push((i, i + 1, t)) }
     }
-    pituus.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).map_or("tuntematon", |(t, _)| t)
+    osat
 }
 
 pub fn pinta(lahde: &Path, db: &Path, ulos: &Path) {
@@ -86,49 +102,65 @@ pub fn pinta(lahde: &Path, db: &Path, ulos: &Path) {
         let (id, x, y) = r.unwrap();
         solmu.entry((x.div_euclid(SOLU), y.div_euclid(SOLU))).or_default().push((x, y, id));
     }
-    let mut kaari: HashMap<(i64, i64), &'static str> = HashMap::new();
+    let mut kaari: Kaaret = HashMap::new();
     let mut st = con.prepare(&format!("SELECT refs, tags['highway'], tags['surface'], tags['embankment'], tags['name'], tags['bicycle']
       FROM ST_ReadOSM({p}) WHERE kind='way' AND tags['highway'] IS NOT NULL")).unwrap();
     let o = |r: &duckdb::Row, i| r.get::<_, Option<String>>(i);
-    for r in st.query_map([], |r| Ok((r.get::<_, duckdb::types::Value>(0)?, r.get::<_, String>(1)?, o(r, 2)?, o(r, 3)?, o(r, 4)?, o(r, 5)?))).unwrap() {
+    for (tie, r) in st.query_map([], |r| Ok((r.get::<_, duckdb::types::Value>(0)?, r.get::<_, String>(1)?, o(r, 2)?, o(r, 3)?, o(r, 4)?, o(r, 5)?))).unwrap().enumerate() {
         let (refs, h, s, e, nm, bi) = r.unwrap();
         let duckdb::types::Value::List(refs) = refs else { continue };
         let refs: Vec<i64> = refs.into_iter().filter_map(|v| if let duckdb::types::Value::BigInt(i) = v { Some(i) } else { None }).collect();
         let t = taso(&h, luokka(s.as_deref(), e.as_deref(), nm.as_deref()), bi.as_deref());
-        for w in refs.windows(2) { kaari.insert((w[0].min(w[1]), w[0].max(w[1])), t); }
+        for w in refs.windows(2) { kaari.entry((w[0].min(w[1]), w[0].max(w[1]))).or_default().push((tie as u32, t)); }
     }
     let sq = rusqlite::Connection::open(db).unwrap();
     let mut st = sq.prepare("SELECT start_node, end_node, geometry, tags FROM segment").unwrap();
     let mut kartta = serde_json::Map::new();
     let mut maarat: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut osiin = 0usize;
     for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Vec<u8>>(2)?, r.get::<_, String>(3)?))).unwrap() {
         let (s, e, g, tags) = r.unwrap();
         let t: Vec<&str> = tags.split(',').collect();
         if !t.contains(&"walk") || t.contains(&"car") { continue; }
         let pisteet: Vec<(i32, i32)> = g.chunks_exact(8)
             .map(|c| (i32::from_le_bytes(c[0..4].try_into().unwrap()), i32::from_le_bytes(c[4..8].try_into().unwrap()))).collect();
-        let taso = rivin_taso(&pisteet, &solmu, &kaari);
-        *maarat.entry(taso).or_default() += 1;
-        kartta.insert(format!("{s}>{e}"), taso.into());
+        let osat = rivin_osat(&pisteet, &solmu, &kaari);
+        if osat.len() > 1 { osiin += 1; }
+        for o in &osat { *maarat.entry(o.2).or_default() += 1; }
+        kartta.insert(format!("{s}>{e}"), serde_json::json!(osat.iter().map(|o| serde_json::json!([o.0, o.1, o.2])).collect::<Vec<_>>()));
     }
     std::fs::write(ulos, serde_json::to_string(&kartta).unwrap()).unwrap();
-    for (l, m) in &maarat { eprintln!("{l} {m}"); }
-    eprintln!("yhteensä {} kävelyriviä, {}", maarat.values().sum::<usize>(), ulos.display());
+    for (l, m) in &maarat { eprintln!("osia {l} {m}"); }
+    eprintln!("yhteensä {} kävelyriviä, joista {osiin} jakautuu osiin, {}", kartta.len(), ulos.display());
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{luokka, rivin_taso, taso, Ruudukko, SOLU};
+    use super::{luokka, rivin_osat, taso, Kaaret, Ruudukko, SOLU};
     use std::collections::HashMap;
-    #[test]
-    fn rivin_taso_pidemman_osan_mukaan() {
+    fn ruudukko(p: &[(i32, i32, i64)]) -> Ruudukko {
         let mut solmut: Ruudukko = HashMap::new();
-        for (x, y, id) in [(0, 0, 1), (1000, 0, 2), (4000, 0, 3)] { solmut.entry((x / SOLU, y / SOLU)).or_default().push((x, y, id)); }
-        let kaari: HashMap<(i64, i64), &str> = [((1, 2), "sora"), ((2, 3), "asfaltti")].into_iter().collect();
-        assert_eq!(rivin_taso(&[(0, 0), (1000, 0), (4000, 0)], &solmut, &kaari), "asfaltti");
+        for &(x, y, id) in p { solmut.entry((x / SOLU, y / SOLU)).or_default().push((x, y, id)); }
+        solmut
+    }
+    #[test]
+    fn rivin_osat_tasoittain() {
+        let solmut = ruudukko(&[(0, 0, 1), (1000, 0, 2), (2000, 0, 3), (4000, 0, 4)]);
+        let kaari: Kaaret = [((1, 2), vec![(0, "asfaltti")]), ((2, 3), vec![(0, "asfaltti")]), ((3, 4), vec![(1, "sora")])].into_iter().collect();
+        assert_eq!(rivin_osat(&[(0, 0), (1000, 0), (2000, 0), (4000, 0)], &solmut, &kaari), vec![(0, 2, "asfaltti"), (2, 3, "sora")]);
         // Sivuun siirretty suunnattu rivi, noin 2 m solmuista.
-        assert_eq!(rivin_taso(&[(1010, 17), (10, 17)], &solmut, &kaari), "sora");
-        assert_eq!(rivin_taso(&[(0, 0), (0, 3000)], &solmut, &kaari), "tuntematon");
+        assert_eq!(rivin_osat(&[(4010, 17), (2010, 17)], &solmut, &kaari), vec![(0, 1, "sora")]);
+        assert_eq!(rivin_osat(&[(0, 0), (0, 3000)], &solmut, &kaari), vec![(0, 1, "tuntematon")]);
+        // Tunnistamaton välipiste saa edellisen osan tason.
+        assert_eq!(rivin_osat(&[(0, 0), (1000, 0), (1500, 3000), (2000, 0)], &solmut, &kaari), vec![(0, 3, "asfaltti")]);
+    }
+    #[test]
+    fn yhteinen_kaari_rivin_tien_mukaan() {
+        // Kaari 2-3 kuuluu sekä soratiehen 0 että asfalttitiehen 1; rivi seuraa tietä 0, joten kaari on sora,
+        // vaikka asfalttitie luettiin viimeisenä.
+        let solmut = ruudukko(&[(0, 0, 1), (1000, 0, 2), (2000, 0, 3)]);
+        let kaari: Kaaret = [((1, 2), vec![(0, "sora")]), ((2, 3), vec![(0, "sora"), (1, "asfaltti")])].into_iter().collect();
+        assert_eq!(rivin_osat(&[(0, 0), (1000, 0), (2000, 0)], &solmut, &kaari), vec![(0, 2, "sora")]);
     }
     #[test]
     fn tasot() {
