@@ -90,6 +90,104 @@ pub fn rivin_osat(pisteet: &[(i32, i32)], solmut: &Ruudukko, kaari: &Kaaret) -> 
     osat
 }
 
+/// Helsingin kevytliikenneaineiston päällystemateriaali (materiaali-kenttä) pintaluokaksi luokka():n luokilla, tai None,
+/// kun materiaali ei kerro päällystettä (Ei tiedossa, Niitty, Muu materiaali) tai sen luokka on epäselvä (Puu, Teräsritilä,
+/// Maatiili, Sirotepintaus).
+pub fn hki_luokka(materiaali: &str) -> Option<&'static str> {
+    let surface = match materiaali {
+        "Asfalttibetoni" => "asphalt",
+        "Betonikivi" | "Noppakivi" | "Graniittikivi" | "Nurmikivi" | "Luonnonkivilaatta" | "Betonilaatta" => "paving_stones",
+        "Betoni - valettu" => "concrete",
+        "Kivituhka" => "fine_gravel",
+        "Sora" | "Murske" => "gravel",
+        _ => return None,
+    };
+    Some(luokka(Some(surface), None, None))
+}
+
+/// Helsingin aineiston alue: pintataso, ulko- ja sisärenkaat metreinä (EPSG:3067) sekä ympäröivä suorakulmio.
+pub struct Alue { pub taso: &'static str, pub renkaat: Vec<Vec<(f64, f64)>>, pub laatikko: (f64, f64, f64, f64) }
+
+/// Suurin etäisyys rivin pisteestä alueeseen metreinä. Suunnattujen rivien geometria on siirretty sivuun tien keskilinjalta.
+const HKI_SALLITTU: f64 = 3.0;
+
+fn pisteen_etaisyys(p: (f64, f64), a: &Alue) -> f64 {
+    let (x0, y0, x1, y1) = a.laatikko;
+    if p.0 < x0 - HKI_SALLITTU || p.0 > x1 + HKI_SALLITTU || p.1 < y0 - HKI_SALLITTU || p.1 > y1 + HKI_SALLITTU { return f64::INFINITY; }
+    let mut sisalla = false;
+    let mut d = f64::INFINITY;
+    for r in &a.renkaat { for e in r.windows(2) {
+        let (u, v) = (e[0], e[1]);
+        if (u.1 > p.1) != (v.1 > p.1) && p.0 < u.0 + (p.1 - u.1) / (v.1 - u.1) * (v.0 - u.0) { sisalla = !sisalla; }
+        let (dx, dy) = (v.0 - u.0, v.1 - u.1);
+        let l2 = dx * dx + dy * dy;
+        let t = if l2 == 0.0 { 0.0 } else { (((p.0 - u.0) * dx + (p.1 - u.1) * dy) / l2).clamp(0.0, 1.0) };
+        d = d.min(((p.0 - u.0 - t * dx).powi(2) + (p.1 - u.1 - t * dy).powi(2)).sqrt());
+    } }
+    if sisalla { 0.0 } else { d }
+}
+
+/// Murtoviivan (metreinä) pintataso Helsingin aineistosta: viiva näytteistetään noin 2 m välein, kunkin näytepisteen
+/// luokka on alue, jonka sisällä tai enintään HKI_SALLITTU päässä se on (lähin alue), ja taso on luokka, jonka alueella on yli
+/// puolet näytepisteistä. Tasapelissä luokan nimen aakkosjärjestyksen ensimmäinen.
+pub fn hki_taso(viiva: &[(f64, f64)], alueet: &[Alue]) -> Option<&'static str> {
+    let mut naytteet: Vec<(f64, f64)> = vec![];
+    for e in viiva.windows(2) {
+        let l = ((e[1].0 - e[0].0).powi(2) + (e[1].1 - e[0].1).powi(2)).sqrt();
+        let n = (l / 2.0).ceil().max(1.0) as usize;
+        for i in 0..n { let t = (i as f64 + 0.5) / n as f64; naytteet.push((e[0].0 + t * (e[1].0 - e[0].0), e[0].1 + t * (e[1].1 - e[0].1))); }
+    }
+    if naytteet.is_empty() { return None; }
+    let mut maarat: BTreeMap<&'static str, usize> = BTreeMap::new();
+    for &p in &naytteet {
+        let mut paras: Option<(f64, &'static str)> = None;
+        for a in alueet {
+            let d = pisteen_etaisyys(p, a);
+            if d <= HKI_SALLITTU && paras.is_none_or(|(e, _)| d < e) { paras = Some((d, a.taso)); }
+        }
+        if let Some((_, t)) = paras { *maarat.entry(t).or_default() += 1; }
+    }
+    let (t, m) = maarat.iter().max_by(|x, y| x.1.cmp(y.1).then(y.0.cmp(x.0))).map(|(t, m)| (*t, *m))?;
+    if m * 2 > naytteet.len() { Some(t) } else { None }
+}
+
+/// Korvaa rivin tuntemattomat osat Helsingin aineiston tasolla, kun se löytyy, ja yhdistää peräkkäiset samantasoiset osat.
+pub fn tayta_hki(osat: Vec<(usize, usize, &'static str)>, viiva: &[(f64, f64)], alueet: &[Alue]) -> Vec<(usize, usize, &'static str)> {
+    let mut ulos: Vec<(usize, usize, &'static str)> = Vec::new();
+    for (a, b, t) in osat {
+        let t = if t == "tuntematon" { hki_taso(&viiva[a..=b], alueet).unwrap_or(t) } else { t };
+        match ulos.last_mut() { Some(o) if o.2 == t => o.1 = b, _ => ulos.push((a, b, t)) }
+    }
+    ulos
+}
+
+/// Lukee Helsingin kevytliikenneaineiston (lahde/tieverkko-lahteet/helsinki-kevytliikenne.json, EPSG:3067) alueet, joiden
+/// materiaali on tunnettu. Puuttuva tiedosto antaa tyhjän luettelon.
+fn lue_hki(lahde: &Path) -> Vec<Alue> {
+    let f = lahde.join("tieverkko-lahteet").join("helsinki-kevytliikenne.json");
+    let Ok(b) = std::fs::read(&f) else { eprintln!("hki-kevytliikenne puuttuu: {}", f.display()); return vec![] };
+    let j: serde_json::Value = serde_json::from_slice(&b).unwrap();
+    let ring = |r: &serde_json::Value| -> Vec<(f64, f64)> { r.as_array().unwrap().iter().map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap())).collect() };
+    let mut alueet = vec![];
+    for ft in j["features"].as_array().into_iter().flatten() {
+        let Some(l) = ft["properties"]["materiaali"].as_str().and_then(hki_luokka) else { continue };
+        let taso = if l == "asfaltti" { "asfaltti" } else { "sora" };
+        let g = &ft["geometry"];
+        let polyt: Vec<&serde_json::Value> = match g["type"].as_str() {
+            Some("Polygon") => vec![&g["coordinates"]],
+            Some("MultiPolygon") => g["coordinates"].as_array().unwrap().iter().collect(),
+            _ => vec![],
+        };
+        for poly in polyt {
+            let renkaat: Vec<Vec<(f64, f64)>> = poly.as_array().unwrap().iter().map(ring).collect();
+            let Some(ulko) = renkaat.first() else { continue };
+            let laatikko = ulko.iter().fold((f64::MAX, f64::MAX, f64::MIN, f64::MIN), |l, p| (l.0.min(p.0), l.1.min(p.1), l.2.max(p.0), l.3.max(p.1)));
+            alueet.push(Alue { taso, renkaat, laatikko });
+        }
+    }
+    alueet
+}
+
 pub fn pinta(lahde: &Path, db: &Path, ulos: &Path) {
     let pbf = lahde.join("geofabrik").join("finland-latest.osm.pbf");
     if !pbf.is_file() { eprintln!("pbf puuttuu: {}", pbf.display()); std::process::exit(1); }
@@ -119,6 +217,8 @@ pub fn pinta(lahde: &Path, db: &Path, ulos: &Path) {
         for &n in &refs { solmun_tiet.entry(n).or_default().push(tie as u32); }
         for w in refs.windows(2) { kaari.entry((w[0].min(w[1]), w[0].max(w[1]))).or_default().push((tie as u32, t)); }
     }
+    let hki = lue_hki(lahde);
+    let fwd = proj::Proj::new_known_crs("EPSG:4326", "EPSG:3067", None).unwrap();
     let sq = rusqlite::Connection::open(db).unwrap();
     let mut st = sq.prepare("SELECT start_node, end_node, geometry, tags FROM segment").unwrap();
     let mut kartta = serde_json::Map::new();
@@ -135,6 +235,11 @@ pub fn pinta(lahde: &Path, db: &Path, ulos: &Path) {
             let te = solmun_tiet.get(&e).cloned().unwrap_or_default();
             if let Some(w) = solmun_tiet.get(&s).and_then(|ts| ts.iter().find(|w| te.contains(w))) { osat[0].2 = tien_taso[w]; }
         }
+        if !hki.is_empty() && osat.iter().any(|o| o.2 == "tuntematon") {
+            let mut viiva: Vec<(f64, f64)> = pisteet.iter().map(|&(x, y)| (x as f64 / 1e7, y as f64 / 1e7)).collect();
+            fwd.convert_array(&mut viiva).unwrap();
+            osat = tayta_hki(osat, &viiva, &hki);
+        }
         if osat.len() > 1 { osiin += 1; }
         for o in &osat { *maarat.entry(o.2).or_default() += 1; }
         kartta.insert(format!("{s}>{e}"), serde_json::json!(osat.iter().map(|o| serde_json::json!([o.0, o.1, o.2])).collect::<Vec<_>>()));
@@ -146,7 +251,7 @@ pub fn pinta(lahde: &Path, db: &Path, ulos: &Path) {
 
 #[cfg(test)]
 mod tests {
-    use super::{luokka, rivin_osat, taso, Kaaret, Ruudukko, SOLU};
+    use super::{hki_luokka, hki_taso, luokka, rivin_osat, taso, tayta_hki, Alue, Kaaret, Ruudukko, SOLU};
     use std::collections::HashMap;
     fn ruudukko(p: &[(i32, i32, i64)]) -> Ruudukko {
         let mut solmut: Ruudukko = HashMap::new();
@@ -186,6 +291,39 @@ mod tests {
         assert_eq!(taso("track", "hiekka", None), "ajopolku");
         assert_eq!(taso("path", "asfaltti", Some("designated")), "polku-paallystetty");
         assert_eq!(taso("pedestrian", "tuntematon", None), "tuntematon");
+    }
+    fn alue(taso: &'static str, x0: f64, y0: f64, x1: f64, y1: f64) -> Alue {
+        Alue { taso, renkaat: vec![vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]], laatikko: (x0, y0, x1, y1) }
+    }
+    #[test]
+    fn hki_materiaalit() {
+        assert_eq!(hki_luokka("Asfalttibetoni"), Some("asfaltti"));
+        assert_eq!(hki_luokka("Betonikivi"), Some("asfaltti"));
+        assert_eq!(hki_luokka("Kivituhka"), Some("hiekka"));
+        assert_eq!(hki_luokka("Sora"), Some("hiekka"));
+        assert_eq!(hki_luokka("Ei tiedossa"), None);
+        assert_eq!(hki_luokka("Niitty"), None);
+    }
+    #[test]
+    fn hki_taso_alueesta() {
+        let alueet = [alue("asfaltti", 0.0, 0.0, 100.0, 2.0), alue("sora", 100.0, 0.0, 200.0, 2.0)];
+        // Alueen sisällä ja sivuun siirrettynä (2 m alueen ulkopuolella).
+        assert_eq!(hki_taso(&[(10.0, 1.0), (90.0, 1.0)], &alueet), Some("asfaltti"));
+        assert_eq!(hki_taso(&[(10.0, 4.0), (90.0, 4.0)], &alueet), Some("asfaltti"));
+        assert_eq!(hki_taso(&[(110.0, 1.0), (190.0, 1.0)], &alueet), Some("sora"));
+        // Yli puolet viivasta alueella: enemmistö ratkaisee.
+        assert_eq!(hki_taso(&[(40.0, 1.0), (140.0, 1.0)], &alueet), Some("asfaltti"));
+        // Kaukana alueista ei tasoa.
+        assert_eq!(hki_taso(&[(10.0, 50.0), (90.0, 50.0)], &alueet), None);
+    }
+    #[test]
+    fn hki_taytto_vain_tuntemattomille() {
+        let alueet = [alue("asfaltti", 0.0, 0.0, 100.0, 2.0)];
+        let viiva = [(0.0, 1.0), (50.0, 1.0), (100.0, 1.0)];
+        assert_eq!(tayta_hki(vec![(0, 2, "tuntematon")], &viiva, &alueet), vec![(0, 2, "asfaltti")]);
+        assert_eq!(tayta_hki(vec![(0, 1, "sora"), (1, 2, "tuntematon")], &viiva, &alueet), vec![(0, 1, "sora"), (1, 2, "asfaltti")]);
+        assert_eq!(tayta_hki(vec![(0, 1, "asfaltti"), (1, 2, "tuntematon")], &viiva, &alueet), vec![(0, 2, "asfaltti")]);
+        assert_eq!(tayta_hki(vec![(0, 2, "tuntematon")], &viiva, &[]), vec![(0, 2, "tuntematon")]);
     }
     #[test]
     fn pintaluokat() {
