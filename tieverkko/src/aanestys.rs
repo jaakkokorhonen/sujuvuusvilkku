@@ -39,7 +39,7 @@ DELETE FROM aanestys_saanto;
 INSERT INTO aanestys_saanto VALUES
  ('solmun_paikka', 'osm', 2, 'oletus: OSM-solmu voittaa, kun maastotietokannan piste on 8 metrin sisällä, nykyinen tulos lahteet.rs'),
  ('solmun_paikka', 'mtk', 1, 'oletus: maastotietokannan piste, tietomalli.md Maastotietokannan polut ja ajopolut'),
- ('leveys', 'hki_ajorata', 4, 'käyttäjä 9.12.2026: aluepolygoni on parempi kuin leveyskenttä, ajoneuvotiellä Helsingin ajorata-alueen reunat ensin, tietomalli.md osio Kulkutapojen sivuttainen sijainti'),
+ ('leveys', 'hki_ajorata', 4, 'käyttäjän päätös 9.12.2026, sanamuoto sessiorepossa, ajoneuvotiellä Helsingin ajorata-alueen reunat ensin, tietomalli.md osio Kulkutapojen sivuttainen sijainti'),
  ('leveys', 'osm', 3, 'oletus: nykyinen järjestys kevyen liikenteen tiellä main.rs, OSM width ensin; ajoneuvotiellä ehdokas on vain Digiroad, issue 38'),
  ('leveys', 'hki_kevytliikenne', 2, 'oletus: nykyinen järjestys kevyen liikenteen tiellä main.rs, Helsingin osan_leveys, kun OSM width puuttuu'),
  ('leveys', 'digiroad', 1, 'oletus: ajoneuvotien leveys main.rs, Digiroad DR_LEVEYS ARVO'),

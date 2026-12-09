@@ -480,7 +480,7 @@ Alueet, `area=yes`: aukio tai muu alue rakennetaan kuten OpenTripPlanner asetuks
 
 Kullakin kulkutavalla on oma segmenttinsä ja oma viivansa. Etäisyys mitataan keskiviivasta kulkusuunnan oikealle, W on Digiroadin ajoradan leveys. Auto on lähimpänä keskiviivaa, pyörä sen ja reunan välissä ja kävely uloimpana.
 
-**Ajoradan reunat.** Etäisyydet mitataan ajoradan reunoista. Ensisijainen lähde on Helsingin ajorata-alue `avoindata:YLRE_Katu_ja_viherosat_ajorata_alue`: jokaisessa tien viivan pisteessä mitataan kohtisuoraan etäisyys yhdistetyn ajorata-alueen reunaan oikealle d_O ja vasemmalle d_V. Kunkin ajosuunnan viivat sijoitetaan oman puolen leveydestä d: auto 0,5 d, pyörä 0,75 d ja kävely d. Jos ajorata-aluetta ei ole, d on puolet Digiroadin leveydestä W, jolloin taulukon arvot 0,25 W, 0,375 W ja 0,5 W ovat sama asia. Jos kumpaakaan ei ole, viivat jäävät keskiviivalle. Kun poikkileikkaus osuu risteävään ajorataan, käytetään lähimmän risteyksen ulkopuolisen pisteen etäisyyksiä. Lähteiden äänestys tehdään DuckDB:ssä leveyden äänestystaulussa, ja siirretyt viivat rakennetaan Rustissa. **Päätös 9.12.2026.** Käyttäjä: aluepolygoni on parempi kuin leveyskenttä, ja kaistat jaetaan aluepolygonille.
+**Ajoradan reunat.** Etäisyydet mitataan ajoradan reunoista. Ensisijainen lähde on Helsingin ajorata-alue `avoindata:YLRE_Katu_ja_viherosat_ajorata_alue`: jokaisessa tien viivan pisteessä mitataan kohtisuoraan etäisyys yhdistetyn ajorata-alueen reunaan oikealle d_O ja vasemmalle d_V. Kunkin ajosuunnan viivat sijoitetaan oman puolen leveydestä d: auto 0,5 d, pyörä 0,75 d ja kävely d. Jos ajorata-aluetta ei ole, d on puolet Digiroadin leveydestä W, jolloin taulukon arvot 0,25 W, 0,375 W ja 0,5 W ovat sama asia. Jos kumpaakaan ei ole, viivat jäävät keskiviivalle. Kun poikkileikkaus osuu risteävään ajorataan, käytetään lähimmän risteyksen ulkopuolisen pisteen etäisyyksiä. Lähteiden äänestys tehdään DuckDB:ssä leveyden äänestystaulussa, ja siirretyt viivat rakennetaan Rustissa. **Päätös 9.12.2026.** Kaistat jaetaan ajorata-alueen polygonille, käyttäjän päätös 9.12.2026, sanamuoto sessiorepossa.
 
 ```text
 keskiviiva 0                    0,25 W        0,375 W       reuna 0,5 W
@@ -505,7 +505,7 @@ keskiviiva 0                    0,25 W        0,375 W       reuna 0,5 W
 | 9 yksisuuntainen ajorata | `oneway=yes` tai `AJOSUUNTA` 3/4 | 0 | 0,375 W | 0,5 W | 19 § |
 | leveys tuntematon | ei Digiroadin leveyttä | keskiviiva | keskiviiva | keskiviiva | päätös 5.12.2026 |
 
-**Päätös 9.12.2026.** Kävely, pyöräily ja autoilu tehdään ajoradalla omina segmentteinään omille viivoilleen, kävely uloimpana. **Peruste.** Käyttäjä 9.12.2026: jalankulkija uloimmaksi, pyöräilijä keskikohtaa lähemmäksi ja autokaistat keskelle; rivi kävelyn segmentti, kaksisuuntainen väylä: "Kävely tehdään kumpaankin suuntaan omana segmenttinään".
+**Päätös 9.12.2026.** Kävely, pyöräily ja autoilu tehdään ajoradalla omina segmentteinään omille viivoilleen, kävely uloimpana. **Peruste.** Käyttäjän päätös 9.12.2026, sanamuoto sessiorepossa; rivi kävelyn segmentti, kaksisuuntainen väylä: "Kävely tehdään kumpaankin suuntaan omana segmenttinään".
 
 **Oletus.** Pyörän etäisyys 0,375 W on ajokaistan ulomman puolikkaan keskikohta. Laki sanoo vain "niin lähellä ajoradan oikeaa reunaa kuin turvallisuutta vaarantamatta on mahdollista", 19 §, eikä lukua ole muualla.
 

@@ -186,7 +186,7 @@ pub fn siirra_pisteittain(c: &[f64], d: &[f64]) -> Vec<f64> {
     out
 }
 
-/// Ajorata-alueen reunojen mittausväli, käyttäjä 9.12.2026: kaistat jaetaan polygonille koko viivan matkalta, 5 m välein.
+/// Ajorata-alueen reunojen mittausväli, käyttäjän päätös 9.12.2026, sanamuoto sessiorepossa, 5 m välein.
 pub const TIHENNYS_M: f64 = 5.0;
 
 /// Viiva tihennettynä: alkuperäiset kärjet säilyvät, ja kukin sivu jaetaan yhtä pitkiin osiin, enintään `vali` metriä.
