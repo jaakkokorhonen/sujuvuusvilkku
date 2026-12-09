@@ -193,6 +193,25 @@ INSERT INTO rivi VALUES (0, 1, 2, [1, 2], [], 100, false, 'tie', ['car', 'walk']
             (2, -5, 3, "x".into(), vec![0.0, 0.0, 1.0, 1.0]), (3, 3, 1, "polku,walk".into(), vec![24.2, 60.2, 24.0, 60.0])]);
     }
 
+    /// Pyöristyksen jälkeen peräkkäiset identtiset pisteet poistuvat sekä SQL:ssä että Rustissa, ja vähintään kaksi pistettä jää.
+    #[test]
+    fn toistuva_piste_poistuu() {
+        let con = kanta();
+        con.execute_batch("CREATE TABLE s (ll DOUBLE[])").unwrap();
+        let tap: Vec<(Vec<f64>, usize)> = vec![
+            (vec![24.0, 60.0, 24.00000001, 60.00000001, 24.1, 60.1], 2),
+            (vec![24.0, 60.0, 24.00000001, 60.0], 2),
+            (vec![24.0, 60.0, 24.1, 60.1, 24.2, 60.2], 3)];
+        for (ll, n) in tap {
+            let b = geometria_blob(&ll);
+            assert_eq!(b.len(), n * 8, "{ll:?}");
+            con.execute_batch("DELETE FROM s").unwrap();
+            con.execute(&format!("INSERT INTO s VALUES ([{}])", ll.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")), []).unwrap();
+            let sql: Vec<u8> = con.query_row(&format!("SELECT {GEOMETRIA_SQL} FROM s"), [], |r| r.get(0)).unwrap();
+            assert_eq!(sql, b, "{ll:?}");
+        }
+    }
+
     /// Ajoradan kävely ei pääty umpipäähän, josta auto jatkuu: poisto etenee naapuriin, molemmat suunnat poistuvat,
     /// tien oikea pää, rajasolmu ja kävelyn risteys jäävät, ja autoa kantavalta segmentiltä poistuu vain kävely.
     #[test]
@@ -300,7 +319,24 @@ pub fn luo_alue_segmentti(con: &duckdb::Connection) {
 }
 
 /// Taulun segmentti s-rivin ll aluetiedoston geometriaksi SQL:llä: little-endian Int32 lon,lat, kiintopiste 1e-7 astetta.
-const GEOMETRIA_SQL: &str = "unhex(array_to_string(list_transform(list_transform(s.ll, lambda v: lpad(to_hex(round(v * 1e7)::BIGINT & 4294967295), 8, '0')), lambda h: h[7:8] || h[5:6] || h[3:4] || h[1:2]), ''))";
+/// Pyöristyksen jälkeen peräkkäiset identtiset pisteet poistetaan kuten funktiossa geometria_blob.
+const GEOMETRIA_SQL: &str = "unhex(array_to_string(list_transform(list_transform(flatten(CASE
+  WHEN len(list_filter(list_transform(range(len(s.ll) // 2), lambda i: [round(s.ll[2 * i + 1] * 1e7)::BIGINT, round(s.ll[2 * i + 2] * 1e7)::BIGINT]),
+    lambda v, j: j = 1 OR v <> list_transform(range(len(s.ll) // 2), lambda i: [round(s.ll[2 * i + 1] * 1e7)::BIGINT, round(s.ll[2 * i + 2] * 1e7)::BIGINT])[j - 1])) >= 2
+  THEN list_filter(list_transform(range(len(s.ll) // 2), lambda i: [round(s.ll[2 * i + 1] * 1e7)::BIGINT, round(s.ll[2 * i + 2] * 1e7)::BIGINT]),
+    lambda v, j: j = 1 OR v <> list_transform(range(len(s.ll) // 2), lambda i: [round(s.ll[2 * i + 1] * 1e7)::BIGINT, round(s.ll[2 * i + 2] * 1e7)::BIGINT])[j - 1])
+  ELSE [[round(s.ll[1] * 1e7)::BIGINT, round(s.ll[2] * 1e7)::BIGINT], [round(s.ll[len(s.ll) - 1] * 1e7)::BIGINT, round(s.ll[len(s.ll)] * 1e7)::BIGINT]] END),
+  lambda v: lpad(to_hex(v & 4294967295), 8, '0')), lambda h: h[7:8] || h[5:6] || h[3:4] || h[1:2]), ''))";
+
+/// Pisteet ll (lon,lat,...) aluetiedoston geometriaksi: little-endian Int32, kiintopiste 1e-7 astetta. Peräkkäiset pisteet,
+/// jotka ovat pyöristyksen jälkeen samat, kirjoitetaan kerran; jos jäljelle jäisi yksi piste, kirjoitetaan ensimmäinen ja viimeinen.
+pub fn geometria_blob(ll: &[f64]) -> Vec<u8> {
+    let p: Vec<(i32, i32)> = ll.chunks(2).map(|c| ((c[0] * 1e7).round() as i32, (c[1] * 1e7).round() as i32)).collect();
+    let mut q: Vec<(i32, i32)> = vec![];
+    for &x in &p { if q.last() != Some(&x) { q.push(x); } }
+    if q.len() < 2 && !p.is_empty() { q = vec![p[0], p[p.len() - 1]]; }
+    q.iter().flat_map(|&(x, y)| x.to_le_bytes().into_iter().chain(y.to_le_bytes())).collect()
+}
 
 /// Rajausajon alue: kaikki taulun segmentti rivit tunnisteen järjestyksessä tauluun alue_segmentti SQL:llä, jolloin
 /// segmentit eivät kulje Rustin muistin kautta.
@@ -313,7 +349,7 @@ SELECT ?, row_number() OVER (ORDER BY s.id) - 1, s.s, s.e, {GEOMETRIA_SQL}, s.ta
 pub fn kirjoita_alue_segmentit<'a>(con: &duckdb::Connection, alue: &str, alku: i64, segs: impl Iterator<Item = &'a Seg>) {
     let mut ap = con.appender("alue_segmentti").unwrap();
     for (i, s) in segs.enumerate() {
-        let blob: Vec<u8> = s.ll.iter().flat_map(|v| ((v * 1e7).round() as i32).to_le_bytes()).collect();
+        let blob = geometria_blob(&s.ll);
         ap.append_row(duckdb::params![alue, alku + i as i64, s.s, s.e, blob, s.tags, s.lim, s.lahteet]).unwrap();
     }
 }
