@@ -274,7 +274,7 @@ fn has_vehicle(modes: &[String]) -> bool { modes.iter().any(|m| m == "car" || m 
 
 #[cfg(test)]
 mod lim_tests {
-    use super::has_vehicle;
+    use super::{has_vehicle, ajoradan_rivit};
     fn v(a: &[&str]) -> Vec<String> { a.iter().map(|s| s.to_string()).collect() }
     /// Nimi Digiroadista liitetyllä palalla, muuten name:fi ja name:sv, ja OSM name vain kun ne puuttuvat.
     #[test]
@@ -286,6 +286,14 @@ mod lim_tests {
         assert_eq!(kadun_nimi(&osm, None), v(&["Turvapolku", "Värnstigen", ""]));
         assert_eq!(kadun_nimi(&t(&[("name", "Storgatan")]), None), v(&["", "", "Storgatan"]));
         assert_eq!(kadun_nimi(&t(&[]), None), v(&["", "", ""]));
+    }
+    #[test]
+    fn ajoradan_kulkutavat_omille_riveille() {
+        let m = ["car", "bicycle", "walk", "running"];
+        assert_eq!(ajoradan_rivit(&m, true, false), vec![(vec!["car"], 0.25), (vec!["bicycle"], 0.375), (vec!["walk", "running"], -0.5)]);
+        assert_eq!(ajoradan_rivit(&m, false, false), vec![(vec!["car"], 0.0), (vec!["bicycle"], 0.375), (vec!["walk", "running"], -0.5)]);
+        assert_eq!(ajoradan_rivit(&m, true, true), vec![(vec!["car"], 0.0), (vec!["bicycle"], 0.0), (vec!["walk", "running"], 0.0)]);
+        assert_eq!(ajoradan_rivit(&["car"], true, false), vec![(vec!["car"], 0.25)]);
     }
     #[test]
     fn kavelyrivi_ei_saa_rajoitusta() {
@@ -373,11 +381,13 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
         let bike_dirs = bike_dirs(tv("oneway:bicycle"), &dirs);
         for dv in [1, -1] {
             let modes = road_modes(dv, &dirs, &bike_dirs, no_bike, no_foot || sw.walk_elsewhere, shoulder_dirs.contains(&dv), lane_dirs_all.contains(&dv), h == "living_street");
-            emit(b, dv, &tag, if ow == 0 { 0.25 } else { 0.0 }, false, &modes, 0.0, 0.0);
+            for (m, f) in ajoradan_rivit(&modes, ow == 0, h == "living_street") { emit(b, dv, &tag, f, false, &m, 0.0, 0.0); }
         }
+        // Piennar: pyörä ajosuuntaan ja kävely vastasuuntaan omina segmentteinään samalla viivalla 0,5 W,
+        // tietomalli.md osio Kulkutapojen sivuttainen sijainti, skenaario 2.
         for &dv in &shoulder_dirs {
-            let m: &[&str] = if no_foot { &["bicycle"] } else { &["bicycle", "walk", "running"] };
-            emit(b, dv, "shoulder", 0.5, false, m, 0.0, 0.0);
+            emit(b, dv, "shoulder", 0.5, false, &["bicycle"], 0.0, 0.0);
+            if !no_foot { emit(b, -dv, "shoulder", -0.5, false, &["walk", "running"], 0.0, 0.0); }
         }
         for side in ["right", "left"] {
             let v = match cyc(side) { Some(v @ ("lane" | "track")) => v, _ => continue };
@@ -442,6 +452,18 @@ fn bike_dirs(ob: Option<&str>, car_dirs: &[i32]) -> Vec<i32> {
         Some("-1") => vec![-1],
         _ => car_dirs.to_vec(),
     }
+}
+
+/// Ajoradan kulkutavat kulkutaparyhmittäin omiksi riveiksi ja kunkin sivusiirto osuutena leveydestä W kulkusuunnan oikealle,
+/// tietomalli.md osio Kulkutapojen sivuttainen sijainti: auto 0,25 W kaksisuuntaisella ja 0 yksisuuntaisella, pyörä 0,375 W,
+/// kävely 0,5 W kulkusuunnan vasemmalle eli vastaantulevaa liikennettä kohti, 13 § 3 mom. Pihakadulla kaikki keskiviivalle.
+/// Tuntematon leveys pitää viivan keskiviivalla funktiossa piece.
+fn ajoradan_rivit(modes: &[&'static str], kaksisuuntainen: bool, living: bool) -> Vec<(Vec<&'static str>, f64)> {
+    let ryhmat: [(&[&str], f64); 3] = [(&["car"], if kaksisuuntainen { 0.25 } else { 0.0 }), (&["bicycle"], 0.375), (&["walk", "running"], -0.5)];
+    ryhmat.iter().filter_map(|(g, f)| {
+        let m: Vec<&'static str> = modes.iter().copied().filter(|x| g.contains(x)).collect();
+        if m.is_empty() { None } else { Some((m, if living { 0.0 } else { *f })) }
+    }).collect()
 }
 
 /// Ajoradan segmentin kulkutavat suuntaan `dv`. oneway koskee ajoneuvoja: auto kulkee `car_dirs`,
