@@ -277,6 +277,23 @@ mod lim_tests {
         assert!(has_vehicle(&v(&["car"])));
         assert!(has_vehicle(&v(&["bicycle", "walk"])));
     }
+    #[test]
+    fn oneway_bicycle_ajoneuvotiella() {
+        use super::bike_dirs;
+        assert_eq!(bike_dirs(Some("no"), &[1]), vec![1, -1]);
+        assert_eq!(bike_dirs(Some("yes"), &[1, -1]), vec![1]);
+        assert_eq!(bike_dirs(Some("-1"), &[1, -1]), vec![-1]);
+        assert_eq!(bike_dirs(None, &[-1]), vec![-1]);
+    }
+    #[test]
+    fn oneway_koskee_vain_ajoneuvoja() {
+        use super::road_modes;
+        // oneway=yes: vastasuuntaan vain kävely ja juoksu
+        assert_eq!(road_modes(-1, &[1], &[1], false, false, false, false, false), vec!["walk", "running"]);
+        assert_eq!(road_modes(1, &[1], &[1], false, false, false, false, false), vec!["car", "bicycle", "walk", "running"]);
+        // oneway:bicycle=no: pyörä myös vastavirtaan
+        assert_eq!(road_modes(-1, &[1], &[1, -1], false, false, false, false, false), vec!["bicycle", "walk", "running"]);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -334,11 +351,10 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
         for side in ["right", "left"] {
             if matches!(cyc(side), Some("lane") | Some("track")) { lane_dirs_all.insert(if ow != 0 { ow } else if side == "right" { 1 } else { -1 }); }
         }
-        for &dv in &dirs {
-            let mut modes = vec!["car"];
-            if !no_bike && !shoulder_dirs.contains(&dv) && !lane_dirs_all.contains(&dv) { modes.push("bicycle"); }
-            if !no_foot && !sw.walk_elsewhere && !shoulder_dirs.contains(&dv) && h != "living_street" { modes.extend(["walk", "running"]); }
-            if h == "living_street" { modes = vec!["car", "bicycle", "walk", "running"]; }
+        // Pyörän ajosuunnat: oneway:bicycle ohittaa auton ajosuunnan, OSM Key:oneway:bicycle.
+        let bike_dirs = bike_dirs(tv("oneway:bicycle"), &dirs);
+        for dv in [1, -1] {
+            let modes = road_modes(dv, &dirs, &bike_dirs, no_bike, no_foot || sw.walk_elsewhere, shoulder_dirs.contains(&dv), lane_dirs_all.contains(&dv), h == "living_street");
             emit(b, dv, &tag, if ow == 0 { 0.25 } else { 0.0 }, false, &modes, 0.0, 0.0);
         }
         for &dv in &shoulder_dirs {
@@ -386,6 +402,33 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
             for dv in [1, -1] { emit(b, dv, &tag, 0.0, false, &modes, kr, 0.0); }
         }
     }
+}
+
+/// Ajoneuvotien pyöräilysuunnat: `oneway:bicycle=no` molemmat, `yes`/`1`/`true` OSM-järjestys,
+/// `-1` vastaan, muuten auton suunnat `car_dirs`.
+fn bike_dirs(ob: Option<&str>, car_dirs: &[i32]) -> Vec<i32> {
+    match ob {
+        Some("no") => vec![1, -1],
+        Some("yes" | "1" | "true") => vec![1],
+        Some("-1") => vec![-1],
+        _ => car_dirs.to_vec(),
+    }
+}
+
+/// Ajoradan segmentin kulkutavat suuntaan `dv`. oneway koskee ajoneuvoja: auto kulkee `car_dirs`,
+/// pyörä `bike_dirs`, kävely ja juoksu aina molempiin suuntiin, ellei kävely ole muualla tai pientareella.
+#[allow(clippy::too_many_arguments)]
+fn road_modes(dv: i32, car_dirs: &[i32], bike_dirs: &[i32], no_bike: bool, no_walk: bool, shoulder: bool, lane: bool, living: bool) -> Vec<&'static str> {
+    let mut m = vec![];
+    if car_dirs.contains(&dv) { m.push("car"); }
+    if living {
+        if bike_dirs.contains(&dv) && !no_bike { m.push("bicycle"); }
+        m.extend(["walk", "running"]);
+        return m;
+    }
+    if !no_bike && bike_dirs.contains(&dv) && !shoulder && !lane { m.push("bicycle"); }
+    if !no_walk && !shoulder { m.extend(["walk", "running"]); }
+    m
 }
 
 /// Taajaman pilkkomissääntö, tietomalli.md: osien määrä pituuden mukaan.
