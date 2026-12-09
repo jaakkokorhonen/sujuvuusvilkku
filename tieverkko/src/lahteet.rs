@@ -22,7 +22,7 @@ const MML_WAY: i64 = 1_000_000_000_000_000;
 /// Kääntöpaikan lenkin solmujen ja tien tunnisteiden alku, käyttäjä 9.12.2026.
 const KAANTO_SOLMU: i64 = 3_000_000_000_000_000;
 /// Kääntöpaikan lenkin säde metreinä, ensimmäinen oletus.
-const KAANTO_R_M: f64 = 8.0;
+const KAANTO_R_M: f64 = 3.0;
 const MML_NODE: i64 = 2_000_000_000_000_000;
 const MML_PISTEET: i64 = 10_000;
 
@@ -128,11 +128,11 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
         FROM yksi y JOIN osm_node t ON t.id = y.tid JOIN osm_node q ON q.id = y.prev)
       SELECT tags, tid, tx, ty, k, ux0 / sqrt(ux0 * ux0 + uy0 * uy0) ux, uy0 / sqrt(ux0 * ux0 + uy0 * uy0) uy FROM g WHERE ux0 * ux0 + uy0 * uy0 > 0"));
     run("kaanto osm_node", &format!("INSERT INTO osm_node SELECT {KAANTO_SOLMU} + tid * 10 + i,
-        tx + {KAANTO_R_M} * ux / (111320 * k) + {KAANTO_R_M} * cos(atan2(-uy, -ux) + i * pi() / 4) / (111320 * k),
-        ty + {KAANTO_R_M} * uy / 111320 + {KAANTO_R_M} * sin(atan2(-uy, -ux) + i * pi() / 4) / 111320
+        tx + {KAANTO_R_M} * ux / (111320 * k) + {KAANTO_R_M} * cos(atan2(-uy, -ux) - i * pi() / 4) / (111320 * k),
+        ty + {KAANTO_R_M} * uy / 111320 + {KAANTO_R_M} * sin(atan2(-uy, -ux) - i * pi() / 4) / 111320
       FROM kaanto, range(1, 8) r(i)"));
     run("kaanto osm_way", &format!("INSERT INTO osm_way SELECT {KAANTO_SOLMU} + tid, [tid] || [{KAANTO_SOLMU} + tid * 10 + i FOR i IN range(1, 8)] || [tid],
-        map_concat(map_from_entries(list_filter(map_entries(tags), lambda e: e.key <> 'oneway')), MAP {{'oneway': 'yes'}}) FROM kaanto"));
+        map_concat(map_from_entries(list_filter(map_entries(tags), lambda e: e.key <> 'oneway')), MAP {{'oneway': 'yes', 'width': '4', 'foot': 'no', 'bicycle': 'no'}}) FROM kaanto"));
     // Maanmittauslaitoksen maastotietokannan polut ja ajopolut, tietomalli.md Maastotietokannan polut ja ajopolut.
     // Kohde jää pois, kun OSM-tie on enintään 8 m kohteen keskipisteestä ja suuntaero on enintään 30°. Muut kohteet
     // lisätään OSM-teiksi: polku highway=path ja ajopolku highway=track. Päätepiste liitetään lähimpään OSM-solmuun

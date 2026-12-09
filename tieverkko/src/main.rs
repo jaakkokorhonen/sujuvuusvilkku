@@ -214,6 +214,8 @@ fn tieverkot(mut a: Vec<String>) {
     drop(katk);
     let n = alueet::siivoa_kulkutavat(&con);
     let nr = alueet::rajoitus_vain_ajoneuvolle(&con);
+    // Kääntöpaikan lenkki saa tulotien nopeusrajoituksen, ei Digiroadin lähimmän tien rajoitusta.
+    con.execute_batch("UPDATE segmentti r SET lim = (SELECT max(t.lim) FROM segmentti t WHERE t.s < 3000000000000000 AND t.e < 3000000000000000 AND t.lim IS NOT NULL AND (t.s = r.s OR t.e = r.s OR t.s = r.e OR t.e = r.e OR t.s = (r.s - 3000000000000000) // 10 OR t.e = (r.s - 3000000000000000) // 10 OR t.s = (r.e - 3000000000000000) // 10 OR t.e = (r.e - 3000000000000000) // 10)) WHERE (r.s >= 3000000000000000 OR r.e >= 3000000000000000) AND r.lim IS NOT NULL").unwrap();
     log(&format!("nopeusrajoitus poistettu {nr} segmentiltä, joilla ei ole ajoneuvoa"));
     let (kok, kpuuttui) = korjaukset::sovella(&con, &korjaukset::lue(korjaukset::CSV));
     log(&format!("korjaukset.csv: sovellettu {kok}, kohde puuttui {kpuuttui}"));
