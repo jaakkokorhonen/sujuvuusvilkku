@@ -121,6 +121,8 @@ let AJORATA_VALINTA = '';
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5], 'line-dasharray': MODE_STYLE.bicycle.dash } });
   // Sujuvuusnavigointi (nopeudet-<kulkutapa>) on kaikkien tasojen päällä: siirretään viimeisiksi aina kun tasoja lisätään.
+  // Matkat leveämpinä kuin verkon viivat (verkko 1,5–5 px), jotta päällimmäinen matka ei peity samanvärisen verkon alle.
+  for (const m of Object.keys(MODE_STYLE)) map.setPaintProperty('nopeudet-' + m, 'line-width', ['interpolate', ['linear'], ['zoom'], 13, 3, 18, 8]);
   const sujuvuusYlos = () => { for (const m of Object.keys(MODE_STYLE)) map.moveLayer('nopeudet-' + m); };
   // Ajoradan reunaviiva <alue>-ajorata.geojson (tieverkko ajorata, ajorata.rs): ohut beesi viiva, verkon viivojen alla.
   // Puuttuvaa tiedostoa ei piirretä, eikä silloin ole valintaruutuakaan.
