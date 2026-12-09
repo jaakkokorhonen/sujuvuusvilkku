@@ -274,7 +274,7 @@ fn has_vehicle(modes: &[String]) -> bool { modes.iter().any(|m| m == "car" || m 
 
 #[cfg(test)]
 mod lim_tests {
-    use super::{has_vehicle, ajoradan_rivit};
+    use super::{has_vehicle, ajoradan_rivit, kevyen_rivit};
     fn v(a: &[&str]) -> Vec<String> { a.iter().map(|s| s.to_string()).collect() }
     /// Nimi Digiroadista liitetyllä palalla, muuten name:fi ja name:sv, ja OSM name vain kun ne puuttuvat.
     #[test]
@@ -294,6 +294,11 @@ mod lim_tests {
         assert_eq!(ajoradan_rivit(&m, false, false), vec![(vec!["car"], 0.0), (vec!["bicycle"], 0.375), (vec!["walk", "running"], -0.5)]);
         assert_eq!(ajoradan_rivit(&m, true, true), vec![(vec!["car"], 0.0), (vec!["bicycle"], 0.0), (vec!["walk", "running"], 0.0)]);
         assert_eq!(ajoradan_rivit(&["car"], true, false), vec![(vec!["car"], 0.25)]);
+    }
+    #[test]
+    fn kevyen_liikenteen_kulkutavat_omille_riveille() {
+        assert_eq!(kevyen_rivit(&["bicycle", "walk", "running"]), vec![vec!["bicycle"], vec!["walk", "running"]]);
+        assert_eq!(kevyen_rivit(&["walk", "running"]), vec![vec!["walk", "running"]]);
     }
     #[test]
     fn kavelyrivi_ei_saa_rajoitusta() {
@@ -427,7 +432,8 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
                 emit(b, dv, "footway", 0.0, true, &["walk", "running"], half / 2.0, -(ss as f64) * half);
             }
         } else {
-            for dv in [1, -1] { emit(b, dv, &tag, 0.0, false, &modes, kr, 0.0); }
+            // Pyörä ja kävely omina riveinään samalle viivalle, tietomalli.md osio Kulkutapojen sivuttainen sijainti.
+            for dv in [1, -1] { for m in kevyen_rivit(&modes) { emit(b, dv, &tag, 0.0, false, &m, kr, 0.0); } }
         }
     }
 }
@@ -464,6 +470,12 @@ fn ajoradan_rivit(modes: &[&'static str], kaksisuuntainen: bool, living: bool) -
         let m: Vec<&'static str> = modes.iter().copied().filter(|x| g.contains(x)).collect();
         if m.is_empty() { None } else { Some((m, if living { 0.0 } else { *f })) }
     }).collect()
+}
+
+/// Kevyen liikenteen tien kulkutavat ryhmittäin omiksi riveiksi: bicycle ja walk,running.
+fn kevyen_rivit<'a>(modes: &[&'a str]) -> Vec<Vec<&'a str>> {
+    [&["bicycle"][..], &["walk", "running"][..]].iter()
+        .map(|g| modes.iter().copied().filter(|x| g.contains(x)).collect::<Vec<_>>()).filter(|m| !m.is_empty()).collect()
 }
 
 /// Ajoradan segmentin kulkutavat suuntaan `dv`. oneway koskee ajoneuvoja: auto kulkee `car_dirs`,
