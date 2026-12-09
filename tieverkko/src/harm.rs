@@ -264,10 +264,12 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
     let n0 = rows.len();
     for i in 0..n0 {
         if !in_group(&rows[i], group) || (!rep.contains_key(&rows[i].s) && !rep.contains_key(&rows[i].e)) { continue; }
-        if dead_branch.contains(&pair(rows[i].s, rows[i].e)) { continue; }
         let (rs, re) = (rows[i].s, rows[i].e);
         let s_ = *rep.get(&rs).unwrap_or(&rs);
         let e_ = *rep.get(&re).unwrap_or(&re);
+        // Umpihaaran rivi jää ennalleen vain, jos sen päät ovat jo edustajia. Muuten sisärivit kuolevat ja
+        // ryhmän solmussa päättyvä ulkorivi jäisi irralleen, joten se liitetään edustajaan kuten muutkin.
+        if dead_branch.contains(&pair(rs, re)) && s_ == rs && e_ == re { continue; }
         if s_ == e_ { strip(&mut rows[i], group); continue; }
         let mut c = rows[i].coords.clone();
         let mut sq = rows[i].seq.clone();
@@ -436,6 +438,19 @@ mod tests {
     #[test]
     fn sama_rajoitus_yhdistyy_lapikulkusolmun_yli() {
         assert_eq!(elavat(Some(30)), vec![(1, 3, Some(30))]);
+    }
+
+    #[test]
+    fn umpihaaran_ulkorivi_liitetaan_ryhman_edustajaan() {
+        // Risteysryhmä {10, 11} rivillä 10 -> 11 (5 m), edustaja 10. Solmusta 11 lähtevät umpihaarat 11 -> 3 ja 11 -> 99.
+        let mut rows = vec![rivi(1, 10, -50.0, 0.0, None), rivi(2, 10, 50.0, 0.0, None), rivi(10, 11, 0.0, 5.0, None),
+                            rivi(11, 3, 5.0, 60.0, None), rivi(11, 99, 5.0, 90.0, None)];
+        let mut nodes = Map::default();
+        for (n, x) in [(1, -50.0), (2, 50.0), (10, 0.0), (11, 5.0), (3, 60.0), (99, 90.0)] { nodes.insert(n, (x, 0.0)); }
+        harmonize(&mut rows, &nodes, &HashSet::new(), &["car"], 30.0);
+        let mut e: Vec<(i64, i64)> = rows.iter().filter(|r| r.alive).map(|r| (r.s, r.e)).collect();
+        e.sort();
+        assert_eq!(e, vec![(1, 10), (2, 10), (10, 3), (10, 99)]);
     }
 
     #[test]
