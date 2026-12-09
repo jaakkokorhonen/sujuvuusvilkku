@@ -11,8 +11,8 @@ use duckdb::Connection;
 /// Juoksu kävelyn rinnalla: tietomalli.md:n taulukko mainitsee kävelyn ja juoksun yhdessä muilla riveillä kuin pyörätiellä.
 /// Pyörätien foot=yes-rivillä juoksu on **Oletus**, sama kuin aiemmassa allowed_modes-funktiossa, joka lisäsi juoksun aina kävelyn rinnalle.
 const TAGEISTA: &[(&str, &str, &str)] = &[
-    ("t['surface'] = 'woodchips'", "running",
-     "päätös 5.12.2026, pururata on juoksemiseen ja talvisin hiihtämiseen, tunnistetaan vain tagilla surface=woodchips"),
+    ("t['surface'] = 'woodchips'", "walk running",
+     "päätös 5.12.2026, pururata on juoksemiseen ja talvisin hiihtämiseen, tunnistetaan vain tagilla surface=woodchips; päätös 9.12.2026, pururadalla saa kävellä"),
     ("t['highway'] = 'cycleway' AND t['foot'] IN ('yes', 'designated')", "bicycle walk running",
      "päätös 5.12.2026, foot=designated päätös 5.12.2026; juoksu Oletus"),
     ("t['highway'] = 'cycleway'", "bicycle",
@@ -109,5 +109,16 @@ mod tests {
         let mut st = con.prepare("SELECT id, liikkumismuodot::VARCHAR FROM osm_way_liikkumismuodot ORDER BY id").unwrap();
         let r: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
         assert_eq!(r, vec![(982934837, "[running, walk]".to_string()), (1331894267, "[bicycle, running, walk]".to_string())]);
+    }
+
+    /// Pururata surface=woodchips saa kävelyn ja juoksun, päätös 9.12.2026, mutta ei pyöräilyä, vaikka highway=path.
+    #[test]
+    fn pururadalla_saa_kavella() {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("CREATE TABLE osm_way AS SELECT * FROM (VALUES
+            (1, MAP {'highway': 'path', 'surface': 'woodchips'})) v(id, tags)").unwrap();
+        super::luo(&con);
+        let r: String = con.query_row("SELECT liikkumismuodot::VARCHAR FROM osm_way_liikkumismuodot WHERE id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(r, "[running, walk]");
     }
 }
