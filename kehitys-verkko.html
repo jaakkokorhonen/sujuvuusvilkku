@@ -89,6 +89,8 @@ const map = kartta.map;
 // Symbolitasot (alueen arvo) tarvitsevat kirjasimet, joita sovelluksen tyyli ei aseta.
 map.setGlyphs('https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf');
 kartta.showPohjakartat([{ postinumero: ALUE, bytes: new Uint8Array(await (await fetch(`/kehitys-alueet/${ALUE}.pmtiles`)).arrayBuffer()) }]);
+// Ajoradan valintaruudun HTML, lisätään suodattimiin kun tiedosto on olemassa (ks. alla).
+let AJORATA_VALINTA = '';
 {
   map.addSource('verkko', { type: 'geojson', data: { type: 'FeatureCollection', features: [...features.filter((f) => !f.properties.walk || f.properties.car), ...osat] } });
   map.addSource('paat', { type: 'geojson', data: { type: 'FeatureCollection', features: paat } });
@@ -103,8 +105,7 @@ kartta.showPohjakartat([{ postinumero: ALUE, bytes: new Uint8Array(await (await 
   if (AJORATA) {
     map.addSource('ajorata', { type: 'geojson', data: AJORATA });
     map.addLayer({ id: 'ajorata', type: 'line', source: 'ajorata', paint: { 'line-color': '#d8c8a8', 'line-width': 0.5 } }, 'verkko');
-    document.getElementById('selite').insertAdjacentHTML('beforeend', '<br><label><input type="checkbox" id="ajoratavalinta" checked> ajorata-alueet</label>');
-    document.getElementById('ajoratavalinta').addEventListener('change', (e) => map.setLayoutProperty('ajorata', 'visibility', e.target.checked ? 'visible' : 'none'));
+    AJORATA_VALINTA = '<label><input type="checkbox" id="ajoratavalinta" checked> ajorata-alueet</label>';
   }
   // Kävelyrivit tason värillä, leveydellä ja katkolla, muiden rivien päällä.
   for (const [t, , c, w, d] of TASOT) map.addLayer({ id: 'verkko-' + t, type: 'line', source: 'verkko', filter: ['all', KAVELY, ['==', ['get', 'taso'], t]],
@@ -169,6 +170,11 @@ document.querySelectorAll('#suodattimet input[data-ryhma]').forEach((i) => i.add
 document.getElementById('paatvalinta').addEventListener('change', (e) => {
   for (const l of ['paat', 'paat-osuma', 'valittu']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none');
 });
+// Ajoradan valintaruutu muiden valintaruutujen joukkoon. innerHTML yllä pyyhkisi sen, jos se lisättäisiin aiemmin.
+if (AJORATA_VALINTA) {
+  document.getElementById('suodattimet').insertAdjacentHTML('beforeend', AJORATA_VALINTA);
+  document.getElementById('ajoratavalinta').addEventListener('change', (e) => map.setLayoutProperty('ajorata', 'visibility', e.target.checked ? 'visible' : 'none'));
+}
 // Piste voittaa segmentin, kun klikkaus osuu molempiin.
 map.on('click', (e) => {
   const piste = map.queryRenderedFeatures(e.point, { layers: ['paat-osuma'] })[0];
