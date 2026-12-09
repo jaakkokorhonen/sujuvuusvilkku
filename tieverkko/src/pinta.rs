@@ -18,6 +18,22 @@ pub fn luokka(surface: Option<&str>, embankment: Option<&str>, name: Option<&str
     "tuntematon"
 }
 
+/// Katselimen piirtotaso käyttäjän 9.12.2026 hyväksymän taulukon mukaan, ensimmäinen osuva: pururata; track ajopolkuna;
+/// path päällystettynä, pyöräily sallittuna (bicycle=designated tai yes) tai polkuna; muut päällystettyinä asfalttina,
+/// päällystämättöminä sorana ja ilman pintaa tuntemattomana. Penger (embankment=yes ilman tunnettua pintaa) piirretään
+/// polkuna käyttäjän 9.12.2026 tarkennuksen mukaan. Reitti tai latu on erillinen lisäkaista.
+pub fn taso(highway: &str, pinta: &str, bicycle: Option<&str>) -> &'static str {
+    if pinta == "pururata" { return "pururata"; }
+    if pinta == "penger" && !matches!(highway, "track" | "path") { return "polku"; }
+    if highway == "track" { return "ajopolku"; }
+    if highway == "path" {
+        if pinta == "asfaltti" { return "polku-paallystetty"; }
+        if matches!(bicycle, Some("designated" | "yes")) { return "polku-pyora"; }
+        return "polku";
+    }
+    match pinta { "asfaltti" => "asfaltti", "hiekka" => "sora", _ => "tuntematon" }
+}
+
 fn q(s: &str) -> String { format!("'{}'", s.replace('\'', "''")) }
 
 pub fn pinta(lahde: &Path, ulos: &Path) {
@@ -29,22 +45,31 @@ pub fn pinta(lahde: &Path, ulos: &Path) {
     let hw = TYYPIT.iter().map(|t| q(t)).collect::<Vec<_>>().join(",");
     let sql = format!("WITH w AS (SELECT id, refs, tags FROM ST_ReadOSM({p}) WHERE kind='way' AND tags['highway'] IN ({hw})),
       n AS (SELECT id, lon, lat FROM ST_ReadOSM({p}) WHERE kind='node' AND id IN (SELECT unnest(refs) FROM w)),
-      u AS (SELECT id, unnest(refs) r, generate_subscripts(refs, 1) i FROM w)
+      u AS (SELECT id, unnest(refs) r, generate_subscripts(refs, 1) i FROM w),
+      rj AS (SELECT unnest(refs) wid, unnest(ref_types) t, tags['route'] || ':' || coalesce(tags['name'], '') rn FROM ST_ReadOSM({p})
+        WHERE kind='relation' AND tags['route'] IN ('hiking','foot','walking','running','fitness_trail','piste')),
+      rel AS (SELECT wid, string_agg(DISTINCT rn, ';') rn FROM rj WHERE t='way' GROUP BY wid)
       SELECT w.id, w.tags['highway'], w.tags['surface'], w.tags['embankment'], w.tags['name'],
-        string_agg(n.lon::VARCHAR || ' ' || n.lat::VARCHAR, ',' ORDER BY u.i)
-      FROM w JOIN u ON u.id = w.id JOIN n ON n.id = u.r
+        string_agg(n.lon::VARCHAR || ' ' || n.lat::VARCHAR, ',' ORDER BY u.i),
+        w.tags['bicycle'], w.tags['tracktype'], w.tags['piste:type'], any_value(rel.rn)
+      FROM w JOIN u ON u.id = w.id JOIN n ON n.id = u.r LEFT JOIN rel ON rel.wid = w.id
       GROUP BY w.id, w.tags HAVING count(*) >= 2 ORDER BY w.id");
     let mut st = con.prepare(&sql).unwrap();
     let mut maarat: std::collections::BTreeMap<&str, usize> = Default::default();
-    let fs: Vec<serde_json::Value> = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?,
-        r.get::<_, Option<String>>(3)?, r.get::<_, Option<String>>(4)?, r.get::<_, String>(5)?))).unwrap()
+    let o = |r: &duckdb::Row, i| r.get::<_, Option<String>>(i);
+    let fs: Vec<serde_json::Value> = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, o(r, 2)?, o(r, 3)?, o(r, 4)?,
+        r.get::<_, String>(5)?, o(r, 6)?, o(r, 7)?, o(r, 8)?, o(r, 9)?))).unwrap()
         .map(|x| {
-            let (id, h, s, e, nm, c) = x.unwrap();
+            let (id, h, s, e, nm, c, bi, tt, piste, rel) = x.unwrap();
             let l = luokka(s.as_deref(), e.as_deref(), nm.as_deref());
-            *maarat.entry(l).or_default() += 1;
+            let t = taso(&h, l, bi.as_deref());
+            let reitti = piste.is_some() || rel.is_some();
+            *maarat.entry(t).or_default() += 1;
+            if reitti { *maarat.entry("reitti (lisäkaista)").or_default() += 1; }
             let coords: Vec<[f64; 2]> = c.split(',').map(|p| { let mut it = p.split(' ').map(|v| v.parse::<f64>().unwrap()); [it.next().unwrap(), it.next().unwrap()] }).collect();
             serde_json::json!({ "type": "Feature",
-                "properties": { "osm_id": id, "highway": h, "surface": s, "embankment": e, "name": nm, "pinta": l },
+                "properties": { "osm_id": id, "highway": h, "surface": s, "embankment": e, "name": nm, "pinta": l, "taso": t,
+                    "reitti": reitti, "bicycle": bi, "tracktype": tt, "piste_type": piste, "relaatio": rel },
                 "geometry": { "type": "LineString", "coordinates": coords } })
         }).collect();
     let n = fs.len();
@@ -55,7 +80,22 @@ pub fn pinta(lahde: &Path, ulos: &Path) {
 
 #[cfg(test)]
 mod tests {
-    use super::luokka;
+    use super::{luokka, taso};
+    #[test]
+    fn tasot() {
+        assert_eq!(taso("footway", "asfaltti", None), "asfaltti");
+        assert_eq!(taso("steps", "asfaltti", None), "asfaltti");
+        assert_eq!(taso("cycleway", "hiekka", None), "sora");
+        assert_eq!(taso("footway", "penger", None), "polku");
+        assert_eq!(taso("path", "hiekka", None), "polku");
+        assert_eq!(taso("path", "tuntematon", Some("no")), "polku");
+        assert_eq!(taso("path", "hiekka", Some("designated")), "polku-pyora");
+        assert_eq!(taso("path", "tuntematon", Some("yes")), "polku-pyora");
+        assert_eq!(taso("path", "pururata", None), "pururata");
+        assert_eq!(taso("track", "hiekka", None), "ajopolku");
+        assert_eq!(taso("path", "asfaltti", Some("designated")), "polku-paallystetty");
+        assert_eq!(taso("pedestrian", "tuntematon", None), "tuntematon");
+    }
     #[test]
     fn pintaluokat() {
         assert_eq!(luokka(Some("asphalt"), None, None), "asfaltti");
