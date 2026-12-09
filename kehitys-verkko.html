@@ -60,6 +60,11 @@ const paat = RYHMAT.flatMap((r) => {
 const VARIT = [[-1, '#888888'], [20, '#d73027'], [30, '#fc8d59'], [40, '#fee08b'], [50, '#d9ef8b'], [60, '#91cf60'], [80, '#1a9850'], [100, '#4575b4']];
 const vari = ['step', ['get', 'lim'], '#888888', ...VARIT.slice(1).flatMap(([l, c]) => [l, c])];
 document.getElementById('selite').innerHTML = 'nopeusrajoitus: ' + VARIT.map(([l, c]) => `<span style="background:${c}"></span>${l < 0 ? 'ei' : l} `).join(' ');
+// Kävely- ja juoksuverkon pinta sivutiedostosta <alue>-pinta.geojson, jonka kirjoittaa tieverkko pinta (pinta.rs).
+// Pururata syaanina, koska sävy ei esiinny nopeusrajoitusten punaisesta siniseen ulottuvassa asteikossa eikä
+// umpipäiden magentassa, ja kirkkaana se erottuu mustalla pohjalla harmaasta asfaltista ja ruskeasta hiekasta.
+const PINNAT = [['asfaltti', '#a0a0a0'], ['hiekka', '#a0642d'], ['penger', '#a0642d'], ['pururata', '#00e5ff'], ['tuntematon', '#ffffff']];
+const pintaVari = ['match', ['get', 'pinta'], ...PINNAT.flatMap(([p, c]) => [p, c]), '#ffffff'];
 
 const map = new maplibregl.Map({
   container: 'kartta',
@@ -102,6 +107,19 @@ map.on('load', () => {
     map.addLayer({ id: 'laskettu-alue-arvo', type: 'symbol', source: 'laskettu-alue', layout: { 'text-field': ['concat', ['to-string', ['get', 'arvo']], ' km/h alue'], 'text-size': 16 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#000000', 'text-halo-width': 2 } });
     document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="laskettuvalinta" checked> laskettu nopeusrajoitusalue (kehä)</label>');
     document.getElementById('laskettuvalinta').addEventListener('change', (e) => { for (const l of ['laskettu-alue-tayttö', 'laskettu-alue-reuna', 'laskettu-alue', 'laskettu-alue-arvo']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'); });
+  });
+  // Valinnainen tiedosto <alue>-pinta.geojson: kävelyverkon tiet pinnan värillä verkon päällä; highway=path
+  // katkoviivana, footway, cycleway ja muut yhtenäisenä.
+  fetch(`/kehitys-alueet/${ALUE}-pinta.geojson`).then((r) => (r.ok ? r.json() : null)).then((a) => {
+    if (!a) return;
+    map.addSource('pinta', { type: 'geojson', data: a });
+    const leveys = ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5];
+    map.addLayer({ id: 'pinta', type: 'line', source: 'pinta', filter: ['!=', ['get', 'highway'], 'path'], paint: { 'line-color': pintaVari, 'line-width': leveys } }, 'paat');
+    map.addLayer({ id: 'pinta-path', type: 'line', source: 'pinta', filter: ['==', ['get', 'highway'], 'path'], paint: { 'line-color': pintaVari, 'line-width': leveys, 'line-dasharray': [2, 1.5] } }, 'paat');
+    document.getElementById('selite').insertAdjacentHTML('beforeend', '<br>kävelyverkon pinta: ' + PINNAT.map(([p, c]) => `<span style="background:${c}"></span>${p}`).join(' ')
+      + ' <span style="background:repeating-linear-gradient(90deg,#ccc 0 6px,transparent 6px 10px)"></span>path katkoviivana');
+    document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="pintavalinta" checked> kävelyverkon pinta (OSM surface)</label>');
+    document.getElementById('pintavalinta').addEventListener('change', (e) => { for (const l of ['pinta', 'pinta-path']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'); });
   });
   fetch(`/kehitys-alueet/${ALUE}-merkit.geojson`).then((r) => (r.ok ? r.json() : null)).then((m) => {
     if (!m) return;
