@@ -171,6 +171,7 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
     run("hki_kevytliikenne", &format!("CREATE TABLE hki_kevytliikenne AS {}", read_all(&[tv.join("helsinki-kevytliikenne.json").to_string_lossy().to_string()])));
     run("postinumeroalue", &format!("CREATE TABLE postinumeroalue AS {}", read_all(&files1(&rajat.join("postinumerot"), ".geojson"))));
     run("kunta", &format!("CREATE TABLE kunta AS {}", read_all(&files1(&rajat.join("kunnat"), ".geojson"))));
+    kunta_kieli(&con, &lahde.join("kunnat-kieli"));
     crate::aanestys::luo_taulut(&con);
     for t in ["osm_way", "osm_node", "dr_linkki", "dr_leveys", "dr_nopeusrajoitus", "dr_liikennemerkit", "taajama", "hki_kevytliikenne", "postinumeroalue", "kunta"] {
         eprintln!("{t} {}", con.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap());
@@ -180,6 +181,25 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
     con.execute_batch("SET preserve_insertion_order=true").unwrap();
     eprintln!("lähteet luettu {:.0} s", t0.elapsed().as_secs_f64());
     con
+}
+
+/// Kuntien ensisijainen ja toissijainen kieli tauluun kunta_kieli tiedostosta kunnat-kieli/kuntien-kielet.csv, käyttäjä 9.12.2026.
+/// Sarakkeet kuntanumero, nimi_fi, nimi_sv, ensisijainen, toissijainen ja lahde. Tyhjä toissijainen on NULL.
+/// Kielet VNA 1385/2022 ja Ahvenanmaalla itsehallintolaki 1144/1991 36 §, kunnat Tilastokeskuksen luokituksesta 2026.
+/// Osoite ja hakupäivä luetaan tiedoston .lahde-riveiltä url: ja haettu:, tiiviste lasketaan tiedostosta.
+/// Puuttuva kansio ohitetaan kuten maastotietokanta, koska testiajon leikatuissa lähteissä sitä ei ole.
+fn kunta_kieli(con: &duckdb::Connection, dir: &Path) {
+    let f = dir.join("kuntien-kielet.csv");
+    if !f.is_file() { eprintln!("kunta_kieli ohitettu, tiedosto puuttuu: {}", f.display()); return; }
+    let l = dir.join("kuntien-kielet.csv.lahde");
+    let teksti = std::fs::read_to_string(&l).unwrap_or_else(|_| { eprintln!("lähdetiedosto puuttuu: {}", l.display()); std::process::exit(1) });
+    let rivi = |k: &str| teksti.lines().find_map(|r| r.strip_prefix(k)).map(|v| v.trim().to_string())
+        .unwrap_or_else(|| { eprintln!("{} ei sisällä riviä {k}", l.display()); std::process::exit(1) });
+    con.execute_batch(&format!("CREATE TABLE kunta_kieli AS SELECT * FROM read_csv({}, header=true, all_varchar=true)", q(f.to_string_lossy()))).unwrap();
+    for (k, v) in [("kunta_kieli_url", rivi("url:")), ("kunta_kieli_haettu", rivi("haettu:")), ("kunta_kieli_sha256", crate::hae::sha256_tiedosto(&f))] {
+        con.execute("INSERT INTO lahde_meta VALUES (?, ?)", [k, v.as_str()]).unwrap();
+    }
+    eprintln!("kunta_kieli {}", con.query_row("SELECT count(*) FROM kunta_kieli", [], |r| r.get::<_, i64>(0)).unwrap());
 }
 
 /// Päivämäärä YYYY-MM-DD päivien määrästä vuoden 1970 alusta, algoritmi days_from_civil käänteisenä, Howard Hinnant,
@@ -255,6 +275,23 @@ fn osm_aikaleima(pbf: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// Kuntien kielet sessiorepon tiedostosta: Helsinki fi/sv, Inkoo sv/fi, Askola fi ilman toissijaista, ja lahde_meta-avaimet.
+    #[test]
+    fn kunta_kieli_csv() {
+        let dir = std::path::Path::new("/Users/jaakkokorhonen/Claude/sujuvuusvilkku-sessio/lahteet/kunnat-kieli");
+        if !dir.join("kuntien-kielet.csv").is_file() { return; }
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("CREATE TABLE lahde_meta (key VARCHAR PRIMARY KEY, value VARCHAR)").unwrap();
+        super::kunta_kieli(&con, dir);
+        let kieli = |k: &str| con.query_row("SELECT ensisijainen, toissijainen FROM kunta_kieli WHERE kuntanumero = ?", [k],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))).unwrap();
+        assert_eq!(kieli("091"), ("fi".into(), Some("sv".into())));
+        assert_eq!(kieli("149"), ("sv".into(), Some("fi".into())));
+        assert_eq!(kieli("018"), ("fi".into(), None));
+        let n: i64 = con.query_row("SELECT count(*) FROM lahde_meta WHERE key IN ('kunta_kieli_url', 'kunta_kieli_haettu', 'kunta_kieli_sha256') AND value <> ''", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 3);
+    }
+
     /// Aikaleima on sama kuin osmium fileinfo antaa sessiorepon otteelle, 2026-12-04T21:21:30Z 8.12.2026.
     #[test]
     fn osm_aikaleima_kuten_osmium() {
