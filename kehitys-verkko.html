@@ -119,7 +119,7 @@ let AJORATA_VALINTA = '';
   // Pyörärivit sovelluksen pyörätyylillä (MODE_STYLE.bicycle, viiva-piste), jotta ne erottuvat autoriveistä.
   map.addLayer({ id: 'verkko-pyora', type: 'line', source: 'verkko', filter: ['all', ['get', 'bicycle'], ['!', ['get', 'car']]],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5], 'line-dasharray': MODE_STYLE.bicycle.dash as number[] } });
+    paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5], 'line-dasharray': MODE_STYLE.bicycle.dash } });
   // Sujuvuusnavigointi (nopeudet-<kulkutapa>) on kaikkien tasojen päällä: siirretään viimeisiksi aina kun tasoja lisätään.
   const sujuvuusYlos = () => { for (const m of Object.keys(MODE_STYLE)) map.moveLayer('nopeudet-' + m); };
   // Ajoradan reunaviiva <alue>-ajorata.geojson (tieverkko ajorata, ajorata.rs): ohut beesi viiva, verkon viivojen alla.
