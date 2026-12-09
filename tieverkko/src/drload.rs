@@ -247,6 +247,11 @@ FROM pala_keskipiste p LEFT JOIN pk2 USING (pala) ORDER BY p.pala;",
                 res[p] = digiroad::match_piece(c.iter().map(|i| &tarve[i]), xy[p].as_ref().unwrap(), &o.ways[o.pieces[p].0].tags);
             }
         }
+        // Digiroadin nopeusarvot liitoskohdassa molempiin suuntiin; node_areas antaa alueen solmuille vain niistä.
+        for m in res.iter_mut().flatten() {
+            let rows = self.nop.get(&m.link_id).map(|v| v.as_slice()).unwrap_or(&[]);
+            m.arvot = digiroad::at(rows, m.m).into_iter().filter_map(|r| r.arvo).collect();
+        }
         let ne = epavarma.iter().filter(|&&e| e).count();
         let n = xy.iter().filter(|g| g.is_some()).count();
         eprintln!("liitos: SQL valitsi varmasti {} palaa, Rust luki {ne} epävarmaa, palat {n}, linkkejä muistissa {}", n - ne, tarve.len());

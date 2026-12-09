@@ -98,6 +98,8 @@ pub struct Match {
     pub agree: bool,
     /// Valitun linkin AJOSUUNTA, jotta ajosuunta ei vaadi linkkiä muistiin.
     pub ajosuunta: i64,
+    /// Digiroadin nopeusrivien arvot liitoskohdassa m molempiin suuntiin; drload::liitokset täyttää.
+    pub arvot: Vec<i64>,
 }
 
 // --- viivageometria, GEOSin LengthIndexedLine ja Distance samoin laskentajärjestyksin ---
@@ -230,7 +232,7 @@ pub fn match_piece<'a, I: IntoIterator<Item = &'a Link>>(cands: I, g: &[Xy], t: 
             continue;
         }
         if best.as_ref().map_or(true, |bm| dd < bm.dist) {
-            best = Some(Match { link_id: l.id.clone(), dist: dd, m, agree: diff < 90.0, ajosuunta: l.ajosuunta });
+            best = Some(Match { link_id: l.id.clone(), dist: dd, m, agree: diff < 90.0, ajosuunta: l.ajosuunta, arvot: vec![] });
         }
     }
     best
@@ -248,15 +250,16 @@ pub fn width_at(lev: &HashMap<String, Vec<LevRow>>, mt: &Match) -> Option<i64> {
     lev.get(&mt.link_id).and_then(|rows| at(rows, mt.m).first().and_then(|r| r.arvo))
 }
 
-/// Alueen rajoitus solmuille: aluelinkkiin liitetyn palan päätesolmut saavat alueen arvon,
-/// myöhempi pala korvaa aiemman. Digiroadiin liittämättömät ajoneuvotien palat muodostavat yhtenäisiä
+/// Alueen rajoitus solmuille: aluelinkkiin liitetyn palan päätesolmut saavat alueen arvon, jos Digiroadin
+/// nopeusrivi liitoskohdassa on alueen arvo (Digiroad master, tietomalli.md Nopeusrajoitus; esimerkiksi ramppi,
+/// jonka alku on 50 ja loppu alueen 40, ei anna 40:tä alkupään palan solmuille), myöhempi pala korvaa aiemman. Digiroadiin liittämättömät ajoneuvotien palat muodostavat yhtenäisiä
 /// ryhmiä; ryhmä saa alueen arvon kaikkiin solmuihinsa, jos se koskettaa alueen solmuja ja niillä on
 /// yksi ja sama arvo. Ryhmä, joka koskettaa kahta eri arvoa, ei saa kumpaakaan, koska alue ei etene
 /// eri arvon C34:n yli. Kävely- ja pyörätiet eivät levitä arvoa.
 pub fn node_areas(pieces: &[(i64, i64)], matches: &[Option<Match>], area: &HashMap<String, i64>, ajoneuvo: &[bool]) -> HashMap<i64, i64> {
     let mut out = HashMap::new();
     for (&(s, e), mt) in pieces.iter().zip(matches) {
-        if let Some(v) = mt.as_ref().and_then(|m| area.get(&m.link_id)) {
+        if let Some(v) = mt.as_ref().and_then(|m| area.get(&m.link_id).filter(|v| m.arvot.contains(v))) {
             out.insert(s, *v);
             out.insert(e, *v);
         }
@@ -368,15 +371,27 @@ mod tests {
         let nop = HashMap::new();
         assert_eq!(speed_limit(None, &nop, 1, Some(30), Some(30), "service", true), None);
         assert_eq!(speed_limit(None, &nop, 1, None, None, "service", false), None);
-        let mt = Match { link_id: "a".into(), dist: 0.0, m: 50.0, agree: true, ajosuunta: 2 };
+        let mt = Match { link_id: "a".into(), dist: 0.0, m: 50.0, agree: true, ajosuunta: 2, arvot: vec![] };
         assert_eq!(speed_limit(Some(&mt), &nop, 1, Some(30), None, "service", true), None);
         let nop: HashMap<_, _> = [("a".to_string(), vec![NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(1), arvo: Some(20) }])].into_iter().collect();
         assert_eq!(speed_limit(Some(&mt), &nop, 1, None, None, "service", true), Some((20, "digiroad")));
     }
 
     #[test]
+    fn alue_vain_liitoskohdan_arvosta() {
+        // Linkki r on alueessa arvolla 40, mutta pala liittyy kohtaan, jossa Digiroad on 50: solmut eivät saa aluetta,
+        // eikä liittymätön jatkopala (2, 3) peri 40:tä.
+        let area: HashMap<String, i64> = [("r".to_string(), 40)].into_iter().collect();
+        let mt = |arvot: Vec<i64>| Some(Match { link_id: "r".into(), dist: 0.0, m: 50.0, agree: true, ajosuunta: 2, arvot });
+        let n = node_areas(&[(1, 2), (2, 3)], &[mt(vec![50]), None], &area, &[true, true]);
+        assert!(n.is_empty());
+        let n = node_areas(&[(1, 2), (2, 3)], &[mt(vec![40]), None], &area, &[true, true]);
+        assert_eq!(n.get(&3), Some(&40));
+    }
+
+    #[test]
     fn digiroad_rajoitus_suunnan_mukaan() {
-        let mt = Match { link_id: "a".into(), dist: 0.0, m: 50.0, agree: false, ajosuunta: 2 };
+        let mt = Match { link_id: "a".into(), dist: 0.0, m: 50.0, agree: false, ajosuunta: 2, arvot: vec![] };
         let nop: HashMap<_, _> = [("a".to_string(), vec![
             NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(2), arvo: Some(60) },
             NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(3), arvo: Some(40) },
