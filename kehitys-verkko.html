@@ -78,6 +78,15 @@ const TASOT = [
   ['polku-paallystetty', 'päällystetty polku', '#a0a0a0', 4, [2, 1.5]],
   ['tuntematon', 'pinta tuntematon', '#6e6e6e', 4, null],
 ];
+// Pyörärivi ilman autoa saa saman väylän kävelyrivin pinnan värin (esim. hiekkatie ruskeana), pisin pintaosa ratkaisee.
+for (const f of features) {
+  if (!f.properties.bicycle || f.properties.car) continue;
+  const o = PINTA[`${f.properties.s}>${f.properties.e}`] ?? PINTA[`${f.properties.e}>${f.properties.s}`];
+  if (!o) continue;
+  const [, , t] = o.reduce((p, q) => (q[1] - q[0] > p[1] - p[0] ? q : p));
+  const taso = TASOT.find(([n]) => n === t);
+  if (taso) f.properties.pv = taso[2];
+}
 const nayte = (c, w, d) => `<span style="height:${w}px;background:${d ? `repeating-linear-gradient(90deg,${c} 0 ${d[0] * w}px,transparent ${d[0] * w}px ${(d[0] + d[1]) * w}px)` : c}"></span>`;
 document.getElementById('selite').insertAdjacentHTML('beforeend', '<br>kävelyrivit (walk ilman car), pinta: ' + TASOT.map(([, s, c, w, d]) => nayte(c, w, d) + s).join(' '));
 const KAVELY = ['all', ['get', 'walk'], ['!', ['get', 'car']]];
@@ -120,7 +129,7 @@ let AJORATA_VALINTA = '';
   // Pyörärivit sovelluksen pyörätyylillä (MODE_STYLE.bicycle, viiva-piste), jotta ne erottuvat autoriveistä.
   map.addLayer({ id: 'verkko-pyora', type: 'line', source: 'verkko', filter: ['all', ['get', 'bicycle'], ['!', ['get', 'car']]],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 16, 3, 20, 3], 'line-dasharray': MODE_STYLE.bicycle.dash } });
+    paint: { 'line-color': ['coalesce', ['get', 'pv'], vari], 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 16, 3, 20, 3], 'line-dasharray': MODE_STYLE.bicycle.dash } });
   // Sujuvuusnavigointi (nopeudet-<kulkutapa>) on kaikkien tasojen päällä: siirretään viimeisiksi aina kun tasoja lisätään.
   // Matkat leveämpinä kuin verkon viivat (verkko 1,5–5 px), jotta päällimmäinen matka ei peity samanvärisen verkon alle.
   for (const m of Object.keys(MODE_STYLE)) map.setPaintProperty('nopeudet-' + m, 'line-width', ['interpolate', ['linear'], ['zoom'], 13, 3, 18, 8]);
