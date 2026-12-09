@@ -8,7 +8,7 @@
 //!   commit tai tagi, kirjoitetaan tiedoston otsakkeeseen.
 //! Releasen jälkeen tulostetaan ero: kaaret, jotka toteutuivat ilman suunnitelmaa, suunnitellut kaaret, jotka eivät
 //! toteutuneet, ja järjestyserot. Ero ei ole virhe vaan suunnitelman ja toteutuksen vertailu. Paluuarvo on 1,
-//! jos eroja on.
+//! jos eroja on, ja 2, jos kohde on virheellinen tai työkalu ei löydä kohteesta yhtään tapahtumaa.
 //!
 //! - Rust-koodi jäsennetään syn-kirjastolla. Funktion rajat, kutsut, `let x = format!(..)`-rivit ja
 //!   SQL-merkkijonot, myös format!-makron sisällä, luetaan syntaksipuusta.
@@ -17,7 +17,14 @@
 //! - format!-parametrit ratkaistaan kutsukohdan merkkijonoargumenteista ja funktion let-riveistä. Ratkaisematon
 //!   parametri korvataan tunnisteella x, jotta lause jäsentyy.
 //! - Lause, jota sqlparser ei jäsennä, ilmoitetaan, eikä siitä synny kaaria.
-//! - Kohde rajataan KOHDE.json-tiedostossa: juurifunktio, funktiot ja niiden mahdollinen rivirajaus sekä taulut.
+//! - Kohde rajataan KOHDE.json-tiedostossa: juurifunktio, funktiot ja niiden mahdollinen rajaus sekä taulut.
+//!   Funktio nimetään moduulin kanssa, esimerkiksi `lahteet::lue`, jossa moduuli on tiedoston nimi ilman päätettä.
+//!   Pelkkä nimi kelpaa vain, jos se on yksiselitteinen; muuten ajo pysähtyy. Kaavion solmu on funktion nimi ilman
+//!   moduulia. Rajaus on null, koko funktio, tai kaksi merkkijonoa: rajaus alkaa ensimmäiseltä funktion riviltä, jolla
+//!   on ensimmäinen merkkijono, ja päättyy ensimmäiseen sitä seuraavaan riviin, jolla on toinen. Rivinumerot
+//!   [alku, loppu] toimivat yhä, mutta ne siirtyvät jokaisessa muokkauksessa.
+//! - Kutsu yhdistetään kohteen funktioon nimen ja moduulin mukaan: `crate::aanestys::luo_taulut` vain moduulin
+//!   aanestys funktioon ja pelkkä `luo_delta` vain saman tiedoston funktioon.
 use proc_macro2::Span;
 use serde_json::Value;
 use sqlparser::ast::{visit_relations, ObjectName, Spanned, Statement};
@@ -43,8 +50,18 @@ enum Tapahtuma {
     Appender(String),
 }
 
+/// Kohteen funktion rajaus KOHDE.json-tiedostosta.
+#[derive(Clone)]
+enum Rajaus {
+    Koko,
+    Rivit(usize, usize),
+    Merkit(String, String),
+}
+
 struct Funktio {
     tiedosto: String,
+    /// Ratkaistu rivirajaus, None on koko funktio.
+    raja: Option<(usize, usize)>,
     alku: usize,
     parametrit: Vec<String>,
     tapahtumat: Vec<(usize, usize, Tapahtuma)>,
@@ -87,7 +104,8 @@ fn format_pohja(m: &syn::Macro) -> Option<(String, Span)> {
 }
 
 struct Keraaja<'a> {
-    kohteet: &'a HashSet<String>,
+    kohteet: &'a HashMap<String, Option<String>>,
+    moduuli: String,
     tapahtumat: Vec<(usize, usize, Tapahtuma)>,
 }
 
@@ -130,7 +148,22 @@ impl<'a, 'ast> Visit<'ast> for Keraaja<'a> {
     fn visit_expr_call(&mut self, c: &'ast syn::ExprCall) {
         if let Expr::Path(p) = &*c.func {
             if let Some(nimi) = p.path.segments.last().map(|s| s.ident.to_string()) {
-                if self.kohteet.contains(&nimi) {
+                let osat: Vec<String> = p.path.segments.iter().map(|s| s.ident.to_string()).collect();
+                // Polun moduuli: edellinen osa, tai sama tiedosto, kun polku on pelkkä nimi tai self::nimi.
+                let polun_moduuli = match osat.len() {
+                    1 => Some(self.moduuli.clone()),
+                    n => match osat[n - 2].as_str() {
+                        "self" => Some(self.moduuli.clone()),
+                        "crate" | "super" => None,
+                        m => Some(m.to_string()),
+                    },
+                };
+                let sama = match (self.kohteet.get(&nimi), &polun_moduuli) {
+                    (Some(Some(m)), Some(pm)) => m == pm,
+                    (Some(_), _) => true,
+                    (None, _) => false,
+                };
+                if sama {
                     let argit = c.args.iter().map(merkkijono).collect();
                     let span = p.path.segments.last().unwrap().ident.span();
                     self.lisaa(span, Tapahtuma::Kutsu(nimi, argit));
@@ -150,19 +183,45 @@ impl<'a, 'ast> Visit<'ast> for Keraaja<'a> {
     }
 }
 
-fn lue_funktiot(src: &Path, kohteet: &HashSet<String>) -> HashMap<String, Funktio> {
-    let mut tulos = HashMap::new();
+fn lopeta(viesti: String) -> ! {
+    eprintln!("{viesti}");
+    std::process::exit(2);
+}
+
+/// Lukee kohteen funktiot. kohteet: nimi -> moduuli, rajaukset: nimi -> rajaus.
+fn lue_funktiot(src: &Path, kohteet: &HashMap<String, Option<String>>, rajaukset: &HashMap<String, Rajaus>) -> HashMap<String, Funktio> {
+    let mut tulos: HashMap<String, Funktio> = HashMap::new();
     let mut tiedostot: Vec<_> = std::fs::read_dir(src).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "rs")).collect();
     tiedostot.sort();
     for f in tiedostot {
         let teksti = std::fs::read_to_string(&f).unwrap();
+        let moduuli = f.file_stem().unwrap().to_string_lossy().to_string();
+        let rivit: Vec<&str> = teksti.lines().collect();
         let ast = syn::parse_file(&teksti).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
         for item in ast.items {
             let syn::Item::Fn(func) = item else { continue };
             let nimi = func.sig.ident.to_string();
-            if !kohteet.contains(&nimi) || tulos.contains_key(&nimi) {
-                continue;
+            match kohteet.get(&nimi) {
+                None => continue,
+                Some(Some(m)) if *m != moduuli => continue,
+                _ => {}
             }
+            if let Some(aiempi) = tulos.get(&nimi) {
+                lopeta(format!("funktio {nimi} on sekä tiedostossa {} että {}: nimeä moduuli kohteessa, esimerkiksi {}::{nimi}",
+                    aiempi.tiedosto, f.file_name().unwrap().to_string_lossy(), moduuli));
+            }
+            let alku = rivi(func.sig.ident.span()).0;
+            let loppu = rivi(func.block.brace_token.span.close()).0;
+            let raja = match &rajaukset[&nimi] {
+                Rajaus::Koko => None,
+                Rajaus::Rivit(a, b) => Some((*a, *b)),
+                Rajaus::Merkit(x, y) => {
+                    let etsi = |mista: usize, m: &str| (mista..=loppu).find(|r| rivit[r - 1].contains(m));
+                    let a = etsi(alku, x).unwrap_or_else(|| lopeta(format!("{moduuli}::{nimi}: rajauksen alkua {x:?} ei löytynyt")));
+                    let b = etsi(a, y).unwrap_or_else(|| lopeta(format!("{moduuli}::{nimi}: rajauksen loppua {y:?} ei löytynyt riviltä {a} alkaen")));
+                    Some((a, b))
+                }
+            };
             let parametrit = func.sig.inputs.iter().filter_map(|a| match a {
                 syn::FnArg::Typed(t) => match &*t.pat {
                     syn::Pat::Ident(i) => Some(i.ident.to_string()),
@@ -170,12 +229,13 @@ fn lue_funktiot(src: &Path, kohteet: &HashSet<String>) -> HashMap<String, Funkti
                 },
                 _ => None,
             }).collect();
-            let mut k = Keraaja { kohteet, tapahtumat: vec![] };
+            let mut k = Keraaja { kohteet, moduuli: moduuli.clone(), tapahtumat: vec![] };
             k.visit_block(&func.block);
             k.tapahtumat.sort_by_key(|(r, c, _)| (*r, *c));
             tulos.insert(nimi, Funktio {
                 tiedosto: f.file_name().unwrap().to_string_lossy().into(),
-                alku: rivi(func.sig.ident.span()).0,
+                raja,
+                alku,
                 parametrit,
                 tapahtumat: k.tapahtumat,
             });
@@ -253,7 +313,6 @@ fn luokittele(st: &Statement) -> (Vec<(&'static str, String, u64)>, Vec<(String,
 
 struct Ajo<'a> {
     fns: &'a HashMap<String, Funktio>,
-    rajaukset: &'a HashMap<String, Option<(usize, usize)>>,
     taulut: &'a HashSet<String>,
     tapahtumat: Vec<(String, String, String, String)>,
     jasentamatta: Vec<String>,
@@ -262,7 +321,7 @@ struct Ajo<'a> {
 impl<'a> Ajo<'a> {
     fn kulje(&mut self, nimi_: &str, mut ymp: HashMap<String, String>, pino: &mut Vec<String>) {
         let f = &self.fns[nimi_];
-        let raja = self.rajaukset[nimi_];
+        let raja = f.raja;
         for (r, _, t) in &f.tapahtumat {
             if raja.is_some_and(|(a, b)| *r < a || *r > b) {
                 continue;
@@ -376,14 +435,30 @@ fn main() {
         std::process::exit(2);
     }
     let kohde: Value = serde_json::from_str(&std::fs::read_to_string(&argit[2]).unwrap()).unwrap();
-    let juuri = kohde["juuri"].as_str().unwrap().to_string();
-    let jarjestys: Vec<String> = kohde["funktiot"].as_object().unwrap().keys().cloned().collect();
-    let rajaukset: HashMap<String, Option<(usize, usize)>> = kohde["funktiot"].as_object().unwrap().iter()
-        .map(|(k, v)| (k.clone(), v.as_array().map(|a| (a[0].as_u64().unwrap() as usize, a[1].as_u64().unwrap() as usize))))
-        .collect();
+    // Kohteen avain on moduuli::nimi tai nimi. Kaavion solmu on nimi.
+    let jaa = |k: &str| match k.rsplit_once("::") {
+        Some((m, n)) => (n.to_string(), Some(m.to_string())),
+        None => (k.to_string(), None),
+    };
+    let juuri = jaa(kohde["juuri"].as_str().unwrap()).0;
+    let mut jarjestys: Vec<String> = vec![];
+    let mut kohteet: HashMap<String, Option<String>> = HashMap::new();
+    let mut rajaukset: HashMap<String, Rajaus> = HashMap::new();
+    for (k, v) in kohde["funktiot"].as_object().unwrap() {
+        let (n, m) = jaa(k);
+        if kohteet.insert(n.clone(), m).is_some() {
+            lopeta(format!("kohteessa on kaksi funktiota nimellä {n}"));
+        }
+        let r = match v.as_array().map(|a| (&a[0], &a[1])) {
+            None => Rajaus::Koko,
+            Some((Value::String(a), Value::String(b))) => Rajaus::Merkit(a.clone(), b.clone()),
+            Some((a, b)) => Rajaus::Rivit(a.as_u64().unwrap() as usize, b.as_u64().unwrap() as usize),
+        };
+        rajaukset.insert(n.clone(), r);
+        jarjestys.push(n);
+    }
     let taulut_j: Vec<String> = kohde["taulut"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
     let taulut: HashSet<String> = taulut_j.iter().cloned().collect();
-    let kohteet: HashSet<String> = rajaukset.keys().cloned().collect();
     // Taulun ryhmän väri, Okabe–Ito-paletti kuten Sujuvuusvilkun raakadataryhmissä. Toisiinsa liittyvät tekstit,
     // eli taulun nimi ja sen kaarten selitteet, piirretään samalla värillä. Viivat ja kuvakkeet ovat harmaita.
     let mut ryhma_vari: HashMap<String, String> = HashMap::new();
@@ -399,16 +474,19 @@ fn main() {
         ryhma_vari.get(a).or_else(|| ryhma_vari.get(b)).cloned().unwrap_or_else(|| HIMMEA.to_string())
     };
 
-    let fns = lue_funktiot(Path::new(&argit[1]), &kohteet);
-    for k in &kohteet {
+    let fns = lue_funktiot(Path::new(&argit[1]), &kohteet, &rajaukset);
+    for k in kohteet.keys() {
         if !fns.contains_key(k) {
             eprintln!("funktiota {k} ei löytynyt");
             std::process::exit(2);
         }
     }
-    let mut ajo = Ajo { fns: &fns, rajaukset: &rajaukset, taulut: &taulut, tapahtumat: vec![], jasentamatta: vec![] };
+    let mut ajo = Ajo { fns: &fns, taulut: &taulut, tapahtumat: vec![], jasentamatta: vec![] };
     ajo.kulje(&juuri, HashMap::new(), &mut vec![]);
-
+    // Nolla tapahtumaa on kohteen tai työkalun virhe eikä suunnitelman ja toteutuksen ero.
+    if ajo.tapahtumat.is_empty() {
+        lopeta(format!("kohteesta {} ei löytynyt yhtään tapahtumaa: tarkista juuri, funktioiden moduulit ja rajaukset", argit[2]));
+    }
     // Kaari saa ensimmäisen tapahtumansa järjestysnumeron.
     let mut gen: Vec<((String, String), usize, Vec<String>)> = vec![];
     for (n, (a, b, laji, paikka)) in ajo.tapahtumat.iter().enumerate() {
