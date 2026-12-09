@@ -46,10 +46,11 @@ const SALLITUT: &[(&str, &str)] = &[
 /// Osion toinen taulukko: luettavat tagit järjestyksessä, ensimmäinen osuma voittaa, ja estävät arvot.
 /// Kävely: forestry ei estä, päätös 8.12.2026. agricultural estää vain viljelykaudella, ja viljelykauden toteutus on avoin;
 /// koska aluetiedosto on sama koko vuoden, agricultural estää kävelyn aina. Tämä on **Oletus**, sama kuin aiemmin.
+/// Pyöräily: dismount estää, koska pyörää taluttava kulkee jalan; käyttäjä 9.12.2026 datareview, OSM-tie 982934837.
 /// Autoilu: car.lua:n access_tags_hierarchy ja estävät arvot, lista sama kuin aiemmassa allowed_modes-funktiossa.
 const PAASY: &[(&str, &str, &str)] = &[
     ("walk", "foot access", "no delivery use_sidepath agricultural"),
-    ("bicycle", "bicycle vehicle access", "no agricultural forestry delivery use_sidepath"),
+    ("bicycle", "bicycle vehicle access", "no agricultural forestry delivery use_sidepath dismount"),
     ("car", "motorcar motor_vehicle vehicle access",
      "no agricultural forestry emergency psv taxi share_taxi minibus bus foot emergency_vehicle restricted military official customers delivery destination permit residents"),
 ];
@@ -92,4 +93,21 @@ WHERE NOT coalesce(list_contains(a.estavat_arvot,
   list_filter(list_transform(a.luettava_tagi, lambda k: m.t[k]), lambda v: v IS NOT NULL)[1]), false)
 GROUP BY m.id"
     )).unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    /// OSM-tie 982934837: kävelykatu, bicycle=dismount ja foot=designated saa kävelyn ja juoksun mutta ei pyöräilyä.
+    /// Informal-polku 1331894267 saa kaikki kolme, koska informal=yes ei estä kävelyä.
+    #[test]
+    fn dismount_estaa_pyorailyn() {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("CREATE TABLE osm_way AS SELECT * FROM (VALUES
+            (982934837, MAP {'highway': 'pedestrian', 'bicycle': 'dismount', 'foot': 'designated'}),
+            (1331894267, MAP {'highway': 'path', 'informal': 'yes', 'mtb': 'yes'})) v(id, tags)").unwrap();
+        super::luo(&con);
+        let mut st = con.prepare("SELECT id, liikkumismuodot::VARCHAR FROM osm_way_liikkumismuodot ORDER BY id").unwrap();
+        let r: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
+        assert_eq!(r, vec![(982934837, "[running, walk]".to_string()), (1331894267, "[bicycle, running, walk]".to_string())]);
+    }
 }
