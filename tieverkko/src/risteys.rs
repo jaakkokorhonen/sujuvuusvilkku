@@ -46,7 +46,9 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
             solmut.entry((if alku { r.1 } else { r.2 }, g)).or_default().push(Paa { rivi: i, alku, p, d: (dx / l, dy / l) });
         }
     }
-    let mut uudet: Vec<(usize, bool, (f64, f64))> = vec![];
+    let pol = lue_polygonit(con, &rivit, k);
+    eprintln!("risteys: ajoratapolygoneja {}", pol.len());
+    let mut uudet: Vec<(usize, bool, Vec<(f64, f64)>)> = vec![];
     // Saapuva pää (rivin loppu) ja lähtevä pää (toisen rivin alku) pariutetaan ahneesti pienimmän siirron mukaan,
     // ja kumpikin pää siirtyy parin kohtaamispisteeseen. Vastasuunnan rivi (U-käännös) ei ole pari.
     // Pariton pää siirtyy lähimpään jo valittuun vastakkaisen roolin pisteeseen RAJA_M:n sisällä.
@@ -58,7 +60,12 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
             for (ib, b) in paat.iter().enumerate() {
                 if !b.alku || a.rivi == b.rivi { continue; }
                 let (ra, rb) = (&rivit[a.rivi], &rivit[b.rivi]);
-                if ra.1 == rb.2 && ra.2 == rb.1 { continue; }
+                let u = ra.1 == rb.2 && ra.2 == rb.1;
+                if u {
+                    // U-käännös vain umpipäässä, ja vain polygonin reunaa seuraten.
+                    if paat.len() == 2 { parit.push((0.0, ia, ib, a.p)); }
+                    continue;
+                }
                 let cos = a.d.0 * b.d.0 + a.d.1 * b.d.1;
                 let x = if cos < -0.866 {
                     ((a.p.0 + b.p.0) / 2.0, (a.p.1 + b.p.1) / 2.0)
@@ -81,16 +88,29 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
         }
         parit.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
         let mut piste: Vec<Option<(f64, f64)>> = vec![None; paat.len()];
-        for (_, ia, ib, x) in parit { if piste[ia].is_none() && piste[ib].is_none() { piste[ia] = Some(x); piste[ib] = Some(x); } }
+        let mut polut: Vec<Option<Vec<(f64, f64)>>> = vec![None; paat.len()];
+        for (_, ia, ib, x) in parit {
+            if piste[ia].is_some() || piste[ib].is_some() { continue; }
+            let (ra, rb) = (&rivit[paat[ia].rivi], &rivit[paat[ib].rivi]);
+            let u = ra.1 == rb.2 && ra.2 == rb.1;
+            match polku(&pol, &paat[ia], &paat[ib], u) {
+                Some((pa, pb)) => { piste[ia] = Some(*pa.last().unwrap()); piste[ib] = piste[ia]; polut[ia] = Some(pa); polut[ib] = Some(pb); }
+                None if !u => { piste[ia] = Some(x); piste[ib] = Some(x); }
+                None => {}
+            }
+        }
         let valitut: Vec<(bool, (f64, f64))> = paat.iter().zip(&piste).filter_map(|(p, x)| x.map(|x| (p.alku, x))).collect();
         for (i, p) in paat.iter().enumerate() {
             let x = piste[i].or_else(|| valitut.iter().filter(|(alku, _)| *alku != p.alku)
                 .map(|(_, x)| (*x, ((x.0 - p.p.0).powi(2) + (x.1 - p.p.1).powi(2)).sqrt()))
                 .filter(|(_, s)| *s <= RAJA_M).min_by(|a, b| a.1.partial_cmp(&b.1).unwrap()).map(|(x, _)| x));
-            if let Some(x) = x { if ((x.0 - p.p.0).powi(2) + (x.1 - p.p.1).powi(2)).sqrt() > 0.01 { uudet.push((p.rivi, p.alku, x)); } }
+            if let Some(v) = polut[i].clone() { uudet.push((p.rivi, p.alku, v)); continue; }
+            if let Some(x) = x { if ((x.0 - p.p.0).powi(2) + (x.1 - p.p.1).powi(2)).sqrt() > 0.01 { uudet.push((p.rivi, p.alku, vec![x])); } }
         }
     }
-    for &(i, alku, x) in &uudet {
+    for (i, alku, v) in &uudet {
+        let (i, alku) = (*i, *alku);
+        let x = if alku { *v.last().unwrap() } else { v[0] };
         let r = &mut rivit[i];
         let n = r.3.len() / 2;
         // Siirto liukuu pois LIUKU_M:n matkalla, jotta viivaan ei tule taitetta pään viereen; enintään puoli riviä.
@@ -110,6 +130,10 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
             r.3[2 * j] += dx * w;
             r.3[2 * j + 1] += dy * w;
         }
+        if v.len() > 1 {
+            let ll: Vec<f64> = v.iter().flat_map(|q| [q.0 / (111320.0 * k), q.1 / 111320.0]).collect();
+            if alku { let mut uusi = ll[..ll.len() - 2].to_vec(); uusi.extend_from_slice(&r.3); r.3 = uusi; } else { r.3.extend_from_slice(&ll[2..]); }
+        }
     }
     let mut up = con.prepare("UPDATE segmentti SET ll = ?::DOUBLE[] WHERE id = ?").unwrap();
     let mut muuttuneet: Vec<usize> = uudet.iter().map(|u| u.0).collect();
@@ -120,4 +144,99 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
         up.execute(duckdb::params![lista, r.0]).unwrap();
     }
     uudet.len()
+}
+
+/// Ajoratapolygonit paikallisessa metrikoordinaatistossa ja niiden rajaavat suorakulmiot.
+type Polygonit = Vec<(geos::Geometry, [f64; 4])>;
+
+/// WKT:n lon,lat-parit paikallisiksi metreiksi.
+fn wkt_m(w: &str, k: f64) -> (String, [f64; 4]) {
+    let mut out = String::new();
+    let mut num = String::new();
+    let mut pari: Vec<f64> = vec![];
+    let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    let mut lopeta = |num: &mut String, pari: &mut Vec<f64>, out: &mut String| {
+        if num.is_empty() { return; }
+        pari.push(num.parse().unwrap());
+        num.clear();
+        if pari.len() == 2 {
+            let (x, y) = m(pari[0], pari[1], k);
+            bb = [bb[0].min(x), bb[1].min(y), bb[2].max(x), bb[3].max(y)];
+            out.push_str(&format!("{x:.3} {y:.3}"));
+            pari.clear();
+        }
+    };
+    for c in w.chars() {
+        if c.is_ascii_digit() || c == '.' || c == '-' || c == 'e' && !num.is_empty() { num.push(c); continue; }
+        lopeta(&mut num, &mut pari, &mut out);
+        if c == ' ' && !pari.is_empty() { continue; }
+        if c == ' ' && out.ends_with(|ch: char| ch.is_ascii_digit()) { continue; }
+        out.push(c);
+    }
+    lopeta(&mut num, &mut pari, &mut out);
+    (out, bb)
+}
+
+fn lue_polygonit(con: &duckdb::Connection, rivit: &[(i64, i64, i64, Vec<f64>, String)], k: f64) -> Polygonit {
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for r in rivit { for p in r.3.chunks(2) { if p.len() == 2 { x0 = x0.min(p[0]); x1 = x1.max(p[0]); y0 = y0.min(p[1]); y1 = y1.max(p[1]); } } }
+    if !x0.is_finite() { return vec![]; }
+    let q = format!("WITH g AS (SELECT ST_Transform(ST_MakeValid(geom), 'EPSG:3067', 'EPSG:4326', always_xy := true) g FROM hki_ajorata WHERE geom IS NOT NULL)
+        SELECT ST_AsText(g) FROM g WHERE ST_Intersects(g, ST_MakeEnvelope({x0}, {y0}, {x1}, {y1}))");
+    let Ok(mut st) = con.prepare(&q) else { return vec![] };
+    let w: Vec<String> = st.query_map([], |r| r.get(0)).unwrap().filter_map(|x| x.ok()).collect();
+    w.iter().filter_map(|w| { let (t, bb) = wkt_m(w, k); geos::Geometry::new_from_wkt(&t).ok().map(|g| (g, bb)) }).collect()
+}
+
+fn piste(p: (f64, f64)) -> geos::Geometry { geos::Geometry::new_from_wkt(&format!("POINT ({} {})", p.0, p.1)).unwrap() }
+fn xy(g: &geos::Geometry) -> (f64, f64) { use geos::Geom; (g.get_x().unwrap(), g.get_y().unwrap()) }
+
+/// Käyttäjä 9.12.2026: ajolinja seuraa ajoratapolygonin reunan muotoa. Saapuvan pään a ja lähtevän pään b välille
+/// tehdään polku polygonin reunan suuntaisesti samalla etäisyydellä reunasta kuin päät. Palauttaa a:n jatkon ja b:n alun,
+/// jotka kohtaavat polun puolivälissä. Kääntöpaikalla (u = U-käännös) polku kiertää tien pään ympäri.
+fn polku(pol: &Polygonit, a: &Paa, b: &Paa, u: bool) -> Option<(Vec<(f64, f64)>, Vec<(f64, f64)>)> {
+    use geos::Geom;
+    let c = ((a.p.0 + b.p.0) / 2.0, (a.p.1 + b.p.1) / 2.0);
+    let r = 30.0;
+    let lahella: Vec<geos::Geometry> = pol.iter().filter(|(_, bb)| bb[0] < c.0 + r && bb[2] > c.0 - r && bb[1] < c.1 + r && bb[3] > c.1 - r).map(|(g, _)| Clone::clone(g)).collect();
+    if lahella.is_empty() { return None; }
+    let un = geos::Geometry::create_geometry_collection(lahella).ok()?.unary_union().ok()?;
+    let (pa, pb) = (piste(a.p), piste(b.p));
+    let raja = un.boundary().ok()?;
+    let sa = pa.distance(&raja).ok()? * if un.contains(&pa).ok()? { 1.0 } else { -1.0 };
+    let sb = pb.distance(&raja).ok()? * if un.contains(&pb).ok()? { 1.0 } else { -1.0 };
+    if (sa - sb).abs() > 1.5 || sa.abs() > 6.0 { return None; }
+    let e = (sa + sb) / 2.0;
+    let ins = if e.abs() < 0.05 { un } else { un.buffer(-e, 8).ok()? };
+    let bd = ins.boundary().ok()?;
+    let mut paras: Option<(f64, geos::Geometry)> = None;
+    for i in 0..bd.get_num_geometries().ok()?.max(1) {
+        let g = geos::Geometry::new_from_wkt(&bd.get_geometry_n(i).ok()?.to_wkt().ok()?).ok()?;
+        let d = g.distance(&pa).ok()? + g.distance(&pb).ok()?;
+        if paras.as_ref().is_none_or(|(pd, _)| d < *pd) { paras = Some((d, g)); }
+    }
+    let (d, ring) = paras?;
+    if d > 3.0 { return None; }
+    let l = ring.length().ok()?;
+    let (ta, tb) = (ring.project(&pa).ok()?, ring.project(&pb).ok()?);
+    let eteen = (tb - ta).rem_euclid(l);
+    let naytteet = |pit: f64, suunta: f64| -> Vec<(f64, f64)> {
+        let n = (pit.ceil() as usize).max(1);
+        (0..=n).map(|i| xy(&ring.interpolate((ta + suunta * pit * i as f64 / n as f64).rem_euclid(l)).unwrap())).collect()
+    };
+    let (pf, pt) = (naytteet(eteen, 1.0), naytteet(l - eteen, -1.0));
+    let p = if u {
+        // Kääntöpaikka: kaari, jonka keskikohta on kauempana tien suunnassa eli tien päässä.
+        let ulos = |v: &Vec<(f64, f64)>| { let q = v[v.len() / 2]; (q.0 - c.0) * -a.d.0 + (q.1 - c.1) * -a.d.1 };
+        let p = if ulos(&pf) >= ulos(&pt) { pf } else { pt };
+        if p.len() > 80 { return None; }
+        p
+    } else {
+        let p = if eteen <= l - eteen { pf } else { pt };
+        let jae = ((b.p.0 - a.p.0).powi(2) + (b.p.1 - a.p.1).powi(2)).sqrt();
+        if (p.len() - 1) as f64 > 1.5 * jae + 3.0 { return None; }
+        p
+    };
+    let m = p.len() / 2;
+    Some((p[..=m].to_vec(), p[m..].to_vec()))
 }

@@ -126,7 +126,7 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
       yksi AS (SELECT * FROM paa WHERE tid IN (SELECT tid FROM paa GROUP BY tid HAVING count(*) = 1)),
       g AS (SELECT y.tags, y.tid, t.lon tx, t.lat ty, cos(radians(t.lat)) k, (t.lon - q.lon) * 111320 * cos(radians(t.lat)) ux0, (t.lat - q.lat) * 111320 uy0
         FROM yksi y JOIN osm_node t ON t.id = y.tid JOIN osm_node q ON q.id = y.prev)
-      SELECT tags, tid, tx, ty, k, ux0 / sqrt(ux0 * ux0 + uy0 * uy0) ux, uy0 / sqrt(ux0 * ux0 + uy0 * uy0) uy FROM g WHERE ux0 * ux0 + uy0 * uy0 > 0"));
+      SELECT tags, tid, tx, ty, k, ux0 / sqrt(ux0 * ux0 + uy0 * uy0) ux, uy0 / sqrt(ux0 * ux0 + uy0 * uy0) uy FROM g WHERE ux0 * ux0 + uy0 * uy0 > 0 AND false"));
     run("kaanto osm_node", &format!("INSERT INTO osm_node SELECT {KAANTO_SOLMU} + tid * 10 + i,
         tx + {KAANTO_R_M} * ux / (111320 * k) + {KAANTO_R_M} * cos(atan2(-uy, -ux) - i * pi() / 4) / (111320 * k),
         ty + {KAANTO_R_M} * uy / 111320 + {KAANTO_R_M} * sin(atan2(-uy, -ux) - i * pi() / 4) / 111320
