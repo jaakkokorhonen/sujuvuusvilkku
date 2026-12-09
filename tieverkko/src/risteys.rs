@@ -203,8 +203,10 @@ fn polku(pol: &Polygonit, a: &Paa, b: &Paa, u: bool) -> Option<(Vec<(f64, f64)>,
     let un = geos::Geometry::create_geometry_collection(lahella).ok()?.unary_union().ok()?;
     let (pa, pb) = (piste(a.p), piste(b.p));
     let raja = un.boundary().ok()?;
-    let sa = pa.distance(&raja).ok()? * if un.contains(&pa).ok()? { 1.0 } else { -1.0 };
-    let sb = pb.distance(&raja).ok()? * if un.contains(&pb).ok()? { 1.0 } else { -1.0 };
+    // Etäisyys reunasta mitataan 8 m ennen päätä, jotta kääntöpaikan tai risteyksen levennys ei pienennä sitä.
+    let (qa, qb) = (piste((a.p.0 + 8.0 * a.d.0, a.p.1 + 8.0 * a.d.1)), piste((b.p.0 + 8.0 * b.d.0, b.p.1 + 8.0 * b.d.1)));
+    let sa = qa.distance(&raja).ok()? * if un.contains(&qa).ok()? { 1.0 } else { -1.0 };
+    let sb = qb.distance(&raja).ok()? * if un.contains(&qb).ok()? { 1.0 } else { -1.0 };
     if (sa - sb).abs() > 1.5 || sa.abs() > 6.0 { return None; }
     let e = (sa + sb) / 2.0;
     let ins = if e.abs() < 0.05 { un } else { un.buffer(-e, 8).ok()? };
@@ -216,7 +218,7 @@ fn polku(pol: &Polygonit, a: &Paa, b: &Paa, u: bool) -> Option<(Vec<(f64, f64)>,
         if paras.as_ref().is_none_or(|(pd, _)| d < *pd) { paras = Some((d, g)); }
     }
     let (d, ring) = paras?;
-    if d > 3.0 { return None; }
+    if d > if u { 20.0 } else { 6.0 } { return None; }
     let l = ring.length().ok()?;
     let (ta, tb) = (ring.project(&pa).ok()?, ring.project(&pb).ok()?);
     let eteen = (tb - ta).rem_euclid(l);
