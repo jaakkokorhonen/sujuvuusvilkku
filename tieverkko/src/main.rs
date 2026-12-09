@@ -26,6 +26,7 @@ mod harm;
 mod korjaukset;
 mod lahteet;
 mod liikkumismuodot;
+mod pinta;
 mod pohjakartat;
 mod tarkista;
 mod osm;
@@ -94,6 +95,8 @@ fn main() {
         "hae" if a.len() == 3 => hae::hae(std::path::Path::new(&a[2]), &hae::paketit(&[])),
         "postinumerot" if a.len() == 3 => hae::postinumerot(std::path::Path::new(&a[2])),
         "kunnat" if a.len() == 3 => hae::kunnat(std::path::Path::new(&a[2])),
+        // Kehitysnäkymän pintatiedosto: tieverkko pinta LAHDEKANSIO ULOS.geojson, pinta.rs.
+        "pinta" if a.len() == 4 => pinta::pinta(std::path::Path::new(&a[2]), std::path::Path::new(&a[3])),
         "pohjakartat" if a.len() >= 4 => {
             let al = if a.len() > 4 { a[4..].to_vec() } else { kaikki_alueet(&a[2]) };
             pohjakartat::pohjakartat(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), &al);
