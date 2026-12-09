@@ -92,10 +92,10 @@ pub fn rivin_osat(pisteet: &[(i32, i32)], solmut: &Ruudukko, kaari: &Kaaret) -> 
 
 /// Helsingin kevytliikenneaineiston päällystemateriaali (materiaali-kenttä) pintaluokaksi luokka():n luokilla, tai None,
 /// kun materiaali ei kerro päällystettä (Ei tiedossa, Niitty, Muu materiaali) tai sen luokka on epäselvä (Puu, Teräsritilä,
-/// Maatiili, Sirotepintaus).
+/// Maatiili). Sirotepintaus on sidottu päällyste ja luokitellaan asfaltiksi, käyttäjä 9.12.2026.
 pub fn hki_luokka(materiaali: &str) -> Option<&'static str> {
     let surface = match materiaali {
-        "Asfalttibetoni" => "asphalt",
+        "Asfalttibetoni" | "Sirotepintaus" => "asphalt",
         "Betonikivi" | "Noppakivi" | "Graniittikivi" | "Nurmikivi" | "Luonnonkivilaatta" | "Betonilaatta" => "paving_stones",
         "Betoni - valettu" => "concrete",
         "Kivituhka" => "fine_gravel",
