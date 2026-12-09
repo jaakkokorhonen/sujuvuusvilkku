@@ -117,11 +117,11 @@ let AJORATA_VALINTA = '';
   map.addLayer({ id: 'verkko', type: 'line', source: 'verkko', filter: ['all', ['!', KAVELY], ['!', ['all', ['get', 'bicycle'], ['!', ['get', 'car']]]]],
     // Nopeusrajoitukselliset rivit harmaiden (ei rajoitusta) päälle.
     layout: { 'line-sort-key': ['get', 'lim'] },
-    paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5] } });
+    paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 16, 3, 20, 3] } });
   // Pyörärivit sovelluksen pyörätyylillä (MODE_STYLE.bicycle, viiva-piste), jotta ne erottuvat autoriveistä.
   map.addLayer({ id: 'verkko-pyora', type: 'line', source: 'verkko', filter: ['all', ['get', 'bicycle'], ['!', ['get', 'car']]],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5], 'line-dasharray': MODE_STYLE.bicycle.dash } });
+    paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 16, 3, 20, 3], 'line-dasharray': MODE_STYLE.bicycle.dash } });
   // Sujuvuusnavigointi (nopeudet-<kulkutapa>) on kaikkien tasojen päällä: siirretään viimeisiksi aina kun tasoja lisätään.
   // Matkat leveämpinä kuin verkon viivat (verkko 1,5–5 px), jotta päällimmäinen matka ei peity samanvärisen verkon alle.
   for (const m of Object.keys(MODE_STYLE)) map.setPaintProperty('nopeudet-' + m, 'line-width', ['interpolate', ['linear'], ['zoom'], 13, 3, 18, 8]);
@@ -136,7 +136,7 @@ let AJORATA_VALINTA = '';
   }
   // Kävelyrivit tason värillä, leveydellä ja katkolla, muiden rivien päällä.
   for (const [t, , c, w, d] of TASOT) map.addLayer({ id: 'verkko-' + t, type: 'line', source: 'verkko', filter: ['all', KAVELY, ['==', ['get', 'taso'], t]],
-    paint: { 'line-color': c, 'line-width': w, ...(d ? { 'line-dasharray': d } : {}) } }, 'verkko');
+    paint: { 'line-color': c, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, w * 0.3, 16, w * 0.6], ...(d ? { 'line-dasharray': d } : {}) } }, 'verkko');
   // Umpipäät ja valinnan korostus ovat oletuksena piilossa, kunnes niiden valintaruutu valitaan.
   map.addLayer({ id: 'paat', type: 'circle', source: 'paat', layout: { visibility: 'none' }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 4, 18, 9], 'circle-color': '#ff00ff', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 } });
   // Läpinäkyvä isompi kosketusalue, jotta pisteen saa valittua ilman tarkkaa osumaa.
