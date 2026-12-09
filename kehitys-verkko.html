@@ -79,8 +79,10 @@ const TASOT = [
   ['tuntematon', 'pinta tuntematon', '#6e6e6e', 4, null],
 ];
 // Pyörärivi ilman autoa saa saman väylän kävelyrivin pinnan värin (esim. hiekkatie ruskeana), pisin pintaosa ratkaisee.
+// Vain kevyen liikenteen väylillä; ajoradan pyörärivi pitää nopeusrajoituksen värin.
+const KEVYT = ["cycleway", "path", "footway", "pedestrian", "track", "bridleway", "steps"];
 for (const f of features) {
-  if (!f.properties.bicycle || f.properties.car) continue;
+  if (!f.properties.bicycle || f.properties.car || !KEVYT.includes(f.properties.luokka)) continue;
   const o = PINTA[`${f.properties.s}>${f.properties.e}`] ?? PINTA[`${f.properties.e}>${f.properties.s}`];
   if (!o) continue;
   const [, , t] = o.reduce((p, q) => (q[1] - q[0] > p[1] - p[0] ? q : p));
