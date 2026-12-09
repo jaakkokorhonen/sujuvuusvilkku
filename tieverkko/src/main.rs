@@ -17,6 +17,7 @@
 //! Moduulit: lahteet (lähteet muistikantaan), osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
 //! pientareet, alueet), harm (harmonisointi), alueet (aluetiedostot), geom (viivafunktiot).
 mod aanestys;
+mod ajorata;
 mod alueet;
 mod digiroad;
 mod drload;
@@ -99,6 +100,8 @@ fn main() {
         "kunnat" if a.len() == 3 => hae::kunnat(std::path::Path::new(&a[2])),
         // Kehitysnäkymän pintatiedosto: tieverkko pinta LAHDEKANSIO ALUE.db ULOS.json, pinta.rs.
         "pinta" if a.len() == 5 => pinta::pinta(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), std::path::Path::new(&a[4])),
+        // Kehitysnäkymän ajoradan reunat: tieverkko ajorata LAHDEKANSIO RAJAKANSIO ALUE ULOS.geojson, ajorata.rs.
+        "ajorata" if a.len() == 6 => ajorata::ajorata(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), &a[4], std::path::Path::new(&a[5])),
         "pohjakartat" if a.len() >= 4 => {
             let al = if a.len() > 4 { a[4..].to_vec() } else { kaikki_alueet(&a[2]) };
             pohjakartat::pohjakartat(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), &al);
