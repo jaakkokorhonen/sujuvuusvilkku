@@ -60,23 +60,34 @@ const paat = RYHMAT.flatMap((r) => {
 const VARIT = [[-1, '#888888'], [20, '#d73027'], [30, '#fc8d59'], [40, '#fee08b'], [50, '#d9ef8b'], [60, '#91cf60'], [80, '#1a9850'], [100, '#4575b4']];
 const vari = ['step', ['get', 'lim'], '#888888', ...VARIT.slice(1).flatMap(([l, c]) => [l, c])];
 document.getElementById('selite').innerHTML = 'nopeusrajoitus: ' + VARIT.map(([l, c]) => `<span style="background:${c}"></span>${l < 0 ? 'ei' : l} `).join(' ');
-// Kävely- ja juoksuverkon tiet sivutiedostosta <alue>-pinta.geojson (tieverkko pinta, pinta.rs) piirrettynä
-// Maanmittauslaitoksen taustakartan vektorityylin mukaan: avoin-karttakuva.maanmittauslaitos.fi/vectortiles/stylejson/v20/
-// taustakartta.json, tasot "kavely- ja pyoratie, paallystetty, pinnalla", "kavely- ja pyoratie, paallystamaton, pinnalla",
-// "polku, pinnalla" ja "ajopolku, pinnalla". OSM-tagit kuvataan MML:n kohdeluokkiin näin: footway, cycleway, pedestrian,
-// steps ja bicycle=designated-path -> 12314 kävely- ja pyörätie; path ja bridleway -> 12313 polku; track -> 12316 ajopolku.
-// Päällyste (MML paallyste 1 päällystämätön, 2 päällystetty) OSM surfacesta pinta.rs:n int_surface-luokalla. MML:n tyylissä
-// ei ole pururataa, kuntorataa eikä traktoritietä omana luokkana, eikä kävely- ja pyörätielle, jonka päällyste on
-// tuntematon, ole tyyliä; niitä ei piirretä tällä kerroksella.
-const MML_LEVEYS_KP = ['interpolate', ['exponential', 1.55], ['zoom'], 6, 0.5, 20, 15];
-const MML_LEVEYS_POLKU = ['interpolate', ['exponential', 1.55], ['zoom'], 6, 1, 20, 20];
-const KP = ['in', ['get', 'carto'], ['literal', ['footway', 'cycleway', 'pedestrian', 'steps']]];
-// Kerros: [tunniste, suodatin, väri, leveys, katko tai null].
+// Kävely- ja juoksuverkon tiet sivutiedostosta <alue>-pinta.geojson (tieverkko pinta, pinta.rs) piirrettynä kuten
+// openstreetmap-carto, commit 104dc51: värit style/roads.mss rivit 7–56, viivat ja katkot rivit 1493–1688, leveydet
+// line-widths.yaml rivit 36 ja 99–126, pinnan luokka (paved, unpaved, tuntematon) functions.sql carto_highway_int_surface.
+// Carto erottaa pinnan vain katkoviivan rytmillä, ei värillä; pururata (woodchips) on unpaved.
+// Muunnokset: carton zoom on 256 px:n tiilille, MapLibren 512 px:n, joten carton taso cz on MapLibren cz - 1.
+// Mapnikin katkot ovat pikseleitä, MapLibren viivan leveyden kerrannaisia, joten katko jaetaan leveydellä.
+const askel = (t, cz) => { let v = null; for (const [z, x] of t) if (cz >= z) v = x; return v; };
+const LEVEYS = { footway: [[14, 0.7], [15, 1], [16, 1.3], [19, 1.6]], cycleway: [[13, 0.7], [15, 0.9], [18, 1], [19, 1.3]],
+  bridleway: [[13, 0.3], [15, 1.2]], steps: [[14, 0.7], [15, 3]], track: [[13, 0.5], [15, 1.5]], pedestrian: [[14, 3], [15, 5], [16, 6], [17, 12], [18, 13], [19, 17]] };
+const MINOR_CASING = [[12, 0.3], [13, 0.5], [14, 0.55], [15, 0.6], [17, 0.8]];
+const VARI = { footway: 'salmon', path: 'salmon', steps: 'salmon', cycleway: 'blue', bridleway: 'green', track: '#996600', pedestrian: '#dddde8' };
+// footway, path ja cycleway: rivit 1544–1571 ja 1589–1616.
+const polkuKatko = (pinta, cz) => cz < 15 ? [1, 3] : pinta === 'paved' ? (cz >= 17 ? [3, 3] : cz >= 16 ? [3, 3.5] : [2, 3.5])
+  : pinta === 'unpaved' ? [1, 4] : cz >= 16 ? [1, 4, 2, 3] : [1, 3, 2, 4];
+// track: rivit 1642–1682.
+const TRACK = { grade1: [[0, [100, 0]]], grade2: [[0, [8.8, 3.2]], [15, [11, 4]]], grade3: [[0, [5.6, 4]], [15, [7, 5]]], grade4: [[0, [3.2, 4.8]], [15, [4, 6]]], grade5: [[0, [1.6, 6.4]], [15, [2, 8]]] };
+const CZ = [13, 14, 15, 16, 17, 18, 19];
+const stepZ = (f) => ['step', ['zoom'], f(CZ[0]), ...CZ.slice(1).flatMap((cz) => [cz - 1, f(cz)])];
+const katkoZ = (lk, katko) => stepZ((cz) => ['literal', katko(cz).map((d) => d / (askel(LEVEYS[lk], cz) ?? LEVEYS[lk][0][1]))]);
+// Kerros: [tunniste, suodatin, leveysluokka, väri, katko(cz) tai null, peittävyys, minimitaso carton tasona, taustan leveys(w)].
 const PINTAKERROKSET = [
-  ['kp-paallystetty', ['all', KP, ['==', ['get', 'int_surface'], 'paved']], '#90ca6f', MML_LEVEYS_KP, null],
-  ['kp-paallystamaton', ['all', KP, ['==', ['get', 'int_surface'], 'unpaved']], '#90ca6f', MML_LEVEYS_KP, [3, 1.5]],
-  ['polku', ['in', ['get', 'carto'], ['literal', ['path', 'bridleway']]], '#ccc', MML_LEVEYS_POLKU, [2, 1.5]],
-  ['ajopolku', ['==', ['get', 'carto'], 'track'], '#ccc', MML_LEVEYS_POLKU, [12, 2]],
+  ...['footway', 'path', 'cycleway'].flatMap((c) => ['paved', 'unpaved', null].map((p) => [`${c}-${p}`, ['all', ['==', ['get', 'carto'], c], ['==', ['get', 'int_surface'], p]],
+    c === 'path' ? 'footway' : c, VARI[c], (cz) => polkuKatko(p, cz), 1, c === 'cycleway' ? 13 : 14, (w) => w + 2])),
+  ['bridleway', ['==', ['get', 'carto'], 'bridleway'], 'bridleway', VARI.bridleway, () => [4, 2], 1, 13, (w) => w + 2],
+  ['steps', ['==', ['get', 'carto'], 'steps'], 'steps', VARI.steps, () => [2, 1], 1, 14, (w) => w + 2],
+  ['track', ['all', ['==', ['get', 'carto'], 'track'], ['!', ['in', ['get', 'tracktype'], ['literal', Object.keys(TRACK)]]]], 'track', VARI.track, () => [5, 4, 2, 4], 0.8, 13, (w) => w + 2],
+  ...Object.entries(TRACK).map(([g, t]) => [`track-${g}`, ['all', ['==', ['get', 'carto'], 'track'], ['==', ['get', 'tracktype'], g]], 'track', VARI.track,
+    (cz) => askel(t, cz), 0.8, 13, ['grade1', 'grade2'].includes(g) ? (w) => w / 2 + 2 : (w) => w + 2]),
 ];
 
 const map = new maplibregl.Map({
@@ -121,20 +132,34 @@ map.on('load', () => {
     document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="laskettuvalinta" checked> laskettu nopeusrajoitusalue (kehä)</label>');
     document.getElementById('laskettuvalinta').addEventListener('change', (e) => { for (const l of ['laskettu-alue-tayttö', 'laskettu-alue-reuna', 'laskettu-alue', 'laskettu-alue-arvo']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'); });
   });
-  // Valinnainen tiedosto <alue>-pinta.geojson: kävelyverkon tiet MML-tyylillä verkon päällä.
+  // Valinnainen tiedosto <alue>-pinta.geojson: kävelyverkon tiet carton tyylillä verkon päällä.
   fetch(`/kehitys-alueet/${ALUE}-pinta.geojson`).then((r) => (r.ok ? r.json() : null)).then((a) => {
     if (!a) return;
     map.addSource('pinta', { type: 'geojson', data: a });
     const ids = [];
-    for (const [id, suodatin, vari, leveys, katko] of PINTAKERROKSET) {
-      map.addLayer({ id: `pinta-${id}`, type: 'line', source: 'pinta', filter: suodatin,
-        paint: { 'line-color': vari, 'line-width': leveys, ...(katko ? { 'line-dasharray': katko } : {}) } }, 'paat');
+    // pedestrian: reuna @pedestrian-casing koko leveydellä, täyte leveys - 2 * minor_casing, roads.mss rivit 1404–1415.
+    const ped = ['==', ['get', 'carto'], 'pedestrian'];
+    map.addLayer({ id: 'pinta-pedestrian-reuna', type: 'line', source: 'pinta', filter: ped, minzoom: 13, layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#999', 'line-width': stepZ((cz) => askel(LEVEYS.pedestrian, cz) ?? 0) } }, 'paat');
+    map.addLayer({ id: 'pinta-pedestrian', type: 'line', source: 'pinta', filter: ped, minzoom: 13, layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': VARI.pedestrian, 'line-width': stepZ((cz) => Math.max(0, (askel(LEVEYS.pedestrian, cz) ?? 0) - 2 * askel(MINOR_CASING, cz))) } }, 'paat');
+    ids.push('pinta-pedestrian-reuna', 'pinta-pedestrian');
+    // Polkujen tausta @default-casing (white) peittävyydellä 0.4 tasolta 15, leveys + 2 * @paths-background-width.
+    for (const [id, suodatin, lk, , , , , tausta] of PINTAKERROKSET) {
+      map.addLayer({ id: `pinta-${id}-tausta`, type: 'line', source: 'pinta', filter: suodatin, minzoom: 14, layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': 'white', 'line-opacity': 0.4, 'line-width': stepZ((cz) => tausta(askel(LEVEYS[lk], cz) ?? 0)) } }, 'paat');
+      ids.push(`pinta-${id}-tausta`);
+    }
+    for (const [id, suodatin, lk, vari, katko, peitto, minz] of PINTAKERROKSET) {
+      map.addLayer({ id: `pinta-${id}`, type: 'line', source: 'pinta', filter: suodatin, minzoom: minz - 1, layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': vari, 'line-opacity': peitto, 'line-width': stepZ((cz) => askel(LEVEYS[lk], cz) ?? 0), 'line-dasharray': katkoZ(lk, katko) } }, 'paat');
       ids.push(`pinta-${id}`);
     }
-    const viiva = (c, d) => `<span style="background:${d ? `repeating-linear-gradient(90deg,${c} 0 ${d[0] * 4}px,transparent ${d[0] * 4}px ${(d[0] + d[1]) * 4}px)` : c}"></span>`;
-    document.getElementById('selite').insertAdjacentHTML('beforeend', '<br>MML taustakartta: kävely- ja pyörätie ' + viiva('#90ca6f') + 'päällystetty '
-      + viiva('#90ca6f', [3, 1.5]) + 'päällystämätön, ' + viiva('#ccc', [2, 1.5]) + 'polku, ' + viiva('#ccc', [12, 2]) + 'ajopolku');
-    document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="pintavalinta" checked> kävelyverkon pinta (MML-tyyli)</label>');
+    const viiva = (c, d) => `<span style="height:2px;background:repeating-linear-gradient(90deg,${c} 0 ${d[0]}px,transparent ${d[0]}px ${d[0] + d[1]}px)"></span>`;
+    document.getElementById('selite').insertAdjacentHTML('beforeend', '<br>OSM-carto: footway/path ' + viiva('salmon', [3, 3]) + 'päällystetty '
+      + viiva('salmon', [1, 4]) + 'päällystämätön (myös pururata) ' + viiva('salmon', [1, 3]) + 'tuntematon, cycleway ' + viiva('blue', [3, 3])
+      + ', track ' + viiva('#996600', [5, 4]) + ', steps ' + viiva('salmon', [2, 1]) + ', pedestrian <span style="background:#dddde8"></span>');
+    document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="pintavalinta" checked> kävelyverkon pinta (OSM-carto)</label>');
     document.getElementById('pintavalinta').addEventListener('change', (e) => { for (const l of ids) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'); });
   });
   fetch(`/kehitys-alueet/${ALUE}-merkit.geojson`).then((r) => (r.ok ? r.json() : null)).then((m) => {
