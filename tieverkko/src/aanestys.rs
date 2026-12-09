@@ -89,7 +89,7 @@ SELECT kohde, v.lahde, v.arvo FROM (SELECT kohde, arg_max({'lahde': lahde, 'arvo
 pub const REUNA_JANA_M: f64 = 40.0;
 
 /// Ajoradan reunat Helsingin ajorata-alueesta, tietomalli.md osio Kulkutapojen sivuttainen sijainti. pisteet ovat ajoneuvotien
-/// palojen pisteet (pala, tie, järjestys, x, y) ETRS-TM35FIN-metreinä. Kussakin pisteessä kohtisuora jana, pituus REUNA_JANA_M,
+/// palojen 5 m välein tihennetyt pisteet, geom::tihenna (pala, tie, järjestys, x, y) ETRS-TM35FIN-metreinä. Kussakin pisteessä kohtisuora jana, pituus REUNA_JANA_M,
 /// leikataan yhdistettyyn ajorata-alueeseen, ja pisteestä alkavan osan pituus on etäisyys reunaan oikealle d_O ja vasemmalle d_V.
 /// Piste on risteyksessä, kun jana osuu toisen tien ajoradan keskiviivaan yli metrin päässä pisteestä tai alue ei kapene janan
 /// matkalla. Risteyksen piste ja alueen ulkopuolinen piste saavat lähimmän risteyksen ulkopuolisen pisteen arvot. Palasta, jolla

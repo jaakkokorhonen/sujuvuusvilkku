@@ -186,19 +186,38 @@ pub fn siirra_pisteittain(c: &[f64], d: &[f64]) -> Vec<f64> {
     out
 }
 
+/// Ajorata-alueen reunojen mittausväli, käyttäjä 9.12.2026: kaistat jaetaan polygonille koko viivan matkalta, 5 m välein.
+pub const TIHENNYS_M: f64 = 5.0;
+
+/// Viiva tihennettynä: alkuperäiset kärjet säilyvät, ja kukin sivu jaetaan yhtä pitkiin osiin, enintään `vali` metriä.
+/// Tasajako antaa käännetylle viivalle käännetyt pisteet, joten molemmat kulkusuunnat käyttävät samoja mittauksia.
+pub fn tihenna(c: &[f64], vali: f64) -> Vec<f64> {
+    let n = c.len() / 2;
+    let mut out = Vec::with_capacity(c.len());
+    for i in 0..n {
+        out.push(c[2 * i]); out.push(c[2 * i + 1]);
+        if i + 1 < n {
+            let (dx, dy) = (c[2 * i + 2] - c[2 * i], c[2 * i + 3] - c[2 * i + 1]);
+            let k = ((dx * dx + dy * dy).sqrt() / vali).ceil().max(1.0) as usize;
+            for j in 1..k { let t = j as f64 / k as f64; out.push(c[2 * i] + dx * t); out.push(c[2 * i + 1] + dy * t); }
+        }
+    }
+    out
+}
+
 /// Ajoradan reunat pisteittäin viivan suunnassa metreinä: o keskiviivasta oikealle d_O ja v vasemmalle d_V,
 /// tietomalli.md osio Kulkutapojen sivuttainen sijainti. Digiroadin leveydestä W molemmat ovat W/2.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Reunat { pub o: Vec<f64>, pub v: Vec<f64> }
+pub struct Reunat { pub o: Vec<f64>, pub v: Vec<f64>, pub tihea: bool }
 impl Reunat {
-    pub fn vakio(n: usize, d: f64) -> Reunat { Reunat { o: vec![d; n], v: vec![d; n] } }
+    pub fn vakio(n: usize, d: f64) -> Reunat { Reunat { o: vec![d; n], v: vec![d; n], tihea: false } }
     /// Reunat vastakkaiseen kulkusuuntaan: järjestys käännetään ja puolet vaihtuvat.
-    pub fn kaanna(&self) -> Reunat { Reunat { o: self.v.iter().rev().copied().collect(), v: self.o.iter().rev().copied().collect() } }
+    pub fn kaanna(&self) -> Reunat { Reunat { o: self.v.iter().rev().copied().collect(), v: self.o.iter().rev().copied().collect(), tihea: self.tihea } }
     /// Viiva siirrettynä osuudella f leveydestä W kulkusuunnan oikealle, kun W on kaksi kertaa oman puolen d: f > 0 siirtää
     /// oikealle 2 f d_O ja f < 0 vasemmalle 2 |f| d_V. Auto 0,25, pyörä 0,375 ja kävely -0,5 ovat siis 0,5 d, 0,75 d ja d.
     pub fn siirra(&self, c: &[f64], f: f64) -> Vec<f64> {
         let d: Vec<f64> = (if f >= 0.0 { &self.o } else { &self.v }).iter().map(|x| -2.0 * f * x).collect();
-        siirra_pisteittain(c, &d)
+        if self.tihea { siirra_pisteittain(&tihenna(c, TIHENNYS_M), &d) } else { siirra_pisteittain(c, &d) }
     }
 }
 
@@ -219,7 +238,7 @@ mod reunatestit {
     fn reunat_pisteittain_ja_kaannetty() {
         // Viiva pohjoiseen, d_O 6 alussa ja 2 lopussa, d_V 4.
         let c = [0.0, 0.0, 0.0, 10.0, 0.0, 20.0];
-        let r = Reunat { o: vec![6.0, 4.0, 2.0], v: vec![4.0, 4.0, 4.0] };
+        let r = Reunat { o: vec![6.0, 4.0, 2.0], v: vec![4.0, 4.0, 4.0], tihea: false };
         // auto 0,25 W eli 0,5 d_O oikealle eli itään
         assert_eq!(r.siirra(&c, 0.25), vec![3.0, 0.0, 2.0, 10.0, 1.0, 20.0]);
         // kävely -0,5 W eli d_V vasemmalle; vakio d antaa saman kuin offset_curve
@@ -230,6 +249,13 @@ mod reunatestit {
         assert_eq!(rk.o, vec![4.0, 4.0, 4.0]);
         assert_eq!(rk.v, vec![2.0, 4.0, 6.0]);
         // Digiroad W = 800 cm: sama kuin aiempi offset_curve(-W/100 * f)
+        // tihennys 5 m: 10 m sivu kahtia, käännetty viiva antaa käännetyt pisteet
+        let t = tihenna(&c, 5.0);
+        assert_eq!(t, vec![0.0, 0.0, 0.0, 5.0, 0.0, 10.0, 0.0, 15.0, 0.0, 20.0]);
+        let k2: Vec<f64> = tihenna(&[0.0, 20.0, 0.0, 10.0, 0.0, 0.0], 5.0).chunks(2).rev().flatten().copied().collect();
+        assert_eq!(k2, t);
+        let rt = Reunat { o: vec![6.0, 5.0, 4.0, 3.0, 2.0], v: vec![4.0; 5], tihea: true };
+        assert_eq!(rt.siirra(&c, 0.25), vec![3.0, 0.0, 2.5, 5.0, 2.0, 10.0, 1.5, 15.0, 1.0, 20.0]);
         assert_eq!(Reunat::vakio(3, 4.0).siirra(&c, 0.375), offset_curve(&c, -3.0));
     }
 }

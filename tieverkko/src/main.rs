@@ -241,7 +241,7 @@ fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pient
         // Helsingin osan_leveys. Näin saman kohteen ehdokkaat ovat samassa yksikössä.
         if VEHICLE.contains(t.get("highway").map(|s| s.as_str()).unwrap_or("")) {
             if let Some(v) = mt.as_ref().and_then(|m| digiroad::width_at(&dr.lev, m)) { rivit.push((kohde.clone(), "leveys", "digiroad", v.to_string())); }
-            for (i, p) in o.coords(ids).chunks(2).enumerate() { pisteet.push((*pid, w.id, i as i64, p[0], p[1])); }
+            for (i, p) in geom::tihenna(&o.coords(ids), geom::TIHENNYS_M).chunks(2).enumerate() { pisteet.push((*pid, w.id, i as i64, p[0], p[1])); }
         } else {
             if let Some(v) = t.get("width").filter(|_| osm::width_m(t).is_some()) { rivit.push((kohde.clone(), "leveys", "osm", v.clone())); }
             let g = o.coords(ids);
@@ -360,7 +360,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
     let reunat: Option<geom::Reunat> = if let Some(a) = lev_m("hki_ajorata") {
         lahde0.set(lahde0.get() | LAHDE_HKI);
         let (ro, rv) = aanestys::reunat_arvosta(a);
-        Some(geom::Reunat { o: ro, v: rv })
+        Some(geom::Reunat { o: ro, v: rv, tihea: true })
     } else {
         lev_m("digiroad").map(|a| geom::Reunat::vakio(ids.len(), a.parse::<i64>().unwrap() as f64 / 200.0))
     };
