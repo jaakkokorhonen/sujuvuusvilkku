@@ -148,9 +148,12 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
             if plan.iter().any(|&(i, j)| fixed(&rows[i]) || fixed(&rows[j])) { continue; }
             // Nopeusrajoituksen vaihtuminen on segmentin raja kuten risteys: eri rajoitukset eivät yhdisty.
             if plan.iter().any(|&(i, j)| rows[i].lim != rows[j].lim) { continue; }
+            // Rivit yhdistyvät vain, kun ryhmän kulkutavat ovat samat. Muuten yhdistetty rivi saisi vain yhteiset
+            // kulkutavat ja strip poistaisi muut, esim. walk,running ja running antaisivat pelkän juoksun ja kävely katkeaisi.
             if plan.iter().any(|&(i, j)| {
-                let gj = gm(&rows[j], group);
-                !gm(&rows[i], group).iter().any(|m| gj.contains(m))
+                let (mut a, mut b) = (gm(&rows[i], group), gm(&rows[j], group));
+                a.sort(); b.sort();
+                a != b
             }) { continue; }
             for &(i, j) in &plan {
                 let gj = gm(&rows[j], group);
@@ -451,6 +454,21 @@ mod tests {
         let mut e: Vec<(i64, i64)> = rows.iter().filter(|r| r.alive).map(|r| (r.s, r.e)).collect();
         e.sort();
         assert_eq!(e, vec![(1, 10), (2, 10), (10, 3), (10, 99)]);
+    }
+
+    #[test]
+    fn eri_kulkutavat_eivat_yhdisty_ja_kavely_jaa() {
+        // 1 -> 2 walk,running ja 2 -> 3 running: ennen korjausta tulos oli 1 -> 3 running ja kävely katosi.
+        let mut a = rivi(1, 2, 0.0, 10.0, None);
+        a.modes = vec!["walk".into(), "running".into()];
+        let mut b = rivi(2, 3, 10.0, 15.0, None);
+        b.modes = vec!["running".into()];
+        let mut rows = vec![a, b];
+        let mut nodes = Map::default();
+        for (n, x) in [(1, 0.0), (2, 10.0), (3, 15.0)] { nodes.insert(n, (x, 0.0)); }
+        harmonize(&mut rows, &nodes, &HashSet::new(), &["walk", "running"], 22.0);
+        let e: Vec<(i64, i64, Vec<String>)> = rows.iter().filter(|r| r.alive).map(|r| (r.s, r.e, r.modes.clone())).collect();
+        assert_eq!(e, vec![(1, 2, vec!["walk".to_string(), "running".to_string()]), (2, 3, vec!["running".to_string()])]);
     }
 
     #[test]
