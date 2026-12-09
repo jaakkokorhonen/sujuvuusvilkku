@@ -15,8 +15,13 @@ import { segmentinAlue } from './network';
 import { lahialueet, type Alue } from './postinumerot';
 import { t } from './kieli';
 
-/** Edellisen viennin aika millisekunteina. Vienti ottaa rivit, joiden end_timestamp on sitä myöhempi. */
+/**
+ * Vanha globaali raja, joka kuittasi myös valitsemattomien alueiden rivit. Sitä ei enää lueta: alueet, joilla
+ * ei ole omaa rajaa, saavat rajan 0, joten vanhan rajan kuittaamat rivit tarjotaan uudelleen eikä mitään häviä.
+ */
 const EDELLINEN_KEY = 'vienti.edellinen';
+/** Aluekohtaiset rajat, JSON-olio postinumero → viimeisimmän viennin raja millisekunteina. */
+const RAJAT_KEY = 'vienti.rajat';
 /** Käyttäjän klikkaamat aluevalinnat, JSON-olio postinumero → valittu. Muut alueet ovat valittuina. */
 const VALINNAT_KEY = 'vienti.valinnat';
 const LATAUSSIVU = 'https://github.com/jaakkokorhonen/sujuvuuskartta/upload/main/data';
@@ -58,6 +63,36 @@ async function tallennetutValinnat(): Promise<Record<string, boolean>> {
   }
 }
 
+export function lueRajat(arvo: string | null | undefined): Record<string, number> {
+  try {
+    const o = JSON.parse(arvo ?? '{}') as unknown;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
+    return Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === 'number' && Number.isFinite(v))) as Record<string, number>;
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Vietävät rivit: alueen rivi on vietävä, kun sen loppuaika on alueen rajan jälkeen ja enintään raja.
+ * Rivi, jonka aluetta ei tunneta, ei ole vietävä eikä kuittaudu, joten se tulee vientiin kun aluetiedosto on puhelimessa.
+ */
+export function vietavatRivit<R extends { end: { timestamp: number } }>(
+  rivit: { rivi: R; alue: string | null }[],
+  rajat: Record<string, number>,
+  raja: number,
+): { rivi: R; alue: string }[] {
+  return rivit.filter((r): r is { rivi: R; alue: string } =>
+    r.alue !== null && r.rivi.end.timestamp > (rajat[r.alue] ?? 0) && r.rivi.end.timestamp <= raja);
+}
+
+/** Kuittaa vain viedyt alueet. Valitsemattomien alueiden rajat pysyvät, joten niiden rivit tulevat myöhempään vientiin. */
+export function kuittaa(rajat: Record<string, number>, viedyt: Iterable<string>, raja: number): Record<string, number> {
+  const uudet = { ...rajat };
+  for (const a of viedyt) uudet[a] = Math.max(uudet[a] ?? 0, raja);
+  return uudet;
+}
+
 /** Tiedoston nimi. Satunnainen tunniste, jotta nimi ei kerro aikaa eikä korvaa toisen lähettäjän tiedostoa. */
 const tiedostonNimi = () => `sujuvuus-${crypto.randomUUID().slice(0, 8)}.geojson`;
 
@@ -93,22 +128,22 @@ export function setupVienti(y: VientiYhteys) {
   let sulje: (() => Promise<void>) | null = null;
 
   const avaa = async () => {
-    const edellinen = Number((await Preferences.get({ key: EDELLINEN_KEY })).value ?? 0);
+    const rajat = lueRajat((await Preferences.get({ key: RAJAT_KEY })).value);
     // Raja kiinnitetään ennen lukua, jotta paneelin ollessa auki valmistuvat segmentit tulevat seuraavaan vientiin.
     // Jakso tallentaa segmenttinsä vasta valmistuessaan. Raja asetetaan vanhimman tallentamattoman segmentin
     // loppuajan alle, jotta myöhemmin tallentuva jakso tulee seuraavaan vientiin. Codexin katselmointi 7.12.2026.
     const odottava = y.vanhinTallentamaton();
-    const raja = Math.max(edellinen, odottava === undefined ? Date.now() : Math.min(Date.now(), odottava - 1));
+    const raja = odottava === undefined ? Date.now() : Math.min(Date.now(), odottava - 1);
     const net = y.network();
     const kaikki = y.alueet();
-    // Yhdistetyt kohteet alueittain. Segmentti, jonka aluetiedostoa ei ole puhelimessa, jää pois.
-    // Raja kuittaa kaikki rivit, joiden loppuaika on enintään raja. Sitä uudemmat rivit tulevat seuraavaan
-    // vientiin, joten sama rivi ei tule kahteen vientiin. Aluevalinta ei vaikuta kuittaukseen: valitsematta
-    // jätetyn alueen rivit kuitataan samalla, kuten ennenkin.
-    const rivit = (await y.store().getAll()).filter((r) => r.end.timestamp > edellinen && r.end.timestamp <= raja);
+    // Yhdistetyt kohteet alueittain. Segmentti, jonka aluetiedostoa ei ole puhelimessa, jää pois eikä kuittaudu.
+    // Tallennus kuittaa vain viedyt alueet: niiden rivit, joiden loppuaika on enintään raja. Valitsematta
+    // jätetyn alueen rivit tulevat seuraavaan vientiin.
+    const alueelliset = (await y.store().getAll()).map((rivi) => ({ rivi, alue: segmentinAlue(net, rivi.start.node, rivi.end.node, rivi.mode) }));
+    const puuttuvat = alueelliset.filter((r) => r.alue === null && r.rivi.end.timestamp <= raja).length;
+    const rivit = vietavatRivit(alueelliset, rajat, raja).map((r) => r.rivi);
     if (!rivit.length) return y.status(() => t('vienti.eiUusia'));
-    const puuttuvat = rivit.filter((r) => segmentinAlue(net, r.start.node, r.end.node, r.mode) === null).length;
-    const yhdistetty = yhdistaVientiin(rivit, edellinen);
+    const yhdistetty = yhdistaVientiin(rivit, 0);
     const kohteet = yhdistetty.rivit.flatMap((r) => {
       const alue = segmentinAlue(net, r.startNode, r.endNode, r.mode);
       const coords = segmentCoordinates(net, r.startNode, r.endNode, r.mode);
@@ -163,7 +198,9 @@ export function setupVienti(y: VientiYhteys) {
       if (!(await tallennuslupa())) return y.status(() => t('vienti.eiLupaa'), true);
       try {
         const polku = await tallenna(JSON.stringify({ type: 'FeatureCollection', features: mukana }));
-        await Preferences.set({ key: EDELLINEN_KEY, value: String(raja) });
+        const viedyt = alueet.filter((n) => valittu.get(n));
+        await Preferences.set({ key: RAJAT_KEY, value: JSON.stringify(kuittaa(rajat, viedyt, raja)) });
+        await Preferences.remove({ key: EDELLINEN_KEY });
         await sulje?.();
         y.status(() => t('vienti.tallennettu', { polku }));
         window.open(LATAUSSIVU, '_blank');
