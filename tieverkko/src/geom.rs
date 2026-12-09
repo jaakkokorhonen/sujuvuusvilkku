@@ -196,10 +196,12 @@ pub const KEVYT_SIIRTO_M: f64 = 0.75;
 /// Kävelyn keskikohta ajoradan reunan ulkopuolella pientareella, käyttäjä 9.12.2026.
 pub const KAVELY_ULKONA_M: f64 = 0.2;
 
-/// Liukuva mediaani viidestä naapurista (reunoilla lyhyempi ikkuna).
+/// Liukuva mediaani viidestä naapurista; päissä ikkuna on symmetrisesti lyhyempi, jolloin tasainen muutos säilyy.
 pub fn mediaani5(x: &[f64]) -> Vec<f64> {
-    (0..x.len()).map(|i| {
-        let mut w: Vec<f64> = x[i.saturating_sub(2)..(i + 3).min(x.len())].to_vec();
+    let n = x.len();
+    (0..n).map(|i| {
+        let r = 2.min(i).min(n - 1 - i);
+        let mut w: Vec<f64> = x[i - r..=i + r].to_vec();
         w.sort_by(|a, b| a.partial_cmp(b).unwrap());
         w[w.len() / 2]
     }).collect()
@@ -262,9 +264,10 @@ mod reunatestit {
         let r = Reunat { o: vec![6.0, 4.0, 2.0], v: vec![4.0, 4.0, 4.0], tihea: false };
         // auto 0,25 W eli 0,5 d_O oikealle eli itään
         assert_eq!(r.siirra(&c, 0.25), vec![3.0, 0.0, 2.0, 10.0, 1.0, 20.0]);
-        // kävely -0,5 W eli d_V vasemmalle; vakio d antaa saman kuin offset_curve
+        // kävely -0,5 W eli d_V vasemmalle ja KAVELY_ULKONA_M reunan ulkopuolelle, käyttäjä 9.12.2026
         let k = r.siirra(&c, -0.5);
-        assert!((k[0] + 4.0).abs() < 1e-9 && (k[k.len() - 2] + 4.0).abs() < 1e-9, "{k:?}");
+        let ulos = 4.0 + KAVELY_ULKONA_M;
+        assert!((k[0] + ulos).abs() < 1e-9 && (k[k.len() - 2] + ulos).abs() < 1e-9, "{k:?}");
         // vastasuunta: oikea puoli on alkuperäinen vasen
         let rk = r.kaanna();
         assert_eq!(rk.o, vec![4.0, 4.0, 4.0]);
