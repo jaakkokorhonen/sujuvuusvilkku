@@ -23,7 +23,7 @@ fn m(lon: f64, lat: f64, k: f64) -> (f64, f64) { (lon * 111320.0 * k, lat * 1113
 
 /// Sovittaa päät taulussa segmentti (ll DOUBLE[]). Palauttaa siirrettyjen päiden määrän.
 pub fn sovita(con: &duckdb::Connection) -> usize {
-    let mut st = con.prepare("SELECT id, s, e, ll, tags FROM segmentti").unwrap();
+    let mut st = con.prepare("SELECT id, s, e, ll, tags FROM segmentti ORDER BY s, e, tags, ll::VARCHAR").unwrap();
     let mut rivit: Vec<(i64, i64, i64, Vec<f64>, String)> = st.query_map([], |r| {
         let ll: duckdb::types::Value = r.get(3)?;
         let v = match ll { duckdb::types::Value::List(l) => l.into_iter().map(|x| match x { duckdb::types::Value::Double(d) => d, _ => 0.0 }).collect(), _ => vec![] };
@@ -86,7 +86,7 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
                 parit.push((sa + sb, ia, ib, x));
             }
         }
-        parit.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap());
+        parit.sort_by(|x, y| x.0.partial_cmp(&y.0).unwrap().then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)));
         let mut piste: Vec<Option<(f64, f64)>> = vec![None; paat.len()];
         let mut polut: Vec<Option<Vec<(f64, f64)>>> = vec![None; paat.len()];
         for (_, ia, ib, x) in parit {
@@ -194,7 +194,7 @@ fn lue_polygonit(con: &duckdb::Connection, rivit: &[(i64, i64, i64, Vec<f64>, St
     for r in rivit { for p in r.3.chunks(2) { if p.len() == 2 { x0 = x0.min(p[0]); x1 = x1.max(p[0]); y0 = y0.min(p[1]); y1 = y1.max(p[1]); } } }
     if !x0.is_finite() { return vec![]; }
     let q = format!("WITH g AS (SELECT ST_Transform(ST_MakeValid(geom), 'EPSG:3067', 'EPSG:4326', always_xy := true) g FROM hki_ajorata WHERE geom IS NOT NULL)
-        SELECT ST_AsText(g) FROM g WHERE ST_Intersects(g, ST_MakeEnvelope({x0}, {y0}, {x1}, {y1}))");
+        SELECT ST_AsText(g) t FROM g WHERE ST_Intersects(g, ST_MakeEnvelope({x0}, {y0}, {x1}, {y1})) ORDER BY t");
     let Ok(mut st) = con.prepare(&q) else { return vec![] };
     let w: Vec<String> = st.query_map([], |r| r.get(0)).unwrap().filter_map(|x| x.ok()).collect();
     w.iter().filter_map(|w| { let (t, bb) = wkt_m(w, k); geos::Geometry::new_from_wkt(&t).ok().map(|g| (g, bb)) }).collect()

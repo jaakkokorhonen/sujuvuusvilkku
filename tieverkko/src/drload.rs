@@ -79,7 +79,7 @@ k(merkki, arvo, alku, link_id, piste) AS (
     AND (cl.arvot IS NULL OR (len(cl.arvot) = 1 AND cl.arvot[1] = k.arvo)))
 SELECT link_id, arvo, max(merkki) merkki FROM k GROUP BY link_id, arvo ORDER BY link_id, arvo;
 ").unwrap();
-    let mut st = con.prepare("SELECT link_id, arg_max(arvo, merkki) FROM nopeusalue_sql GROUP BY link_id").unwrap();
+    let mut st = con.prepare("SELECT link_id, arg_max(arvo, {'m': merkki, 'a': arvo}) FROM nopeusalue_sql GROUP BY link_id").unwrap();
     let area: HashMap<String, i64> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|x| x.unwrap()).collect();
     eprintln!("nopeusalue: linkkejä {}", area.len());
     area
@@ -202,7 +202,7 @@ es AS (SELECT e.pala, e.i, s.k,
        FROM e JOIN s USING (i)),
 eq AS (SELECT pala, i, k, dm, x0 + fa * dx qax, y0 + fa * dy qay, x0 + fb * dx qbx, y0 + fb * dy qby, ax, ay, bx, b_y FROM es),
 eqd AS (SELECT *, sqrt((qax - ax) ^ 2 + (qay - ay) ^ 2) da, sqrt((qbx - bx) ^ 2 + (qby - b_y) ^ 2) db FROM eq),
-a1 AS (SELECT pala, i, min(dm) dd, min(da) da0, min(db) db0, arg_min({{'x': qax, 'y': qay}}, da) qa, arg_min({{'x': qbx, 'y': qby}}, db) qb,
+a1 AS (SELECT pala, i, min(dm) dd, min(da) da0, min(db) db0, arg_min({{'x': qax, 'y': qay}}, {{'d': da, 'x': qax, 'y': qay}}) qa, arg_min({{'x': qbx, 'y': qby}}, {{'d': db, 'x': qbx, 'y': qby}}) qb,
               any_value(ax) ax, any_value(ay) ay, any_value(bx) bx, any_value(b_y) b_y FROM eqd GROUP BY pala, i),
 a2 AS (SELECT a1.pala, a1.i, any_value(a1.dd) dd, any_value(a1.qa) qa, any_value(a1.qb) qb,
               any_value(a1.ax) ax, any_value(a1.ay) ay, any_value(a1.bx) bx, any_value(a1.b_y) b_y,

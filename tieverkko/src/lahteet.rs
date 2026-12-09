@@ -163,7 +163,7 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
       pt AS (SELECT *, round(lon, 7) rx, round(lat, 7) ry FROM mp),
       paa AS (SELECT DISTINCT rx, ry, lon, lat FROM pt WHERE i = 1 OR i = n),
       osmn AS (SELECT id, {pt} g FROM osm_node),
-      kiinni AS (SELECT rx, ry, arg_min(o.id, ST_Distance(o.g, q.g)) oid FROM (SELECT rx, ry, {pt} g FROM paa) q
+      kiinni AS (SELECT rx, ry, arg_min(o.id, {{'d': ST_Distance(o.g, q.g), 'i': o.id}}) oid FROM (SELECT rx, ry, {pt} g FROM paa) q
         JOIN osmn o ON ST_DWithin(o.g, q.g, 8) GROUP BY rx, ry),
       uudet AS (SELECT rx, ry, {MML_NODE} + min(m.mtk_id * {MML_PISTEET} + pt.i) nid FROM pt JOIN mml m ON m.rid = pt.rid WHERE (rx, ry) NOT IN (SELECT rx, ry FROM kiinni) GROUP BY rx, ry)
       SELECT pt.rid, pt.i, pt.lon, pt.lat, coalesce(k.oid, u.nid) nid, k.oid IS NULL uusi FROM pt
@@ -177,7 +177,7 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
         let t = Instant::now();
         let muuttui = crate::aanestys::solmun_paikka(&con);
         eprintln!("solmun paikka äänestetty, muuttui {muuttui} {:.1} s", t.elapsed().as_secs_f64());
-        run("mml osm_node", "INSERT INTO osm_node SELECT DISTINCT nid, any_value(lon) OVER (PARTITION BY nid), any_value(lat) OVER (PARTITION BY nid) FROM mp2 WHERE uusi");
+        run("mml osm_node", "INSERT INTO osm_node SELECT DISTINCT nid, min(lon) OVER (PARTITION BY nid), min(lat) OVER (PARTITION BY nid) FROM mp2 WHERE uusi");
         // Peräkkäiset pisteet, jotka liittyvät samaan solmuun, ovat yksi solmu, muuten syntyisi nollan mittainen silmukka.
         run("mml osm_way", &format!("INSERT INTO osm_way SELECT {MML_WAY} + mtk_id, list_filter(l, lambda x, i: i = 1 OR x <> l[i - 1]), t FROM (SELECT m.rid, m.mtk_id, list(p.nid ORDER BY p.i) l,
       MAP {{'highway': CASE m.kl WHEN 12313 THEN 'path' ELSE 'track' END, 'source': 'Maanmittauslaitos maastotietokanta', 'mml:mtk_id': m.mtk_id::VARCHAR}}

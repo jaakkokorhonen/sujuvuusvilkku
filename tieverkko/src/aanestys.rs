@@ -69,7 +69,7 @@ pub fn solmun_paikka(con: &Connection) -> i64 {
     luo_delta(con, "osm_node");
     con.execute_batch("INSERT INTO osm_node_delta BY NAME
 SELECT kohde::BIGINT id, ST_X(ST_GeomFromText(arvo)) lon, ST_Y(ST_GeomFromText(arvo)) lat, 'muutos' muutos FROM (
-  SELECT kohde, arg_max(arvo, paino) arvo, arg_max(lahde, paino) lahde FROM ehdokas WHERE ominaisuus = 'solmun_paikka' GROUP BY kohde)
+  SELECT kohde, arg_max(arvo, {'p': paino, 'l': lahde, 'a': arvo}) arvo, arg_max(lahde, {'p': paino, 'l': lahde, 'a': arvo}) lahde FROM ehdokas WHERE ominaisuus = 'solmun_paikka' GROUP BY kohde)
 WHERE lahde <> 'osm'").unwrap();
     sovella_delta(con, "osm_node", &["id"])
 }
@@ -80,7 +80,7 @@ WHERE lahde <> 'osm'").unwrap();
 /// digiroad senttimetreinä, osm ja hki_kevytliikenne metreinä. Palauttaa tuloksen kohteittain.
 pub fn leveys(con: &Connection) -> std::collections::HashMap<String, (String, String)> {
     con.execute_batch("CREATE OR REPLACE TABLE leveys AS
-SELECT kohde, v.lahde, v.arvo FROM (SELECT kohde, arg_max({'lahde': lahde, 'arvo': arvo}, paino) v FROM ehdokas WHERE ominaisuus = 'leveys' GROUP BY kohde)").unwrap();
+SELECT kohde, v.lahde, v.arvo FROM (SELECT kohde, arg_max({'lahde': lahde, 'arvo': arvo}, {'p': paino, 'l': lahde, 'a': arvo}) v FROM ehdokas WHERE ominaisuus = 'leveys' GROUP BY kohde)").unwrap();
     let mut st = con.prepare("SELECT kohde, lahde, arvo FROM leveys").unwrap();
     st.query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get::<_, String>(1)?, r.get::<_, String>(2)?)))).unwrap().map(|r| r.unwrap()).collect()
 }
@@ -124,7 +124,7 @@ WITH m AS (
   FROM sade s LEFT JOIN sade_d d USING (kohde, i, puoli)),
 p AS (SELECT kohde, i, any_value(x) x, any_value(y) y, max(d) FILTER (WHERE puoli = -1) d_o, max(d) FILTER (WHERE puoli = 1) d_v, bool_or(risteys) risteys FROM m GROUP BY kohde, i),
 kaikki AS (SELECT a.kohde, a.i, a.x, a.y, p.d_o, p.d_v, coalesce(p.risteys, true) risteys FROM ajorata_piste a LEFT JOIN p USING (kohde, i))
-SELECT k.kohde, k.i, k.risteys, (arg_min([h.d_o, h.d_v], (h.x - k.x) ^ 2 + (h.y - k.y) ^ 2 + abs(h.i - k.i) * 1e-9)) dd
+SELECT k.kohde, k.i, k.risteys, (arg_min([h.d_o, h.d_v], (h.x - k.x) ^ 2 + (h.y - k.y) ^ 2 + abs(h.i - k.i) * 1e-9 + h.i * 1e-12)) dd
 FROM kaikki k LEFT JOIN kaikki h ON h.kohde = k.kohde AND NOT h.risteys GROUP BY ALL;
 INSERT INTO ehdokas SELECT kohde::VARCHAR, 'leveys', 'hki_ajorata', string_agg(printf('%.2f %.2f', dd[1], dd[2]), ';' ORDER BY i),
   (SELECT paino FROM aanestys_saanto WHERE ominaisuus = 'leveys' AND lahde = 'hki_ajorata')
