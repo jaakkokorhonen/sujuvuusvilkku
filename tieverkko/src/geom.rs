@@ -196,12 +196,12 @@ pub const KEVYT_SIIRTO_M: f64 = 0.75;
 /// Kävelyn keskikohta ajoradan reunan ulkopuolella pientareella, käyttäjä 9.12.2026.
 pub const KAVELY_ULKONA_M: f64 = 0.2;
 
-/// Liukuva mediaani viidestä naapurista; päissä ikkuna on symmetrisesti lyhyempi, jolloin tasainen muutos säilyy.
+/// Liukuva mediaani yhdeksästä naapurista (±20 m), jotta risteyksen suu (enintään 4 pistettä) ei levitä viivaa.
 pub fn mediaani5(x: &[f64]) -> Vec<f64> {
     let n = x.len();
     (0..n).map(|i| {
-        let r = 2.min(i).min(n - 1 - i);
-        let mut w: Vec<f64> = x[i - r..=i + r].to_vec();
+        // Ikkuna ±4 pistettä, päissä yksipuolinen: viivan pää on risteyksessä, jonka suu levittäisi reunan.
+        let mut w: Vec<f64> = x[i.saturating_sub(4)..(i + 5).min(n)].to_vec();
         w.sort_by(|a, b| a.partial_cmp(b).unwrap());
         w[w.len() / 2]
     }).collect()
@@ -278,8 +278,10 @@ mod reunatestit {
         assert_eq!(t, vec![0.0, 0.0, 0.0, 5.0, 0.0, 10.0, 0.0, 15.0, 0.0, 20.0]);
         let k2: Vec<f64> = tihenna(&[0.0, 20.0, 0.0, 10.0, 0.0, 0.0], 5.0).chunks(2).rev().flatten().copied().collect();
         assert_eq!(k2, t);
-        let rt = Reunat { o: vec![6.0, 5.0, 4.0, 3.0, 2.0], v: vec![4.0; 5], tihea: true };
-        assert_eq!(rt.siirra(&c, 0.25), vec![3.0, 0.0, 2.5, 5.0, 2.0, 10.0, 1.5, 15.0, 1.0, 20.0]);
+        // Pisteittäinen reuna, jossa päässä risteyksen suu (12 m): mediaani poistaa sen, auto pysyy 0,5 d = 2 m.
+        let rt = Reunat { o: vec![12.0, 4.0, 4.0, 4.0, 4.0], v: vec![4.0; 5], tihea: true };
+        let s = rt.siirra(&c, 0.25);
+        assert!((s[0] - 2.0).abs() < 1e-9 && (s[s.len() - 2] - 2.0).abs() < 1e-9, "{s:?}");
         assert_eq!(Reunat::vakio(3, 4.0).siirra(&c, 0.375), offset_curve(&c, -3.0));
     }
 }
