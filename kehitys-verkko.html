@@ -88,7 +88,9 @@ const VERKKO = ['verkko', ...TASOT.map(([t]) => 'verkko-' + t)];
 const suodata = () => {
   const valitut = [...document.querySelectorAll('#suodattimet input[data-ryhma]:checked')].map((i) => i.value);
   const ryhmat = ['any', ...valitut.map((m) => ['get', m])];
-  map.setFilter('verkko', ['all', ['!', KAVELY], ryhmat]);
+  const PYORA = ['all', ['get', 'bicycle'], ['!', ['get', 'car']]];
+  map.setFilter('verkko', ['all', ['!', KAVELY], ['!', PYORA], ryhmat]);
+  if (map.getLayer('verkko-pyora')) map.setFilter('verkko-pyora', ['all', PYORA, ryhmat]);
   for (const [t] of TASOT) map.setFilter('verkko-' + t, ['all', KAVELY, ['==', ['get', 'taso'], t], ryhmat]);
   for (const l of ['paat', 'paat-osuma']) map.setFilter(l, ['in', ['get', 'ryhma'], ['literal', valitut]]);
   if (map.getLayer('suunnitelma')) map.setFilter('suunnitelma', ['in', ['get', 'kulkutapa'], ['literal', valitut]]);
@@ -112,8 +114,12 @@ let AJORATA_VALINTA = '';
   map.addSource('verkko', { type: 'geojson', data: { type: 'FeatureCollection', features: [...features.filter((f) => !f.properties.walk || f.properties.car), ...osat] } });
   map.addSource('paat', { type: 'geojson', data: { type: 'FeatureCollection', features: paat } });
   // Päällekkäisistä riveistä kävelyrivi päällimmäiseksi, pyörä sen alle ja auto alimmaksi.
-  map.addLayer({ id: 'verkko', type: 'line', source: 'verkko', filter: ['!', KAVELY],
-    layout: { 'line-sort-key': ['case', ['get', 'walk'], 3, ['get', 'bicycle'], 2, 1] }, paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5] } });
+  map.addLayer({ id: 'verkko', type: 'line', source: 'verkko', filter: ['all', ['!', KAVELY], ['!', ['all', ['get', 'bicycle'], ['!', ['get', 'car']]]]],
+    paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5] } });
+  // Pyörärivit sovelluksen pyörätyylillä (MODE_STYLE.bicycle, viiva-piste), jotta ne erottuvat autoriveistä.
+  map.addLayer({ id: 'verkko-pyora', type: 'line', source: 'verkko', filter: ['all', ['get', 'bicycle'], ['!', ['get', 'car']]],
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5], 'line-dasharray': MODE_STYLE.bicycle.dash as number[] } });
   // Sujuvuusnavigointi (nopeudet-<kulkutapa>) on kaikkien tasojen päällä: siirretään viimeisiksi aina kun tasoja lisätään.
   const sujuvuusYlos = () => { for (const m of Object.keys(MODE_STYLE)) map.moveLayer('nopeudet-' + m); };
   // Ajoradan reunaviiva <alue>-ajorata.geojson (tieverkko ajorata, ajorata.rs): ohut beesi viiva, verkon viivojen alla.
@@ -121,7 +127,7 @@ let AJORATA_VALINTA = '';
   const AJORATA = await fetch(`/kehitys-alueet/${ALUE}-ajorata.geojson`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (AJORATA) {
     map.addSource('ajorata', { type: 'geojson', data: AJORATA });
-    map.addLayer({ id: 'ajorata', type: 'line', source: 'ajorata', paint: { 'line-color': '#d8c8a8', 'line-width': 0.5 } }, 'verkko');
+    map.addLayer({ id: 'ajorata', type: 'line', source: 'ajorata', paint: { 'line-color': '#d8c8a8', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.5, 19, 2] } }, 'verkko');
     AJORATA_VALINTA = '<label><input type="checkbox" id="ajoratavalinta" checked> ajorata-alueet</label>';
   }
   // Kävelyrivit tason värillä, leveydellä ja katkolla, muiden rivien päällä.
