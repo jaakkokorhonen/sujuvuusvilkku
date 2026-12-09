@@ -29,6 +29,7 @@ mod korjaukset;
 mod lahteet;
 mod liikkumismuodot;
 mod pinta;
+mod risteys;
 mod pohjakartat;
 mod tarkista;
 mod osm;
@@ -220,6 +221,8 @@ fn tieverkot(mut a: Vec<String>) {
     log(&format!("kadun nimet: name:fi {nfi}, name:sv {nsv}, molemmat {nmol}, ei nimeä {nei}, pilkku korvattu {npilkku}, nimellinen ilman kuntaa {nkunta}"));
     let maara: i64 = con.query_row("SELECT count(*) FROM segmentti", [], |r| r.get(0)).unwrap();
     log(&format!("segmenttejä {maara}, kulkutapojen siivouksen delta {n} riviä"));
+    let nr = risteys::sovita(&con);
+    log(&format!("risteyspäät sovitettu {nr}"));
     if rajaus {
         let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
         let osm_base = serde_json::json!({ "koko": o.osm_base }).to_string().replace("\":\"", "\": \"");

@@ -19,6 +19,10 @@ const HW: &str = "motorway motorway_link trunk trunk_link primary primary_link s
 // Tunnisteet johdetaan kentästä mtk_id, päätös 7.12.2026 tietomallissa: tie MML_WAY + mtk_id ja solmu
 // MML_NODE + mtk_id * MML_PISTEET + pisteen järjestysnumero.
 const MML_WAY: i64 = 1_000_000_000_000_000;
+/// Kääntöpaikan lenkin solmujen ja tien tunnisteiden alku, käyttäjä 9.12.2026.
+const KAANTO_SOLMU: i64 = 3_000_000_000_000_000;
+/// Kääntöpaikan lenkin säde metreinä, ensimmäinen oletus.
+const KAANTO_R_M: f64 = 8.0;
 const MML_NODE: i64 = 2_000_000_000_000_000;
 const MML_PISTEET: i64 = 10_000;
 
@@ -111,6 +115,24 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
     run("osm_way", &format!("CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ({tiet})"));
     run("osm_node", &format!("CREATE TABLE osm_node AS SELECT n.id, n.lon, n.lat FROM ST_ReadOSM({p}) n
   WHERE n.kind='node' AND n.id IN (SELECT DISTINCT unnest(nodes) FROM osm_way)"));
+    // Kääntöpaikka, käyttäjä 9.12.2026: umpikadun päätysolmu highway=turning_circle saa lenkin, koska OSM:ssä se on
+    // pelkkä piste. Lenkki on KAANTO_R_M säteinen ympyrä tien jatkeella, kulkee päätysolmun kautta vastapäivään
+    // (oneway=yes) ja saa tien tagit. Välisolmut ovat KAANTO_SOLMU + päätysolmu * 10 + 1..7, tie KAANTO_SOLMU + päätysolmu.
+    run("kaanto", &format!("CREATE TABLE kaanto AS
+      WITH tc AS (SELECT id FROM ST_ReadOSM({p}) WHERE kind='node' AND tags['highway'] = 'turning_circle'),
+      paa AS (SELECT w.tags, tc.id tid, CASE WHEN w.nodes[-1] = tc.id THEN w.nodes[-2] ELSE w.nodes[2] END prev
+        FROM osm_way w JOIN tc ON w.nodes[-1] = tc.id OR w.nodes[1] = tc.id WHERE len(w.nodes) >= 2
+          AND w.tags['highway'] IN ('residential', 'service', 'unclassified', 'tertiary', 'secondary', 'primary', 'living_street', 'road')),
+      yksi AS (SELECT * FROM paa WHERE tid IN (SELECT tid FROM paa GROUP BY tid HAVING count(*) = 1)),
+      g AS (SELECT y.tags, y.tid, t.lon tx, t.lat ty, cos(radians(t.lat)) k, (t.lon - q.lon) * 111320 * cos(radians(t.lat)) ux0, (t.lat - q.lat) * 111320 uy0
+        FROM yksi y JOIN osm_node t ON t.id = y.tid JOIN osm_node q ON q.id = y.prev)
+      SELECT tags, tid, tx, ty, k, ux0 / sqrt(ux0 * ux0 + uy0 * uy0) ux, uy0 / sqrt(ux0 * ux0 + uy0 * uy0) uy FROM g WHERE ux0 * ux0 + uy0 * uy0 > 0"));
+    run("kaanto osm_node", &format!("INSERT INTO osm_node SELECT {KAANTO_SOLMU} + tid * 10 + i,
+        tx + {KAANTO_R_M} * ux / (111320 * k) + {KAANTO_R_M} * cos(atan2(-uy, -ux) + i * pi() / 4) / (111320 * k),
+        ty + {KAANTO_R_M} * uy / 111320 + {KAANTO_R_M} * sin(atan2(-uy, -ux) + i * pi() / 4) / 111320
+      FROM kaanto, range(1, 8) r(i)"));
+    run("kaanto osm_way", &format!("INSERT INTO osm_way SELECT {KAANTO_SOLMU} + tid, [tid] || [{KAANTO_SOLMU} + tid * 10 + i FOR i IN range(1, 8)] || [tid],
+        map_concat(map_from_entries(list_filter(map_entries(tags), lambda e: e.key <> 'oneway')), MAP {{'oneway': 'yes'}}) FROM kaanto"));
     // Maanmittauslaitoksen maastotietokannan polut ja ajopolut, tietomalli.md Maastotietokannan polut ja ajopolut.
     // Kohde jää pois, kun OSM-tie on enintään 8 m kohteen keskipisteestä ja suuntaero on enintään 30°. Muut kohteet
     // lisätään OSM-teiksi: polku highway=path ja ajopolku highway=track. Päätepiste liitetään lähimpään OSM-solmuun

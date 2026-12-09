@@ -73,6 +73,8 @@ pub fn tarkista(dir: &str) {
         }
         println!("{f} {} päällekkäisiä {clash} silmukoita {lp} taajama>200m {long} rajasolmullisia {neg} pisin taajama {:.1}", rows.len(), max_t);
         tn += 1; tseg += rows.len(); tclash += clash; tloop += lp; tlong += long; tneg += neg; tmax = tmax.max(max_t);
+        let km = kohtaamattomat(&rows);
+        println!("{f} kohtaamattomat päät yli 0,5 m (yli 2 m) / saapuvia: auto {} ({}) / {}, pyörä {} ({}) / {}, kävely {} ({}) / {}", km[0].1, km[0].2, km[0].0, km[1].1, km[1].2, km[1].0, km[2].1, km[2].2, km[2].0);
         let (p, e) = ketjut(&rows, f, &mut ex);
         parit += p; eri += e;
     }
@@ -137,4 +139,29 @@ fn ketjut(rows: &[(i64, i64, Vec<u8>, String)], f: &str, ex: &mut Vec<String>) -
         }
     }
     (pairs, bad)
+}
+
+/// Kohtaamattomat päät, käyttäjä 9.12.2026: jokaisen solmuun saapuvan rivin päätepisteestä lasketaan etäisyys lähimpään
+/// saman kulkutaparyhmän (auto, pyörä, kävely) samasta solmusta lähtevän toisen rivin alkupisteeseen. Yli 0,5 m on
+/// kohtaamaton. Palauttaa (saapuvia, yli 0,5 m, yli 2 m) ryhmittäin järjestyksessä auto, pyörä, kävely.
+pub fn kohtaamattomat(rows: &[(i64, i64, Vec<u8>, String)]) -> [(usize, usize, usize); 3] {
+    let ryhma = |t: &str| { let b = mode_bits(t); if b & 1 != 0 { 0 } else if b & 2 != 0 { 1 } else { 2 } };
+    let piste = |u: &[u8], i: usize| (i32::from_le_bytes(u[i..i + 4].try_into().unwrap()) as f64 / 1e7, i32::from_le_bytes(u[i + 4..i + 8].try_into().unwrap()) as f64 / 1e7);
+    let mut lahto: HashMap<(i64, usize), Vec<(usize, (f64, f64))>> = HashMap::new();
+    for (i, (a, _, u, t)) in rows.iter().enumerate() { if u.len() >= 16 { lahto.entry((*a, ryhma(t))).or_default().push((i, piste(u, 0))); } }
+    // Vastasuunnan rivi (sama solmupari toisin päin) ei ole jatko, joten umpipään U-käännös ei ole kohtaamaton pää.
+    let mut tulos = [(0, 0, 0); 3];
+    for (i, (_, b, u, t)) in rows.iter().enumerate() {
+        if u.len() < 16 { continue; }
+        let g = ryhma(t);
+        let Some(l) = lahto.get(&(*b, g)) else { continue };
+        let p = piste(u, u.len() - 8);
+        let k = (p.1.to_radians()).cos();
+        let d = l.iter().filter(|(j, _)| *j != i && !(rows[*j].1 == rows[i].0 && rows[*j].0 == rows[i].1)).map(|(_, q)| (((p.0 - q.0) * 111320.0 * k).powi(2) + ((p.1 - q.1) * 111320.0).powi(2)).sqrt()).fold(f64::INFINITY, f64::min);
+        if d.is_infinite() { continue; }
+        tulos[g].0 += 1;
+        if d > 0.5 { tulos[g].1 += 1; }
+        if d > 2.0 { tulos[g].2 += 1; }
+    }
+    tulos
 }
