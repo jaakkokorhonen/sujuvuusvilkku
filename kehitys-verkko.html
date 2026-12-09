@@ -88,15 +88,18 @@ map.on('load', () => {
     document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="aluevalinta" checked> Digiroadin nopeusrajoitukset (leveä alusta)</label>');
     document.getElementById('aluevalinta').addEventListener('change', (e) => map.setLayoutProperty('nopeusalueet', 'visibility', e.target.checked ? 'visible' : 'none'));
   });
-  // Valinnainen tiedosto <alue>-nopeusalue-sql.geojson: rakennuksen valitsimella --nopeusalueet laskema
-  // nopeusrajoitusalue, eli linkit joille aluemerkin C34 arvo levisi. Valkoinen katkoviiva ja arvo väreinä.
-  fetch(`/kehitys-alueet/${ALUE}-nopeusalue-sql.geojson`).then((r) => (r.ok ? r.json() : null)).then((a) => {
+  // Valinnainen tiedosto <alue>-nopeusalue-keha.geojson: rakennuksen laskeman nopeusrajoitusalueen kehä,
+  // eli yhtenäisten aluelinkkien verhokäyrä (DuckDB ST_ConcaveHull). Kehä alueen arvon värillä.
+  fetch(`/kehitys-alueet/${ALUE}-nopeusalue-keha.geojson`).then((r) => (r.ok ? r.json() : null)).then((a) => {
     if (!a) return;
     for (const f of a.features) f.properties.lim = Number(f.properties.arvo);
     map.addSource('laskettu-alue', { type: 'geojson', data: a });
-    map.addLayer({ id: 'laskettu-alue', type: 'line', source: 'laskettu-alue', paint: { 'line-color': vari, 'line-width': 4, 'line-dasharray': [1, 1] } });
-    document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="laskettuvalinta" checked> laskettu nopeusrajoitusalue (katkoviiva)</label>');
-    document.getElementById('laskettuvalinta').addEventListener('change', (e) => map.setLayoutProperty('laskettu-alue', 'visibility', e.target.checked ? 'visible' : 'none'));
+    map.addLayer({ id: 'laskettu-alue-tayttö', type: 'fill', source: 'laskettu-alue', paint: { 'fill-color': vari, 'fill-opacity': 0.25 } }, 'verkko');
+    map.addLayer({ id: 'laskettu-alue-reuna', type: 'line', source: 'laskettu-alue', paint: { 'line-color': '#ffffff', 'line-width': 7 } }, 'verkko');
+    map.addLayer({ id: 'laskettu-alue', type: 'line', source: 'laskettu-alue', paint: { 'line-color': vari, 'line-width': 4 } }, 'verkko');
+    map.addLayer({ id: 'laskettu-alue-arvo', type: 'symbol', source: 'laskettu-alue', layout: { 'text-field': ['concat', ['to-string', ['get', 'arvo']], ' km/h alue'], 'text-size': 16 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#000000', 'text-halo-width': 2 } });
+    document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="laskettuvalinta" checked> laskettu nopeusrajoitusalue (kehä)</label>');
+    document.getElementById('laskettuvalinta').addEventListener('change', (e) => { for (const l of ['laskettu-alue-tayttö', 'laskettu-alue-reuna', 'laskettu-alue', 'laskettu-alue-arvo']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'); });
   });
   fetch(`/kehitys-alueet/${ALUE}-merkit.geojson`).then((r) => (r.ok ? r.json() : null)).then((m) => {
     if (!m) return;
@@ -148,8 +151,11 @@ map.on('click', (e) => {
   const s = map.queryRenderedFeatures(e.point, { layers: ['verkko'] })[0];
   if (!s) return;
   map.setFilter('valittu', ['==', ['get', 'n'], -1]);
+  // Samalla suunnatulla solmuparilla on oma rivi kullekin kulkutaparyhmälle; näytetään kaikki, ei vain päällimmäistä.
   const p = s.properties;
-  document.getElementById('tiedot').textContent = `rivi ${p.id}\n${p.s} → ${p.e}\n${p.tags}\nnopeusrajoitus ${p.lim < 0 ? 'ei' : p.lim}`;
+  const rivit = features.filter((f) => f.properties.s === p.s && f.properties.e === p.e)
+    .map((f) => `rivi ${f.properties.id} ${f.properties.tags}, nopeusrajoitus ${f.properties.lim < 0 ? 'ei' : f.properties.lim}`);
+  document.getElementById('tiedot').textContent = `${p.s} → ${p.e}\n${rivit.join('\n')}`;
 });
 window.verkko = { features, paat, map };
 </script>
