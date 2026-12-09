@@ -478,7 +478,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
             for dv in [1, -1] { for m in kevyen_rivit(&modes) {
                 // Käyttäjä 9.12.2026: kaksi kulkutapaa ei koskaan samalla viivalla; yhteisellä väylällä pyörä w/4 oikealle, kävely w/4 vasemmalle.
                 let yhteinen = kevyen_rivit(&modes).len() > 1;
-                let w4 = if kr > 0.0 { kr } else { geom::KEVYT_SIIRTO_M };
+                let w4 = kr.max(geom::KEVYT_SIIRTO_M);
                 let s = if !yhteinen { 0.0 } else if m.contains(&"bicycle") { -w4 } else { w4 };
                 emit(b, dv, &tag, 0.0, false, &m, if yhteinen { 0.0 } else { kr }, if dv == 1 { s } else { -s });
             } }
