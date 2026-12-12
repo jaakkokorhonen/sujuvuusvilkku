@@ -154,6 +154,96 @@ pub fn offset_curve(c: &[f64], d: f64) -> Vec<f64> {
     best
 }
 
+/// Viiva siirrettynä pisteittäin d[i] metriä vasemmalle, negatiivinen oikealle. Vakiosiirto tehdään funktiolla offset_curve,
+/// jolloin tulos on sama kuin ennen pisteittäisiä reunoja. Muuten kukin kärki siirtyy viereisten sivujen vasempien normaalien
+/// puolittajan suuntaan niin, että etäisyys kummastakin sivusta on d[i]; jyrkässä kulmassa kerroin on enintään 2.
+pub fn siirra_pisteittain(c: &[f64], d: &[f64]) -> Vec<f64> {
+    let n = c.len() / 2;
+    assert_eq!(n, d.len(), "siirtojen määrä ei vastaa pisteitä");
+    if n == 0 { return vec![]; }
+    if d.iter().all(|x| (x - d[0]).abs() < 1e-9) { return offset_curve(c, d[0]); }
+    let normaali = |a: usize, b: usize| -> Option<(f64, f64)> {
+        let (dx, dy) = (c[2 * b] - c[2 * a], c[2 * b + 1] - c[2 * a + 1]);
+        let l = (dx * dx + dy * dy).sqrt();
+        if l > 0.0 { Some((-dy / l, dx / l)) } else { None }
+    };
+    let mut out = Vec::with_capacity(c.len());
+    for i in 0..n {
+        let n1 = if i > 0 { normaali(i - 1, i) } else { None };
+        let n2 = if i + 1 < n { normaali(i, i + 1) } else { None };
+        let (ux, uy) = match (n1, n2) {
+            (Some(a), Some(b)) => {
+                let (sx, sy) = (a.0 + b.0, a.1 + b.1);
+                let l = (sx * sx + sy * sy).sqrt();
+                if l < 1e-9 { a } else { let k = 1.0 / ((sx / l) * a.0 + (sy / l) * a.1).max(0.5); (sx / l * k, sy / l * k) }
+            }
+            (Some(a), None) | (None, Some(a)) => a,
+            (None, None) => (0.0, 0.0),
+        };
+        out.push(c[2 * i] + ux * d[i]);
+        out.push(c[2 * i + 1] + uy * d[i]);
+    }
+    out
+}
+
+/// Ajorata-alueen reunojen mittausväli, käyttäjän päätös 9.12.2026, sanamuoto sessiorepossa, 5 m välein.
+pub const TIHENNYS_M: f64 = 5.0;
+
+/// Leveyden oletus, kun reunapolygonia eikä Digiroadin leveyttä ole: kaksi 3 m kaistaa, käyttäjä 9.12.2026.
+pub const OLETUS_W_M: f64 = 6.0;
+/// Yhteisen pyörä- ja kävelytien siirto w/4, kun w = 3 m, käyttäjä 9.12.2026.
+pub const KEVYT_SIIRTO_M: f64 = 0.75;
+/// Kävelyn keskikohta ajoradan reunan ulkopuolella pientareella, käyttäjä 9.12.2026.
+pub const KAVELY_ULKONA_M: f64 = 0.2;
+
+/// Liukuva mediaani viidestä naapurista; päissä ikkuna on symmetrisesti lyhyempi, jolloin tasainen muutos säilyy.
+pub fn mediaani5(x: &[f64]) -> Vec<f64> {
+    let n = x.len();
+    (0..n).map(|i| {
+        let r = 2.min(i).min(n - 1 - i);
+        let mut w: Vec<f64> = x[i - r..=i + r].to_vec();
+        w.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        w[w.len() / 2]
+    }).collect()
+}
+
+/// Viiva tihennettynä: alkuperäiset kärjet säilyvät, ja kukin sivu jaetaan yhtä pitkiin osiin, enintään `vali` metriä.
+/// Tasajako antaa käännetylle viivalle käännetyt pisteet, joten molemmat kulkusuunnat käyttävät samoja mittauksia.
+pub fn tihenna(c: &[f64], vali: f64) -> Vec<f64> {
+    let n = c.len() / 2;
+    let mut out = Vec::with_capacity(c.len());
+    for i in 0..n {
+        out.push(c[2 * i]); out.push(c[2 * i + 1]);
+        if i + 1 < n {
+            let (dx, dy) = (c[2 * i + 2] - c[2 * i], c[2 * i + 3] - c[2 * i + 1]);
+            let k = ((dx * dx + dy * dy).sqrt() / vali).ceil().max(1.0) as usize;
+            for j in 1..k { let t = j as f64 / k as f64; out.push(c[2 * i] + dx * t); out.push(c[2 * i + 1] + dy * t); }
+        }
+    }
+    out
+}
+
+/// Ajoradan reunat pisteittäin viivan suunnassa metreinä: o keskiviivasta oikealle d_O ja v vasemmalle d_V,
+/// tietomalli.md osio Kulkutapojen sivuttainen sijainti. Digiroadin leveydestä W molemmat ovat W/2.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reunat { pub o: Vec<f64>, pub v: Vec<f64>, pub tihea: bool }
+impl Reunat {
+    pub fn vakio(n: usize, d: f64) -> Reunat { Reunat { o: vec![d; n], v: vec![d; n], tihea: false } }
+    /// Reunat vastakkaiseen kulkusuuntaan: järjestys käännetään ja puolet vaihtuvat.
+    pub fn kaanna(&self) -> Reunat { Reunat { o: self.v.iter().rev().copied().collect(), v: self.o.iter().rev().copied().collect(), tihea: self.tihea } }
+    /// Viiva siirrettynä osuudella f leveydestä W kulkusuunnan oikealle, kun W on kaksi kertaa oman puolen d: f > 0 siirtää
+    /// oikealle 2 f d_O ja f < 0 vasemmalle 2 |f| d_V. Auto 0,25, pyörä 0,375 ja kävely -0,5 ovat siis 0,5 d, 0,75 d ja d.
+    pub fn siirra(&self, c: &[f64], f: f64) -> Vec<f64> {
+        // Pisteittäiset reunat tasoitetaan mediaanilla viidestä naapurista, jotta liittymän levennys ei tee viivaan piikkiä.
+        let puoli = if f >= 0.0 { &self.o } else { &self.v };
+        let r = if self.tihea { mediaani5(puoli) } else { puoli.clone() };
+        // Kävely (f = -0,5) pientareella: keskikohta KAVELY_ULKONA_M ajoradan reunan ulkopuolella, käyttäjä 9.12.2026.
+        let lisa = if f <= -0.5 + 1e-9 { KAVELY_ULKONA_M } else { 0.0 };
+        let d: Vec<f64> = r.iter().map(|x| -2.0 * f * x + lisa).collect();
+        if self.tihea { siirra_pisteittain(&tihenna(c, TIHENNYS_M), &d) } else { siirra_pisteittain(c, &d) }
+    }
+}
+
 /// Geometrian osien koordinaatit; tyhjä geometria ei anna osia.
 pub fn parts(g: &Geometry) -> Vec<Vec<f64>> {
     if g.is_empty().unwrap_or(true) { return vec![]; }
@@ -161,5 +251,35 @@ pub fn parts(g: &Geometry) -> Vec<Vec<f64>> {
     match g.geometry_type() {
         geos::GeometryTypes::Point | geos::GeometryTypes::LineString => vec![from_geos(g)],
         _ => (0..n).flat_map(|i| { let p = g.get_geometry_n(i).unwrap(); if p.is_empty().unwrap_or(true) { None } else { Some(from_geos(&p)) } }).collect(),
+    }
+}
+
+#[cfg(test)]
+mod reunatestit {
+    use super::*;
+    #[test]
+    fn reunat_pisteittain_ja_kaannetty() {
+        // Viiva pohjoiseen, d_O 6 alussa ja 2 lopussa, d_V 4.
+        let c = [0.0, 0.0, 0.0, 10.0, 0.0, 20.0];
+        let r = Reunat { o: vec![6.0, 4.0, 2.0], v: vec![4.0, 4.0, 4.0], tihea: false };
+        // auto 0,25 W eli 0,5 d_O oikealle eli itään
+        assert_eq!(r.siirra(&c, 0.25), vec![3.0, 0.0, 2.0, 10.0, 1.0, 20.0]);
+        // kävely -0,5 W eli d_V vasemmalle ja KAVELY_ULKONA_M reunan ulkopuolelle, käyttäjä 9.12.2026
+        let k = r.siirra(&c, -0.5);
+        let ulos = 4.0 + KAVELY_ULKONA_M;
+        assert!((k[0] + ulos).abs() < 1e-9 && (k[k.len() - 2] + ulos).abs() < 1e-9, "{k:?}");
+        // vastasuunta: oikea puoli on alkuperäinen vasen
+        let rk = r.kaanna();
+        assert_eq!(rk.o, vec![4.0, 4.0, 4.0]);
+        assert_eq!(rk.v, vec![2.0, 4.0, 6.0]);
+        // Digiroad W = 800 cm: sama kuin aiempi offset_curve(-W/100 * f)
+        // tihennys 5 m: 10 m sivu kahtia, käännetty viiva antaa käännetyt pisteet
+        let t = tihenna(&c, 5.0);
+        assert_eq!(t, vec![0.0, 0.0, 0.0, 5.0, 0.0, 10.0, 0.0, 15.0, 0.0, 20.0]);
+        let k2: Vec<f64> = tihenna(&[0.0, 20.0, 0.0, 10.0, 0.0, 0.0], 5.0).chunks(2).rev().flatten().copied().collect();
+        assert_eq!(k2, t);
+        let rt = Reunat { o: vec![6.0, 5.0, 4.0, 3.0, 2.0], v: vec![4.0; 5], tihea: true };
+        assert_eq!(rt.siirra(&c, 0.25), vec![3.0, 0.0, 2.5, 5.0, 2.0, 10.0, 1.5, 15.0, 1.0, 20.0]);
+        assert_eq!(Reunat::vakio(3, 4.0).siirra(&c, 0.375), offset_curve(&c, -3.0));
     }
 }

@@ -155,7 +155,10 @@
       "bluetooth": "Bluetooth",
       "mikrofoni": "Microphone",
       "aanitallenne": "Audio recording",
-      "kaatuminen": "Previous crash"
+      "kaatuminen": "Previous crash",
+      "taustasijainti": "Background location",
+      "pysaytys": "Collection stopped",
+      "jumi": "Collection thread stuck"
     },
     "tila": {
       "ei": "not collected",
@@ -165,13 +168,15 @@
       "virransaasto": "battery saver turns GPS off while the screen is off",
       "nakyvyys": "starts when the app is visible",
       "pois": "Bluetooth is off",
-      "lupa": "permission missing"
+      "lupa": "permission missing",
+      "taustasijainti": "does not restart on its own after the phone restarts, set location to Allow all the time"
     },
     "toiminto": {
       "virransaasto": "Battery saver settings",
       "luvat": "App permissions",
       "sijainti": "Location settings",
       "bluetooth": "Bluetooth settings",
+      "taustasijainti": "Allow all the time",
       "kuittaa": "Dismiss"
     }
   },

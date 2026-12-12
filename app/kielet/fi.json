@@ -155,7 +155,10 @@
       "bluetooth": "Bluetooth",
       "mikrofoni": "Mikrofoni",
       "aanitallenne": "Äänitallenne",
-      "kaatuminen": "Edellinen kaatuminen"
+      "kaatuminen": "Edellinen kaatuminen",
+      "taustasijainti": "Taustasijainti",
+      "pysaytys": "Keruu pysäytettiin",
+      "jumi": "Keruusäie jumissa"
     },
     "tila": {
       "ei": "ei kerätä",
@@ -165,13 +168,15 @@
       "virransaasto": "virransäästö sammuttaa GPS:n näytön ollessa pimeänä",
       "nakyvyys": "käynnistyy, kun sovellus on näkyvissä",
       "pois": "Bluetooth on pois päältä",
-      "lupa": "lupa puuttuu"
+      "lupa": "lupa puuttuu",
+      "taustasijainti": "ei käynnisty itse puhelimen käynnistyttyä, valitse sijainnille Salli aina"
     },
     "toiminto": {
       "virransaasto": "Virransäästön asetukset",
       "luvat": "Sovelluksen luvat",
       "sijainti": "Sijaintiasetukset",
       "bluetooth": "Bluetooth-asetukset",
+      "taustasijainti": "Salli aina",
       "kuittaa": "Kuittaa"
     }
   },

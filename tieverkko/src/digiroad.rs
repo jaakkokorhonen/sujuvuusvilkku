@@ -5,26 +5,22 @@
 //! Rajapinta rungolle. Koordinaatit ovat ETRS-TM35FIN-metrejä f64-pareina, tagit HashMap<String, String>.
 //! Funktiot vastaavat Pythonin funktioita yksi yhteen:
 //!
-//! - `area_box(Bbox) -> Bbox`: kunnan rajaava suorakulmio ja 100 m reunus, Pythonin `areas.append(box(...))`.
-//! - `select_links(raw, &areas) -> Links`: Digiroad-linkit, jotka leikkaavat jotain suorakulmiota,
-//!   ensimmäinen saman LINK_ID:n rivi syötejärjestyksessä (ORDER BY OGC_FID), Pythonin `links`.
-//! - `linear(rows, &links) -> HashMap<String, Vec<R>>`: lineaarisesti sijoitetut rivit linkeittäin,
-//!   Pythonin `linear`. LEV-rivi on `LevRow`, NOP-rivi `NopRow`.
-//! - `speed_areas(&links, &nop, &signs) -> HashMap<String, i64>`: nopeusrajoitusalueen linkit merkeistä
-//!   C34 ja C35, Pythonin `AREA`. Merkit syötejärjestyksessä (ORDER BY OGC_FID).
+//! - Linkkien valinta (Pythonin `links`) ja lineaaristen rivien liitos linkkeihin (Pythonin `linear`) ovat SQL:ää
+//!   muistikannassa, drload.rs taulut dr_valittu, dr_valittu_leveys, dr_valittu_nopeus ja dr_valittu_merkki.
+//! - Nopeusrajoitusalueen linkit merkeistä C34 ja C35, Pythonin `AREA`, ovat SQL:ää, drload.rs nopeusalue.
 //! - `whole_bearing(a, b) -> f64`: suunta asteina pohjoisesta myötäpäivään.
-//! - `LinkIndex::new(&links)` ja `match_piece(&index, &links, &coords, &tags) -> Option<Match>`:
+//! - `match_piece(ehdokaslinkit, &coords, &tags) -> Option<Match>`: ehdokkaat SQL:n tilaliitoksesta,
 //!   Pythonin `tree` ja `match`. Kutsutaan vain, kun palan pituus on yli 0.
 //! - `at(&rows, m) -> Vec<&R>`: rivit, joiden väli osuu linkin kohtaan m 0,5 m toleranssilla.
 //! - `width_at(&lev, &Match) -> Option<i64>`: palan leveys, out-silmukan `width`.
 //! - `node_areas(&pieces, &matches, &area) -> HashMap<i64, i64>`: Pythonin `NODE_AREA`; pieces ovat
 //!   (alkusolmu, loppusolmu) samassa järjestyksessä kuin matches.
-//! - `digiroad_oneway(&links, &Match) -> Option<i8>`: ajosuunta Digiroadista, kun OSM:n oneway on 0.
+//! - `digiroad_oneway(&Match) -> Option<i8>`: ajosuunta Digiroadista, kun OSM:n oneway on 0.
 //! - `speed_limit(...) -> (i64, &'static str)`: emitin nopeusrajoitus ja lähde. Kutsutaan vain, kun
 //!   segmentin laji ei ole shoulder, rakennettu puuttuu ja highway on ajoneuvotie (`VEHICLE`).
 //!   Taajaman tieto `mid_in_taajama` on palan keskipiste taajama-alueella, jonka runko laskee.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 pub type Xy = (f64, f64);
 
@@ -48,14 +44,6 @@ pub fn is_nonmotor(h: &str) -> bool {
     NONMOTOR.contains(&h)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Bbox {
-    pub minx: f64,
-    pub miny: f64,
-    pub maxx: f64,
-    pub maxy: f64,
-}
-
 #[derive(Clone, Debug)]
 pub struct Link {
     pub id: String,
@@ -65,19 +53,12 @@ pub struct Link {
     pub tienimi: Option<String>,
 }
 
-/// Valitut linkit syötejärjestyksessä ja hakemisto LINK_ID:stä.
+/// Testien linkit syötejärjestyksessä ja hakemisto LINK_ID:stä.
+#[cfg(test)]
 #[derive(Default)]
 pub struct Links {
     pub list: Vec<Link>,
     pub by_id: HashMap<String, usize>,
-}
-impl Links {
-    pub fn get(&self, id: &str) -> Option<&Link> {
-        self.by_id.get(id).map(|&i| &self.list[i])
-    }
-    pub fn contains(&self, id: &str) -> bool {
-        self.by_id.contains_key(id)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -107,13 +88,6 @@ impl Span for NopRow {
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct Sign {
-    pub link_id: String,
-    pub tyyppi: String,
-    pub arvo: Option<String>,
-    pub liiksuunta: Option<i64>,
-}
 
 /// Pythonin match-tulos (LINK_ID, etäisyys, kohta linkillä m, samansuuntainen).
 #[derive(Clone, Debug, PartialEq)]
@@ -122,6 +96,10 @@ pub struct Match {
     pub dist: f64,
     pub m: f64,
     pub agree: bool,
+    /// Valitun linkin AJOSUUNTA, jotta ajosuunta ei vaadi linkkiä muistiin.
+    pub ajosuunta: i64,
+    /// Digiroadin nopeusrivien arvot liitoskohdassa m molempiin suuntiin; drload::liitokset täyttää.
+    pub arvot: Vec<i64>,
 }
 
 // --- viivageometria, GEOSin LengthIndexedLine ja Distance samoin laskentajärjestyksin ---
@@ -199,153 +177,7 @@ pub fn project(c: &[Xy], p: Xy) -> f64 {
     res
 }
 
-fn bbox_of(c: &[Xy]) -> Bbox {
-    let mut b = Bbox { minx: f64::INFINITY, miny: f64::INFINITY, maxx: f64::NEG_INFINITY, maxy: f64::NEG_INFINITY };
-    for &(x, y) in c {
-        b.minx = b.minx.min(x);
-        b.miny = b.miny.min(y);
-        b.maxx = b.maxx.max(x);
-        b.maxy = b.maxy.max(y);
-    }
-    b
-}
-fn inside(b: &Bbox, p: Xy) -> bool {
-    p.0 >= b.minx && p.0 <= b.maxx && p.1 >= b.miny && p.1 <= b.maxy
-}
-fn orient(a: Xy, b: Xy, c: Xy) -> f64 {
-    (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
-}
-fn on_seg(a: Xy, b: Xy, p: Xy) -> bool {
-    p.0 >= a.0.min(b.0) && p.0 <= a.0.max(b.0) && p.1 >= a.1.min(b.1) && p.1 <= a.1.max(b.1)
-}
-fn segs_cross(p1: Xy, p2: Xy, q1: Xy, q2: Xy) -> bool {
-    let (d1, d2, d3, d4) = (orient(q1, q2, p1), orient(q1, q2, p2), orient(p1, p2, q1), orient(p1, p2, q2));
-    if ((d1 > 0.0 && d2 < 0.0) || (d1 < 0.0 && d2 > 0.0)) && ((d3 > 0.0 && d4 < 0.0) || (d3 < 0.0 && d4 > 0.0)) {
-        return true;
-    }
-    (d1 == 0.0 && on_seg(q1, q2, p1))
-        || (d2 == 0.0 && on_seg(q1, q2, p2))
-        || (d3 == 0.0 && on_seg(p1, p2, q1))
-        || (d4 == 0.0 && on_seg(p1, p2, q2))
-}
-/// Shapelyn LineString.intersects(box): viivan osa suorakulmion sisällä tai reunalla.
-pub fn line_intersects_box(c: &[Xy], b: &Bbox) -> bool {
-    let lb = bbox_of(c);
-    if lb.maxx < b.minx || lb.minx > b.maxx || lb.maxy < b.miny || lb.miny > b.maxy {
-        return false;
-    }
-    if c.iter().any(|&p| inside(b, p)) {
-        return true;
-    }
-    let corners = [(b.minx, b.miny), (b.maxx, b.miny), (b.maxx, b.maxy), (b.minx, b.maxy)];
-    c.windows(2).any(|w| (0..4).any(|k| segs_cross(w[0], w[1], corners[k], corners[(k + 1) % 4])))
-}
-
-// --- Digiroad-linkit ---
-
-/// Kunnan rajaava suorakulmio ja 100 m reunus.
-pub fn area_box(e: Bbox) -> Bbox {
-    Bbox { minx: e.minx - 100.0, miny: e.miny - 100.0, maxx: e.maxx + 100.0, maxy: e.maxy + 100.0 }
-}
-
-/// Linkit, jotka leikkaavat jotain aluetta; saman LINK_ID:n ensimmäinen rivi.
-pub fn select_links<I: IntoIterator<Item = Link>>(raw: I, areas: &[Bbox]) -> Links {
-    let mut out = Links::default();
-    for l in raw {
-        if out.by_id.contains_key(&l.id) {
-            continue;
-        }
-        if areas.iter().any(|a| line_intersects_box(&l.coords, a)) {
-            out.by_id.insert(l.id.clone(), out.list.len());
-            out.list.push(l);
-        }
-    }
-    out
-}
-
-/// Lineaarisesti sijoitetut rivit linkeittäin, vain valituille linkeille.
-pub fn linear<R, I: IntoIterator<Item = (String, R)>>(rows: I, links: &Links) -> HashMap<String, Vec<R>> {
-    let mut out: HashMap<String, Vec<R>> = HashMap::new();
-    for (id, r) in rows {
-        if links.contains(&id) {
-            out.entry(id).or_default().push(r);
-        }
-    }
-    out
-}
-
-/// Pythonin round(x, 1) merkkijonona; Rustin muotoilu pyöristää tarkasta desimaaliarvosta kuten Python.
-fn key(p: Xy) -> (String, String) {
-    (fmt1(p.0), fmt1(p.1))
-}
-fn fmt1(x: f64) -> String {
-    let s = format!("{:.1}", x);
-    if s == "-0.0" { "0.0".into() } else { s }
-}
-
-/// Nopeusrajoitusalueet merkeistä C34 ja C35, tietomalli.md Nopeusrajoitus. LIIKSUUNTA 4 kohti
-/// linkin loppua, muut kohti alkua. Palauttaa linkin arvon; myöhempi merkki korvaa aiemman.
-pub fn speed_areas(links: &Links, nop: &HashMap<String, Vec<NopRow>>, signs: &[Sign]) -> HashMap<String, i64> {
-    let signs: Vec<&Sign> = signs.iter().filter(|s| links.contains(&s.link_id)).collect();
-    let mut val: HashMap<&str, HashSet<i64>> = HashMap::new();
-    for (lid, rows) in nop {
-        let e = val.entry(lid.as_str()).or_default();
-        for r in rows {
-            if let Some(a) = r.arvo {
-                e.insert(a);
-            }
-        }
-    }
-    let mut at_: HashMap<(String, String), Vec<usize>> = HashMap::new();
-    for (i, l) in links.list.iter().enumerate() {
-        at_.entry(key(l.coords[0])).or_default().push(i);
-        at_.entry(key(*l.coords.last().unwrap())).or_default().push(i);
-    }
-    let parse = |s: &Sign| -> Option<i64> {
-        s.arvo.as_deref().filter(|a| !a.is_empty()).map(|a| a.parse::<i64>().expect("C34 ARVO kokonaisluku"))
-    };
-    let c35: HashSet<&str> = signs.iter().filter(|s| s.tyyppi == "C35").map(|s| s.link_id.as_str()).collect();
-    let mut c34: HashMap<&str, HashSet<i64>> = HashMap::new();
-    for s in &signs {
-        if s.tyyppi == "C34" {
-            if let Some(v) = parse(s) {
-                c34.entry(s.link_id.as_str()).or_default().insert(v);
-            }
-        }
-    }
-    let mut area = HashMap::new();
-    let empty = HashSet::new();
-    for s in &signs {
-        if s.tyyppi != "C34" {
-            continue;
-        }
-        let Some(v) = parse(s) else { continue };
-        let l0 = links.by_id[&s.link_id];
-        let c = &links.list[l0].coords;
-        let mut seen: HashSet<usize> = HashSet::from([l0]);
-        let mut q = vec![if s.liiksuunta == Some(4) { *c.last().unwrap() } else { c[0] }];
-        while let Some(e) = q.pop() {
-            let ke = key(e);
-            for &n in at_.get(&ke).map(|v| v.as_slice()).unwrap_or(&[]) {
-                let nid = links.list[n].id.as_str();
-                if seen.contains(&n) || !val.get(nid).unwrap_or(&empty).contains(&v) {
-                    continue;
-                }
-                seen.insert(n);
-                let c34n = c34.get(nid).unwrap_or(&empty);
-                if c35.contains(nid) || (!c34n.is_empty() && !c34n.contains(&v)) {
-                    continue;
-                }
-                let cc = &links.list[n].coords;
-                q.push(if key(cc[0]) == ke { *cc.last().unwrap() } else { cc[0] });
-            }
-        }
-        for n in seen {
-            area.insert(links.list[n].id.clone(), v);
-        }
-    }
-    area
-}
+// Linkkien valinta kuntien suorakulmioilla ja lineaaristen rivien liitos linkkeihin ovat SQL:ää, drload.rs.
 
 pub fn whole_bearing(a: Xy, b: Xy) -> f64 {
     (b.0 - a.0).atan2(b.1 - a.1).to_degrees().rem_euclid(360.0)
@@ -356,57 +188,23 @@ fn pymod(a: f64, b: f64) -> f64 {
     if r != 0.0 && (r < 0.0) != (b < 0.0) { r + b } else { r }
 }
 
-/// Ruudukkohakemisto linkkien rajaaville suorakulmioille, Pythonin STRtree.
-pub struct LinkIndex {
-    cell: f64,
-    grid: HashMap<(i64, i64), Vec<usize>>,
-    boxes: Vec<Bbox>,
-}
-impl LinkIndex {
-    pub fn new(links: &Links) -> Self {
-        let cell = 100.0;
-        let mut grid: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
-        let boxes: Vec<Bbox> = links.list.iter().map(|l| bbox_of(&l.coords)).collect();
-        for (i, b) in boxes.iter().enumerate() {
-            for gx in (b.minx / cell).floor() as i64..=(b.maxx / cell).floor() as i64 {
-                for gy in (b.miny / cell).floor() as i64..=(b.maxy / cell).floor() as i64 {
-                    grid.entry((gx, gy)).or_default().push(i);
-                }
-            }
-        }
-        LinkIndex { cell, grid, boxes }
-    }
-    /// Linkit, joiden rajaava suorakulmio leikkaa annetun, nousevassa järjestyksessä.
-    pub fn query(&self, q: &Bbox) -> Vec<usize> {
-        let mut out = Vec::new();
-        for gx in (q.minx / self.cell).floor() as i64..=(q.maxx / self.cell).floor() as i64 {
-            for gy in (q.miny / self.cell).floor() as i64..=(q.maxy / self.cell).floor() as i64 {
-                if let Some(v) = self.grid.get(&(gx, gy)) {
-                    out.extend(v.iter().copied().filter(|&i| {
-                        let b = &self.boxes[i];
-                        !(b.maxx < q.minx || b.minx > q.maxx || b.maxy < q.miny || b.miny > q.maxy)
-                    }));
-                }
-            }
-        }
-        out.sort_unstable();
-        out.dedup();
-        out
-    }
+/// Palan keskipiste, josta liitoksen ehdokkaat haetaan.
+pub fn midpoint(g: &[Xy]) -> Xy {
+    interpolate(g, 0.5 * length(g))
 }
 
-/// OSM-palan liitos Digiroad-linkkiin, Pythonin match. Lähin linkki enintään TOL_M päässä palan
-/// keskipisteestä, oikeaa tyyppiä ja suuntaero enintään BEARING_DEG; palvelutie vain samalla nimellä.
-pub fn match_piece(index: &LinkIndex, links: &Links, g: &[Xy], t: &HashMap<String, String>) -> Option<Match> {
+/// OSM-palan liitos Digiroad-linkkiin, Pythonin match. Ehdokkaat ovat linkkejä dr_valittu-järjestyksessä;
+/// drload.rs lukee kannasta vain SQL:n varmasti valitseman linkin tai epävarman palan ehdokkaat taulusta
+/// pala_linkki_ehdokas. Valinta on geometrinen: lähin linkki enintään TOL_M päässä palan keskipisteestä,
+/// oikeaa tyyppiä ja suuntaero enintään BEARING_DEG; palvelutie vain samalla nimellä. Tasatilanteessa ensimmäinen ehdokas.
+pub fn match_piece<'a, I: IntoIterator<Item = &'a Link>>(cands: I, g: &[Xy], t: &HashMap<String, String>) -> Option<Match> {
     let h = t.get("highway").map(String::as_str).unwrap_or("");
     let types: &[i64] = if is_vehicle(h) { &VEH_TYPES } else if is_nonmotor(h) { &NONMOTOR_TYPES } else { &[] };
     let (a, b) = (g[0], *g.last().unwrap());
-    let mid = interpolate(g, 0.5 * length(g));
+    let mid = midpoint(g);
     let sb = whole_bearing(a, b);
-    let q = Bbox { minx: mid.0 - TOL_M, miny: mid.1 - TOL_M, maxx: mid.0 + TOL_M, maxy: mid.1 + TOL_M };
     let mut best: Option<Match> = None;
-    for i in index.query(&q) {
-        let l = &links.list[i];
+    for l in cands {
         if !types.contains(&l.linkkityyppi) {
             continue;
         }
@@ -434,7 +232,7 @@ pub fn match_piece(index: &LinkIndex, links: &Links, g: &[Xy], t: &HashMap<Strin
             continue;
         }
         if best.as_ref().map_or(true, |bm| dd < bm.dist) {
-            best = Some(Match { link_id: l.id.clone(), dist: dd, m, agree: diff < 90.0 });
+            best = Some(Match { link_id: l.id.clone(), dist: dd, m, agree: diff < 90.0, ajosuunta: l.ajosuunta, arvot: vec![] });
         }
     }
     best
@@ -452,22 +250,54 @@ pub fn width_at(lev: &HashMap<String, Vec<LevRow>>, mt: &Match) -> Option<i64> {
     lev.get(&mt.link_id).and_then(|rows| at(rows, mt.m).first().and_then(|r| r.arvo))
 }
 
-/// Alueen rajoitus solmuille: aluelinkkiin liitetyn palan päätesolmut saavat alueen arvon,
-/// myöhempi pala korvaa aiemman.
-pub fn node_areas(pieces: &[(i64, i64)], matches: &[Option<Match>], area: &HashMap<String, i64>) -> HashMap<i64, i64> {
+/// Alueen rajoitus solmuille: aluelinkkiin liitetyn palan päätesolmut saavat alueen arvon, jos Digiroadin
+/// nopeusrivi liitoskohdassa on alueen arvo (Digiroad master, tietomalli.md Nopeusrajoitus; esimerkiksi ramppi,
+/// jonka alku on 50 ja loppu alueen 40, ei anna 40:tä alkupään palan solmuille), myöhempi pala korvaa aiemman. Digiroadiin liittämättömät ajoneuvotien palat muodostavat yhtenäisiä
+/// ryhmiä; ryhmä saa alueen arvon kaikkiin solmuihinsa, jos se koskettaa alueen solmuja ja niillä on
+/// yksi ja sama arvo. Ryhmä, joka koskettaa kahta eri arvoa, ei saa kumpaakaan, koska alue ei etene
+/// eri arvon C34:n yli. Kävely- ja pyörätiet eivät levitä arvoa.
+pub fn node_areas(pieces: &[(i64, i64)], matches: &[Option<Match>], area: &HashMap<String, i64>, ajoneuvo: &[bool]) -> HashMap<i64, i64> {
     let mut out = HashMap::new();
     for (&(s, e), mt) in pieces.iter().zip(matches) {
-        if let Some(v) = mt.as_ref().and_then(|m| area.get(&m.link_id)) {
+        if let Some(v) = mt.as_ref().and_then(|m| area.get(&m.link_id).filter(|v| m.arvot.contains(v))) {
             out.insert(s, *v);
             out.insert(e, *v);
+        }
+    }
+    // Union-find liittämättömien ajoneuvopalojen solmuille.
+    let mut isa: HashMap<i64, i64> = HashMap::new();
+    fn juuri(isa: &mut HashMap<i64, i64>, x: i64) -> i64 {
+        let mut r = x;
+        while let Some(&p) = isa.get(&r) { if p == r { break; } r = p; }
+        isa.insert(x, r);
+        r
+    }
+    for (i, (&(s, e), mt)) in pieces.iter().zip(matches).enumerate() {
+        if mt.is_some() || !ajoneuvo[i] { continue; }
+        isa.entry(s).or_insert(s);
+        isa.entry(e).or_insert(e);
+        let (a, b) = (juuri(&mut isa, s), juuri(&mut isa, e));
+        if a != b { isa.insert(a, b); }
+    }
+    let solmut: Vec<i64> = isa.keys().copied().collect();
+    let mut arvot: HashMap<i64, std::collections::BTreeSet<i64>> = HashMap::new();
+    let mut ryhma: Vec<(i64, i64)> = vec![];
+    for n in solmut {
+        let r = juuri(&mut isa, n);
+        ryhma.push((n, r));
+        if let Some(&v) = out.get(&n) { arvot.entry(r).or_default().insert(v); }
+    }
+    for (n, r) in ryhma {
+        if let Some(a) = arvot.get(&r) {
+            if a.len() == 1 && !out.contains_key(&n) { out.insert(n, *a.iter().next().unwrap()); }
         }
     }
     out
 }
 
 /// Ajosuunta Digiroadista, kun OSM:n oneway on 0: 1 OSM-järjestykseen, -1 vastaan, None ei rajoitusta.
-pub fn digiroad_oneway(links: &Links, mt: &Match) -> Option<i8> {
-    match links.get(&mt.link_id)?.ajosuunta {
+pub fn digiroad_oneway(mt: &Match) -> Option<i8> {
+    match mt.ajosuunta {
         4 => Some(if mt.agree { 1 } else { -1 }),
         3 => Some(if mt.agree { -1 } else { 1 }),
         _ => None,
@@ -485,29 +315,36 @@ pub fn speed_limit(
     node_area_end: Option<i64>,
     highway: &str,
     mid_in_taajama: bool,
-) -> (i64, &'static str) {
+) -> Option<(i64, &'static str)> {
     if let Some(m) = mt {
         let dirv = if direction == 1 { m.agree } else { !m.agree };
         let want = if dirv { 2 } else { 3 };
         let rows = nop.get(&m.link_id).map(|v| v.as_slice()).unwrap_or(&[]);
         if let Some(r) = at(rows, m.m).into_iter().find(|r| matches!(r.vaik_suunt, Some(1)) || r.vaik_suunt == Some(want)) {
             if let Some(lim) = r.arvo.filter(|&v| v != 0) {
-                return (lim, "digiroad");
+                return Some((lim, "digiroad"));
             }
         }
-    } else {
+    }
+    // Pihatie ja ajopistoke: vain Digiroadin oma arvo, ei aluetta eikä oletusta (tietomalli.md, päätös
+    // 9.12.2026; tieliikennelaki 1 § ja 2 § 1 kohta).
+    if highway == "service" {
+        return None;
+    }
+    if mt.is_none() && highway != "living_street" && highway != "pedestrian" {
+        // Pihakatu ja kävelykatu: laki 43 § ja 44 § voittavat alueen arvon, kun Digiroadissa ei ole arvoa.
         let a = node_area_start.filter(|&v| v != 0).or(node_area_end.filter(|&v| v != 0));
         if let Some(v) = a {
-            return (v, "alue");
+            return Some((v, "alue"));
         }
     }
-    if highway == "living_street" || highway == "pedestrian" {
+    Some(if highway == "living_street" || highway == "pedestrian" {
         (20, "laki20")
     } else if mid_in_taajama {
         (50, "taajama50")
     } else {
         (80, "ulko80")
-    }
+    })
 }
 
 #[cfg(test)]
@@ -516,54 +353,72 @@ mod tests {
 
     fn links(v: Vec<(&str, Vec<Xy>, i64, i64)>) -> Links {
         let raw = v.into_iter().map(|(id, c, aj, ty)| Link { id: id.into(), coords: c, ajosuunta: aj, linkkityyppi: ty, tienimi: None });
-        select_links(raw, &[Bbox { minx: -1e9, miny: -1e9, maxx: 1e9, maxy: 1e9 }])
-    }
-
-    #[test]
-    fn alue_etenee_merkin_takana_ja_pysahtyy_c35() {
-        let l = links(vec![
-            ("a", vec![(0.0, 0.0), (100.0, 0.0)], 2, 1),
-            ("b", vec![(100.0, 0.0), (200.0, 0.0)], 2, 1),
-            ("c", vec![(200.0, 0.0), (300.0, 0.0)], 2, 1),
-            ("z", vec![(-100.0, 0.0), (0.0, 0.0)], 2, 1),
-        ]);
-        let row = |v| vec![NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(1), arvo: Some(v) }];
-        let nop: HashMap<_, _> = [("a", 30), ("b", 30), ("c", 30), ("z", 30)].into_iter().map(|(k, v)| (k.to_string(), row(v))).collect();
-        let s = |id: &str, t: &str| Sign { link_id: id.into(), tyyppi: t.into(), arvo: Some("30".into()), liiksuunta: Some(4) };
-        let a = speed_areas(&l, &nop, &[s("a", "C34"), s("c", "C35")]);
-        let mut k: Vec<_> = a.keys().cloned().collect();
-        k.sort();
-        // c saa arvon, koska se nähdään, mutta ei jatka; z on merkin edessä.
-        assert_eq!(k, vec!["a", "b", "c"]);
+        let mut out = Links::default();
+        for l in raw { out.by_id.insert(l.id.clone(), out.list.len()); out.list.push(l); }
+        out
     }
 
     #[test]
     fn liittymaton_tie_saa_alueen_arvon_solmusta() {
         let nop = HashMap::new();
-        assert_eq!(speed_limit(None, &nop, 1, None, Some(30), "service", true), (30, "alue"));
-        assert_eq!(speed_limit(None, &nop, 1, None, None, "living_street", true), (20, "laki20"));
-        assert_eq!(speed_limit(None, &nop, 1, None, None, "residential", false), (80, "ulko80"));
+        assert_eq!(speed_limit(None, &nop, 1, None, Some(30), "residential", true), Some((30, "alue")));
+        assert_eq!(speed_limit(None, &nop, 1, None, None, "living_street", true), Some((20, "laki20")));
+        assert_eq!(speed_limit(None, &nop, 1, None, None, "residential", false), Some((80, "ulko80")));
+    }
+
+    #[test]
+    fn service_ilman_digiroadia_ei_saa_rajoitusta() {
+        let nop = HashMap::new();
+        assert_eq!(speed_limit(None, &nop, 1, Some(30), Some(30), "service", true), None);
+        assert_eq!(speed_limit(None, &nop, 1, None, None, "service", false), None);
+        let mt = Match { link_id: "a".into(), dist: 0.0, m: 50.0, agree: true, ajosuunta: 2, arvot: vec![] };
+        assert_eq!(speed_limit(Some(&mt), &nop, 1, Some(30), None, "service", true), None);
+        let nop: HashMap<_, _> = [("a".to_string(), vec![NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(1), arvo: Some(20) }])].into_iter().collect();
+        assert_eq!(speed_limit(Some(&mt), &nop, 1, None, None, "service", true), Some((20, "digiroad")));
+    }
+
+    #[test]
+    fn alue_vain_liitoskohdan_arvosta() {
+        // Linkki r on alueessa arvolla 40, mutta pala liittyy kohtaan, jossa Digiroad on 50: solmut eivät saa aluetta,
+        // eikä liittymätön jatkopala (2, 3) peri 40:tä.
+        let area: HashMap<String, i64> = [("r".to_string(), 40)].into_iter().collect();
+        let mt = |arvot: Vec<i64>| Some(Match { link_id: "r".into(), dist: 0.0, m: 50.0, agree: true, ajosuunta: 2, arvot });
+        let n = node_areas(&[(1, 2), (2, 3)], &[mt(vec![50]), None], &area, &[true, true]);
+        assert!(n.is_empty());
+        let n = node_areas(&[(1, 2), (2, 3)], &[mt(vec![40]), None], &area, &[true, true]);
+        assert_eq!(n.get(&3), Some(&40));
     }
 
     #[test]
     fn digiroad_rajoitus_suunnan_mukaan() {
-        let mt = Match { link_id: "a".into(), dist: 0.0, m: 50.0, agree: false };
+        let mt = Match { link_id: "a".into(), dist: 0.0, m: 50.0, agree: false, ajosuunta: 2, arvot: vec![] };
         let nop: HashMap<_, _> = [("a".to_string(), vec![
             NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(2), arvo: Some(60) },
             NopRow { alku_m: 0.0, loppu_m: 100.0, vaik_suunt: Some(3), arvo: Some(40) },
         ])].into_iter().collect();
-        assert_eq!(speed_limit(Some(&mt), &nop, 1, None, None, "primary", true), (40, "digiroad"));
-        assert_eq!(speed_limit(Some(&mt), &nop, -1, None, None, "primary", true), (60, "digiroad"));
+        assert_eq!(speed_limit(Some(&mt), &nop, 1, None, None, "primary", true), Some((40, "digiroad")));
+        assert_eq!(speed_limit(Some(&mt), &nop, -1, None, None, "primary", true), Some((60, "digiroad")));
     }
 
     #[test]
     fn liitos_hylkaa_poikittaisen_linkin() {
         let l = links(vec![("x", vec![(0.0, -50.0), (0.0, 50.0)], 2, 3), ("y", vec![(-50.0, 2.0), (50.0, 2.0)], 2, 3)]);
-        let idx = LinkIndex::new(&l);
+
         let t: HashMap<String, String> = [("highway".to_string(), "residential".to_string())].into_iter().collect();
-        let m = match_piece(&idx, &l, &[(20.0, 0.0), (-20.0, 0.0)], &t).unwrap();
+        let m = match_piece(&l.list, &[(20.0, 0.0), (-20.0, 0.0)], &t).unwrap();
         assert_eq!(m.link_id, "y");
         assert!(!m.agree);
-        assert_eq!(digiroad_oneway(&l, &m), None);
+        assert_eq!(digiroad_oneway(&m), None);
+    }
+
+    #[test]
+    fn ajosuunta_tulee_liitoksen_tuloksesta() {
+        // Linkki y on yksisuuntainen (4) mutta pala kulkee sitä vastaan, joten ajosuunta on -1 ilman linkkilistaa.
+        let l = links(vec![("y", vec![(-50.0, 2.0), (50.0, 2.0)], 4, 3)]);
+        let t: HashMap<String, String> = [("highway".to_string(), "residential".to_string())].into_iter().collect();
+        let m = match_piece(&l.list, &[(20.0, 0.0), (-20.0, 0.0)], &t).unwrap();
+        drop(l);
+        assert_eq!(m.ajosuunta, 4);
+        assert_eq!(digiroad_oneway(&m), Some(-1));
     }
 }

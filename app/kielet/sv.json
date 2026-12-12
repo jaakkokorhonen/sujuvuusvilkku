@@ -155,7 +155,10 @@
       "bluetooth": "Bluetooth",
       "mikrofoni": "Mikrofon",
       "aanitallenne": "Ljudinspelning",
-      "kaatuminen": "Senaste krasch"
+      "kaatuminen": "Senaste krasch",
+      "taustasijainti": "Plats i bakgrunden",
+      "pysaytys": "Insamlingen stoppades",
+      "jumi": "Insamlingstråden fastnade"
     },
     "tila": {
       "ei": "samlas inte in",
@@ -165,13 +168,15 @@
       "virransaasto": "energisparläget stänger av GPS när skärmen är släckt",
       "nakyvyys": "startar när appen är synlig",
       "pois": "Bluetooth är avstängt",
-      "lupa": "behörighet saknas"
+      "lupa": "behörighet saknas",
+      "taustasijainti": "startar inte av sig själv efter omstart, välj Tillåt alltid för plats"
     },
     "toiminto": {
       "virransaasto": "Inställningar för energisparläge",
       "luvat": "Appens behörigheter",
       "sijainti": "Platsinställningar",
       "bluetooth": "Bluetooth-inställningar",
+      "taustasijainti": "Tillåt alltid",
       "kuittaa": "Kvittera"
     }
   },

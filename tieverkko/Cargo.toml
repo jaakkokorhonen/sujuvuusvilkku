@@ -5,14 +5,23 @@ edition = "2021"
 
 [dependencies]
 duckdb = "1"
-rstar = "0.12"
 geos = { version = "10", features = ["v3_11_0"] }
 proj = "0.30"
 rusqlite = { version = "0.32", features = ["bundled"] }
 rayon = "1"
 blake2 = "0.10"
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+ureq = "3"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+md-5 = "0.10"
+sha2 = "0.10"
+flate2 = "1"
 
 [profile.release]
 opt-level = 3
 codegen-units = 16
+
+# Työaseman kopion testit ajetaan omana kohteenaan, kunnes moduuli kytketään main.rs:ään.
+[[test]]
+name = "tyoasema"
+path = "src/tyoasema.rs"

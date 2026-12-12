@@ -16,6 +16,7 @@ pub type H = BuildHasherDefault<IdHasher>;
 pub type Map<V> = HashMap<i64, V, H>;
 pub type Set = HashSet<i64, H>;
 
+#[derive(Clone)]
 pub struct Row {
     pub s: i64,
     pub e: i64,
@@ -29,6 +30,10 @@ pub struct Row {
     pub lim: Option<i64>,
     pub taaj: bool,
     pub alive: bool,
+    /// main.rs LAHDE_-bitit
+    pub lahteet: u8,
+    /// Kadun nimi [fi, sv, OSM name], puuttuva tyhjä; kieli valitaan segmentin kunnan mukaan, alueet::lisaa_nimet.
+    pub nimi: Vec<String>,
 }
 
 pub fn length(c: &[f64]) -> f64 {
@@ -143,9 +148,14 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
             let js: HashSet<usize> = plan.iter().map(|p| p.1).collect();
             if js.len() != plan.len() { continue; }
             if plan.iter().any(|&(i, j)| fixed(&rows[i]) || fixed(&rows[j])) { continue; }
+            // Nopeusrajoituksen vaihtuminen on segmentin raja kuten risteys: eri rajoitukset eivät yhdisty.
+            if plan.iter().any(|&(i, j)| rows[i].lim != rows[j].lim) { continue; }
+            // Rivit yhdistyvät vain, kun ryhmän kulkutavat ovat samat. Muuten yhdistetty rivi saisi vain yhteiset
+            // kulkutavat ja strip poistaisi muut, esim. walk,running ja running antaisivat pelkän juoksun ja kävely katkeaisi.
             if plan.iter().any(|&(i, j)| {
-                let gj = gm(&rows[j], group);
-                !gm(&rows[i], group).iter().any(|m| gj.contains(m))
+                let (mut a, mut b) = (gm(&rows[i], group), gm(&rows[j], group));
+                a.sort(); b.sort();
+                a != b
             }) { continue; }
             for &(i, j) in &plan {
                 let gj = gm(&rows[j], group);
@@ -158,7 +168,7 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
                 seq.extend_from_slice(&rj.seq[1..]);
                 let new = Row {
                     s: ri.s, e: rj.e, seq, len: length(&coords), coords, changed: ri.changed || rj.changed,
-                    tag: longer.tag.clone(), lim: longer.lim, taaj: longer.taaj, modes, alive: true,
+                    tag: longer.tag.clone(), lim: longer.lim, taaj: longer.taaj, modes, alive: true, lahteet: ri.lahteet | rj.lahteet, nimi: longer.nimi.clone(),
                 };
                 strip(&mut rows[i], group);
                 strip(&mut rows[j], group);
@@ -259,16 +269,20 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
     let n0 = rows.len();
     for i in 0..n0 {
         if !in_group(&rows[i], group) || (!rep.contains_key(&rows[i].s) && !rep.contains_key(&rows[i].e)) { continue; }
-        if dead_branch.contains(&pair(rows[i].s, rows[i].e)) { continue; }
         let (rs, re) = (rows[i].s, rows[i].e);
         let s_ = *rep.get(&rs).unwrap_or(&rs);
         let e_ = *rep.get(&re).unwrap_or(&re);
+        // Umpihaaran rivi jää ennalleen vain, jos sen päät ovat jo edustajia. Muuten sisärivit kuolevat ja
+        // ryhmän solmussa päättyvä ulkorivi jäisi irralleen, joten se liitetään edustajaan kuten muutkin.
+        if dead_branch.contains(&pair(rs, re)) && s_ == rs && e_ == re { continue; }
         if s_ == e_ { strip(&mut rows[i], group); continue; }
         let mut c = rows[i].coords.clone();
         let mut sq = rows[i].seq.clone();
+        let mut lh = rows[i].lahteet;
         if s_ != rs {
             match shortest(rows, s_, rs) {
                 Some(path) if !path.is_empty() => {
+                    for &k in &path { lh |= rows[k].lahteet; }
                     let (mut pc, mut ps) = chain(rows, &path);
                     pc.extend_from_slice(&c[2..]); ps.extend_from_slice(&sq[1..]);
                     c = pc; sq = ps;
@@ -283,6 +297,7 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
         if e_ != re {
             match shortest(rows, re, e_) {
                 Some(path) if !path.is_empty() => {
+                    for &k in &path { lh |= rows[k].lahteet; }
                     let (pc, ps) = chain(rows, &path);
                     c.extend_from_slice(&pc[2..]); sq.extend_from_slice(&ps[1..]);
                 }
@@ -295,7 +310,7 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
         let modes = gm(&rows[i], group);
         let new = Row {
             s: s_, e: e_, seq: sq, len: length(&c), coords: c, changed: true,
-            tag: rows[i].tag.clone(), lim: rows[i].lim, taaj: rows[i].taaj, modes, alive: true,
+            tag: rows[i].tag.clone(), lim: rows[i].lim, taaj: rows[i].taaj, modes, alive: true, lahteet: lh, nimi: rows[i].nimi.clone(),
         };
         strip(&mut rows[i], group);
         rows.push(new);
@@ -322,3 +337,165 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
     }
 }
 
+
+/// Tekstilista DuckDB-arvoksi.
+pub fn teksti(v: &[String]) -> duckdb::types::Value { duckdb::types::Value::List(v.iter().map(|m| duckdb::types::Value::Text(m.clone())).collect()) }
+
+/// Rivit tauluun rivi delta-protokollalla, toteutussuunnitelma-duckdb-rust.md kohta 3.2. Rivin tunniste on sen
+/// järjestysnumero; harmonisointi lukee rivit tunnisteen järjestyksessä, lue_rivit. way on rivin OSM-tie, jos rivi tulee palasta.
+pub fn kirjoita_rivit(con: &duckdb::Connection, rivit: &[(Row, Option<i64>)]) {
+    use duckdb::types::Value;
+    con.execute_batch("CREATE OR REPLACE TABLE rivi (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, seq BIGINT[], coords DOUBLE[], len DOUBLE,
+ changed BOOLEAN, tag VARCHAR, modes VARCHAR[], lim BIGINT, taaj BOOLEAN, alive BOOLEAN, lahteet UTINYINT, way BIGINT, nimi VARCHAR[])").unwrap();
+    crate::aanestys::luo_delta(con, "rivi");
+    {
+        let mut ap = con.appender("rivi_delta").unwrap();
+        for (i, (r, way)) in rivit.iter().enumerate() {
+            ap.append_row(duckdb::params![i as i64, r.s, r.e, Value::List(r.seq.iter().map(|&n| Value::BigInt(n)).collect()),
+                Value::List(r.coords.iter().map(|&x| Value::Double(x)).collect()), r.len, r.changed, r.tag,
+                Value::List(r.modes.iter().map(|m| Value::Text(m.clone())).collect()), r.lim, r.taaj, r.alive, r.lahteet, way, teksti(&r.nimi), "lisays"]).unwrap();
+        }
+    }
+    crate::aanestys::sovella_delta(con, "rivi", &["id"]);
+}
+
+/// Rivit taulusta rivi tunnisteen järjestyksessä ja suojatieparit: rivien päätesolmuparit, joiden tie on suojatietie cross_ways.
+/// Listan alkio, joka ei ole odotettua tyyppiä, pysäyttää ajon, jotta arvo ei katoa hiljaa.
+pub fn lue_rivit(con: &duckdb::Connection, cross_ways: &HashSet<i64>) -> (Vec<Row>, HashSet<(i64, i64)>) {
+    let mut cross = HashSet::new();
+    let mut rows = vec![];
+    kay_rivit(con, |_, r, way| {
+        if way.is_some_and(|w| cross_ways.contains(&w)) { cross.insert((r.s, r.e)); }
+        rows.push(r);
+    });
+    (rows, cross)
+}
+
+/// Käy taulun rivi rivit tunnisteen järjestyksessä yksi kerrallaan, jotta kutsuja ei tarvitse kaikkia rivejä muistiin.
+fn kay_rivit(con: &duckdb::Connection, mut f: impl FnMut(i64, Row, Option<i64>)) {
+    use duckdb::types::Value;
+    let lista = |id: i64, v: Value| -> Vec<Value> { match v { Value::List(l) => l, v => panic!("rivin {id} lista ei ole lista: {v:?}") } };
+    let mut st = con.prepare("SELECT id, s, e, seq, coords, len, changed, tag, modes, lim, taaj, alive, lahteet, way, nimi FROM rivi ORDER BY id").unwrap();
+    let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, Value>(3)?, r.get::<_, Value>(4)?,
+        r.get::<_, f64>(5)?, r.get::<_, bool>(6)?, r.get::<_, String>(7)?, r.get::<_, Value>(8)?, r.get::<_, Option<i64>>(9)?,
+        r.get::<_, bool>(10)?, r.get::<_, bool>(11)?, r.get::<_, u8>(12)?, r.get::<_, Option<i64>>(13)?, r.get::<_, Value>(14)?))).unwrap();
+    for x in rows {
+        let (id, s, e, seq, coords, len, changed, tag, modes, lim, taaj, alive, lahteet, way, nimi) = x.unwrap();
+        let seq = lista(id, seq).into_iter().map(|x| match x { Value::BigInt(v) => v, x => panic!("rivin {id} solmu ei ole BIGINT: {x:?}") }).collect();
+        let coords = lista(id, coords).into_iter().map(|x| match x { Value::Double(v) => v, x => panic!("rivin {id} koordinaatti ei ole DOUBLE: {x:?}") }).collect();
+        let modes = lista(id, modes).into_iter().map(|x| match x { Value::Text(v) => v, x => panic!("rivin {id} kulkutapa ei ole teksti: {x:?}") }).collect();
+        let nimi = lista(id, nimi).into_iter().map(|x| match x { Value::Text(v) => v, x => panic!("rivin {id} nimi ei ole teksti: {x:?}") }).collect();
+        f(id, Row { s, e, seq, coords, len, changed, tag, modes, lim, taaj, alive, lahteet, nimi }, way);
+    }
+}
+
+/// Harmonisoinnin tulos tauluun rivi deltana, toteutussuunnitelma-duckdb-rust.md kohta 3.2. Harmonisointi muuttaa
+/// olemassa olevista riveistä vain kulkutapoja ja alive-tietoa, joten ennen-tilaksi riittää (modes, alive) riveittäin;
+/// muuttuneet rivit ovat muutos ja uudet rivit, tunnisteet ennen-tilan pituudesta alkaen, lisays. Muuttuneen rivin
+/// OSM-tie way otetaan taulusta. Jos harmonisointi on muuttanut olemassa olevasta rivistä muuta kuin kentät modes
+/// ja alive, ajo pysähtyy, koska delta ei kirjoittaisi muutosta. Uuden rivin way jää NULLiksi: uusi rivi yhdistää
+/// kaksi riviä tai jatkaa riviä muiden rivien polulla, joten sillä ei ole yksikäsitteistä OSM-tietä.
+/// Palauttaa deltan rivimäärän.
+pub fn kirjoita_harmonisointi(con: &duckdb::Connection, rows: &[Row]) -> i64 {
+    use duckdb::types::Value;
+    // Ennen-tila luetaan taulusta rivi kerrallaan eikä Rust-kopiosta; muistiin jää vain muuttuneiden rivien tunnisteet.
+    let mut ennen = 0usize;
+    let mut muuttuneet = HashSet::new();
+    kay_rivit(con, |id, a, _| {
+        let i = id as usize;
+        assert!(i == ennen, "taulun rivi tunniste {id} ei ole järjestysnumero {ennen}");
+        ennen += 1;
+        let b = rows.get(i).unwrap_or_else(|| panic!("harmonisointi poisti rivejä: taulussa rivi {i}, jälkeen {}", rows.len()));
+        let sama = a.s == b.s && a.e == b.e && a.seq == b.seq && a.coords == b.coords && a.len.to_bits() == b.len.to_bits()
+            && a.changed == b.changed && a.tag == b.tag && a.lim == b.lim && a.taaj == b.taaj && a.lahteet == b.lahteet && a.nimi == b.nimi;
+        assert!(sama, "harmonisointi muutti rivistä {i} muuta kuin kentät modes ja alive");
+        if a.modes != b.modes || a.alive != b.alive { muuttuneet.insert(i); }
+    });
+    crate::aanestys::luo_delta(con, "rivi");
+    {
+        let mut ap = con.appender("rivi_delta").unwrap();
+        for (i, r) in rows.iter().enumerate() {
+            let muutos = if i >= ennen { "lisays" } else if muuttuneet.contains(&i) { "muutos" } else { continue };
+            ap.append_row(duckdb::params![i as i64, r.s, r.e, Value::List(r.seq.iter().map(|&n| Value::BigInt(n)).collect()),
+                Value::List(r.coords.iter().map(|&x| Value::Double(x)).collect()), r.len, r.changed, r.tag,
+                Value::List(r.modes.iter().map(|m| Value::Text(m.clone())).collect()), r.lim, r.taaj, r.alive, r.lahteet, Value::Null, teksti(&r.nimi), muutos]).unwrap();
+        }
+    }
+    con.execute_batch("UPDATE rivi_delta d SET way = r.way FROM rivi r WHERE d.id = r.id AND d.muutos = 'muutos'").unwrap();
+    crate::aanestys::sovella_delta(con, "rivi", &["id"])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rivi(s: i64, e: i64, x0: f64, x1: f64, lim: Option<i64>) -> Row {
+        let coords = vec![x0, 0.0, x1, 0.0];
+        Row { s, e, seq: vec![s, e], len: length(&coords), coords, changed: false, tag: "residential".into(),
+              modes: vec!["car".into()], lim, taaj: true, alive: true, lahteet: 0, nimi: vec![] }
+    }
+
+    fn elavat(lim2: Option<i64>) -> Vec<(i64, i64, Option<i64>)> {
+        // 1 -> 2 -> 3, solmu 2 on läpikulkusolmu
+        let mut rows = vec![rivi(1, 2, 0.0, 10.0, Some(30)), rivi(2, 3, 10.0, 15.0, lim2)];
+        let mut nodes = Map::default();
+        for (n, x) in [(1, 0.0), (2, 10.0), (3, 15.0)] { nodes.insert(n, (x, 0.0)); }
+        harmonize(&mut rows, &nodes, &HashSet::new(), &["car"], 30.0);
+        rows.iter().filter(|r| r.alive).map(|r| (r.s, r.e, r.lim)).collect()
+    }
+
+    /// Yhdistetty rivi saa pidemmän osan nimen kuten tagin, käyttäjä 9.12.2026.
+    #[test]
+    fn yhdistetty_saa_pidemman_nimen() {
+        let mut a = rivi(1, 2, 0.0, 10.0, Some(30));
+        a.nimi = vec!["Pitkä".into(), "Lång".into(), String::new()];
+        let mut b = rivi(2, 3, 10.0, 15.0, Some(30));
+        b.nimi = vec!["Lyhyt".into(), String::new(), String::new()];
+        let mut rows = vec![b, a];
+        rows.swap(0, 1);
+        let mut nodes = Map::default();
+        for (n, x) in [(1, 0.0), (2, 10.0), (3, 15.0)] { nodes.insert(n, (x, 0.0)); }
+        harmonize(&mut rows, &nodes, &HashSet::new(), &["car"], 30.0);
+        let elava: Vec<&Row> = rows.iter().filter(|r| r.alive).collect();
+        assert_eq!(elava.len(), 1);
+        assert_eq!(elava[0].nimi, vec!["Pitkä".to_string(), "Lång".into(), String::new()]);
+    }
+
+    #[test]
+    fn sama_rajoitus_yhdistyy_lapikulkusolmun_yli() {
+        assert_eq!(elavat(Some(30)), vec![(1, 3, Some(30))]);
+    }
+
+    #[test]
+    fn umpihaaran_ulkorivi_liitetaan_ryhman_edustajaan() {
+        // Risteysryhmä {10, 11} rivillä 10 -> 11 (5 m), edustaja 10. Solmusta 11 lähtevät umpihaarat 11 -> 3 ja 11 -> 99.
+        let mut rows = vec![rivi(1, 10, -50.0, 0.0, None), rivi(2, 10, 50.0, 0.0, None), rivi(10, 11, 0.0, 5.0, None),
+                            rivi(11, 3, 5.0, 60.0, None), rivi(11, 99, 5.0, 90.0, None)];
+        let mut nodes = Map::default();
+        for (n, x) in [(1, -50.0), (2, 50.0), (10, 0.0), (11, 5.0), (3, 60.0), (99, 90.0)] { nodes.insert(n, (x, 0.0)); }
+        harmonize(&mut rows, &nodes, &HashSet::new(), &["car"], 30.0);
+        let mut e: Vec<(i64, i64)> = rows.iter().filter(|r| r.alive).map(|r| (r.s, r.e)).collect();
+        e.sort();
+        assert_eq!(e, vec![(1, 10), (2, 10), (10, 3), (10, 99)]);
+    }
+
+    #[test]
+    fn eri_kulkutavat_eivat_yhdisty_ja_kavely_jaa() {
+        // 1 -> 2 walk,running ja 2 -> 3 running: ennen korjausta tulos oli 1 -> 3 running ja kävely katosi.
+        let mut a = rivi(1, 2, 0.0, 10.0, None);
+        a.modes = vec!["walk".into(), "running".into()];
+        let mut b = rivi(2, 3, 10.0, 15.0, None);
+        b.modes = vec!["running".into()];
+        let mut rows = vec![a, b];
+        let mut nodes = Map::default();
+        for (n, x) in [(1, 0.0), (2, 10.0), (3, 15.0)] { nodes.insert(n, (x, 0.0)); }
+        harmonize(&mut rows, &nodes, &HashSet::new(), &["walk", "running"], 22.0);
+        let e: Vec<(i64, i64, Vec<String>)> = rows.iter().filter(|r| r.alive).map(|r| (r.s, r.e, r.modes.clone())).collect();
+        assert_eq!(e, vec![(1, 2, vec!["walk".to_string(), "running".to_string()]), (2, 3, vec!["running".to_string()])]);
+    }
+
+    #[test]
+    fn eri_rajoitus_ei_yhdisty() {
+        assert_eq!(elavat(Some(40)), vec![(1, 2, Some(30)), (2, 3, Some(40))]);
+    }
+}

@@ -187,6 +187,8 @@ export async function createMap(container: HTMLElement) {
   };
   map.on('moveend', piilotaPaallekkaiset);
   return {
+    /** Kartta itse, jotta katselin voi lisätä omat tasonsa samaan karttaan. */
+    map,
     /** Piirtää ladattujen alueiden pohjakartat, jokainen omana lähteenään nopeusviivojen alle. */
     showPohjakartat(alueet: { postinumero: string; bytes: Uint8Array }[]) {
       for (const n of pohjat) {

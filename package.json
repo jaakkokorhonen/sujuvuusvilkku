@@ -8,7 +8,7 @@
     "typecheck": "tsc --noEmit",
     "dev": "vite",
     "build": "vite build",
-    "network": "cd tieverkko && DUCKDB_LIB_DIR=$(brew --prefix)/lib cargo build -q --release && cd .. && tieverkko/target/release/tieverkko lahteet.duckdb --polygon scripts/kehitys-alue.geojson test/tieverkkoSQLite.db",
+    "network": "cd tieverkko && DUCKDB_LIB_DIR=$(brew --prefix)/lib cargo build -q --release && cd .. && sh -c '[ -n \"$1\" ] && [ -n \"$2\" ] || { echo \"käyttö: npm run network -- LAHDEKANSIO RAJAKANSIO [RAJAUS.geojson ULOS.db]\" >&2; exit 2; }; tieverkko/target/release/tieverkko tieverkot \"$1\" \"$2\" --polygon \"${3:-scripts/kehitys-alue.geojson}\" \"${4:-test/tieverkkoSQLite.db}\"' network",
     "sync": "vite build && cap sync",
     "postinstall": "patch-package",
     "build:debug": "vite build --mode development"

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8" />
+<title>Tieverkon kehitysnäkymä</title>
+<style>
+  html, body, #kartta { margin: 0; height: 100%; background: #0a0a0a; font: 13px system-ui; color: #eee; }
+  #paneeli { position: absolute; top: 8px; left: 8px; z-index: 2; background: #1a1a1acc; padding: 8px 10px; border-radius: 6px; max-width: 320px; }
+  #paneeli label { display: block; }
+  #tiedot { margin-top: 6px; white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px; }
+  .selite span { display: inline-block; width: 18px; height: 4px; margin-right: 4px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div id="paneeli">
+  <b id="otsikko">Tieverkko</b> <span id="maara"></span>
+  <div id="suodattimet"></div>
+  <div class="selite" id="selite"></div>
+  <div id="tiedot">Klikkaa segmenttiä.</div>
+</div>
+<div id="kartta"></div>
+<script type="module">
+import * as maplibregl from 'maplibre-gl';
+import { createMap, MODE_STYLE } from './app/map';
+import { esikatseluViivat } from './app/vienti';
+import initSqlJs from 'sql.js';
+import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
+
+// Testityökalu: aluetiedoston tieverkko pohjakartan päällä silmämääräistä tarkistusta varten, ei osa sovellusta.
+// Alue valitaan osoitteella kehitys-verkko.html?alue=00430, ja tiedostot ovat kansiossa public/kehitys-alueet
+// nimillä <alue>.db ja <alue>.pmtiles, samoin kuin sovelluksen kehitystilassa VITE_ALUEET_URL=/kehitys-alueet/.
+const ALUE = new URLSearchParams(location.search).get('alue') ?? '00430';
+document.getElementById('otsikko').textContent = 'Tieverkko ' + ALUE;
+const SQL = await initSqlJs({ locateFile: () => wasmUrl });
+const db = new SQL.Database(new Uint8Array(await (await fetch(`/kehitys-alueet/${ALUE}.db`)).arrayBuffer()));
+const res = db.exec('SELECT rowid, start_node, end_node, geometry, tags, nopeusrajoitus FROM segment')[0];
+const features = res.values.map(([id, s, e, g, tags, lim]) => {
+  const v = new DataView(g.buffer, g.byteOffset, g.byteLength);
+  const c = [];
+  for (let i = 0; i < g.byteLength; i += 8) c.push([v.getInt32(i, true) / 1e7, v.getInt32(i + 4, true) / 1e7]);
+  const t = tags.split(',');
+  return { type: 'Feature', properties: { id, s, e, tags, lim: lim ?? -1, luokka: t[0], car: t.includes('car'), bicycle: t.includes('bicycle'), walk: t.includes('walk') }, geometry: { type: 'LineString', coordinates: c } };
+});
+// Kävelyrivien pintaosat sivutiedostosta <alue>-pinta.json, map 'start_node>end_node' -> [[alkupiste, loppupiste, taso], ...]
+// (tieverkko pinta, pinta.rs). Kävelyrivi piirretään osina, kukin oman tasonsa tyylillä; klikkaus näyttää koko rivin.
+const PINTA = await fetch(`/kehitys-alueet/${ALUE}-pinta.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+const osat = [];
+for (const f of features) {
+  if (!f.properties.walk || f.properties.car) continue;
+  const o = PINTA[`${f.properties.s}>${f.properties.e}`] ?? [[0, f.geometry.coordinates.length - 1, 'tuntematon']];
+  f.properties.taso = o.map(([a, b, t]) => `${t} ${a}-${b}`).join(', ');
+  for (const [a, b, t] of o) osat.push({ type: 'Feature', properties: { ...f.properties, taso: t }, geometry: { type: 'LineString', coordinates: f.geometry.coordinates.slice(a, b + 1) } });
+}
+document.getElementById('maara').textContent = `${features.length} riviä`;
+// Umpipää lasketaan kulkutaparyhmittäin, koska harmonisointi yhdistää rivit ryhmittäin (tietomalli.md, kulkutieverkon
+// harmonisointi): muiden ryhmien rivit voivat jatkua solmun yli, vaikka ryhmän oma rivi päättyy siihen.
+const RYHMAT = ['car', 'bicycle', 'walk'];
+const paat = RYHMAT.flatMap((r) => {
+  const rivit = features.filter((f) => f.properties[r]);
+  const maara = new Map();
+  for (const f of rivit) for (const n of [f.properties.s, f.properties.e]) maara.set(n, (maara.get(n) ?? 0) + 1);
+  return rivit.flatMap((f) => [[f.properties.s, f.geometry.coordinates[0]], [f.properties.e, f.geometry.coordinates.at(-1)]])
+    .filter(([n]) => maara.get(n) === 1).map(([n, c]) => ({ type: 'Feature', properties: { n, ryhma: r }, geometry: { type: 'Point', coordinates: c } }));
+});
+
+const VARIT = [[-1, '#888888'], [20, '#d73027'], [30, '#fc8d59'], [40, '#fee08b'], [50, '#d9ef8b'], [60, '#91cf60'], [80, '#1a9850'], [100, '#4575b4']];
+const vari = ['step', ['get', 'lim'], '#888888', ...VARIT.slice(1).flatMap(([l, c]) => [l, c])];
+document.getElementById('selite').innerHTML = 'autorivit, nopeusrajoitus: ' + VARIT.map(([l, c]) => `<span style="background:${c}"></span>${l < 0 ? 'ei' : l} `).join(' ');
+// Rivit, joissa walk on mukana ja car ei, piirretään pintatason mukaan.
+// Tasot käyttäjän 9.12.2026 hyväksymän taulukon mukaan: [taso, selite, väri, leveys, katko viivan leveyden kerrannaisina].
+const TASOT = [
+  ['asfaltti', 'asfaltti, päällystetty', '#a0a0a0', 5, null],
+  ['sora', 'sora: jalkakäytävä, pyörätie', '#a0642d', 5, null],
+  ['polku', 'polku, penger', '#a0642d', 4, [2, 1.5]],
+  ['polku-pyora', 'polku, pyöräily sallittu', '#a0642d', 3, [1, 1.67]],
+  ['pururata', 'pururata', '#e0b97a', 4, [0.75, 0.75]],
+  ['ajopolku', 'ajopolku, traktoritie', '#a0642d', 5, [3.6, 1.2]],
+  ['polku-paallystetty', 'päällystetty polku', '#a0a0a0', 4, [2, 1.5]],
+  ['tuntematon', 'pinta tuntematon', '#6e6e6e', 4, null],
+];
+const nayte = (c, w, d) => `<span style="height:${w}px;background:${d ? `repeating-linear-gradient(90deg,${c} 0 ${d[0] * w}px,transparent ${d[0] * w}px ${(d[0] + d[1]) * w}px)` : c}"></span>`;
+document.getElementById('selite').insertAdjacentHTML('beforeend', '<br>kävelyrivit (walk ilman car), pinta: ' + TASOT.map(([, s, c, w, d]) => nayte(c, w, d) + s).join(' '));
+const KAVELY = ['all', ['get', 'walk'], ['!', ['get', 'car']]];
+const VERKKO = ['verkko', ...TASOT.map(([t]) => 'verkko-' + t)];
+
+// Suodattimet täytetään ennen kuin alueen tiedostot ladataan: alla fetch-takaisinkutsut lisäävät omat valintaruutunsa
+// #suodattimet-kenttään, ja innerHTML asetettaisiin muuten vasta niiden jälkeen ja pyyhkisi ne pois.
+const suodata = () => {
+  const valitut = [...document.querySelectorAll('#suodattimet input[data-ryhma]:checked')].map((i) => i.value);
+  const ryhmat = ['any', ...valitut.map((m) => ['get', m])];
+  const PYORA = ['all', ['get', 'bicycle'], ['!', ['get', 'car']]];
+  map.setFilter('verkko', ['all', ['!', KAVELY], ['!', PYORA], ryhmat]);
+  if (map.getLayer('verkko-pyora')) map.setFilter('verkko-pyora', ['all', PYORA, ryhmat]);
+  for (const [t] of TASOT) map.setFilter('verkko-' + t, ['all', KAVELY, ['==', ['get', 'taso'], t], ryhmat]);
+  for (const l of ['paat', 'paat-osuma']) map.setFilter(l, ['in', ['get', 'ryhma'], ['literal', valitut]]);
+  if (map.getLayer('suunnitelma')) map.setFilter('suunnitelma', ['in', ['get', 'kulkutapa'], ['literal', valitut]]);
+};
+document.getElementById('suodattimet').innerHTML = ['car', 'bicycle', 'walk'].map((m) => `<label><input type="checkbox" data-ryhma value="${m}" checked> ${m}</label>`).join('')
+  + '<label><input type="checkbox" id="paatvalinta"> kulkutavan umpipäät ja rajasolmut (magenta)</label>';
+document.querySelectorAll('#suodattimet input[data-ryhma]').forEach((i) => i.addEventListener('change', suodata));
+document.getElementById('paatvalinta').addEventListener('change', (e) => {
+  for (const l of ['paat', 'paat-osuma', 'valittu']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none');
+});
+
+// Kartta ja pohjakartta tulevat sovelluksen omasta createMap-funktiosta, samoin kuin sovelluksessa.
+const kartta = await createMap(document.getElementById('kartta'));
+const map = kartta.map;
+// Symbolitasot (alueen arvo) tarvitsevat kirjasimet, joita sovelluksen tyyli ei aseta.
+map.setGlyphs('https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf');
+kartta.showPohjakartat([{ postinumero: ALUE, bytes: new Uint8Array(await (await fetch(`/kehitys-alueet/${ALUE}.pmtiles`)).arrayBuffer()) }]);
+// Ajoradan valintaruudun HTML, lisätään suodattimiin kun tiedosto on olemassa (ks. alla).
+let AJORATA_VALINTA = '';
+{
+  map.addSource('verkko', { type: 'geojson', data: { type: 'FeatureCollection', features: [...features.filter((f) => !f.properties.walk || f.properties.car), ...osat] } });
+  map.addSource('paat', { type: 'geojson', data: { type: 'FeatureCollection', features: paat } });
+  // Päällekkäisistä riveistä kävelyrivi päällimmäiseksi, pyörä sen alle ja auto alimmaksi.
+  map.addLayer({ id: 'verkko', type: 'line', source: 'verkko', filter: ['all', ['!', KAVELY], ['!', ['all', ['get', 'bicycle'], ['!', ['get', 'car']]]]],
+    paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5] } });
+  // Pyörärivit sovelluksen pyörätyylillä (MODE_STYLE.bicycle, viiva-piste), jotta ne erottuvat autoriveistä.
+  map.addLayer({ id: 'verkko-pyora', type: 'line', source: 'verkko', filter: ['all', ['get', 'bicycle'], ['!', ['get', 'car']]],
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': vari, 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.5, 18, 5], 'line-dasharray': MODE_STYLE.bicycle.dash as number[] } });
+  // Sujuvuusnavigointi (nopeudet-<kulkutapa>) on kaikkien tasojen päällä: siirretään viimeisiksi aina kun tasoja lisätään.
+  const sujuvuusYlos = () => { for (const m of Object.keys(MODE_STYLE)) map.moveLayer('nopeudet-' + m); };
+  // Ajoradan reunaviiva <alue>-ajorata.geojson (tieverkko ajorata, ajorata.rs): ohut beesi viiva, verkon viivojen alla.
+  // Puuttuvaa tiedostoa ei piirretä, eikä silloin ole valintaruutuakaan.
+  const AJORATA = await fetch(`/kehitys-alueet/${ALUE}-ajorata.geojson`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (AJORATA) {
+    map.addSource('ajorata', { type: 'geojson', data: AJORATA });
+    map.addLayer({ id: 'ajorata', type: 'line', source: 'ajorata', paint: { 'line-color': '#d8c8a8', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.5, 19, 2] } }, 'verkko');
+    AJORATA_VALINTA = '<label><input type="checkbox" id="ajoratavalinta" checked> ajorata-alueet</label>';
+  }
+  // Kävelyrivit tason värillä, leveydellä ja katkolla, muiden rivien päällä.
+  for (const [t, , c, w, d] of TASOT) map.addLayer({ id: 'verkko-' + t, type: 'line', source: 'verkko', filter: ['all', KAVELY, ['==', ['get', 'taso'], t]],
+    paint: { 'line-color': c, 'line-width': w, ...(d ? { 'line-dasharray': d } : {}) } });
+  // Umpipäät ja valinnan korostus ovat oletuksena piilossa, kunnes niiden valintaruutu valitaan.
+  map.addLayer({ id: 'paat', type: 'circle', source: 'paat', layout: { visibility: 'none' }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 13, 4, 18, 9], 'circle-color': '#ff00ff', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 } });
+  // Läpinäkyvä isompi kosketusalue, jotta pisteen saa valittua ilman tarkkaa osumaa.
+  map.addLayer({ id: 'paat-osuma', type: 'circle', source: 'paat', layout: { visibility: 'none' }, paint: { 'circle-radius': 14, 'circle-opacity': 0 } });
+  map.addLayer({ id: 'valittu', type: 'circle', source: 'paat', filter: ['==', ['get', 'n'], -1], layout: { visibility: 'none' }, paint: { 'circle-radius': 12, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#ffff00', 'circle-stroke-width': 3 } });
+  // Sujuvuustasot viimeisiksi myös tämän lohkon tasojen jälkeen; merkit ja laskettu alue lisätään alla ja siirretään myös niiden jälkeen.
+  sujuvuusYlos();
+  // Valinnainen tiedosto <alue>-merkit.geojson: Digiroadin nopeusrajoitusmerkit C32–C35 vertailuun. Neliö on
+  // aluemerkki C34 tai sen päättyminen C35, ympyrä tienkohtainen C32 tai C33; väri on merkin arvo.
+  // Valinnainen tiedosto <alue>-nopeusalue-keha.geojson: rakennuksen laskeman nopeusrajoitusalueen kehä,
+  // eli yhtenäisten aluelinkkien verhokäyrä (DuckDB ST_ConcaveHull). Kehä alueen arvon värillä.
+  fetch(`/kehitys-alueet/${ALUE}-nopeusalue-keha.geojson`).then((r) => (r.ok ? r.json() : null)).then((a) => {
+    if (!a) return;
+    for (const f of a.features) f.properties.lim = Number(f.properties.arvo);
+    map.addSource('laskettu-alue', { type: 'geojson', data: a });
+    // Oletuksena piilossa, kunnes valintaruutu valitaan.
+    map.addLayer({ id: 'laskettu-alue-tayttö', type: 'fill', source: 'laskettu-alue', layout: { visibility: 'none' }, paint: { 'fill-color': vari, 'fill-opacity': 0.25 } }, VERKKO[1]);
+    map.addLayer({ id: 'laskettu-alue-reuna', type: 'line', source: 'laskettu-alue', layout: { visibility: 'none' }, paint: { 'line-color': '#ffffff', 'line-width': 7 } }, VERKKO[1]);
+    map.addLayer({ id: 'laskettu-alue', type: 'line', source: 'laskettu-alue', layout: { visibility: 'none' }, paint: { 'line-color': vari, 'line-width': 4 } }, VERKKO[1]);
+    map.addLayer({ id: 'laskettu-alue-arvo', type: 'symbol', source: 'laskettu-alue', layout: { visibility: 'none', 'text-field': ['concat', ['to-string', ['get', 'arvo']], ' km/h alue'], 'text-size': 16 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#000000', 'text-halo-width': 2 } });
+    sujuvuusYlos();
+    document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="laskettuvalinta"> laskettu nopeusrajoitusalue (kehä)</label>');
+    document.getElementById('laskettuvalinta').addEventListener('change', (e) => { for (const l of ['laskettu-alue-tayttö', 'laskettu-alue-reuna', 'laskettu-alue', 'laskettu-alue-arvo']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'); });
+  });
+  fetch(`/kehitys-alueet/${ALUE}-merkit.geojson`).then((r) => (r.ok ? r.json() : null)).then((m) => {
+    if (!m) return;
+    for (const f of m.features) f.properties.lim = f.properties.arvo == null ? -1 : Number(f.properties.arvo);
+    map.addSource('merkit', { type: 'geojson', data: m });
+    map.addLayer({ id: 'merkit', type: 'circle', source: 'merkit', layout: { visibility: 'none' }, paint: {
+      'circle-radius': ['match', ['get', 'tyyppi'], ['C34', 'C35'], 8, 5], 'circle-color': vari,
+      'circle-stroke-color': ['match', ['get', 'tyyppi'], ['C35', 'C33'], '#000000', '#ffffff'], 'circle-stroke-width': ['match', ['get', 'tyyppi'], ['C34', 'C35'], 3, 1] } });
+    sujuvuusYlos();
+    map.on('mouseenter', 'merkit', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'merkit', () => { map.getCanvas().style.cursor = ''; });
+    document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="merkkivalinta"> nopeusmerkit C32–C35 (iso = alue C34/C35, musta reuna = päättyy)</label>');
+    document.getElementById('merkkivalinta').addEventListener('change', (e) => map.setLayoutProperty('merkit', 'visibility', e.target.checked ? 'visible' : 'none'));
+  });
+  // Suunnitelmataso <alue>-suunnitelma.geojson (kulkutapojen tavoiteviivat, tietomalli.md Tavoitteet): valkoinen katkoviiva
+  // verkon päällä mutta nauhoitettujen matkojen (nopeudet-*) alla. Kulkutapojen valintaruudut rajaavat sitä kuten verkkoa.
+  // Puuttuvaa tiedostoa ei piirretä, eikä silloin ole valintaruutuakaan.
+  fetch(`/kehitys-alueet/${ALUE}-suunnitelma.geojson`).then((r) => (r.ok ? r.json() : null)).then((s) => {
+    if (!s) return;
+    map.addSource('suunnitelma', { type: 'geojson', data: s });
+    map.addLayer({ id: 'suunnitelma', type: 'line', source: 'suunnitelma', paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-dasharray': [2, 2] } }, 'paat');
+    sujuvuusYlos();
+    suodata();
+    document.getElementById('suodattimet').insertAdjacentHTML('beforeend', '<label><input type="checkbox" id="suunnitelmavalinta" checked> suunnitelma (katkoviiva)</label>');
+    document.getElementById('suunnitelmavalinta').addEventListener('change', (e) => map.setLayoutProperty('suunnitelma', 'visibility', e.target.checked ? 'visible' : 'none'));
+  });
+  for (const l of ['paat-osuma', ...VERKKO]) {
+    map.on('mouseenter', l, () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', l, () => { map.getCanvas().style.cursor = ''; });
+  }
+  const b = new maplibregl.LngLatBounds();
+  for (const f of features) for (const c of f.geometry.coordinates) b.extend(c);
+  map.fitBounds(b, { padding: 20, animate: false });
+  // Nauhoitetut matkat piirretään sovelluksen showViivat-polulla ja samoilla kulkutapatyyleillä kuin sovelluksessa.
+  // Matkat ovat verkon ja muiden tasojen päällä.
+  const matkat = (await Promise.all(['vienti-77207f07', 'vienti-409a180e'].map((n) => fetch(`/kehitys-alueet/${n}.geojson`).then((r) => r.json())))).flatMap((g) => g.features);
+  sujuvuusYlos();
+  kartta.showViivat(esikatseluViivat(matkat));
+  window.matkat = matkat;
+}
+// Ajoradan valintaruutu muiden valintaruutujen joukkoon. innerHTML yllä pyyhkisi sen, jos se lisättäisiin aiemmin.
+if (AJORATA_VALINTA) {
+  document.getElementById('suodattimet').insertAdjacentHTML('beforeend', AJORATA_VALINTA);
+  document.getElementById('ajoratavalinta').addEventListener('change', (e) => map.setLayoutProperty('ajorata', 'visibility', e.target.checked ? 'visible' : 'none'));
+}
+// Piste voittaa segmentin, kun klikkaus osuu molempiin.
+map.on('click', (e) => {
+  const piste = map.queryRenderedFeatures(e.point, { layers: ['paat-osuma'] })[0];
+  if (piste) {
+    const { n, ryhma } = piste.properties;
+    map.setFilter('valittu', ['==', ['get', 'n'], n]);
+    const rivit = features.filter((f) => f.properties.s === n || f.properties.e === n).map((f) => `rivi ${f.properties.id} ${f.properties.tags}`);
+    document.getElementById('tiedot').textContent = `solmu ${n}, ryhmän ${ryhma} umpipää\n${n < 0 ? 'rajasolmu (negatiivinen tunniste)' : 'OSM-solmu'}\n${rivit.join('\n')}`;
+    return;
+  }
+  const merkki = map.getLayer('merkit') && map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ['merkit'] })[0];
+  if (merkki) {
+    const p = merkki.properties;
+    document.getElementById('tiedot').textContent = `merkki ${p.tyyppi} arvo ${p.arvo ?? '-'}\nsuunta ${p.suunta} (Digiroad LIIKSUUNTA)\nlinkki ${p.linkki}`;
+    return;
+  }
+  const s = map.queryRenderedFeatures(e.point, { layers: VERKKO })[0];
+  if (!s) return;
+  map.setFilter('valittu', ['==', ['get', 'n'], -1]);
+  // Samalla suunnatulla solmuparilla on oma rivi kullekin kulkutaparyhmälle; näytetään kaikki, ei vain päällimmäistä.
+  const p = s.properties;
+  const rivit = features.filter((f) => f.properties.s === p.s && f.properties.e === p.e)
+    .map((f) => `rivi ${f.properties.id} ${f.properties.tags}, ${f.properties.walk && !f.properties.car ? 'pinta ' + f.properties.taso : 'nopeusrajoitus ' + (f.properties.lim < 0 ? 'ei' : f.properties.lim)}`);
+  document.getElementById('tiedot').textContent = `${p.s} → ${p.e}\n${rivit.join('\n')}`;
+});
+window.verkko = { features, osat, paat, map };
+</script>
+</body>
+</html>
