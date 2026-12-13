@@ -297,7 +297,7 @@ fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pient
     let mut st = con.prepare("SELECT DISTINCT LINK_ID::VARCHAR FROM dr_liikennemerkit WHERE TYYPPI = 'E1' AND LINK_ID IS NOT NULL").unwrap();
     for r in st.query_map([], |r| r.get::<_, String>(0)).unwrap() { e1.insert(r.unwrap()); }
     let mut rivit: Vec<(String, &str, &str, String)> = vec![];
-    let mut pisteet: Vec<(i64, i64, i64, f64, f64)> = vec![];
+    let mut pisteet: Vec<(i64, i64, i64, f64, f64, bool)> = vec![];
     for (((wi, ids), mt), pid) in o.pieces.iter().zip(matches).zip(pala_id) {
         let w = &o.ways[*wi];
         let t = &w.tags;
@@ -306,7 +306,11 @@ fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pient
         // Helsingin osan_leveys. Näin saman kohteen ehdokkaat ovat samassa yksikössä.
         if VEHICLE.contains(t.get("highway").map(|s| s.as_str()).unwrap_or("")) {
             if let Some(v) = mt.as_ref().and_then(|m| digiroad::width_at(&dr.lev, m)) { rivit.push((kohde.clone(), "leveys", "digiroad", v.to_string())); }
-            for (i, p) in geom::tihenna(&o.coords(ids), geom::TIHENNYS_M).chunks(2).enumerate() { pisteet.push((*pid, w.id, i as i64, p[0], p[1])); }
+            // Risteys tietomallin mukaan: solmu, jota käyttää useampi tie. tihenna säilyttää kärjet, joten kärki tunnistetaan koordinaatista.
+            let ris: Vec<(f64, f64)> = ids.iter().filter(|n| o.uses.get(n).is_some_and(|c| *c > 1)).map(|n| o.nodes_map[n]).collect();
+            for (i, p) in geom::tihenna(&o.coords(ids), geom::TIHENNYS_M).chunks(2).enumerate() {
+                pisteet.push((*pid, w.id, i as i64, p[0], p[1], ris.iter().any(|q| q.0 == p[0] && q.1 == p[1])));
+            }
         } else {
             if let Some(v) = t.get("width").filter(|_| osm::width_m(t).is_some()) { rivit.push((kohde.clone(), "leveys", "osm", v.clone())); }
             let g = o.coords(ids);

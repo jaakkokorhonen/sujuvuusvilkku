@@ -85,30 +85,30 @@ SELECT kohde, v.lahde, v.arvo FROM (SELECT kohde, arg_max({'lahde': lahde, 'arvo
     st.query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get::<_, String>(1)?, r.get::<_, String>(2)?)))).unwrap().map(|r| r.unwrap()).collect()
 }
 
-/// Kohtisuoran janan pituus metreinä. Pidempi ajorata-alue ei kapene, ja piste on risteyksessä.
+/// Kohtisuoran janan pituus metreinä. Oletus: tietomallissa ei ole lähdettä säteen enimmäispituudelle (jäljitys 13.12.2026).
 pub const REUNA_JANA_M: f64 = 40.0;
 
 /// Ajoradan reunat Helsingin ajorata-alueesta, tietomalli.md osio Kulkutapojen sivuttainen sijainti. pisteet ovat ajoneuvotien
 /// palojen 5 m välein tihennetyt pisteet, geom::tihenna (pala, tie, järjestys, x, y) ETRS-TM35FIN-metreinä. Kussakin pisteessä kohtisuora jana, pituus REUNA_JANA_M,
 /// leikataan yhdistettyyn ajorata-alueeseen, ja pisteestä alkavan osan pituus on etäisyys reunaan oikealle d_O ja vasemmalle d_V.
-/// Piste on risteyksessä, kun jana osuu toisen tien ajoradan keskiviivaan yli metrin päässä pisteestä tai alue ei kapene janan
-/// matkalla. Risteyksen piste ja alueen ulkopuolinen piste saavat lähimmän risteyksen ulkopuolisen pisteen arvot. Palasta, jolla
+/// Piste on risteyksessä, kun se on solmu, joka esiintyy useamman tien solmulistassa, tietomalli.md osio Risteys
+/// (kutsuja antaa tiedon, pisteet-kentän viimeinen arvo). Eri tasossa ylittävä silta tai ramppi ei ole risteys, tietomalli.md
+/// osio Poikkileikkaus risteävällä ajoradalla, päätös 13.12.2026. Risteyksen piste ja alueen ulkopuolinen piste saavat lähimmän risteyksen ulkopuolisen pisteen arvot. Palasta, jolla
 /// sellaista pistettä ei ole, ei tule ehdokasta. Tulos on taulussa ajorata_reuna ja ehdokkaina lähteellä hki_ajorata.
 /// Palauttaa ehdokkaiden määrän.
-pub fn ajoradan_reunat(con: &Connection, pisteet: &[(i64, i64, i64, f64, f64)]) -> i64 {
-    con.execute_batch("CREATE OR REPLACE TABLE ajorata_piste (kohde BIGINT, way_id BIGINT, i BIGINT, x DOUBLE, y DOUBLE)").unwrap();
+pub fn ajoradan_reunat(con: &Connection, pisteet: &[(i64, i64, i64, f64, f64, bool)]) -> i64 {
+    con.execute_batch("CREATE OR REPLACE TABLE ajorata_piste (kohde BIGINT, way_id BIGINT, i BIGINT, x DOUBLE, y DOUBLE, solmu_risteys BOOLEAN)").unwrap();
     {
         let mut ap = con.appender("ajorata_piste").unwrap();
-        for (k, w, i, x, y) in pisteet { ap.append_row(duckdb::params![k, w, i, x, y]).unwrap(); }
+        for (k, w, i, x, y, r) in pisteet { ap.append_row(duckdb::params![k, w, i, x, y, r]).unwrap(); }
     }
     let l = REUNA_JANA_M;
     con.execute_batch(&format!("
 CREATE OR REPLACE TEMP TABLE ajorata_alue AS SELECT ST_MakeValid(geom) geom FROM hki_ajorata WHERE geom IS NOT NULL;
-CREATE OR REPLACE TEMP TABLE ajorata_viiva AS SELECT kohde, way_id, ST_MakeLine(list(ST_Point(x, y) ORDER BY i)) g FROM ajorata_piste GROUP BY kohde, way_id HAVING count(*) > 1;
 CREATE OR REPLACE TEMP TABLE sade AS
 WITH p AS (SELECT *, coalesce(lead(x) OVER w, x) - coalesce(lag(x) OVER w, x) dx, coalesce(lead(y) OVER w, y) - coalesce(lag(y) OVER w, y) dy
            FROM ajorata_piste WINDOW w AS (PARTITION BY kohde ORDER BY i)),
-n AS (SELECT kohde, way_id, i, x, y, -dy / sqrt(dx * dx + dy * dy) ux, dx / sqrt(dx * dx + dy * dy) uy FROM p WHERE dx * dx + dy * dy > 0)
+n AS (SELECT kohde, way_id, i, x, y, solmu_risteys, -dy / sqrt(dx * dx + dy * dy) ux, dx / sqrt(dx * dx + dy * dy) uy FROM p WHERE dx * dx + dy * dy > 0)
 SELECT n.*, puoli, ST_MakeLine(ST_Point(x, y), ST_Point(x + puoli * ux * {l}, y + puoli * uy * {l})) g FROM n, (VALUES (1), (-1)) v(puoli);
 CREATE OR REPLACE TEMP TABLE sade_alue AS
 SELECT s.kohde, s.i, s.puoli, ST_Union_Agg(a.geom) u FROM sade s JOIN ajorata_alue a ON ST_Intersects(s.g, a.geom) GROUP BY ALL;
@@ -118,8 +118,7 @@ SELECT kohde, i, puoli, max(ST_Length(o)) FILTER (WHERE ST_Distance(o, ST_Point(
 GROUP BY ALL;
 CREATE OR REPLACE TABLE ajorata_m AS
   SELECT s.kohde, s.way_id, s.i, s.x, s.y, s.ux, s.uy, s.puoli, d.d,
-    d.d IS NULL OR d.d >= {l} - 0.01 OR EXISTS (SELECT 1 FROM ajorata_viiva v WHERE v.way_id <> s.way_id AND d.d > 1
-      AND ST_Intersects(v.g, ST_MakeLine(ST_Point(s.x + s.puoli * s.ux, s.y + s.puoli * s.uy), ST_Point(s.x + s.puoli * s.ux * d.d, s.y + s.puoli * s.uy * d.d)))) risteys
+    d.d IS NULL OR s.solmu_risteys risteys
   FROM sade s LEFT JOIN sade_d d USING (kohde, i, puoli);
 CREATE OR REPLACE TABLE ajorata_reuna AS
 WITH m AS (SELECT * FROM ajorata_m),
@@ -154,10 +153,10 @@ mod testit {
  ('POLYGON((-4 -10, 6 -10, 6 110, -4 110, -4 -10))'), ('POLYGON((-60 45, 60 45, 60 55, -60 55, -60 45))')) t(w)").unwrap();
         luo_taulut(&con);
         let mut p = vec![];
-        for (i, y) in [0.0, 20.0, 50.0, 80.0, 100.0].iter().enumerate() { p.push((1, 1, i as i64, 0.0, *y)); }
-        for (i, x) in [-50.0, 0.0, 50.0].iter().enumerate() { p.push((2, 2, i as i64, *x, 50.0)); }
+        for (i, y) in [0.0, 20.0, 50.0, 80.0, 100.0].iter().enumerate() { p.push((1, 1, i as i64, 0.0, *y, *y == 50.0)); }
+        for (i, x) in [-50.0, 0.0, 50.0].iter().enumerate() { p.push((2, 2, i as i64, *x, 50.0, *x == 0.0)); }
         // Katu 3 ajorata-alueen ulkopuolella ei saa ehdokasta.
-        p.push((3, 3, 0, 500.0, 0.0)); p.push((3, 3, 1, 500.0, 10.0));
+        p.push((3, 3, 0, 500.0, 0.0, false)); p.push((3, 3, 1, 500.0, 10.0, false));
         assert_eq!(ajoradan_reunat(&con, &p), 2);
         let a: String = con.query_row("SELECT arvo FROM ehdokas WHERE kohde = '1'", [], |r| r.get(0)).unwrap();
         assert_eq!(a, "6.00 4.00;6.00 4.00;6.00 4.00;6.00 4.00;6.00 4.00");
