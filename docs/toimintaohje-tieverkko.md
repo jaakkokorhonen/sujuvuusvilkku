@@ -6,12 +6,14 @@ category: sujuvuusvilkku
 type: guide
 status: published
 classification: public
-version: "3.7"
+version: "3.8"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
+  - date: "2026-12-13"
+    change: "Säännöiltä numerot pois, jokaiselle koodinimi, viittaukset nimillä ja sääntöhakemisto"
   - date: "2026-12-13"
     change: "Sääntö 42, koeajojen data ulkoisella levyllä"
   - date: "2026-12-13"
@@ -48,15 +50,66 @@ changelog:
 
 # Toimintaohje: Rust- ja DuckDB-tieverkon kehitys
 
+## Sääntöhakemisto
+
+Vanha numero on taulukossa vain siirtymää varten. Proosassa sääntöön viitataan nimellä ja ohjelmalle kirjoitetussa tekstissä koodinimellä.
+
+| Sääntö | Koodinimi | Vanha numero |
+| --- | --- | --- |
+| [Datan laajuuden ja tehtävän rajauksen päättää käyttäjä](#datan-laajuuden-ja-tehtävän-rajauksen-päättää-käyttäjä) | `data-rajaus` | 1 |
+| [Leikkaus tarkasti rajaan](#leikkaus-tarkasti-rajaan) | `raja-leikkaus` | 2 |
+| [Kaikki on Rustia ja DuckDB:tä](#kaikki-on-rustia-ja-duckdbtä) | `rust-duckdb-toteutus` | 3 |
+| [GitHubin mainiin yksi PR kerrallaan ja vain merge-sanalla](#githubin-mainiin-yksi-pr-kerrallaan-ja-vain-merge-sanalla) | `github-main-integrointi` | 4 |
+| [Commitit remoteen](#commitit-remoteen) | `remote-tallennus` | 5 |
+| [Ei rebasea](#ei-rebasea) | `historia-sailytys` | 6 |
+| [Vastaa ensimmäisellä lauseella](#vastaa-ensimmäisellä-lauseella) | `vastaus-aloitus` | 7 |
+| [Toista agentin luvut ennen kirjaamista](#toista-agentin-luvut-ennen-kirjaamista) | `luku-toisto` | 8 |
+| [Pysäytä vain oma prosessi](#pysäytä-vain-oma-prosessi) | `prosessi-pysaytys` | 9 |
+| [Ei uusia mekanismeja ilman tarvetta](#ei-uusia-mekanismeja-ilman-tarvetta) | `mekanismi-rajaus` | 10 |
+| [Briefin polku ja commit tarkistetaan](#briefin-polku-ja-commit-tarkistetaan) | `brief-tarkistus` | 11 |
+| [Yksi muuttaja tiedostoa kohden](#yksi-muuttaja-tiedostoa-kohden) | `tiedosto-omistus` | 12 |
+| [Tekemättä jätetylle määrittelyn kohta ja syy](#tekemättä-jätetylle-määrittelyn-kohta-ja-syy) | `poisjatto-perustelu` | 13 |
+| [Ennen arkistointia](#ennen-arkistointia) | `arkistointi-valmistelu` | 14 |
+| [Oma lähde ensin, ulkoinen lataus vain käyttäjän luvalla](#oma-lähde-ensin-ulkoinen-lataus-vain-käyttäjän-luvalla) | `lahde-valinta` | 15 |
+| [Spesifikaatio luetaan sanatarkasti](#spesifikaatio-luetaan-sanatarkasti) | `spesifikaatio-luku` | 16 |
+| ["Ei ole" vasta haun jälkeen](#ei-ole-vasta-haun-jälkeen) | `puuttuminen-haku` | 17 |
+| [Visualisointi samoilla komponenteilla kuin klientissa](#visualisointi-samoilla-komponenteilla-kuin-klientissa) | `klientti-visualisointi` | 18 |
+| [Puhelimesta vain nimetyt tiedot sovittuna aikana](#puhelimesta-vain-nimetyt-tiedot-sovittuna-aikana) | `puhelin-haku` | 19 |
+| [Agentit Haikulla, koordinaattori ei tee työtä itse](#agentit-haikulla-koordinaattori-ei-tee-työtä-itse) | `agentti-mallivalinta` | 20 |
+| [Agenttien huolet eivät mene käyttäjälle](#agenttien-huolet-eivät-mene-käyttäjälle) | `huoli-suodatus` | 21 |
+| [Kokonaisuus kartalla ennen korjausehdotuksia](#kokonaisuus-kartalla-ennen-korjausehdotuksia) | `kokonaisuus-kartoitus` | 22 |
+| [Lataus on vain lataus](#lataus-on-vain-lataus) | `lataus-rajaus` | 23 |
+| [Lataukset rinnakkain, yksi lähde agenttia kohden](#lataukset-rinnakkain-yksi-lähde-agenttia-kohden) | `lataus-rinnakkaistus` | 24 |
+| [Jäänteet poistetaan heti](#jäänteet-poistetaan-heti) | `jaanne-poisto` | 25 |
+| [Käyttäjä päättää scopen](#käyttäjä-päättää-scopen) | `scope-paatos` | 26 |
+| [Briefit kirjoitetaan worktreen ulkopuolelle](#briefit-kirjoitetaan-worktreen-ulkopuolelle) | `brief-sijoitus` | 27 |
+| [Karttatarkistukset headless-selaimella, enintään 9 kuvakaappausta](#karttatarkistukset-headless-selaimella-enintään-9-kuvakaappausta) | `headless-kartta-tarkistus` | 28 |
+| [Malli ei päätä, onko tehtävä valmis](#malli-ei-päätä-onko-tehtävä-valmis) | `valmius-arviointi` | 29 |
+| [Priorisointi liiketoiminta-arvon mukaan, yksi tehtävä kerrallaan](#priorisointi-liiketoiminta-arvon-mukaan-yksi-tehtävä-kerrallaan) | `tehtava-priorisointi` | 30 |
+| [Suunnitelman ja koodin ero tarkistetaan päätöksistä](#suunnitelman-ja-koodin-ero-tarkistetaan-päätöksistä) | `suunnitelma-vertailu` | 31 |
+| [Yhteisen datatiedoston korvaaja ilmoittaa ensin](#yhteisen-datatiedoston-korvaaja-ilmoittaa-ensin) | `datatiedosto-korvaus` | 32 |
+| [Jatko uudelleenkäynnistyksen jälkeen](#jatko-uudelleenkäynnistyksen-jälkeen) | `katko-jatkaminen` | 33 |
+| [Nimet sanoin, koodit vain ohjelmalle](#nimet-sanoin-koodit-vain-ohjelmalle) | `nimi-kaytto` | 34 |
+| [Yhteiset ohjeet kirjataan toimintaohjeeseen samana päivänä](#yhteiset-ohjeet-kirjataan-toimintaohjeeseen-samana-päivänä) | `ohje-kirjaus` | 35 |
+| [Lähteen CRS asetetaan lukiessa, jos tiedosto ei kerro sitä](#lähteen-crs-asetetaan-lukiessa-jos-tiedosto-ei-kerro-sitä) | `crs-asetus` | 36 |
+| [Kunnan karttapalvelu on toissijainen lähde](#kunnan-karttapalvelu-on-toissijainen-lähde) | `karttapalvelu-kaytto` | 37 |
+| [Julkisen palvelun hakutahti](#julkisen-palvelun-hakutahti) | `haku-tahditus` | 38 |
+| [Sivutus järjestetään ja kohdemäärä tarkistetaan](#sivutus-järjestetään-ja-kohdemäärä-tarkistetaan) | `sivutus-jarjestys` | 39 |
+| [Karttakuva otetaan vasta, kun tiilet ovat latautuneet](#karttakuva-otetaan-vasta-kun-tiilet-ovat-latautuneet) | `karttakuva-ajoitus` | 40 |
+| [Karttatyylit](#karttatyylit) | `karttatyyli-suunnittelu` | 41 |
+| [Koeajojen data ulkoisella levyllä](#koeajojen-data-ulkoisella-levyllä) | `koeajo-sijoitus` | 42 |
+
 ## 1. Ohjeen luonne
 
-Ohjeen toteutustapa on säännössä 7.
+Ohjeen toteutustapa on säännössä [Vastaa ensimmäisellä lauseella](#vastaa-ensimmäisellä-lauseella).
 
 Tämä ohje koskee sessioita ja agentteja, jotka kehittävät tieverkko-pakettia. Säännöt ovat operatiivista tekstiä, ja ne toteutetaan sanamuodon mukaan. Agentti ei muokkaa sääntöjä eikä tehtävää. Jos agentilla on huoli, se kirjataan raportin erilliseen huolet-osioon, ja käyttäjä päättää siitä. Jos ohje ja käyttäjä ovat ristiriidassa, käyttäjä ratkaisee.
 
-## 2. Säännöt 1-9
+## 2. Perussäännöt
 
-### 1. Datan laajuuden ja tehtävän rajauksen päättää käyttäjä
+### Datan laajuuden ja tehtävän rajauksen päättää käyttäjä
+
+Koodinimi: `data-rajaus`
 
 Käyttäjä antaa jokaiselle tehtävälle sen datan laajuuden ja rajauksen. Ensimmäisessä tehtävässä rakennetaan vain alue 00430, ja lähteinä käytetään vain sen rajaan leikattua aineistoa. Koko lähdekansiolla ei ajeta, eikä koko maata ladata. Rajaus koskee vain sitä tehtävää, jolle se annettiin. Seuraava tehtävä saa oman rajauksensa käyttäjältä. Kielimalli ei laajenna rajausta eikä siirrä edellisen tehtävän rajausta seuraavaan. Jos briefissä ei ole rajausta, siitä kysytään ennen ajoa.
 
@@ -68,7 +121,9 @@ Suunnitteluperiaatteet. Aluetiedostojen ketju kuljetaan vaihe kerrallaan. Käsit
 
 Kirjallisuus. Donald Reinertsen, The Principles of Product Development Flow, 2009, pienet eräkoot lyhentävät palautesykliä. Eric Ries, The Lean Startup, 2011, build–measure–learn-sykli.
 
-### 2. Leikkaus tarkasti rajaan
+### Leikkaus tarkasti rajaan
+
+Koodinimi: `raja-leikkaus`
 
 Testiaineisto leikataan tarkasti alueen rajaan. Reunusta, puskuria tai liitosetäisyyttä ei käytetä. Jokainen raja, reunus tai etäisyys kysytään käyttäjältä yhdellä kysymyksellä ennen käyttöä.
 
@@ -80,7 +135,9 @@ Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Oletetut ongelmat korjataa
 
 Kirjallisuus. Steve McConnell, Code Complete, 2. painos, 2004, maagiset luvut. Wilkinson ym., The FAIR Guiding Principles, Scientific Data, 2016, datan alkuperän kuvaaminen.
 
-### 3. Kaikki on Rustia ja DuckDB:tä
+### Kaikki on Rustia ja DuckDB:tä
+
+Koodinimi: `rust-duckdb-toteutus`
 
 Jokainen työkalu on tieverkko-paketin alikomento. Komentoskriptejä, Pythonia ja osmiumia ei lisätä.
 
@@ -92,7 +149,9 @@ Suunnitteluperiaatteet. Rakennus on yksi Rust-ohjelma. Sama ohjelma tuottaa samo
 
 Kirjallisuus. Reproducible Builds -hanke, reproducible-builds.org. Jez Humble ja David Farley, Continuous Delivery, 2010.
 
-### 4. GitHubin mainiin yksi PR kerrallaan ja vain merge-sanalla
+### GitHubin mainiin yksi PR kerrallaan ja vain merge-sanalla
+
+Koodinimi: `github-main-integrointi`
 
 GitHubin mainiin ei yhdistetä mitään ennen kuin käyttäjä sanoo "merge". Auki on yksi PR kerrallaan. Gitean mainiin yhdistetään suoraan, ja Giteassa sessioilla voi olla rinnakkain omat haaransa, PR:nsä tai repot.
 
@@ -104,7 +163,9 @@ Suunnitteluperiaatteet. Hyväksyntä tehdään käyttäjän hyväksyntätestiss�
 
 Kirjallisuus. Reinertsen, 2009, ja kanban: keskeneräisen työn raja. Humble ja Farley, 2010: main on aina julkaisukelpoinen.
 
-### 5. Commitit remoteen
+### Commitit remoteen
+
+Koodinimi: `remote-tallennus`
 
 Koodi pushataan heti Giteaan ja GitHubiin. Raakadata ja siitä johdetut tiedostot menevät vain Giteaan, eli sessiorepoon. Diff tarkistetaan ennen GitHub-pushia.
 
@@ -116,7 +177,9 @@ Suunnitteluperiaatteet. GitHubiin menee vain avoin tuote, muu Giteaan. Henkilöt
 
 Kirjallisuus. EU:n tietosuoja-asetus 2016/679, 5 artiklan tietojen minimointi ja 25 artiklan sisäänrakennettu tietosuoja.
 
-### 6. Ei rebasea
+### Ei rebasea
+
+Koodinimi: `historia-sailytys`
 
 Haarat yhdistetään merge-commiteilla, eikä historiaa kirjoiteta uudelleen. Hylätty push ratkaistaan yhdistämällä etähaara tai kysymällä käyttäjältä.
 
@@ -128,7 +191,9 @@ Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Sama ohjelma tuottaa samoi
 
 Kirjallisuus. Scott Chacon ja Ben Straub, Pro Git, 2. painos, 2014, luku 3.6.
 
-### 7. Vastaa ensimmäisellä lauseella
+### Vastaa ensimmäisellä lauseella
+
+Koodinimi: `vastaus-aloitus`
 
 Vastauksen ensimmäinen lause vastaa kysymykseen. Kun käyttäjä tekee päätöksen, se toteutetaan sellaisenaan ilman varaumia.
 
@@ -140,7 +205,9 @@ Suunnitteluperiaatteet. Hyväksyntä tehdään käyttäjän hyväksyntätestiss�
 
 Kirjallisuus. Waseem AlShikh, Covert Paternalism, IntentBench, Writer Inc., ja i-know-better-than-you.com. Barbara Minto, The Pyramid Principle, 1987. H. P. Grice, Logic and Conversation, 1975. Scrum Guide, 2020.
 
-### 8. Toista agentin luvut ennen kirjaamista
+### Toista agentin luvut ennen kirjaamista
+
+Koodinimi: `luku-toisto`
 
 Agentin luvut toistetaan ennen kirjaamista. Myös agentin väite leikatun aineiston laajuudesta tarkistetaan koosta ja kohdemääristä.
 
@@ -152,7 +219,9 @@ Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Sama ohjelma tuottaa samoi
 
 Kirjallisuus. National Academies of Sciences, Engineering, and Medicine, Reproducibility and Replicability in Science, 2019. Ji ym., Survey of Hallucination in Natural Language Generation, ACM Computing Surveys, 2023.
 
-### 9. Pysäytä vain oma prosessi
+### Pysäytä vain oma prosessi
+
+Koodinimi: `prosessi-pysaytys`
 
 Pysäytys tehdään prosessin tunnisteella, ei `pkill`-hakusanalla.
 
@@ -166,7 +235,9 @@ Kirjallisuus. POSIX- ja procps-dokumentaatio, `pkill` ja `kill`. Jerome Saltzer 
 
 ## 3. Uudet säännöt
 
-### 10. Ei uusia mekanismeja ilman tarvetta
+### Ei uusia mekanismeja ilman tarvetta
+
+Koodinimi: `mekanismi-rajaus`
 
 Uutta mekanismia, kysymystä tai päätöstä ei lisätä ilman käyttäjän tarvetta. Ehdotus kirjataan huoleksi.
 
@@ -178,7 +249,9 @@ Suunnitteluperiaatteet. Kenttä tarvitsee käyttötapauksen. Käsittely aloiteta
 
 Kirjallisuus. Martin Fowler, Yagni, 2015, https://martinfowler.com/bliki/Yagni.html. Ennakoivan ominaisuuden kustannukset ovat rakentaminen, viivästys, kantokustannus ja korjaus. Fowlerin mukaan todennäköisyys, että ominaisuus on turha, on "at least ⅔".
 
-### 11. Briefin polku ja commit tarkistetaan
+### Briefin polku ja commit tarkistetaan
+
+Koodinimi: `brief-tarkistus`
 
 Briefissä on koodin polku ja commit, ja ne tarkistetaan komennolla `git -C <polku> log -1` ennen lähettämistä.
 
@@ -190,7 +263,9 @@ Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Sama ohjelma tuottaa samoi
 
 Kirjallisuus. Reproducible Builds, Definitions, https://reproducible-builds.org/docs/definition/. Tuki on vain osittainen, koska määritelmä koskee bitilleen samaa käännöstulosta samasta lähdekoodista, ympäristöstä ja ohjeista, eikä briefin tarkistusta.
 
-### 12. Yksi muuttaja tiedostoa kohden
+### Yksi muuttaja tiedostoa kohden
+
+Koodinimi: `tiedosto-omistus`
 
 Samoja tiedostoja muuttaa vain yksi sessio tai aliagentti kerrallaan. Koordinaattorin oma muutos tehdään erillisessä työpuussa, ja omistajalle kerrotaan commit, joka sen pitää yhdistää.
 
@@ -202,7 +277,9 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä. Fowlerin CodeOwnership ei tue sääntöä, eikä muita lähteitä luettu.
 
-### 13. Tekemättä jätetylle määrittelyn kohta ja syy
+### Tekemättä jätetylle määrittelyn kohta ja syy
+
+Koodinimi: `poisjatto-perustelu`
 
 Jos jokin jätetään tekemättä, siihen liitetään määrittelyn kohta ja syy.
 
@@ -214,7 +291,9 @@ Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Nimen ja tietoelementin l�
 
 Kirjallisuus. Michael Nygard, Documenting Architecture Decisions, 2011, https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions. Consequences-osioon listataan kaikki seuraukset, ei vain myönteisiä.
 
-### 14. Ennen arkistointia
+### Ennen arkistointia
+
+Koodinimi: `arkistointi-valmistelu`
 
 Ennen arkistointia sessio kirjaa lessons learned -kohdan, pushaa kaikki tiedostot, pysäyttää taustatehtävänsä ja raportoi koordinaattorille.
 
@@ -226,7 +305,9 @@ Suunnitteluperiaatteet. GitHubiin menee vain avoin tuote, muu Giteaan.
 
 Kirjallisuus. Ei luettua lähdettä. Kerthin ja Gawanden alkuperäislähteet eivät olleet luettavissa.
 
-### 15. Oma lähde ensin, ulkoinen lataus vain käyttäjän luvalla
+### Oma lähde ensin, ulkoinen lataus vain käyttäjän luvalla
+
+Koodinimi: `lahde-valinta`
 
 Ensin tarkistetaan oma lähde: lahteet-kansio, Gitea ja GCS. Jos tiedostoa ei ole, käyttäjälle kerrotaan ennen yhteyttä ulkoiseen palveluun, mitä ladataan, arvioitu kesto ja minne tieto tallennetaan, ja lataus tehdään vasta hänen luvallaan. Ladattu tiedosto tallennetaan kerran `.lahde`-tiedoston kanssa (url, haettu, sha256), ja kaikki käyttävät sitä kopiota.
 
@@ -238,7 +319,9 @@ Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Sama ohjelma tuottaa samoi
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 16. Spesifikaatio luetaan sanatarkasti
+### Spesifikaatio luetaan sanatarkasti
+
+Koodinimi: `spesifikaatio-luku`
 
 Spesifikaatiota ei tulkita. Vastauksessa lainataan sanatarkka kohta rivinumeroineen. Jos kaksi kohtaa ovat ristiriidassa, molemmat näytetään käyttäjälle, eikä malli ratkaise ristiriitaa itse. Vertailukohta on spesifikaation teksti, ei eilinen tila.
 
@@ -250,7 +333,9 @@ Suunnitteluperiaatteet. Jokaisella luvulla on lähde.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 17. "Ei ole" vasta haun jälkeen
+### "Ei ole" vasta haun jälkeen
+
+Koodinimi: `puuttuminen-haku`
 
 Ennen kuin sanotaan, ettei jotain ole, haetaan sessiorepo, omat worktreet ja niiden gitignoretut kansiot, scratchpad sekä päätös- ja keskusteluhistoria.
 
@@ -262,7 +347,9 @@ Suunnitteluperiaatteet. Jokaisella luvulla on lähde.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 18. Visualisointi samoilla komponenteilla kuin klientissa
+### Visualisointi samoilla komponenteilla kuin klientissa
+
+Koodinimi: `klientti-visualisointi`
 
 Kehityskatselin ja visualisointidatan tuotanto käyttävät sovelluksen omia funktioita, esimerkiksi `app/map.ts` ja `src/`, tuomalla ne. Niitä ei kopioida. Jos funktiota ei voi tuoda, se muutetaan vietäväksi niin, että sovellus toimii kuten ennen.
 
@@ -274,7 +361,9 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 19. Puhelimesta vain nimetyt tiedot sovittuna aikana
+### Puhelimesta vain nimetyt tiedot sovittuna aikana
+
+Koodinimi: `puhelin-haku`
 
 Työasemalla on kopio puhelimen SQLite-kannasta samalla skeemalla. Siihen ladataan vain käyttäjän nimeämät tiedot sovittuna aikana. Ennen latausta näytetään rivimäärä ja koko. Kantatiedostoa ei kopioida, ja visualisoinnit ajetaan työaseman kopiosta.
 
@@ -286,7 +375,9 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 20. Agentit Haikulla, koordinaattori ei tee työtä itse
+### Agentit Haikulla, koordinaattori ei tee työtä itse
+
+Koodinimi: `agentti-mallivalinta`
 
 Kaikki työ annetaan agenteille, ja oletusmalli on Haiku. Koordinaattori kirjoittaa ohjeet, tarkistaa agenttien diffit ja kertoo käyttäjälle, mutta ei aja raskaita komentoja itse.
 
@@ -298,7 +389,9 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 21. Agenttien huolet eivät mene käyttäjälle
+### Agenttien huolet eivät mene käyttäjälle
+
+Koodinimi: `huoli-suodatus`
 
 Agentin avaamat päätökset ja huolet käsittelee koordinaattori. Käyttäjälle esitetään vain hänen tavoitteeseensa liittyvät asiat ilman sisäisiä koodeja, kuten R1 tai F11, eikä häneltä kysytä mitään, mitä hän ei ole pyytänyt.
 
@@ -310,7 +403,9 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 22. Kokonaisuus kartalla ennen korjausehdotuksia
+### Kokonaisuus kartalla ennen korjausehdotuksia
+
+Koodinimi: `kokonaisuus-kartoitus`
 
 Muutos rakennetaan koko alueelle ja katsotaan kartalla kokonaisuutena ennen kuin yksittäisiä kohtia ehdotetaan korjattaviksi. Julkaisun ajankohdan päättää käyttäjä.
 
@@ -322,7 +417,9 @@ Suunnitteluperiaatteet. Oletetut ongelmat korjataan vasta, kun ne näkyvät data
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 23. Lataus on vain lataus
+### Lataus on vain lataus
+
+Koodinimi: `lataus-rajaus`
 
 Latauspyyntö toteutetaan suoraan curlilla, `pmtiles extract` -komennolla tai DuckDB-kyselyllä täsmälleen pyydetylle alueelle. Ohjelmaa ei käännetä eikä ajeta, ellei käyttäjä pyydä. Latausagentin briefissä on alue, työkalu, käyttäjän lupa päivämäärineen ja kielto käyttää ääkkösiä tiedostonimissä.
 
@@ -334,7 +431,9 @@ Suunnitteluperiaatteet. Valmiista aineistosta rajataan vain tarvittava alue verk
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 24. Lataukset rinnakkain, yksi lähde agenttia kohden
+### Lataukset rinnakkain, yksi lähde agenttia kohden
+
+Koodinimi: `lataus-rinnakkaistus`
 
 Lataukset ajetaan rinnakkain, ja jokainen lähde saa oman agenttinsa ja oman kansionsa.
 
@@ -346,7 +445,9 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 25. Jäänteet poistetaan heti
+### Jäänteet poistetaan heti
+
+Koodinimi: `jaanne-poisto`
 
 Kun keskeneräinen tai tarpeeton tiedosto on todettu, se poistetaan heti, ja poistosta raportoidaan. Poistoa ei jätetä ehdotukseksi.
 
@@ -358,7 +459,9 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 26. Käyttäjä päättää scopen
+### Käyttäjä päättää scopen
+
+Koodinimi: `scope-paatos`
 
 Kysymykseen siitä, mitä jokin vaatii, vastataan luettelolla. Vastaukseen ei liitetä arviota siitä, kannattaako tarve.
 
@@ -366,23 +469,27 @@ Idea. Scope on käyttäjän päätös.
 
 Motiivi. 13.12.2026 kysymykseen karttatiilien rakentamiseen tarvittavasta aineistosta vastattiin aluksi kertomalla, ettei projekti rakenna tiiliä. Käyttäjä vastasi päättävänsä projektin scopen.
 
-Suunnitteluperiaatteet. Sääntö 10, Ei uusia mekanismeja ilman tarvetta. Tarpeen määrittelee käyttäjä.
+Suunnitteluperiaatteet. Sääntö [Ei uusia mekanismeja ilman tarvetta](#ei-uusia-mekanismeja-ilman-tarvetta). Tarpeen määrittelee käyttäjä.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 27. Briefit kirjoitetaan worktreen ulkopuolelle
+### Briefit kirjoitetaan worktreen ulkopuolelle
+
+Koodinimi: `brief-sijoitus`
 
 Briefit kirjoitetaan scratchpadiin tai muualle worktreen ulkopuolelle, ei worktreen kansioon `notes/`. **Päätös 12.12.2026.**
 
 Idea. Worktreessä on vain se, mikä viedään.
 
-Motiivi. orch kirjoitti briefit worktreen kansioon `notes/` ilman YAML-otsaketta, ja pre-push-tarkistus kaatui siihen joka kerta. Kansio siirrettiin pois ennen jokaista vientiä. Lähde: sessiorepon lessons-learned.md, Jatkokohdat ja puhelintesti 9.12.2026 sekä Koordinaattori teki itse, vienti ja hypoteesit 9.12.2026. Sääntö 11 koskee briefin sisältöä.
+Motiivi. orch kirjoitti briefit worktreen kansioon `notes/` ilman YAML-otsaketta, ja pre-push-tarkistus kaatui siihen joka kerta. Kansio siirrettiin pois ennen jokaista vientiä. Lähde: sessiorepon lessons-learned.md, Jatkokohdat ja puhelintesti 9.12.2026 sekä Koordinaattori teki itse, vienti ja hypoteesit 9.12.2026. Sääntö [Briefin polku ja commit tarkistetaan](#briefin-polku-ja-commit-tarkistetaan) koskee briefin sisältöä.
 
 Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 28. Karttatarkistukset headless-selaimella, enintään 9 kuvakaappausta
+### Karttatarkistukset headless-selaimella, enintään 9 kuvakaappausta
+
+Koodinimi: `headless-kartta-tarkistus`
 
 Karttatarkistukset tehdään headless-selaimella, ei selainpaneelissa, jota käyttäjä katsoo. Kartalta otetaan enintään 9 kuvakaappausta. **Päätös 12.12.2026.**
 
@@ -394,7 +501,9 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 29. Malli ei päätä, onko tehtävä valmis
+### Malli ei päätä, onko tehtävä valmis
+
+Koodinimi: `valmius-arviointi`
 
 Käyttäjä päättää, onko tehtävä valmis. Tulos verrataan pyynnön jokaiseen sanaan, ja kartan tulos katsotaan kartalta eikä tekniseltä välittäjältä. **Päätös 12.12.2026.**
 
@@ -406,7 +515,9 @@ Suunnitteluperiaatteet. Hyväksyntä tehdään käyttäjän hyväksyntätestiss�
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 30. Priorisointi liiketoiminta-arvon mukaan, yksi tehtävä kerrallaan
+### Priorisointi liiketoiminta-arvon mukaan, yksi tehtävä kerrallaan
+
+Koodinimi: `tehtava-priorisointi`
 
 Tehtävät priorisoidaan liiketoiminta-arvon mukaan, ja työ tehdään yksi tehtävä kerrallaan. **Päätös 12.12.2026.**
 
@@ -418,7 +529,9 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 31. Suunnitelman ja koodin ero tarkistetaan päätöksistä
+### Suunnitelman ja koodin ero tarkistetaan päätöksistä
+
+Koodinimi: `suunnitelma-vertailu`
 
 Ennen kuin suunnitelman ja koodin ero sanotaan poikkeamaksi, päätökset haetaan commit-viesteistä ja dokumenteista. **Päätös 12.12.2026.**
 
@@ -430,7 +543,9 @@ Suunnitteluperiaatteet. Jokaisella luvulla on lähde.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 32. Yhteisen datatiedoston korvaaja ilmoittaa ensin
+### Yhteisen datatiedoston korvaaja ilmoittaa ensin
+
+Koodinimi: `datatiedosto-korvaus`
 
 Kun sessio korvaa tai poistaa yhteisen datakansion tiedoston, se kirjoittaa siitä rivin sessioiden yhteiseen muistiinpanokansioon ennen korvaamista. Rivillä on tiedosto, uusi tiedosto ja syy. **Päätös 13.12.2026.**
 
@@ -440,7 +555,9 @@ Motiivi. Planetiler-rakennuksen aikana toinen sessio korvasi vesi- ja maapolygon
 
 Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
-### 33. Jatko uudelleenkäynnistyksen jälkeen
+### Jatko uudelleenkäynnistyksen jälkeen
+
+Koodinimi: `katko-jatkaminen`
 
 Uudelleenkäynnistyksen jälkeen tarkistetaan ensin, onko ulkoinen levy kiinni, ja katsotaan levyltä keskeneräiset tiedostot. Agentit käynnistetään samoilla briefeillä, ja niitä ohjeistetaan tekemään keskeneräiset tulokset uudelleen. Koordinaattorille raportoidaan, kun ajot ovat käynnissä.
 
@@ -448,11 +565,13 @@ Idea. Katkennut työ jatkuu ilman, että mitään tehdään kahdesti tai jätet�
 
 Motiivi. 13.12.2026 kone käynnistettiin uudelleen kesken latausten. Ulkoinen levy ei kiinnittynyt itsestään, ja Overturen rajauksen tulokset jäivät keskeneräisiksi.
 
-Suunnitteluperiaatteet. Sääntö 23, Lataus on vain lataus.
+Suunnitteluperiaatteet. Sääntö [Lataus on vain lataus](#lataus-on-vain-lataus).
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 34. Nimet sanoin, koodit vain ohjelmalle
+### Nimet sanoin, koodit vain ohjelmalle
+
+Koodinimi: `nimi-kaytto`
 
 Suunnitelmissa, dokumenteissa ja käyttäjälle kirjoitetuissa viesteissä tehtävät, agentit, säikeet ja luokat nimetään sanoin, esimerkiksi lauttatunnistus. Koodia käytetään vain siellä, missä ohjelma sen lukee, kuten haaran nimessä, tunnisteessa ja CSV-avaimessa. Silloinkin koodi on luettava tunnus, joka koostuu substantiivista ja verbistä, esimerkiksi `lautta-tunnistus`. Tunnus voi alkaa teknologian nimellä, esimerkiksi `python-lautta-tunnistus`. Kirjainnumeroyhdistelmiä, kuten y2, rp2 ja al1, ei käytetä. **Päätös 13.12.2026.**
 
@@ -464,19 +583,23 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 35. Yhteiset ohjeet kirjataan toimintaohjeeseen samana päivänä
+### Yhteiset ohjeet kirjataan toimintaohjeeseen samana päivänä
+
+Koodinimi: `ohje-kirjaus`
 
 Ohje, joka koskee useampaa sessiota tai agenttia, kirjataan tähän toimintaohjeeseen samana päivänä, kun se annetaan. Pelkkä muistiinpano yhden session muistissa ei riitä. **Päätös 13.12.2026.**
 
 Idea. Jokainen sessio ja agentti lukee saman ohjeen, joten ohjetta ei tarvitse antaa uudelleen.
 
-Motiivi. Lessons learned 13.12.2026. Nimiä koskeva ohje oli annettu jo aiemmin, mutta se oli vain koordinaattorin muistissa, ja alisessiot toistivat saman virheen, katso sääntö 34.
+Motiivi. Lessons learned 13.12.2026. Nimiä koskeva ohje oli annettu jo aiemmin, mutta se oli vain koordinaattorin muistissa, ja alisessiot toistivat saman virheen, katso sääntö [Nimet sanoin, koodit vain ohjelmalle](#nimet-sanoin-koodit-vain-ohjelmalle).
 
 Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 36. Lähteen CRS asetetaan lukiessa, jos tiedosto ei kerro sitä
+### Lähteen CRS asetetaan lukiessa, jos tiedosto ei kerro sitä
+
+Koodinimi: `crs-asetus`
 
 Kun lähdetiedosto ei kerro koordinaattijärjestelmäänsä, koordinaattijärjestelmä asetetaan lukuvaiheessa nimenomaisesti, eikä ohjelman oletukseen luoteta. Esimerkiksi Väyläviraston GeoJSON-tiedostoissa ei ole CRS-tietoa, ja koordinaatit ovat ETRS-TM35FIN eli EPSG:3067, vaikka GeoJSONin oletus on WGS 84. **Päätös 13.12.2026.**
 
@@ -488,7 +611,9 @@ Suunnitteluperiaatteet. Fail fast: oletus, joka ei pidä, korvataan nimenomaisel
 
 Kirjallisuus. RFC 7946, The GeoJSON Format, luku 4, jonka mukaan GeoJSONin koordinaattijärjestelmä on WGS 84.
 
-### 37. Kunnan karttapalvelu on toissijainen lähde
+### Kunnan karttapalvelu on toissijainen lähde
+
+Koodinimi: `karttapalvelu-kaytto`
 
 Kunnan karttapalvelusta, kuten Sitowise Louhi -palvelusta, haetaan vain kunnan omat tasot, esimerkiksi kaavat, asemakaavatiet, tienimet ja kunnan maaomaisuus. Valtakunnalliset tasot, kuten Lipas, SYKE, Museovirasto, Maanmittauslaitoksen kiinteistöt ja DVV:n rakennukset, haetaan aina alkuperäislähteestä. Johdettu periaatteesta 3 käyttäjän korjauspyynnöstä 13.12.2026.
 
@@ -500,19 +625,23 @@ Suunnitteluperiaatteet. Haku tehdään alkuperäisestä lähteestä. Jokaisella 
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 38. Julkisen palvelun hakutahti
+### Julkisen palvelun hakutahti
+
+Koodinimi: `haku-tahditus`
 
 Julkisesta palvelusta haetaan yksi pyyntö kerrallaan, ja pyyntöjen välissä on 1,5 sekuntia ja 0–1 sekunnin satunnaisvaihtelu. Saman palvelun hakuja ei ajeta rinnakkain, vaikka osoite olisi eri kunnan. Verkkokatkon jälkeen odotetaan minuutteja, ja haku pysähtyy kolmen peräkkäisen virheen jälkeen. Haku tunnistautuu omalla User-Agent-nimellään, eikä rajoituksia kierretä.
 
 Idea. Palvelu ei esty eikä kuormitu, ja haku jatkuu katkon jälkeen.
 
-Motiivi. 13.12.2026 kaksi rinnakkaista hakua, noin kuusi pyyntöä sekunnissa, toivat aikakatkoja kunnan palvelusta. Käyttäjän sanamuoto: sessiorepon loydokset/kuntien-karttapalvelut/README.md. Overpass esti kyselymme pysyvästi 9.12.2026, ks. sääntö 15.
+Motiivi. 13.12.2026 kaksi rinnakkaista hakua, noin kuusi pyyntöä sekunnissa, toivat aikakatkoja kunnan palvelusta. Käyttäjän sanamuoto: sessiorepon loydokset/kuntien-karttapalvelut/README.md. Overpass esti kyselymme pysyvästi 9.12.2026, ks. sääntö [Oma lähde ensin, ulkoinen lataus vain käyttäjän luvalla](#oma-lähde-ensin-ulkoinen-lataus-vain-käyttäjän-luvalla).
 
 Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 39. Sivutus järjestetään ja kohdemäärä tarkistetaan
+### Sivutus järjestetään ja kohdemäärä tarkistetaan
+
+Koodinimi: `sivutus-jarjestys`
 
 Sivutettu haku järjestetään aina pysyvän tunnisteen mukaan. Haun jälkeen haettujen uniikkien kohteiden määrää verrataan palvelun ilmoittamaan määrään. Tasaluku, kuten 10 000, käsitellään palvelimen ylärajana, kunnes toisin todetaan.
 
@@ -524,7 +653,9 @@ Suunnitteluperiaatteet. Jokaisella luvulla on lähde.
 
 Kirjallisuus. OGC Web Feature Service 2.0, sortBy ja numberMatched, https://www.ogc.org/standard/wfs/.
 
-### 40. Karttakuva otetaan vasta, kun tiilet ovat latautuneet
+### Karttakuva otetaan vasta, kun tiilet ovat latautuneet
+
+Koodinimi: `karttakuva-ajoitus`
 
 Karttatarkistuksen kuvakaappaus otetaan vasta, kun karttatiilet ovat latautuneet. Headless-Chromessa käytetään todellista odotusta (`--timeout`), ei virtuaaliaikaa, koska virtuaaliaika pysäyttää karttakirjaston työsäikeet. Piilossa olevan sovelluksen selainpaneelin kuvaa ei käytetä todisteena, koska tausta-ajossa kartta ei piirry.
 
@@ -536,7 +667,9 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
-### 41. Karttatyylit
+### Karttatyylit
+
+Koodinimi: `karttatyyli-suunnittelu`
 
 Luokkavärit otetaan ColorBrewerin värisokeille sopivista paleteista, ja symbolin kontrasti taustaan on vähintään 3:1. Merkitys ei perustu pelkkään väriin, vaan luokilla on lisäksi eri muoto tai viivatyyppi. Tiheille pistetasoille annetaan mittakaavaraja, esimerkiksi zoom 14, ja aluetäytöt ovat läpinäkyviä ohuella reunaviivalla. Oskarissa tyylit tallennetaan tauluun `oskari_maplayer_style`, ja omat ikonit ovat 32 × 32 pikselin SVG-kuvia. **Ehdotus.**
 
@@ -548,7 +681,9 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. WCAG 2.2, 1.4.11 Non-text Contrast, https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html. ColorBrewer, https://colorbrewer2.org/. Oskari style JSON, https://github.com/oskariorg/oskari-docs/blob/master/md/documentation/examples/oskari-style.md.
 
-### 42. Koeajojen data ulkoisella levyllä
+### Koeajojen data ulkoisella levyllä
+
+Koodinimi: `koeajo-sijoitus`
 
 Koeajojen syötteet, välitiedostot, tulokset, DuckDB-kannat ja käännöshakemistot ovat ulkoisella levyllä, eivät työaseman levyllä. Ulkoinen levy on exFAT, joten syötekansioista poistetaan `._`-tiedostot ennen ajoa. Jos työkalu ei toimi exFAT:lla, ajo tehdään ulkoisen levyn APFS-levykuvassa. Git-repot pysyvät työaseman levyllä. **Päätös 13.12.2026.**
 
@@ -564,7 +699,7 @@ Kirjallisuus. Ei luettua lähdettä.
 
 Jokainen käsite on **Ehdotus**, kunnes käyttäjä hyväksyy sen.
 
-- **Muistinvaraisuus.** **Ehdotus.** Aktiivinen data on DuckDB:n muistikannassa koko käsittelyn ajan. Jokainen vaihe lukee ja kirjoittaa saman kannan tauluja ilman levykäsittelyä. Lähde: toimintaohjeen 2.1 sääntö 3 ja sessiorepon lessons-learned.md, Opit 8.12.2026, epistemic review -löydösten korjaus.
+- **Muistinvaraisuus.** **Ehdotus.** Aktiivinen data on DuckDB:n muistikannassa koko käsittelyn ajan. Jokainen vaihe lukee ja kirjoittaa saman kannan tauluja ilman levykäsittelyä. Lähde: toimintaohjeen sääntö [Kaikki on Rustia ja DuckDB:tä](#kaikki-on-rustia-ja-duckdbtä) ja sessiorepon lessons-learned.md, Opit 8.12.2026, epistemic review -löydösten korjaus.
 - **Aluetiedosto.** **Ehdotus.** Yhden postinumeroalueen julkaistava tiedosto, jonka nimessä ovat postinumero, sisällön tiiviste ja yhteensopiva sovellusversio, esimerkiksi `00430-<tiiviste>-v0.1.0.db`. Tiedosto ladataan sellaisenaan, ja sen skeema on tietomalli.md:n segmentti. Lähde: sessiorepon suunnitteluperiaatteet-data.md, periaatteet Alueen versio on sovelluksen versio, ja tiedosto uudistetaan jokaisessa versiossa ja Kannan skeema on lähteensä tietomalli.
 - **Delta.** **Ehdotus.** Joukko rivejä, jotka ovat vain uudessa, vain vanhassa tai muuttuneet. Rust lukee kannasta pienen deltan, rikastaa sen ja kirjoittaa sen takaisin kantaan. Lähteen muutosdelta tunnistetaan vertaamalla uutta ja vanhaa lähdetiedostoa. Lähde: sessiorepon toteutussuunnitelma-duckdb-rust.md, osio 3.2 Delta-protokolla, ja suunnitteluperiaatteet-data.md, periaate Tietokantafunktiot ja Rust vuorottelevat saman muistikannan päällä.
 - **Ehdokas.** **Ehdotus.** Yhden lähteen arvo kohteen ominaisuudelle, esimerkiksi solmun paikalle, leveydelle tai suojatielle. Ehdokkaat ovat taulussa `ehdokas` sarakkein kohde, ominaisuus, lähde, arvo ja paino, ja niistä äänestetään tulos taulun `aanestys_saanto` säännöillä. Lähde: sessiorepon toteutussuunnitelma-duckdb-rust.md, osio 3.3 Äänestys.
@@ -591,7 +726,7 @@ Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026
 - PR #67, haara keruun-pysaytysloki, sisältää keruun pysäytyslokin, lupien uudelleentarkistuksen, BOOT_COMPLETED-vastaanottimen, taustasijaintiluvan ja tieverkon korjaukset. Haara on Giteassa ja GitHubissa. Testien tila: CI-ajo https://github.com/jaakkokorhonen/sujuvuusvilkku/actions/runs/48157305366, commit 7283fd3.
 - CodeQL:n Python-analyysi poistettiin oletusasetuksesta 9.12.2026 klo 3.06 Suomen aikaa, koska repossa ei ole Python-tiedostoja ja analyysi kaatui PR #67:n CI:ssä. Oletusasetus analysoi kielet actions, c-cpp, java-kotlin, javascript, javascript-typescript, rust ja typescript. Tarkistettu rajapinnasta 9.12.2026.
 - Alue 00430 tarkasti leikatulla aineistolla antaa 9188 segmenttiä. Tulostiedosto pysyi tavulleen samana rajauspolun poiston ja bugikorjausten jälkeen.
-- Tarkasti leikattu testiaineisto on sessiorepossa polussa `lahteet/tieverkko-testi-2026-12-08/lahteet-00430-raja`. Se on tehty osmiumilla, mikä on vastoin sääntöä 3.
+- Tarkasti leikattu testiaineisto on sessiorepossa polussa `lahteet/tieverkko-testi-2026-12-08/lahteet-00430-raja`. Se on tehty osmiumilla, mikä on vastoin sääntöä [Kaikki on Rustia ja DuckDB:tä](#kaikki-on-rustia-ja-duckdbtä).
 - 9439 segmentin luvun syytä ei voitu todentaa. Selvitys on sessiorepon tiedostossa `loydokset/tieverkon-muodostus/debug-9439.md`.
 
 ### Käyttäjän ratkaistavat
@@ -601,6 +736,6 @@ Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026
 1. Lue toteutussuunnitelma-duckdb-rust.md, suunnitteluperiaatteet-data.md, sessiorepon lessons-learned.md ja tämä ohje.
 2. Tee vain käyttäjän antama tehtävä käyttäjän antamalla datan laajuudella.
 3. Aja jokaisen muutoksen jälkeen cargo test ja yksi rakennus tehtävän aineistolla. Raportoi segmenttien määrä, meta-rivit ja ero edelliseen tulokseen koodin tuottamina, ja mittaa ajo komennolla `/usr/bin/time -l`.
-4. Commit ja push sääntöjen 4 ja 5 mukaan.
+4. Commit ja push sääntöjen [GitHubin mainiin yksi PR kerrallaan ja vain merge-sanalla](#githubin-mainiin-yksi-pr-kerrallaan-ja-vain-merge-sanalla) ja [Commitit remoteen](#commitit-remoteen) mukaan.
 5. Pysähdy jokaisen toteutussuunnitelman vaiheen jälkeen käyttäjän arviota varten.
 6. Lopuksi kirjaa lessons learned sessiorepoon, pushaa kaikki tiedostot ja raportoi koordinaattorille.
