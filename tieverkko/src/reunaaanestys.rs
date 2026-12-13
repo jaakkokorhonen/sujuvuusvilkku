@@ -9,7 +9,7 @@
 //! Oletukset ilman lähdettä, kirjattu huoliksi: poikkileikkausväli VALI_M, säde SADE_M ja reunakiven kaltevuusraja, joka on
 //! koko rasterin kaltevuuden 98 %:n persentiili.
 //!
-//! Komento: tieverkko reunaaanestys KERROKSET RASTERIT ETULIITE ULOS.geojson. KERROKSET sisältää EPSG:3067-tiedostot
+//! Komento: tieverkko reunaaanestys KERROKSET RASTERIT ETULIITE ULOS.geojson. ULOS on ulkoreuna, ULOS-tiet.geojson tiekohtaiset viivat. KERROKSET sisältää EPSG:3067-tiedostot
 //! viiva-osm-tie.geojson, polygoni-hki-ajorata-alue.geojson ja viiva-digiroad-leveys.geojson. RASTERIT sisältää
 //! ETULIITE-luokat.bin/.hdr (uint8) ja ETULIITE-korkeus.bin/.hdr (float32, nodata -9999), samassa 0,25 m:n hilassa.
 
@@ -178,7 +178,34 @@ FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, 
         let (lahde, n, c, mad) = r.unwrap();
         log(&format!("konfidenssi {lahde}: tie-puolia {n}, keskimäärin {c:?}, MAD-mediaani {mad:?} m"));
     }
-    // Reunaviivat: peräkkäiset poikkileikkaukset samalla tiellä ja puolella, katko puuttuvan kohdalla.
+    // Ulkoreuna, käyttäjä 13.12.2026: "no siihen varmaan saa jonkun algoritmin että ulkoreuna on reunimmainen ulkona eikä muualla".
+    // Tien peräkkäisistä poikkileikkauksista, joissa molemmat puolet on äänestetty, tehdään nelikulmio. Nelikulmiot yhdistetään,
+    // ja reuna on yhdistetyn alueen raja. Risteyksessä toisen tien reuna jää toisen tien alueen sisään eikä ole rajalla.
+    con.execute_batch("
+CREATE TABLE ulkoreuna AS
+WITH r AS (SELECT tie, i, max(rx) FILTER (WHERE puoli = 'oikea') ox, max(ry) FILTER (WHERE puoli = 'oikea') oy,
+                  max(rx) FILTER (WHERE puoli = 'vasen') vx, max(ry) FILTER (WHERE puoli = 'vasen') vy
+           FROM reuna WHERE d IS NOT NULL GROUP BY tie, i HAVING count(*) = 2),
+q AS (SELECT *, lead(i) OVER w i2, lead(ox) OVER w ox2, lead(oy) OVER w oy2, lead(vx) OVER w vx2, lead(vy) OVER w vy2 FROM r WINDOW w AS (PARTITION BY tie ORDER BY i)),
+p AS (SELECT ST_MakeValid(ST_MakePolygon(ST_MakeLine([ST_Point(ox, oy), ST_Point(ox2, oy2), ST_Point(vx2, vy2), ST_Point(vx, vy), ST_Point(ox, oy)]))) g
+      FROM q WHERE i2 = i + 1)
+SELECT unnest(ST_Dump(ST_LineMerge(ST_Boundary(ST_Union_Agg(g))))).geom g FROM p;").unwrap();
+    {
+        let mut st = con.prepare("SELECT ST_AsGeoJSON(g) FROM ulkoreuna WHERE ST_GeometryType(g) = 'LINESTRING'").unwrap();
+        let viivat: Vec<String> = st.query_map([], |r| r.get::<_, String>(0)).unwrap().map(|x| x.unwrap()).collect();
+        use std::io::Write;
+        let mut f = std::io::BufWriter::new(std::fs::File::create(ulos).unwrap());
+        write!(f, "{{\"type\":\"FeatureCollection\",\"crs\":{{\"type\":\"name\",\"properties\":{{\"name\":\"EPSG:3067\"}}}},\"features\":[").unwrap();
+        for (n, g) in viivat.iter().enumerate() {
+            if n > 0 { write!(f, ",").unwrap(); }
+            write!(f, "\n{{\"type\":\"Feature\",\"properties\":{{}},\"geometry\":{g}}}").unwrap();
+        }
+        writeln!(f, "\n]}}").unwrap();
+        log(&format!("ulkoreunan viivoja {}", viivat.len()));
+    }
+    let ulos_tiet = ulos.with_file_name(format!("{}-tiet.geojson", ulos.file_stem().unwrap().to_string_lossy()));
+    let ulos = ulos_tiet.as_path();
+    // Tiekohtaiset reunaviivat: peräkkäiset poikkileikkaukset samalla tiellä ja puolella, katko puuttuvan kohdalla.
     let mut st = con.prepare("SELECT tie, puoli, i, rx, ry, aania FROM reuna WHERE d IS NOT NULL ORDER BY tie, puoli, i").unwrap();
     let rivit: Vec<(i64, String, i64, f64, f64, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))).unwrap().map(|x| x.unwrap()).collect();
     let mut viivat: Vec<(i64, String, Vec<(f64, f64)>, i64)> = vec![];
