@@ -706,7 +706,7 @@ Raskaalle ajolle, kuten pistepilvelle, tieverkon rakennukselle tai DuckDB-ajolle
 
 Idea. Kone ei kaadu muistin loppumiseen, ja keskeneräiset ajot eivät katkea.
 
-Motiivi. 13.12.2026 pistepilviajo käytti koko 16 Gt:n muistin samaan aikaan muiden ajojen kanssa, eikä swap voinut kasvaa, koska työaseman levy oli lähes täynnä. Kone kaatui kernel paniciin, ja kaikki ajot katkesivat. Lähde: sessiorepon lessons-learned.md.
+Motiivi. 13.12.2026 tieverkon rakennus käytti 27,7 Gt muistia 16 Gt:n koneella samaan aikaan muiden ajojen kanssa, eikä swap voinut kasvaa, koska työaseman levy oli lähes täynnä. Kone kaatui kernel paniciin, ja kaikki ajot katkesivat. Lähde: sessiorepon lessons-learned.md.
 
 Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
