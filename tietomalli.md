@@ -5,7 +5,7 @@ tags:
 category: sujuvuusvilkku
 type: guide
 status: draft
-version: "1.2"
+version: "1.3"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-07"
@@ -17,6 +17,8 @@ changelog:
     change: Rakennuksen kutsu- ja taulumalli DOT-suunnitelmana
   - date: "2026-12-12"
     change: Kutsu- ja taulumallista poistettu kolme kaarta päätösten a338e97 ja 7899464 mukaan
+  - date: "2026-12-13"
+    change: Päätökset 12.12.2026, reunapolygonin äänestys ja oletusleveys, viivan tasoitus, pintakerros, pistoke, liikenneympyrä ja dismount, testit elementeittäin
 classification: public
 ---
 
@@ -373,7 +375,7 @@ Toteutus: `tieverkko/src/lahteet.rs` lisää kohteet tauluihin `osm_way` ja `osm
 
 Tieverkon rakennuksen Rust-funktioiden ja DuckDB-taulujen suunnitelma kirjoitetaan tähän Graphviz DOT -mallina ennen toteutusta. Kaarissa on suunniteltu suoritusjärjestys ja riviviite. Kutsu on yhtenäinen viiva, kirjoitus katkoviiva ja luku pisteviiva. Jokaisesta releasesta tuotetaan toteutunut malli työkalulla `generoi-dot`, ja releasen jälkeen suunnitelmaa verrataan toteutukseen. Ero ei ole virhe vaan suunnitelman ja toteutuksen vertailu. **Päätös 8.12.2026.** Käyttäjä päätti, että malleja pidetään kaksi: käsin tehty suunnitelma speksissä ja releasesta generoitu toteutus.
 
-Kohde on solmun paikan äänestys. Suunnitelma on kirjoitettu jälkikäteen commitin 7cedb6a koodista, joten sen nollaero toteutukseen ei todista vertailua. Suunnitelma on myös tiedostona [docs/mallit/suunnitelma-solmun-paikka.dot](docs/mallit/suunnitelma-solmun-paikka.dot), jota `generoi-dot` lukee, ja kohde rajataan tiedostossa [docs/mallit/kohde-solmun-paikka.json](docs/mallit/kohde-solmun-paikka.json).
+Kohde on solmun paikan äänestys. Kun koodin rakenne muuttuu, suunnitelma-DOT päivitetään speksiin ennen koodia. **Päätös 12.12.2026.** **Peruste.** Suunnitelma on vertailun lähtökohta, joten sen pitää olla kirjoitettu ennen toteutusta. Suunnitelma on myös tiedostona [docs/mallit/suunnitelma-solmun-paikka.dot](docs/mallit/suunnitelma-solmun-paikka.dot), jota `generoi-dot` lukee, ja kohde rajataan tiedostossa [docs/mallit/kohde-solmun-paikka.json](docs/mallit/kohde-solmun-paikka.json).
 
 ```dot
 // Yhteinen kohde: solmun paikan äänestys, commit 7cedb6a. Käsin koodista luettu.
@@ -441,7 +443,7 @@ digraph solmun_paikka {
 
 **Käyttötarkoitus.** Mitä segmenttejä kustakin OSM-tiestä rakennetaan.
 
-**Historia.** Taulukko 5.12.2026, harmonisointi ja eroteltu pyörätie 6.12.2026, pientareen kävely 8.12.2026.
+**Historia.** Taulukko 5.12.2026, harmonisointi ja eroteltu pyörätie 6.12.2026, pientareen kävely 8.12.2026, reunapolygoni, oletusleveys, pistoke ja liikenneympyrä 12.12.2026.
 
 Lähde: käyttäjän päätökset 5.12.2026, issue 26. **Päätös 5.12.2026.** Yhtä sääntöä ei ole, vaan tehdään taulukko, josta päätellään eri teiden olosuhteita. Jos tiellä on `shoulder`, tehdään ainakin yksisuuntainen piennar. Jos on `sidewalk=both`, tehdään molemmille puolille jalkakäytävät molempiin suuntiin.
 
@@ -451,7 +453,7 @@ Tieverkon rakennus päättelee jokaisen OSM-tien tageista ja rakennuksen lähdet
 |---|---|---|---|
 | `shoulder=yes`, `both`, `left` tai `right` | piennar `shoulder` kulkusuunnan oikealle puolelle, yksisuuntainen. Pientareen kävely kulkee vastakkaiseen suuntaan, katso pientareen segmentin rivi | käyttäjä 5.12.2026, tieliikennelaki 2 § 6 kohta ja 18 § | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | `sidewalk=both` | jalkakäytävä `footway` kummallekin puolelle, molempiin suuntiin | käyttäjä 5.12.2026 | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), keskinopeudet segmenteittäin |
-| `sidewalk=yes` ilman `sidewalk:<puoli>`-tageja | yksi jalkakäytävä `footway` molempiin suuntiin tien viivalle ilman sivusiirtoa, koska puoli ei ole tiedossa | OSM wiki [Key:sidewalk](https://wiki.openstreetmap.org/wiki/Key:sidewalk): "Either both sides or one side of this street have sidewalks"; päätös 5.12.2026, viivoja ei siirretä sattumanvaraisesti. Sääntö on johdettu tästä päätöksestä | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), keskinopeudet segmenteittäin |
+| `sidewalk=yes` ilman `sidewalk:<puoli>`-tageja | yksi jalkakäytävä `footway` molempiin suuntiin tien viivalle ilman sivusiirtoa, koska puoli ei ole tiedossa. Muiden kaistojen sijoitus reunapolygonin ja keskilinjan väliin, katso Ajoradan reunat | OSM wiki [Key:sidewalk](https://wiki.openstreetmap.org/wiki/Key:sidewalk): "Either both sides or one side of this street have sidewalks"; päätös 5.12.2026, viivoja ei siirretä sattumanvaraisesti. Sääntö on johdettu tästä päätöksestä | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), keskinopeudet segmenteittäin |
 | `sidewalk=left` tai `right` | jalkakäytävä `footway` sille puolelle, molempiin suuntiin | päätös 5.12.2026 | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), keskinopeudet segmenteittäin |
 | `sidewalk=separate` tai `sidewalk:<puoli>=separate` | ei rakenneta, erikseen piirretty jalkakäytävä on jo segmentteinä | päätös 5.12.2026 | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | `sidewalk=no` | ei jalkakäytävää | päätös 5.12.2026 | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
@@ -460,25 +462,27 @@ Tieverkon rakennus päättelee jokaisen OSM-tien tageista ja rakennuksen lähdet
 | `highway=motorway` | vain autoilu | päätös 5.12.2026, tieliikennelaki 58 § | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | `highway=cycleway` | molempiin suuntiin, liikkumismuodot osion Liikkumismuodot tageista mukaan | päätös 5.12.2026 | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | `oneway=yes` | ajoradan segmentti vain sallittuun suuntaan | päätös 5.12.2026 | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
+| `junction=roundabout`, ei `oneway=no` | ajoradan segmentti vain sallittuun suuntaan, koska liikenneympyrä on yksisuuntainen | **Päätös 12.12.2026.** OSM wiki [Tag:junction=roundabout](https://wiki.openstreetmap.org/wiki/Tag:junction%3Droundabout), liikenneympyrän yksisuuntaisuus on oletus | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | kävelyn segmentti, kaksisuuntainen väylä | kumpikin suunta kulkusuunnan oikealle puolelle väylän keskiviivasta, kun väylän leveys tunnetaan datasta; muuten samalle viivalle | päätös 5.12.2026, jalankulkijat väistävät toisiaan oikealta. Kävely tehdään kumpaankin suuntaan omana segmenttinään, käyttäjä 8.12.2026: "koska mäet ja mutkat on eri nopeuksisia jalankilkijoille eri suuntiin" | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
 | ajoneuvotie ilman jalkakäytävää ja ilman rinnakkaista erikseen piirrettyä kävelyväylää | ajoradalle tehdään kävelyn ja juoksun oma segmentti, katso osio Kulkutapojen sivuttainen sijainti | tieliikennelaki 729/2018 13 § 1 momentti: "Jos jalkakäytävää tai piennarta ei ole tai jos sillä kulkeminen ei käy haitatta päinsä, jalankulkijan on käytettävä pyörätien tai ajoradan reunaa." Päätös 5.12.2026. | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | `highway=living_street`, pihakatu | ajoradan segmentti saa autoilun, pyöräilyn, kävelyn ja juoksun; nopeusrajoitus 20, ellei Digiroadissa ole arvoa | tieliikennelaki 729/2018 43 §: "Ajonopeus on sovitettava jalankulun mukaiseksi, eikä se saa ylittää 20 kilometriä tunnissa." ja 14 §: "pihakadulla ja kävelykadulla jalankulkija saa kulkea kadun kaikilla osilla". päätös 5.12.2026. | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
-| viivan sivusiirto | vain, kun tien leveys ja jalkakäytävä ovat datassa; ilman tunnettua leveyttä viivaa ei siirretä | päätös 5.12.2026, viivoja siirretään vain, kun tien leveys ja jalkakäytävä ovat tiedossa, jolloin ne voi renderöidä siirtämällä viivoja. Viivoja ei siirretä sattumanvaraisesti. | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
+| ajopistoke | pistossa ei käännytä. Ajopistokkeelle ei tehdä U-käännöstä, ja käännös tehdään vain OSM-kääntöpaikalla `highway=turning_circle` | **Päätös 12.12.2026.** Käyttäjän päätös 9.12.2026, sanamuoto sessiorepossa. **Peruste.** Tietomalli kirjataan ennen koodia. OSM wiki [Tag:highway=turning_circle](https://wiki.openstreetmap.org/wiki/Tag:highway%3Dturning_circle) | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
+| viivan sivusiirto | kaistat sijoitetaan reunapolygonin ja keskilinjan väliin, katso Ajoradan reunat. Kun reunapolygonia eikä Digiroadin leveyttä ole, leveys on oletus 6 m, ja viivaa siirretään silti | päätös 5.12.2026, viivoja siirretään vain, kun ne voi renderöidä siirtämällä viivoja, eikä viivoja siirretä sattumanvaraisesti. **Päätös 12.12.2026.** Ehto tunnetusta leveydestä korvataan reunapolygonilla ja oletusleveydellä 6 m. | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
 | pyöräilyn segmentti, kaksisuuntainen pyörätie | kumpikin suunta kulkusuunnan oikealle puolelle keskiviivasta | päätös 5.12.2026, pyörätiellä pidetään oikea, jos on kaksisuuntainen pyörätie, ja Mechelininkadulta pitäisi löytyä yksisuuntaiset pyörätiet | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
-| kulkutieverkon harmonisointi | rakennuksen lopuksi ennen taajaman 200 metrin katkaisua segmentit yhdistetään kulkutaparyhmittäin: auto vähintään 30 m, pyöräily 25 m, kävely ja juoksu yhdessä samalle kulkuverkolle 22 m; solmu, jossa on tasan kaksi ryhmälle sallittua naapuria, poistetaan ryhmän riveiltä, ja yhdistetty rivi saa pidemmän osansa tagin ja nopeusrajoituksen; ryhmän risteykset eli vähintään kolmen naapurin solmut, joiden välinen segmentti on alle rajan, yhdistetään yhdeksi solmuksi, jonka tunniste on ryhmän eniten naapureita omaava OSM-solmu, ja ryhmän sisäiset rivit poistuvat; muiden ryhmien rivit pitävät solmunsa, joten yhdistetty rivi on vain ryhmän kulkutavoille; umpipäät jäävät omiksi segmenteikseen, eikä umpipään haaran risteystä yhdistetä risteysryhmään; ryhmään liittyvän segmentin viiva jatketaan tunnistesolmuun lyhintä yhteyttä ryhmän sisäisiä rivejä pitkin; suojatien ylitys eli tie, jolla on `footway=crossing`, `cycleway=crossing` tai kevyen liikenteen tiellä `crossing`-tagi, jää omaksi segmentikseen pyörällä ja jalan, eikä sen solmuja poisteta | päätös 6.12.2026, autotiet yhdistetään vähintään 30 metrin pätkiin, koska ohitusarvion viiden pisteen interpolointi-ikkuna vastaa noin 33 metriä ajoa 31 km/h nopeudella; muiden kulkutapojen raja on interpolointi-ikkunan matka oletusnopeuksilla pyöräily 15 km/h ja juoksu 10 km/h; kävely ja juoksu yhdessä ja samalla kulkuverkolla; suojatien ylityksen pitää olla oma segmenttinsä niin pyörällä kuin jalan; umpipäät voi jättää, koska niitä ajetaan hitaammin, ja umpipään pitää ainakin olla oma segmenttinsä, eikä osa tietä; viuhkat korjataan lyhimmällä yhteydellä ryhmän sisällä; risteysryhmän sisäinen ajo korjataan myöhemmin segmentin pituudella, issue 10; OSMnx consolidate_intersections | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Tallennus](kayttajapolut.md#tallennus), jakson keruu ja tallennus |
-| `highway=cycleway`, `segregated=yes` ja `foot=designated` tai `foot=yes` | pyöräily kadun puoleiselle puolikkaalle ja kävely omalle viivalle kadusta poispäin, kumpikin kahteen suuntaan oman puolikkaansa oikealle; puolikkaan keskiviiva on neljänneksen leveydestä pyörätien keskiviivasta ja kulkusuunnan viiva kahdeksasosan puolikkaan keskiviivasta; kadun puoli on lähimmän rinnakkaisen ajoneuvotien puoli samoilla rajoilla kuin rinnakkaisen jalkakäytävän tunnistuksessa, enintään 12 m ajoradan reunasta ja suuntaero enintään 20°; ilman tunnettua leveyttä tai rinnakkaista katua yhteinen viiva kuten ennen | päätös 6.12.2026, eroteltu pyörätie saa kävelylle oman viivan, ja pyörätie on aina kadun puolella, OSM Key:segregated | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), keskinopeudet segmenteittäin |
+| kulkutieverkon harmonisointi | rakennuksen lopuksi ennen taajaman 200 metrin katkaisua segmentit yhdistetään kulkutaparyhmittäin: auto vähintään 30 m, pyöräily 25 m, kävely ja juoksu yhdessä samalle kulkuverkolle 22 m; solmu, jossa on tasan kaksi ryhmälle sallittua naapuria, poistetaan ryhmän riveiltä. Eri nopeusrajoituksella rivejä ei yhdistetä, ja yhdistetyn rivin tagi ei tule toisen ryhmän tiestä; ryhmän risteykset eli vähintään kolmen naapurin solmut, joiden välinen segmentti on alle rajan, yhdistetään yhdeksi solmuksi, jonka tunniste on ryhmän eniten naapureita omaava OSM-solmu, ja ryhmän sisäiset rivit poistuvat; muiden ryhmien rivit pitävät solmunsa, joten yhdistetty rivi on vain ryhmän kulkutavoille; umpipäät jäävät omiksi segmenteikseen, eikä umpipään haaran risteystä yhdistetä risteysryhmään; ryhmään liittyvän segmentin viiva jatketaan tunnistesolmuun lyhintä yhteyttä ryhmän sisäisiä rivejä pitkin, eikä viivassa ole peräkkäisiä samoja pisteitä, ja viivan päät ovat segmentin alku- ja loppusolmussa; suojatien ylitys eli tie, jolla on `footway=crossing`, `cycleway=crossing` tai kevyen liikenteen tiellä `crossing`-tagi, jää omaksi segmentikseen pyörällä ja jalan, eikä sen solmuja poisteta | päätös 6.12.2026, autotiet yhdistetään vähintään 30 metrin pätkiin, koska ohitusarvion viiden pisteen interpolointi-ikkuna vastaa noin 33 metriä ajoa 31 km/h nopeudella; muiden kulkutapojen raja on interpolointi-ikkunan matka oletusnopeuksilla pyöräily 15 km/h ja juoksu 10 km/h; kävely ja juoksu yhdessä ja samalla kulkuverkolla; suojatien ylityksen pitää olla oma segmenttinsä niin pyörällä kuin jalan; umpipäät voi jättää, koska niitä ajetaan hitaammin, ja umpipään pitää ainakin olla oma segmenttinsä, eikä osa tietä; viuhkat korjataan lyhimmällä yhteydellä ryhmän sisällä; risteysryhmän sisäinen ajo korjataan myöhemmin segmentin pituudella, issue 10; OSMnx consolidate_intersections. **Päätös 12.12.2026.** Nopeusrajoituksen vaihtuminen on segmentin raja kuten risteys, ja yhdistetyn rivin tagi pysyy ryhmän sisällä. Segmentin alku- ja loppusolmu ovat sen päät, joten viivassa ei ole peräkkäisiä samoja pisteitä | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Tallennus](kayttajapolut.md#tallennus), jakson keruu ja tallennus |
+| `highway=cycleway`, `segregated=yes` ja `foot=designated` tai `foot=yes` | pyöräily kadun puoleiselle puolikkaalle ja kävely omalle viivalle kadusta poispäin, kumpikin kahteen suuntaan oman puolikkaansa oikealle; puolikkaan keskiviiva on neljänneksen leveydestä pyörätien keskiviivasta ja kulkusuunnan viiva kahdeksasosan puolikkaan keskiviivasta; kadun puoli on lähimmän rinnakkaisen ajoneuvotien puoli samoilla rajoilla kuin rinnakkaisen jalkakäytävän tunnistuksessa, enintään 12 m ajoradan reunasta, joka on reunapolygonin reuna silloin, kun polygoni on, ja suuntaero enintään 20°; ilman tunnettua leveyttä tai rinnakkaista katua yhteinen viiva kuten ennen | päätös 6.12.2026, eroteltu pyörätie saa kävelylle oman viivan, ja pyörätie on aina kadun puolella, OSM Key:segregated | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), keskinopeudet segmenteittäin |
 | `highway=cycleway` ja `oneway=yes` | pyöräilyn segmentti vain sallittuun suuntaan | päätös 5.12.2026, pyörätiellä pidetään oikea, jos on kaksisuuntainen pyörätie, ja Mechelininkadulta pitäisi löytyä yksisuuntaiset pyörätiet, OSM Key:oneway | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | `cycleway:right=lane` tai `cycleway:left=lane` tiellä | pyöräkaista `cycle_lane` sille puolelle, yksisuuntainen, ajoradan kulkusuuntaan | päätös 5.12.2026, pyörätiellä pidetään oikea, jos on kaksisuuntainen pyörätie, ja Mechelininkadulta pitäisi löytyä yksisuuntaiset pyörätiet, tieliikennelaki 2 § 10 kohta, OSM Key:cycleway | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | ajoradan segmentti, jonka kulkusuunnan puolella on pyöräkaista `cycle_lane` | ajoradan segmentti ilman pyöräilyä, pyöräily kulkee pyöräkaistalla | päätös 5.12.2026, pyöräily poistetaan autosegmentiltä, kun vieressä on pyöräkaista | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | pientareen segmentti `shoulder` ja sen kulkusuunnan ajoradan segmentti | pientareen segmentti saa pyöräilyn ajoradan kulkusuuntaan. Samalle pientareelle tehdään kävelyn ja juoksun segmentti vastakkaiseen suuntaan, eli kävelijä kulkee vastaantulevan liikenteen puolella, paitsi jos `foot=no` tai `foot=use_sidepath`. Kävely ei ole pientareella kaksisuuntainen. Ajoradan segmentti menettää pyöräilyn pientareen pyöräilyn suunnassa ja kävelyn ja juoksun pientareen kävelyn suunnassa | tieliikennelaki 729/2018 13 §: "Jalankulkijan on käytettävä jalkakäytävää tai piennarta." ja "Ajoradalla jalankulkijan on käytettävä sen vasenta reunaa". 18 §: "polkupyörää tai muuta moottoritonta ajoneuvoa on kuitenkin ajettava oikeanpuoleisella pientareella." **Päätös 8.12.2026.** "ei me tehdä jalankulkijoille kaksisuuntaisia pientareita." **Peruste.** Käyttäjä: "Ajoradan pientareella kävelijän on kuljettava vasenta reunaa." Oikean reunan poikkeusta ei tehdä, koska datassa ei ole tietoa siitä, milloin se on turvallisempi | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | `cycleway:right=track` tai `cycleway:left=track` tiellä | pyörätie `cycleway` sille puolelle, yksisuuntainen, ajoradan kulkusuuntaan. Ajoradan segmentti menettää pyöräilyn kulkusuunnassa, jossa pyörätie on | sama periaate kuin päätöksessä 5.12.2026, jonka mukaan pyöräily poistetaan autosegmentiltä, kun vieressä on pyöräkaista, tieliikennelaki 2 § 11 kohta pyörätie, OSM Key:cycleway | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
-| kaksisuuntaisen ajoradan segmentti | viiva siirretään oikealle 0,25 kertaa Digiroadin leveys eli kaistan keskelle, vain kun leveys tunnetaan | johdettu: oikean ajokaistan keskikohta on neljäsosa leveydestä keskiviivasta. Leveysehto käyttäjän päätös 5.12.2026, katso rivi viivan sivusiirto | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
+| kaksisuuntaisen ajoradan segmentti | viiva siirretään oikealle kaistan keskelle, eli 0,25 kertaa leveys W, katso Ajoradan reunat. W tulee reunapolygonista tai Digiroadin leveydestä, ja muuten se on oletus 6 m | johdettu: oikean ajokaistan keskikohta on neljäsosa leveydestä keskiviivasta. Leveysehto käyttäjän päätös 5.12.2026, korvattu päätöksellä 12.12.2026, katso rivi viivan sivusiirto | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
 | OSM-tiellä ei `oneway`-tagia ja Digiroadin `AJOSUUNTA` on 3 tai 4 | ajoradan segmentti vain Digiroadin ajosuuntaan | Digiroad, tielinkki, Tietolajien kuvaus 2/2026 sivut 17 ja 59. Koodien 3 ja 4 suunta on tulkinta ajosuuntataulukosta | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
-| rinnakkaisen jalkakäytävän testi | tehdään vain, kun Digiroadin leveys tunnetaan. Ajoradan reuna on leveys jaettuna kahdella. Ilman leveyttä jalkakäytävää ei tunnisteta rinnakkaiseksi | katso Rinnakkaisen jalkakäytävän tunnistus, päätös 5.12.2026 | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
+| rinnakkaisen jalkakäytävän testi | tehdään vain, kun reunapolygoni tai Digiroadin leveys on tiedossa. Ajoradan reuna on reunapolygonin reuna, ja ilman polygonia leveys jaettuna kahdella. Ilman kumpaakaan jalkakäytävää ei tunnisteta rinnakkaiseksi | katso Rinnakkaisen jalkakäytävän tunnistus, päätös 5.12.2026 | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 
-Rinnakkaisen jalkakäytävän tunnistus: jalkakäytävä enintään 8 m ajoradan reunasta teillä `residential` ja `unclassified` ja enintään 12 m muilla ajoneuvoteillä, suuntaero enintään 20° ja vähintään 60 % pituudesta. Ajoradan reuna on Digiroadin leveyden puolikas keskiviivasta, ja testi tehdään vain tunnetulla leveydellä. **Päätös 5.12.2026.** Tunnistus tehdään näillä arvoilla. 8 m ja 12 m on luettu Mechelininkadun vedoksen jakaumasta, 20° ja 60 % ovat oletuksia ilman lähdettä. **Päätös 6.12.2026.** Sama tunnistus tehdään myös tielle, jolla on tagi `sidewalk=left`, `right`, `both` tai `yes` puolitageineen: jos sillä puolella on jo erikseen piirretty rinnakkainen jalkakäytävä, jalkakäytävää ei generoida. Tagatulla tiellä testi tehdään myös ilman tunnettua leveyttä keskiviivasta. **Peruste.** OSM:ssä erikseen piirretty jalkakäytävä pitäisi merkitä tagilla `sidewalk:<puoli>=separate`, mutta usein tie on tagattu `sidewalk=<puoli>`, ja kävelyverkkoon syntyi kaksi rinnakkaista jalkakäytävää. Testialueella generointi ohitettiin 115 kertaa.
+Rinnakkaisen jalkakäytävän tunnistus: jalkakäytävä enintään 8 m ajoradan reunasta teillä `residential` ja `unclassified` ja enintään 12 m muilla ajoneuvoteillä, suuntaero enintään 20° ja vähintään 60 % pituudesta. Ajoradan reuna on reunapolygonin reuna, ja ilman polygonia Digiroadin leveyden puolikas keskiviivasta. Testi tehdään vain tunnetulla reunalla. **Päätös 5.12.2026.** Tunnistus tehdään näillä arvoilla. 8 m ja 12 m on luettu Mechelininkadun vedoksen jakaumasta, 20° ja 60 % ovat oletuksia ilman lähdettä. **Päätös 6.12.2026.** Sama tunnistus tehdään myös tielle, jolla on tagi `sidewalk=left`, `right`, `both` tai `yes` puolitageineen: jos sillä puolella on jo erikseen piirretty rinnakkainen jalkakäytävä, jalkakäytävää ei generoida. Tagatulla tiellä testi tehdään myös ilman tunnettua leveyttä keskiviivasta. **Peruste.** OSM:ssä erikseen piirretty jalkakäytävä pitäisi merkitä tagilla `sidewalk:<puoli>=separate`, mutta usein tie on tagattu `sidewalk=<puoli>`, ja kävelyverkkoon syntyi kaksi rinnakkaista jalkakäytävää. Testialueella generointi ohitettiin 115 kertaa.
 
-Kävelyn ja pyöräilyn segmentin siirto oikealle on väylän leveys jaettuna neljällä. Leveys on OSM:n `width`. Jos sitä ei ole, leveys on Helsingin kevyen liikenteen alueen `osan_leveys` siltä alueelta, jonka sisällä on yli puolet väylän viivasta. Jos kumpaakaan ei ole, viivaa ei siirretä. **Päätös 5.12.2026.** Viivoja siirretään vain, kun tien leveys ja jalkakäytävä ovat tiedossa, jolloin ne voi renderöidä siirtämällä viivoja. Viivoja ei siirretä sattumanvaraisesti. **Päätös 5.12.2026.** Jalkakäytävien leveydet haetaan Helsingin Liikenneväylät-aineistosta ja viedään neljän kunnan rakennukseen. Puolet viivasta on oletus ilman lähdettä. Kun väylällä on sekä OSM:n että Helsingin leveys, OSM:n arvo on rakennuksessa nyt ensisijainen. Avoin kysymys, issue [Leveys: OSM width vai Helsingin osan_leveys, kun molemmat löytyvät](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/38).
+Kävelyn ja pyöräilyn segmentin siirto oikealle on väylän leveys jaettuna neljällä. Leveys on ehdokkaiden äänestyksen tulos. Ehdokkaita ovat OSM:n `width` ja Helsingin kevyen liikenteen alueen `osan_leveys` siltä alueelta, jonka sisällä on yli puolet väylän viivasta. Jos kumpaakaan ei ole, viivaa ei siirretä. **Päätös 5.12.2026.** Viivoja siirretään vain, kun tien leveys ja jalkakäytävä ovat tiedossa, jolloin ne voi renderöidä siirtämällä viivoja. Viivoja ei siirretä sattumanvaraisesti. **Päätös 5.12.2026.** Jalkakäytävien leveydet haetaan Helsingin Liikenneväylät-aineistosta ja viedään neljän kunnan rakennukseen. Puolet viivasta on oletus ilman lähdettä. **Päätös 12.12.2026.** Kun väylällä on sekä OSM:n että Helsingin leveys, molemmat ovat ehdokkaita ja äänestävät muiden ehdokkaiden kanssa, katso Ajoradan reunat. OSM:n arvon aiempi ensisijaisuus poistuu. **Peruste.** Äänestys tehdään useasta lähteestä, ja painoilla ei ole lähdettä. Ratkaisee issuen [Leveys: OSM width vai Helsingin osan_leveys, kun molemmat löytyvät](https://github.com/jaakkokorhonen/sujuvuusvilkku/issues/38).
 
 Poistettu virheellinen data: OSM-tie 8034120 Minervankatu, `sidewalk=both`, on kahden lyhyen palan katu risteyksen keskellä, ja sen rakennetut jalkakäytävät kulkivat risteävän ajoradan yli ja saivat pareittain saman avaimen. **Päätös 5.12.2026.** Data pudotetaan aineistosta. **Peruste.** Kyseessä on kirjoitusvirhe, eikä neljällä viivalla ole vaikutusta. Tieltä ei rakenneta jalkakäytäviä.
 
@@ -490,11 +494,15 @@ Alueet, `area=yes`: aukio tai muu alue rakennetaan kuten OpenTripPlanner asetuks
 
 **Käyttötarkoitus.** Mihin kohtaan poikkileikkausta kunkin kulkutavan segmentin viiva piirretään.
 
-**Historia.** Kaavio ja taulukko 9.12.2026.
+**Historia.** Kaavio ja taulukko 9.12.2026, reunapolygonin äänestys ja oletusleveys 12.12.2026.
 
 Kullakin kulkutavalla on oma segmenttinsä ja oma viivansa. Etäisyys mitataan keskiviivasta kulkusuunnan oikealle, W on Digiroadin ajoradan leveys. Auto on lähimpänä keskiviivaa, pyörä sen ja reunan välissä ja kävely uloimpana.
 
-**Ajoradan reunat.** Etäisyydet mitataan ajoradan reunoista. Ensisijainen lähde on Helsingin ajorata-alue `avoindata:YLRE_Katu_ja_viherosat_ajorata_alue`: jokaisessa tien viivan pisteessä mitataan kohtisuoraan etäisyys yhdistetyn ajorata-alueen reunaan oikealle d_O ja vasemmalle d_V. Kunkin ajosuunnan viivat sijoitetaan oman puolen leveydestä d: auto 0,5 d, pyörä 0,75 d ja kävely d. Jos ajorata-aluetta ei ole, d on puolet Digiroadin leveydestä W, jolloin taulukon arvot 0,25 W, 0,375 W ja 0,5 W ovat sama asia. Jos kumpaakaan ei ole, viivat jäävät keskiviivalle. Kun poikkileikkaus osuu risteävään ajorataan, käytetään lähimmän risteyksen ulkopuolisen pisteen etäisyyksiä. Lähteiden äänestys tehdään DuckDB:ssä leveyden äänestystaulussa, ja siirretyt viivat rakennetaan Rustissa. **Päätös 9.12.2026.** Kaistat jaetaan ajorata-alueen polygonille, käyttäjän päätös 9.12.2026, sanamuoto sessiorepossa.
+**Ajoradan reunat.** Etäisyydet mitataan ajoradan reunoista. Ensisijainen lähde on Helsingin ajorata-alue `avoindata:YLRE_Katu_ja_viherosat_ajorata_alue`: jokaisessa tien viivan pisteessä mitataan kohtisuoraan etäisyys yhdistetyn ajorata-alueen reunaan oikealle d_O ja vasemmalle d_V. Kunkin ajosuunnan viivat sijoitetaan oman puolen leveydestä d: auto 0,5 d, pyörä 0,75 d ja kävely d. Jos ajorata-aluetta ei ole, d on puolet Digiroadin leveydestä W, jolloin taulukon arvot 0,25 W, 0,375 W ja 0,5 W ovat sama asia. Jos kumpaakaan ei ole, W on oletus 6 m eli vähintään kaksi 3 m kaistaa, ja d on 3 m. Kun poikkileikkaus osuu risteävään ajorataan, käytetään lähimmän risteyksen ulkopuolisen pisteen etäisyyksiä. Lähteiden äänestys tehdään DuckDB:ssä leveyden äänestystaulussa, ja siirretyt viivat rakennetaan Rustissa. **Päätös 12.12.2026.** Kaistat sijoitetaan reunapolygonin ja keskilinjan väliin. **Peruste.** Käyttäjän päätös 12.12.2026, sanamuoto sessiorepossa. Päätös korvaa päätöksen 9.12.2026 kaistojen jaosta ajorata-alueen polygonille.
+
+**Päätös 12.12.2026.** Reunapolygonin äänestyksessä on yksi ääni lähdettä kohden, ja painoja ei ole. Kaikki ehdokkaat äänestävät, myös kevyen liikenteen OSM:n `width` ja Helsingin `osan_leveys`. Tasapelin ratkaisee kiinteä lähdejärjestys. **Peruste.** Äänestys tehdään useasta lähteestä, ja painoilla ei ole lähdettä, joten ne lisätään vasta, kun data näyttää tarpeen. Lähdejärjestystä ei ole vielä kirjattu tähän.
+
+**Päätös 12.12.2026.** Oletusleveys 6 m säilyy, ja väylällä on aina vähintään kaksi kaistaa. **Peruste.** Käyttäjän päätös 12.12.2026, sanamuoto sessiorepossa. Kaksi kulkutapaa ei koskaan ole samalla viivalla, joten viivojen jättäminen keskiviivalle ei kelpaa. Oletusleveys on kaksi 3 m kaistaa.
 
 ```text
 keskiviiva 0                    0,25 W        0,375 W       reuna 0,5 W
@@ -517,13 +525,43 @@ keskiviiva 0                    0,25 W        0,375 W       reuna 0,5 W
 | 7 moottoritie | `highway=motorway` | 0,25 W | – | – | 58 § |
 | 8 pihakatu | `highway=living_street` | keskiviiva | keskiviiva | keskiviiva | 14 § |
 | 9 yksisuuntainen ajorata | `oneway=yes` tai `AJOSUUNTA` 3/4 | 0 | 0,375 W | 0,5 W | 19 § |
-| leveys tuntematon | ei Digiroadin leveyttä | keskiviiva | keskiviiva | keskiviiva | päätös 5.12.2026 |
+| leveys tuntematon | ei reunapolygonia eikä Digiroadin leveyttä, W on oletus 6 m | 0,25 W eli 1,5 m | 0,375 W eli 2,25 m | 0,5 W eli 3 m | päätös 12.12.2026, korvaa päätöksen 5.12.2026 |
 
-**Päätös 9.12.2026.** Kävely, pyöräily ja autoilu tehdään ajoradalla omina segmentteinään omille viivoilleen, kävely uloimpana. **Peruste.** Käyttäjän päätös 9.12.2026, sanamuoto sessiorepossa; rivi kävelyn segmentti, kaksisuuntainen väylä: "Kävely tehdään kumpaankin suuntaan omana segmenttinään".
+**Päätös 9.12.2026.** Kävely, pyöräily ja autoilu tehdään ajoradalla omina segmentteinään omille viivoilleen, kävely uloimpana. **Peruste.** Käyttäjän päätös 9.12.2026, sanamuoto sessiorepossa; rivi kävelyn segmentti, kaksisuuntainen väylä: "Kävely tehdään kumpaankin suuntaan omana segmenttinään". **Peruste.** Pyöräilijä ja kävelijä eivät voi kulkea päällekkäin, sanamuoto sessiorepossa.
 
 **Oletus.** Pyörän etäisyys 0,375 W on ajokaistan ulomman puolikkaan keskikohta. Laki sanoo vain "niin lähellä ajoradan oikeaa reunaa kuin turvallisuutta vaarantamatta on mahdollista", 19 §, eikä lukua ole muualla.
 
 **Oletus.** Pientareen leveyttä ei ole Digiroadissa, joten piennar piirretään ajoradan reunaan 0,5 W.
+
+### Viivan tasoitus
+
+**Käyttäjän polku.** [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen.
+
+**Standardi.** Ei tunnettua standardia. Menetelmät ovat Chaikinin kulmanleikkaus ja liukuva mediaani.
+
+**Käyttötarkoitus.** Sivuun siirretyn viivan tasoitus niin, ettei risteyksen suu levitä viivaa.
+
+**Historia.** 12.12.2026.
+
+Siirretty viiva tasoitetaan kahdella menetelmällä. Chaikinin kulmanleikkaus tehdään 4 kierrosta. Liukuva mediaani lasketaan 9 pisteen ikkunalla, eli kunkin pisteen ja sen 4 naapurin molemmin puolin. Viivan päissä ikkuna on yksipuolinen, koska viivan pää on risteyksessä, jonka suu levittäisi reunan. Risteyksen suu on enintään 4 pistettä, ja mediaani estää sitä levittämästä viivaa.
+
+**Oletus.** Luvut 4 kierrosta ja 9 pisteen ikkuna ovat oletuksia, koska niille ei ole lähdettä.
+
+**Päätös 12.12.2026.** Tasoitus siirtää viivaa vain sivusuunnassa, ja viivan pituus mitataan tasoittamattomasta viivasta. **Peruste.** Kulkutieverkon harmonisoinnin rajat 30 m, 25 m ja 22 m on johdettu pituudesta, katso rivi kulkutieverkon harmonisointi. Pituuden pitää siksi tulla viivasta, jota tasoitus ei ole muuttanut.
+
+### Pintakerros
+
+**Käyttäjän polku.** [Tieverkon kehityskartta](kayttajapolut.md#tieverkon-kehityskartta).
+
+**Standardi.** OSM wiki [Key:surface](https://wiki.openstreetmap.org/wiki/Key:surface).
+
+**Käyttötarkoitus.** Kävelyrivien pinnan väritys kehitysnäkymässä.
+
+**Historia.** 12.12.2026.
+
+Pintatieto ei kuulu tieverkon tuotantoformaattiin, vaan se on kehitysnäkymän sivutiedostossa. Rivi jaetaan osiin OSM-teiden kaarten mukaan, ja jokaisella osalla on pintaluokka.
+
+**Päätös 12.12.2026.** Varapinta tulee vain, kun rivillä ei ole yhtäkään tunnistettua kaarta. Silloin koko rivi on yksi tuntematon osa. Osittainen varapinta on uusi päätös, jota ei ole tehty. **Peruste.** Tietomalli kirjataan ennen koodia, ja koodin nykyinen käytös kirjataan speksiin sellaisenaan.
 
 ### Liikkumismuodot tageista
 
@@ -550,6 +588,7 @@ keskiviiva 0                    0,25 W        0,375 W       reuna 0,5 W
 | `highway=track`, ei `bicycle=no` | kävely, juoksu ja pyöräily | OSM-wiki [Access restrictions, Finland](https://wiki.openstreetmap.org/wiki/OSM_tags_for_routing/Access_restrictions#Finland), päätös 5.12.2026; Suomen oletus bicycle yes | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | `highway=bridleway` ja `bicycle=yes` tai `bicycle=designated` | kävely, juoksu ja pyöräily | OSM-wiki [Access restrictions, Finland](https://wiki.openstreetmap.org/wiki/OSM_tags_for_routing/Access_restrictions#Finland), päätös 5.12.2026; Suomen oletus bicycle no | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | `highway=bridleway` ilman `bicycle=yes` tai `designated` | kävely ja juoksu | sama | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
+| `bicycle=dismount` | ei pyöräilyä, koska pyörää taluttava kulkee jalan. Esimerkiksi OSM-tie 982934837, kävelykatu, jolla on `bicycle=dismount` ja `foot=designated`, saa kävelyn ja juoksun mutta ei pyöräilyä | **Päätös 12.12.2026.** Käyttäjän päätös 9.12.2026 dataa tarkastettaessa, OSM wiki [Key:bicycle](https://wiki.openstreetmap.org/wiki/Key:bicycle) | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 
 ### Tieverkon sallitut tiet ja pääsysuodatin
 
@@ -578,7 +617,7 @@ Sallitut `highway`-arvot ja pääsysuodatin tulevat OSRM-profiileista [foot.lua]
 | Kulkutapa | Luettava tagi, ensimmäinen osuma voittaa | Estävät arvot | Käyttäjän polku |
 |---|---|---|---|
 | kävely | `foot`, `access` | `no`, `delivery`, `use_sidepath`, viljelykaudella `agricultural` | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
-| pyöräily | `bicycle`, `vehicle`, `access` | `no`, `agricultural`, `forestry`, `delivery`, `use_sidepath` | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
+| pyöräily | `bicycle`, `vehicle`, `access` | `no`, `agricultural`, `forestry`, `delivery`, `use_sidepath`, `dismount` | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | autoilu | OSRM:n `access_tags`-hierarkia, [car.lua](https://github.com/Project-OSRM/osrm-backend/blob/master/profiles/car.lua) | `no`, `agricultural`, `forestry`, `emergency`, `psv`, `taxi`, `bus`, `foot`, `restricted`, `military`, `official`, `customers`, `delivery`, `destination`, `permit`, `residents` ja muut samassa tiedostossa | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 
 **Päätös 8.12.2026.** Arvo `forestry` ei estä kävelyä, ja `agricultural` estää kävelyn vain viljelykaudella. **Peruste.** Käyttäjä: "ei forestry estä kävelemistä suomessa" ja "agricultural vain viljelykaudella". Pyöräilyn estävät arvot pysyvät ennallaan. Avoin kohta: miten viljelykausi toteutetaan, kun aluetiedosto on sama koko sovellusversion ajan. Vuodenaikaan sidottu talvikausi on issue 31.
@@ -619,6 +658,7 @@ Kun käyttödataa kertyy, tieverkkoa parannetaan käyttäjien toteutuneiden reit
 | rinnakkaisen jalkakäytävän osuus pituudesta | 60 % | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | alueen poikittaisten segmenttien solmuraja | 200, OTP `maxAreaNodes` | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | Helsingin leveyden liitos väylään | yli puolet väylän viivasta alueen sisällä | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
+| suojatien läheisyys X | metrimäärä päättämättä. Lähde tieliikennelaki 729/2018 16 §, joka ei anna metrimäärää | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 
 ## Jakso
 
@@ -996,6 +1036,38 @@ classDiagram
 | Osuus | `route.shortName` | linjatunnus, kuten 550 | Digitransit | ei polkua |
 | Paikka | `name`, `lat`, `lon` | | Digitransit | ei polkua |
 | Seurantatila | kaikki kentät | | Avoin nimi, mikään lähde ei anna nimiä | ei polkua |
+
+## Testit elementeittäin
+
+Jokaisen elementin testit ovat tiedostossa [kayttajapolut.md](kayttajapolut.md) niiden polkujen alla, joille elementti kuuluu. Testi vartioi käyttötapausta, joten elementille ei tehdä omaa testiä ilman polkua. Uudelle speksiriville tehdään testi vain, jos polun käyttötapaus sitä vaatii. **Päätös 12.12.2026.** **Peruste.** Testit johdetaan poluista, katso [testit.md](testit.md).
+
+| Elementti | Polut, joiden testit vartioivat elementtiä |
+|---|---|
+| [Solmu](#solmu) | [Tallennus](kayttajapolut.md#tallennus), [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu) |
+| [Tie](#tie) | [Tallennus](kayttajapolut.md#tallennus) |
+| [Risteys](#risteys) | [Tallennus](kayttajapolut.md#tallennus) |
+| [GPS-piste](#gps-piste) | [Tallennus](kayttajapolut.md#tallennus), [Raakadata](kayttajapolut.md#raakadata) |
+| [Segment](#segment) | [Käyttöönotto](kayttajapolut.md#käyttöönotto), [Tallennus](kayttajapolut.md#tallennus), [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), [Datan poisto](kayttajapolut.md#datan-poisto) |
+| [Segmentti tieverkossa](#segmentti-tieverkossa) | [Käyttöönotto](kayttajapolut.md#käyttöönotto), [Tallennus](kayttajapolut.md#tallennus), [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu) |
+| [Tagit](#tagit) | [Tallennus](kayttajapolut.md#tallennus) |
+| [Nopeusrajoitus](#nopeusrajoitus) | [Autoilun nopeusnäyttö](kayttajapolut.md#autoilun-nopeusnäyttö) |
+| [Kuljettu segmentti](#kuljettu-segmentti) | [Tallennus](kayttajapolut.md#tallennus), [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), [Datan poisto](kayttajapolut.md#datan-poisto) |
+| [Rakennuksen lähdetietokanta](#rakennuksen-lähdetietokanta) | [Tallennus](kayttajapolut.md#tallennus), [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), [Autoilun nopeusnäyttö](kayttajapolut.md#autoilun-nopeusnäyttö) |
+| [Maastotietokannan polut ja ajopolut](#maastotietokannan-polut-ja-ajopolut) | [Tallennus](kayttajapolut.md#tallennus) |
+| [Segmenttien rakennussäännöt](#segmenttien-rakennussäännöt) | [Tallennus](kayttajapolut.md#tallennus), [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu) |
+| [Viivan tasoitus](#viivan-tasoitus) | [Tallennus](kayttajapolut.md#tallennus), [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu) |
+| [Pintakerros](#pintakerros) | [Tieverkon kehityskartta](kayttajapolut.md#tieverkon-kehityskartta) |
+| [Liikkumismuodot tageista](#liikkumismuodot-tageista) | [Tallennus](kayttajapolut.md#tallennus) |
+| [Tieverkon sallitut tiet ja pääsysuodatin](#tieverkon-sallitut-tiet-ja-pääsysuodatin) | [Tallennus](kayttajapolut.md#tallennus) |
+| [Oletukset, joita kalibroidaan myöhemmin](#oletukset-joita-kalibroidaan-myöhemmin) | [Tallennus](kayttajapolut.md#tallennus), [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu) |
+| [Jakso](#jakso) | [Tallennus](kayttajapolut.md#tallennus), [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu) |
+| [Sujuvuus](#sujuvuus) | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), [Datan poisto](kayttajapolut.md#datan-poisto) |
+| [Raakadata](#raakadata) | [Raakadata](kayttajapolut.md#raakadata), [Datan poisto](kayttajapolut.md#datan-poisto) |
+| [Äänen luokittelu](#äänen-luokittelu) | [Raakadata](kayttajapolut.md#raakadata) |
+| [Äänitallenne](#äänitallenne) | [Raakadata](kayttajapolut.md#raakadata) |
+| [Osamatkat ja kulkutavan vaihdot](#osamatkat-ja-kulkutavan-vaihdot) | [Raakadata](kayttajapolut.md#raakadata) |
+| [Katselmoinnin korjaukset 5.12.2026](#katselmoinnin-korjaukset-5122026) | [Raakadata](kayttajapolut.md#raakadata) |
+| [Toteutuksessa tehdyt säännöt](#toteutuksessa-tehdyt-säännöt) | [Raakadata](kayttajapolut.md#raakadata) |
 
 ## Elementit ilman käyttäjän polkua
 

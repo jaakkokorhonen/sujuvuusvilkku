@@ -6,12 +6,14 @@ category: sujuvuusvilkku
 type: guide
 status: published
 classification: public
-version: "3.1"
+version: "3.2"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
+  - date: "2026-12-13"
+    change: "Säännöt 27–31, päätökset 12.12.2026"
   - date: "2026-12-09"
     change: "Säännöt 15–22"
   - date: "2026-12-09"
@@ -355,6 +357,66 @@ Idea. Scope on käyttäjän päätös.
 Motiivi. 13.12.2026 kysymykseen karttatiilien rakentamiseen tarvittavasta aineistosta vastattiin aluksi kertomalla, ettei projekti rakenna tiiliä. Käyttäjä vastasi päättävänsä projektin scopen.
 
 Suunnitteluperiaatteet. Sääntö 10, Ei uusia mekanismeja ilman tarvetta. Tarpeen määrittelee käyttäjä.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 27. Briefit kirjoitetaan worktreen ulkopuolelle
+
+Briefit kirjoitetaan scratchpadiin tai muualle worktreen ulkopuolelle, ei worktreen kansioon `notes/`. **Päätös 12.12.2026.**
+
+Idea. Worktreessä on vain se, mikä viedään.
+
+Motiivi. orch kirjoitti briefit worktreen kansioon `notes/` ilman YAML-otsaketta, ja pre-push-tarkistus kaatui siihen joka kerta. Kansio siirrettiin pois ennen jokaista vientiä. Lähde: sessiorepon lessons-learned.md, Jatkokohdat ja puhelintesti 9.12.2026 sekä Koordinaattori teki itse, vienti ja hypoteesit 9.12.2026. Sääntö 11 koskee briefin sisältöä.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 28. Karttatarkistukset headless-selaimella, enintään 9 kuvakaappausta
+
+Karttatarkistukset tehdään headless-selaimella, ei selainpaneelissa, jota käyttäjä katsoo. Kartalta otetaan enintään 9 kuvakaappausta. **Päätös 12.12.2026.**
+
+Idea. Käyttäjän katsoma kartta pysyy paikallaan.
+
+Motiivi. Koordinaattori siirteli karttaa selainpaneelissa, jota käyttäjä katsoi. Kuvakaappausten rajan syytä ei ole kirjattu. Lähde: lessons-learned.md, Katselimen regressio ja tarkistus ennen yhdistämistä 9.12.2026. Käyttäjän sanamuoto 9.12.2026 on sessiorepossa.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 29. Malli ei päätä, onko tehtävä valmis
+
+Käyttäjä päättää, onko tehtävä valmis. Tulos verrataan pyynnön jokaiseen sanaan, ja kartan tulos katsotaan kartalta eikä tekniseltä välittäjältä. **Päätös 12.12.2026.**
+
+Idea. Valmius on käyttäjän arvio, ei mallin.
+
+Motiivi. Matkojen visualisointi julistettiin valmiiksi kolme kertaa agentin raportin perusteella, vaikka matkat eivät erottuneet kartalla. Valmiuden peruste oli tasojärjestys eikä se, mitä kartalla näkyi. Lähde: lessons-learned.md, Katselimen regressio ja tarkistus ennen yhdistämistä 9.12.2026, Visualisointi 9.12.2026 ilta. Käyttäjän sanamuoto 9.12.2026 on sessiorepossa.
+
+Suunnitteluperiaatteet. Hyväksyntä tehdään käyttäjän hyväksyntätestissä.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 30. Priorisointi liiketoiminta-arvon mukaan, yksi tehtävä kerrallaan
+
+Tehtävät priorisoidaan liiketoiminta-arvon mukaan, ja työ tehdään yksi tehtävä kerrallaan. **Päätös 12.12.2026.**
+
+Idea. Tärkein tehtävä valmistuu ensin.
+
+Motiivi. Käyttäjä odotti kolme tuntia ensimmäistä korjattua karttaa, koska koordinaattori käynnisti rinnalle raportteja, dashboardin ja sprintin. Lähde: lessons-learned.md, Ilta 9.12.2026. Käyttäjän sanamuoto 9.12.2026 on sessiorepossa.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 31. Suunnitelman ja koodin ero tarkistetaan päätöksistä
+
+Ennen kuin suunnitelman ja koodin ero sanotaan poikkeamaksi, päätökset haetaan commit-viesteistä ja dokumenteista. **Päätös 12.12.2026.**
+
+Idea. Ero voi olla päätös, joka on kirjattu muualle kuin suunnitelmaan.
+
+Motiivi. generoi-dot löysi kolme suunniteltua kaarta, joita koodissa ei enää ollut. Ne poistettiin käyttäjän päätöksillä commiteissa a338e97 ja 7899464, joten ne olivat päätöksiä eivätkä poikkeamia. Lähde: lessons-learned.md, Koordinaattori teki itse, vienti ja hypoteesit 9.12.2026.
+
+Suunnitteluperiaatteet. Jokaisella luvulla on lähde.
 
 Kirjallisuus. Ei luettua lähdettä.
 

@@ -5,12 +5,14 @@ tags:
 category: sujuvuusvilkku
 type: guide
 status: draft
-version: "1.0"
+version: "1.1"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-07"
 next_review: "2027-03-07"
 changelog:
+  - date: "2026-12-13"
+    change: "Releasen jälkeen generoi-dot ja mallit kansioon docs/mallit"
   - date: "2026-12-09"
     change: "UTC-kellonajoille lisätty Suomen aika"
   - date: "2026-12-08"
@@ -67,6 +69,8 @@ Pohjakartta ja tieverkko eivät ole sovelluksessa, eikä työnkulku rakenna niit
 **Miten julkaisija päivittää verkot.** Pohjakartta rajataan komennolla `pmtiles extract --region=<alueen raja> --maxzoom=12`, joka ottaa mukaan jokaisen aluetta leikkaavan tiilen tasoilla 0–12. Tiilet ovat kokonaisia, joten pienen zoomaustason tiilet kattavat paljon laajemman alueen kuin postinumeroalue. Esimerkiksi alueen 00430 pohjakartassa on 19 tiiltä tasoilla 0–12, ja Helsingin leveysasteella tason 6 tiili on noin 311 km ja tason 12 tiili noin 4,9 km leveä, tarkistettu releasesta `pohjakartat-v0.0.1-testi.37` 7.12.2026. Julkaisija rakentaa tieverkot komennolla `cd tieverkko && APP_VERSION_NAME=<versio> cargo run --release -- tieverkot LAHDEKANSIO RAJAKANSIO ULOSKANSIO` ja pohjakartat komennolla `cd tieverkko && APP_VERSION_NAME=<versio> cargo run --release -- pohjakartat RAJAKANSIO ULOSKANSIO` ja julkaisee ne releaseihin `pohjakartat-v<versio>-<0–9>` ja `tieverkot-v<versio>-<0–9>` postinumeron ensimmäisen numeron mukaan ennen kuin julkaisee saman version sovelluksen tagista. Kun puhelin saa uuden sovellusversion, se lataa uudet tiedostot alueilla, joilla käyttäjä tallentaa.
 
 Aluetiedostot ovat tuotetta, joten ne julkaistaan GitHubissa. **Päätös 6.12.2026.** Aluetiedostot julkaistaan GitHubissa. **Peruste.** Ne ovat tuotetta. Kahteen releaseen jaetaan, koska yhteen releaseen mahtuu enintään 1000 liitettä, [GitHubin ohje](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), ja tiedostoja on 1 254 eli 627 alueelle pohjakartta ja tieverkko. Rakennusaineisto ja välitiedostot ovat Gitean sessiorepossa. Pohjakartat ja tieverkot rakentaa Rust-ohjelma `tieverkko/` alikomennoilla `pohjakartat` ja `tieverkot`, katso README. Pohjakartta on Protomapsin koosteen 20261203 ote tasoille 0–12. **Päätös 5.12.2026.** Pohjakartta rajataan tasolle 12. **Peruste.** Protomapsin [Roads.java](https://github.com/protomaps/basemaps/blob/main/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java) antaa asuinkaduille ja luokittelemattomille teille alimmaksi tasoksi 12. Kartta suurentuu tason 12 yli, koska MapLibre venyttää tason 12 tiiliä. **Päätös 4.12.2026.** Tieverkolle ei tule työnkulkua.
+
+**Releasen jälkeen.** Kun release on tehty, ajetaan työkalu `generoi-dot`, ja toteutus ja ero suunnitelmaan tallennetaan kansioon `docs/mallit/<release>/`. **Päätös 12.12.2026.** **Peruste.** Suunnitelman ja toteutuksen vertailu on päätetty 8.12.2026, katso [tietomalli.md](tietomalli.md#rakennuksen-kutsu--ja-taulumalli), ja jokaisesta releasesta tuotetaan toteutunut malli.
 
 Lopuksi työnkulku luo GitHub Releasen, johon liitetään:
 
