@@ -563,6 +563,16 @@ keskiviiva 0                    0,25 W        0,375 W       reuna 0,5 W
 
 **Oletus.** Pientareen leveyttä ei ole Digiroadissa, joten piennar piirretään ajoradan reunaan 0,5 W.
 
+### Poikkileikkaus risteävällä ajoradalla
+
+**Käyttäjän polku.** [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen.
+
+**Historia.** 13.12.2026.
+
+**Päätös 13.12.2026, sillat ja rampit.** Sillat ja rampit ovat tavallisia ajoratoja. Eri tasolla kulkeva ajorata ei katkaise alla tai päällä kulkevan tien reunaviivaa, eikä sen kohtaa käytetä reunan mittaukseen. Jos reuna ei näy, esimerkiksi ilmakuvassa sillan alla, reunaviivalla on siinä kohdassa vähemmän ääniä, ja reuna määräytyy jäljellä olevasta datasta. **Peruste.** Käyttäjän sanat: "Niin, sillat ja rampit on kaistoja siinä missä muutkin." ja "No sitten reunaviivalle on vaan vähemmän äänestysdataa, jos ei näy ilmakuvassa. Mitä sitten?" Eritasoliittymässä ramppi tai silta ylittää ajoradan ilman yhteistä OSM-solmua. Siksi kohta ei ole risteys osion Risteys määritelmän mukaan, eikä osion Ajoradan reunat sääntö risteävästä ajoradasta koske sitä sanamuotonsa mukaan.
+
+**Päätös 13.12.2026, liikenneympyrät.** Liikenneympyrä käsitellään kuten muut poikkeuksellisen muotoiset risteykset. Se on tavallinen tasoristeys, ja siihen sovelletaan samoja risteyssääntöjä kuin muihin risteyksiin, myös osion Ajoradan reunat sääntöä lähimmästä risteyksen ulkopuolisesta pisteestä. **Peruste.** Käyttäjän sanat: "liikenneympyrää käsitellään niin kuin muitakin poikkeuksellisen muotoisia risteyksiä. ei siinä ole mitään tasoristeystä mikä olisi piilossa".
+
 ### Viivan tasoitus
 
 **Käyttäjän polku.** [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen.
