@@ -2,8 +2,8 @@
 //! aluetiedostot. Korvaa aiemmat Python-skriptit build-network.py ja jaa-alueet.py.
 //! Säännöt: tietomalli.md osiot Segmentti tieverkossa, Tagit, Solmu ja Segmenttien rakennussäännöt.
 //! Ajo kansiossa tieverkko/: cargo run --release -- KOMENTO. Komennot:
-//!   LAHDEKANSIO RAJAKANSIO ULOSKANSIO [ALUE ...]  hakee puuttuvat lähteet, muodostaa tieverkot ALUE.db ja pohjakartat ALUE.pmtiles
-//!   tieverkot LAHDEKANSIO RAJAKANSIO ULOSKANSIO [ALUE ...]  hakee puuttuvat lähteet ja muodostaa vain tieverkot
+//!   LAHDEKANSIO RAJAKANSIO ULOSKANSIO [ALUE ...]  vaatii lähteet kansiossa, muodostaa tieverkot ALUE.db ja pohjakartat ALUE.pmtiles
+//!   tieverkot LAHDEKANSIO RAJAKANSIO ULOSKANSIO [ALUE ...]  vaatii lähteet kansiossa ja muodostaa vain tieverkot
 //!   pohjakartat RAJAKANSIO ULOSKANSIO [ALUE ...]  vain pohjakartat
 //!   hae LAHDEKANSIO  vain lähteiden haku, hae.rs
 //!   postinumerot KANSIO  hakee ja siivoaa kaikki Suomen postinumeroalueet, hae.rs
@@ -14,7 +14,7 @@
 //! Yksi tiedosto rajauksen sisältä: LAHDEKANSIO RAJAKANSIO --polygon RAJAUS.geojson ULOS.db,
 //! esimerkiksi testien test/tieverkkoSQLite.db rajauksella scripts/kehitys-alue.geojson.
 //! Valitsin --nopeusalueet ETULIITE kirjoittaa nopeusrajoitusalueen linkit ETULIITE-sql.geojson.
-//! Valitsin --salli-lataus sallii verkkohaun. Ilman sitä ohjelma tulostaa, mitä ladataan, arvioidun koon ja keston sekä kohteen, ja pysähtyy.
+//! Rakennus ei lataa lähteitä, vaan pysähtyy virheeseen, jos odotettua lähdedataa ei löydy. Valitsin --salli-lataus sallii verkkohaun alikomennoissa hae ja pohjakartat. Ilman sitä ohjelma tulostaa, mitä ladataan, arvioidun koon ja keston sekä kohteen, ja pysähtyy.
 //! Moduulit: lahteet (lähteet muistikantaan), osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
 //! pientareet, alueet), harm (harmonisointi), alueet (aluetiedostot), geom (viivafunktiot).
 mod aanestys;
@@ -135,7 +135,7 @@ fn pohjakartat_lupa(out: &str) {
     }
 }
 
-/// Hakee puuttuvat lähteet ja muodostaa tieverkot. a: ohjelma, LAHDEKANSIO, RAJAKANSIO, ULOSKANSIO ja alueet,
+/// Pysähtyy virheeseen, jos lähteitä puuttuu, ja muodostaa tieverkot. Rakennus ei lataa; lataus on alikomento hae. a: ohjelma, LAHDEKANSIO, RAJAKANSIO, ULOSKANSIO ja alueet,
 /// tai ohjelma, LAHDEKANSIO, RAJAKANSIO, --polygon, RAJAUS ja ULOS.db.
 fn tieverkot(mut a: Vec<String>) {
     let t0 = Instant::now();
@@ -150,7 +150,7 @@ fn tieverkot(mut a: Vec<String>) {
         p
     } else { hae::maakuntapaketit(&alue_tiedostot) };
     eprintln!("Digiroad-paketit {}", paketit.join(","));
-    hae::hae(std::path::Path::new(&a[1]), &paketit);
+    hae::vaadi_lahteet(std::path::Path::new(&a[1]), &paketit);
     if !rajaus {
         alueet::versio();
         std::fs::create_dir_all(std::path::Path::new(&a[3]).join("tyo")).unwrap();

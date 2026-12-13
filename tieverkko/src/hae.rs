@@ -250,6 +250,35 @@ pub fn hae(lahde: &Path, paketit: &[String]) {
     if let Ok(v) = std::env::var("MML_BBOX") { mml(&tv, &v); }
 }
 
+/// Rakennuksen odottamat lähdetiedostot, jotka puuttuvat kansiosta lahde. Rakennus ei lataa mitään, vaan pysähtyy, jos lista ei ole tyhjä.
+/// Syy: väärä lähdekansio sai rakennuksen 13.12.2026 lataamaan koko Suomen otteen ja rakentamaan siitä, ja muisti loppui.
+pub fn puuttuvat_lahteet(lahde: &Path, paketit: &[String]) -> Vec<String> {
+    let tv = lahde.join("tieverkko-lahteet");
+    let mut f = vec![lahde.join("geofabrik").join("finland-latest.osm.pbf"), lahde.join("geofabrik").join("finland-latest.osm.pbf.md5")];
+    for n in ["taajama.json", "helsinki-kevytliikenne.json", "helsinki-ajorata.json"] { f.push(tv.join(n)); }
+    if let Ok(v) = std::env::var("MML_BBOX") {
+        if let Some((nimi, _)) = v.split_once(':') { f.push(tv.join("mml").join(format!("{}-tieviiva.json", ilman_aakkosia(nimi)))); }
+    }
+    let mut puuttuu: Vec<String> = f.iter().filter(|x| !x.is_file() || std::fs::metadata(x).map_or(true, |m| m.len() == 0)).map(|x| x.display().to_string()).collect();
+    puuttuu.extend(puuttuvat(&tv, paketit).iter().map(|p| tv.join("digiroad").join(p).display().to_string()));
+    puuttuu
+}
+
+/// Pysähtyy virheeseen, jos odotettua lähdedataa ei löydy, ja tarkistaa otteen md5:n. Ei verkkoyhteyttä.
+pub fn vaadi_lahteet(lahde: &Path, paketit: &[String]) {
+    let p = puuttuvat_lahteet(lahde, paketit);
+    if !p.is_empty() {
+        eprintln!("Odotettua lähdedataa ei löydy lähdekansiosta {}:", lahde.display());
+        for x in &p { eprintln!("  puuttuu {x}"); }
+        eprintln!("Tarkista, että LAHDEKANSIO on lähteiden juuri, jossa ovat geofabrik/ ja tieverkko-lahteet/. Puuttuvat lähteet haetaan erikseen alikomennolla hae.");
+        std::process::exit(1);
+    }
+    let pbf = lahde.join("geofabrik").join("finland-latest.osm.pbf");
+    let odotettu = std::fs::read_to_string(pbf.with_extension("pbf.md5")).unwrap().split_whitespace().next().unwrap_or("").to_string();
+    let laskettu = md5_tiedosto(&pbf);
+    if laskettu != odotettu { eprintln!("md5-virhe: {}, odotettu {odotettu}, laskettu {laskettu}", pbf.display()); std::process::exit(1); }
+}
+
 /// Purkaa paketista rakennuksen tietolajit: <alue>/DR_X.* kansioon digiroad/<paketti>/<alue>/ tai liikennemerkit/<paketti>/<alue>/.
 fn pura(zip: &Path, tv: &Path, paketti: &str) {
     let mut a = zip::ZipArchive::new(std::fs::File::open(zip).unwrap()).unwrap();
@@ -402,6 +431,22 @@ mod testit {
         let p = vec!["UUSIMAA".to_string(), "PAIJAT-HAME".to_string()];
         assert_eq!(puuttuvat(&tv, &p), vec!["PAIJAT-HAME".to_string()]);
         std::fs::remove_dir_all(&tv).unwrap();
+    }
+    #[test]
+    fn rakennus_vaatii_lahteet_eika_lataa() {
+        let l = std::env::temp_dir().join(format!("tieverkko-lv-{}", std::process::id()));
+        let tv = l.join("tieverkko-lahteet");
+        std::fs::create_dir_all(tv.join("digiroad").join("UUSIMAA")).unwrap();
+        let p = vec!["UUSIMAA".to_string()];
+        // Väärä juuri, kuten 13.12.2026: tieverkko-lahteet annettu juureksi.
+        assert!(puuttuvat_lahteet(&tv, &p).iter().any(|x| x.ends_with("finland-latest.osm.pbf")));
+        std::fs::create_dir_all(l.join("geofabrik")).unwrap();
+        for f in [l.join("geofabrik/finland-latest.osm.pbf"), l.join("geofabrik/finland-latest.osm.pbf.md5"), tv.join("taajama.json"), tv.join("helsinki-kevytliikenne.json"), tv.join("helsinki-ajorata.json")] {
+            std::fs::write(f, "x").unwrap();
+        }
+        assert_eq!(puuttuvat_lahteet(&l, &p), Vec::<String>::new());
+        assert_eq!(puuttuvat_lahteet(&l, &["PAIJAT-HAME".to_string()]).len(), 1);
+        std::fs::remove_dir_all(&l).unwrap();
     }
     #[test]
     fn ulkokeha_vastapaivaan() {

@@ -58,6 +58,8 @@ cd tieverkko
 APP_VERSION_NAME=<versio> cargo run --release -- tieverkot ../../sujuvuusvilkku-sessio/lahteet ../../sujuvuusvilkku-sessio/lahteet/rajat ../alueet
 ```
 
+Rakennus ei lataa lähteitä, vaan pysähtyy virheeseen ja listaa puuttuvat tiedostot, jos odotettua lähdedataa ei löydy. Puuttuvat lähteet haetaan ensin komennolla `cd tieverkko && DIGIROAD_PAKETIT=UUSIMAA cargo run --release -- hae LAHDEKANSIO --salli-lataus`. LAHDEKANSIO on lähteiden juuri, jossa ovat `geofabrik/` ja `tieverkko-lahteet/`.
+
 Vaihe 1 on `tieverkko/src/lahteet.rs`. Se lukee lähteet muistissa olevaan DuckDB-kantaan, lisää maastotietokannan polut ja ajopolut OSM-teiksi ja kirjoittaa tauluun `lahde_meta` rivit `osm_base`, `area`, `digiroad` ja `mml`. Vaihe 2 on Rust-ohjelma kansiossa `tieverkko`. Se rakentaa koko alueen segmentit tietomallin säännöillä, harmonisoi kulkutieverkon kulkutaparyhmittäin, katkaisee taajaman yli 200 metrin segmentit noin 200 metrin välein ja katkaisee postinumeroalueen rajan ylittävän segmentin rajalla. Kukin osa tallentuu alueeseen, jonka sisällä sen keskipiste on. Ohjelma kirjoittaa jokaiselle alueelle tiedoston `<postinumero>-<sha256>-v<versio>.db`, versio ympäristömuuttujasta `APP_VERSION_NAME`, jossa on taulut `segment` ja `meta`. Kesto on noin 2,5 minuuttia ja muistia kuluu 4,8 gigatavua, mitattu 7.12.2026.
 
 **Päätetty 7.12.2026, toteutus kesken.** Rust-ohjelma pitää DuckDB-kannan muistissa ilman tiedostoa `lahteet.duckdb`, ja rakennus käynnistyy yhdellä komennolla `cargo run --release`. Pientareen kävely vastaantulevan liikenteen puolella, tietomalli.md päätös 8.12.2026, ei ole vielä Rust-ohjelmassa. Liitoksen 8 metriä ja 30 astetta ovat tietomallin oletuksia, joita ei ole kalibroitu, issue 34.
