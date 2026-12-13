@@ -6,12 +6,14 @@ category: sujuvuusvilkku
 type: guide
 status: published
 classification: public
-version: "3.9"
+version: "3.10"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
+  - date: "2026-12-13"
+    change: "Poikkeus säännöstä Historia säilyy: sessiodatan repon historia"
   - date: "2026-12-13"
     change: "Sääntö Raskaat ajot yksi kerrallaan muistin mukaan"
   - date: "2026-12-13"
@@ -193,6 +195,8 @@ Motiivi. Rebase luo commiteille uudet tunnisteet ja vaatii force-pushin. Samoja 
 Suunnitteluperiaatteet. Jokaisella luvulla on lähde. Sama ohjelma tuottaa samoista lähteistä samat tiedostot.
 
 Kirjallisuus. Scott Chacon ja Ben Straub, Pro Git, 2. painos, 2014, luku 3.6.
+
+Poikkeus. **Päätös 13.12.2026.** Käyttäjän päätöksellä sessiodatan repon historiasta poistettiin lähdedata, koska lähdedata pidetään vain ulkoisella levyllä. Historian vanhat lähdetiedostot ja vanhojen ja uusien commit-tunnisteiden kartta arkistoitiin ulkoiselle levylle ennen uudelleenkirjoitusta. Poikkeus koskee vain tätä kertaa, eikä se koske sovellusrepoa.
 
 ### Vastaa ensimmäisellä lauseella
 
