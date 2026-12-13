@@ -5,12 +5,14 @@ tags:
 category: sujuvuusvilkku
 type: guide
 status: draft
-version: "1.3"
+version: "1.4"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-07"
 next_review: "2027-03-07"
 changelog:
+  - date: "2026-12-13"
+    change: Reunapolygonin tasapelin lähdejärjestys
   - date: "2026-12-07"
     change: Frontmatter lisätty
   - date: "2026-12-09"
@@ -500,7 +502,7 @@ Kullakin kulkutavalla on oma segmenttinsä ja oma viivansa. Etäisyys mitataan k
 
 **Ajoradan reunat.** Etäisyydet mitataan ajoradan reunoista. Ensisijainen lähde on Helsingin ajorata-alue `avoindata:YLRE_Katu_ja_viherosat_ajorata_alue`: jokaisessa tien viivan pisteessä mitataan kohtisuoraan etäisyys yhdistetyn ajorata-alueen reunaan oikealle d_O ja vasemmalle d_V. Kunkin ajosuunnan viivat sijoitetaan oman puolen leveydestä d: auto 0,5 d, pyörä 0,75 d ja kävely d. Jos ajorata-aluetta ei ole, d on puolet Digiroadin leveydestä W, jolloin taulukon arvot 0,25 W, 0,375 W ja 0,5 W ovat sama asia. Jos kumpaakaan ei ole, W on oletus 6 m eli vähintään kaksi 3 m kaistaa, ja d on 3 m. Kun poikkileikkaus osuu risteävään ajorataan, käytetään lähimmän risteyksen ulkopuolisen pisteen etäisyyksiä. Lähteiden äänestys tehdään DuckDB:ssä leveyden äänestystaulussa, ja siirretyt viivat rakennetaan Rustissa. **Päätös 12.12.2026.** Kaistat sijoitetaan reunapolygonin ja keskilinjan väliin. **Peruste.** Käyttäjän päätös 12.12.2026, sanamuoto sessiorepossa. Päätös korvaa päätöksen 9.12.2026 kaistojen jaosta ajorata-alueen polygonille.
 
-**Päätös 12.12.2026.** Reunapolygonin äänestyksessä on yksi ääni lähdettä kohden, ja painoja ei ole. Kaikki ehdokkaat äänestävät, myös kevyen liikenteen OSM:n `width` ja Helsingin `osan_leveys`. Tasapelin ratkaisee kiinteä lähdejärjestys. **Peruste.** Äänestys tehdään useasta lähteestä, ja painoilla ei ole lähdettä, joten ne lisätään vasta, kun data näyttää tarpeen. Lähdejärjestystä ei ole vielä kirjattu tähän.
+**Päätös 12.12.2026.** Reunapolygonin äänestyksessä on yksi ääni lähdettä kohden, ja painoja ei ole. Kaikki ehdokkaat äänestävät, myös kevyen liikenteen OSM:n `width` ja Helsingin `osan_leveys`. Tasapelin ratkaisee kiinteä lähdejärjestys, jossa tarkimmin mitattu lähde voittaa: Helsingin ajorata-alue, Helsingin `osan_leveys`, OSM:n `width`, Digiroadin leveys, tieluokan mediaanileveys ja oletusleveys. Esimerkiksi kun OSM:n `width` on 3 m ja `osan_leveys` 4 m, valitaan 4 m. Järjestys on käyttäjän päätös 13.12.2026. **Peruste.** Äänestys tehdään useasta lähteestä, ja painoilla ei ole lähdettä, joten ne lisätään vasta, kun data näyttää tarpeen. Lähdejärjestystä ei ole vielä kirjattu tähän.
 
 **Päätös 12.12.2026.** Oletusleveys 6 m säilyy, ja väylällä on aina vähintään kaksi kaistaa. **Peruste.** Käyttäjän päätös 12.12.2026, sanamuoto sessiorepossa. Kaksi kulkutapaa ei koskaan ole samalla viivalla, joten viivojen jättäminen keskiviivalle ei kelpaa. Oletusleveys on kaksi 3 m kaistaa.
 
