@@ -270,7 +270,9 @@ Pihakatu `highway=living_street` saa nopeusrajoituksen 20, jos Digiroadissa ei o
 
 Pihakatu on liikennemerkillä E24 osoitettu katu. Pihatie `highway=service` ja ajopistoke eivät ole pihakatuja, eikä niillä ole omaa lakisääteistä nopeusrajoitusta: pihatie ja ajopistoke eivät saa nopeusrajoitusta, ellei Digiroadissa ole arvoa, eivätkä ne saa nopeusrajoitusalueen arvoa eivätkä oletusrajoitusta (käyttäjä 9.12.2026, esimerkki OSM 10508733), koska tontin piha ei ole yleiselle liikenteelle tarkoitettu tai yleisesti liikenteeseen käytetty alue eikä siten tie; tieliikennelaki 729/2018 1 § ja 2 § 1 kohta. Pihakatu pitää 20 myös nopeusrajoitusalueen sisällä, kun Digiroadissa ei ole arvoa; lähde [Liikenneturva, pihakatu nopeusrajoitusalueen sisällä](https://www.liikenneturva.fi/kysymykset-ja-vastaukset/pihakatu-nopeusrajoitusalueen-sisalla/). **Päätös 9.12.2026.**
 
-Nopeusrajoituksen arvo tulee pätemisjärjestyksessä Väylävirastosta, Digiroadista ja OSM:n `maxspeed`-tagista, päätös 13.12.2026 osiossa Lähdeaineistojen sijainti, nimet ja avaimet. Toteutus lukee vielä vain Digiroadin ja lain oletuksen. **Päätös 5.12.2026, korvattu 13.12.2026.** Digiroad on nopeusrajoituksen luvun master. OSM voi auttaa tulkitsemaan, mille kadulle sitä sovelletaan. Mikä tahansa OSM:n ajoneuvotie, jota ei ole liitetty Digiroadiin, saa nopeusrajoitusalueen arvon, jos se alkaa tai päättyy alueen kadulle liittyvän palan solmuun, koska nopeusrajoitusalue koskee kaikkia sen sisällä olevia teitä. Muuten se saa oletusrajoituksen.
+Nopeusrajoituksen arvo tulee vain Digiroadista tai lain oletuksesta, ei OSM:n `maxspeed`-tagista. OSM auttaa vain päättämään, mihin segmenttiin Digiroadin arvo liitetään. **Päätös 5.12.2026.** Digiroad on nopeusrajoituksen luvun master. OSM voi auttaa tulkitsemaan, mille kadulle sitä sovelletaan. Mikä tahansa OSM:n ajoneuvotie, jota ei ole liitetty Digiroadiin, saa nopeusrajoitusalueen arvon, jos se alkaa tai päättyy alueen kadulle liittyvän palan solmuun, koska nopeusrajoitusalue koskee kaikkia sen sisällä olevia teitä. Muuten se saa oletusrajoituksen.
+
+**Päätös 13.12.2026.** Nopeusrajoituksen arvo tulee pätemisjärjestyksessä Väylävirastosta, Digiroadista ja OSM:n `maxspeed`-tagista, katso päätös 13.12.2026 osiossa Lähdeaineistojen sijainti, nimet ja avaimet. Toteutus lukee vielä vain Digiroadin ja lain oletuksen.
 
 Nopeusrajoitusalue: Digiroadin liikennemerkit C34 Nopeusrajoitusalue, koodi 363, ja C35 Nopeusrajoitusalue päättyy, koodi 364, tietolaji Liikennemerkki, Tietolajien kuvaus 2/2026 s. 35. Alue alkaa merkistä C34 ja etenee vain merkin takana olevaan suuntaan linkeille, joiden Digiroadin nopeusrajoitus on merkin arvo. Alue ei etene linkille, jolla on päättymismerkki C35 tai eri arvon C34. **Päätös 5.12.2026.** Skenaario 2 viedään tieverkon rakennukseen. Merkin vaikutussuunnan koodit 4 kohti linkin loppua ja 3 kohti alkua ovat tulkinta Tietolajien kuvauksen ajosuuntataulukosta, koska liikennemerkkitaulukossa niitä ei ole selitetty.
 
@@ -615,11 +617,11 @@ Siirretty viiva tasoitetaan kahdella menetelmällä. Chaikinin kulmanleikkaus te
 
 **Käyttötarkoitus.** Kävelyrivien pinnan väritys kehitysnäkymässä.
 
-**Historia.** 12.12.2026, pätemisjärjestys 13.12.2026.
+**Historia.** 12.12.2026.
 
 Pintatieto ei kuulu tieverkon tuotantoformaattiin, vaan se on kehitysnäkymän sivutiedostossa. Rivi jaetaan osiin OSM-teiden kaarten mukaan, ja jokaisella osalla on pintaluokka.
 
-**Päätös 12.12.2026, korvattu 13.12.2026.** Varapinta tulee vain, kun rivillä ei ole yhtäkään tunnistettua kaarta. Silloin koko rivi on yksi tuntematon osa. Osittainen varapinta on uusi päätös, jota ei ole tehty. **Peruste.** Tietomalli kirjataan ennen koodia, ja koodin nykyinen käytös kirjataan speksiin sellaisenaan.
+**Päätös 12.12.2026.** Varapinta tulee vain, kun rivillä ei ole yhtäkään tunnistettua kaarta. Silloin koko rivi on yksi tuntematon osa. Osittainen varapinta on uusi päätös, jota ei ole tehty. **Peruste.** Tietomalli kirjataan ennen koodia, ja koodin nykyinen käytös kirjataan speksiin sellaisenaan.
 
 **Päätös 13.12.2026.** Pinnalla on pätemisjärjestys: ensin Helsingin katualueaineiston `materiaali` ja viimeisenä OSM:n `surface`. Järjestys koskee myös osittain tuntemattomia rivejä, joten jokainen osa saa pinnan ensimmäisestä lähteestä, jolla sille on arvo, ja edellinen päätös varapinnasta vain kokonaan tuntemattomalle riville korvataan. Esimerkiksi Helsingissä kadun osa, jolle katualueaineisto antaa Asfalttibetoni, saa sen, vaikka OSM:ssä olisi `surface=paving_stones`, ja osa ilman katualuetta saa OSM:n arvon. **Peruste.** Käyttäjän sanoin "No varmaan ensisijaisesti käyttää Helsingin katualueaineistoa ja sitten viimeisenä OSM-karttoja. Ja nyt varmaan sitten ilmakuvasta ja pintakeilaus-aineistosta saadaan lisää dataa.", välitetty koordinaattorisessiosta. Toteutus ei vielä lue Helsingin katualueaineistoa pinnalle.
 
