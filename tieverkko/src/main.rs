@@ -306,11 +306,13 @@ fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pient
         // Helsingin osan_leveys. Näin saman kohteen ehdokkaat ovat samassa yksikössä.
         if VEHICLE.contains(t.get("highway").map(|s| s.as_str()).unwrap_or("")) {
             if let Some(v) = mt.as_ref().and_then(|m| digiroad::width_at(&dr.lev, m)) { rivit.push((kohde.clone(), "leveys", "digiroad", v.to_string())); }
-            // Risteys tietomallin mukaan: solmu, jota käyttää useampi tie. tihenna säilyttää kärjet, joten kärki tunnistetaan koordinaatista.
-            let ris: Vec<(f64, f64)> = ids.iter().filter(|n| o.uses.get(n).is_some_and(|c| *c > 1)).map(|n| o.nodes_map[n]).collect();
-            for (i, p) in geom::tihenna(&o.coords(ids), geom::TIHENNYS_M).chunks(2).enumerate() {
-                pisteet.push((*pid, w.id, i as i64, p[0], p[1], ris.iter().any(|q| q.0 == p[0] && q.1 == p[1])));
-            }
+            // Risteys tietomallin mukaan (tietomalli.md osio Risteys): solmu, jota käyttää useampi tie, solmutunnisteesta.
+            // Tihennetyn viivan pisteistä risteyksiä ovat ne kärjet, joiden solmu on risteys, geom::tihennetyt_karjet.
+            let c = o.coords(ids);
+            let t = geom::tihenna(&c, geom::TIHENNYS_M);
+            let mut ris = vec![false; t.len() / 2];
+            for (n, j) in ids.iter().zip(geom::tihennetyt_karjet(&c, geom::TIHENNYS_M)) { if o.uses.get(n).is_some_and(|u| *u > 1) { ris[j] = true; } }
+            for (i, p) in t.chunks(2).enumerate() { pisteet.push((*pid, w.id, i as i64, p[0], p[1], ris[i])); }
         } else {
             if let Some(v) = t.get("width").filter(|_| osm::width_m(t).is_some()) { rivit.push((kohde.clone(), "leveys", "osm", v.clone())); }
             let g = o.coords(ids);

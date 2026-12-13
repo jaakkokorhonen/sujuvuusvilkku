@@ -207,6 +207,21 @@ pub fn mediaani9(x: &[f64]) -> Vec<f64> {
     }).collect()
 }
 
+/// Alkuperäisten kärkien järjestysnumerot funktion tihenna tuloksessa samalla välillä: kärjen i paikka on kärkeä edeltävien
+/// sivujen osien määrän summa.
+pub fn tihennetyt_karjet(c: &[f64], vali: f64) -> Vec<usize> {
+    let n = c.len() / 2;
+    let mut out = Vec::with_capacity(n); let mut k0 = 0;
+    for i in 0..n {
+        out.push(k0);
+        if i + 1 < n {
+            let (dx, dy) = (c[2 * i + 2] - c[2 * i], c[2 * i + 3] - c[2 * i + 1]);
+            k0 += ((dx * dx + dy * dy).sqrt() / vali).ceil().max(1.0) as usize;
+        }
+    }
+    out
+}
+
 /// Viiva tihennettynä: alkuperäiset kärjet säilyvät, ja kukin sivu jaetaan yhtä pitkiin osiin, enintään `vali` metriä.
 /// Tasajako antaa käännetylle viivalle käännetyt pisteet, joten molemmat kulkusuunnat käyttävät samoja mittauksia.
 pub fn tihenna(c: &[f64], vali: f64) -> Vec<f64> {
@@ -266,6 +281,15 @@ pub fn parts(g: &Geometry) -> Vec<Vec<f64>> {
 #[cfg(test)]
 mod reunatestit {
     use super::*;
+    #[test]
+    fn tihennetyt_karjet_osuvat_karkiin() {
+        let c = [0.0, 0.0, 12.0, 0.0, 12.0, 3.0, 12.0, 3.0, 20.0, 3.0];
+        let t = tihenna(&c, 5.0);
+        let k = tihennetyt_karjet(&c, 5.0);
+        assert_eq!(k.len(), 5);
+        for (i, j) in k.iter().enumerate() { assert_eq!((t[2 * j], t[2 * j + 1]), (c[2 * i], c[2 * i + 1])); }
+    }
+
     #[test]
     fn reunat_pisteittain_ja_kaannetty() {
         // Viiva pohjoiseen, d_O 6 alussa ja 2 lopussa, d_V 4.
