@@ -6,12 +6,14 @@ category: sujuvuusvilkku
 type: guide
 status: published
 classification: public
-version: "3.6"
+version: "3.7"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
+  - date: "2026-12-13"
+    change: "Sääntö 40, koeajojen data ulkoisella levyllä"
   - date: "2026-12-13"
     change: "Säännöt 37–41: kunnan karttapalvelut, hakutahti, sivutus, karttakuvat ja karttatyylit"
   - date: "2026-12-13"
@@ -545,6 +547,18 @@ Motiivi. 13.12.2026 Kemiönsaaren 18 368 kiinteistötunnusta peittivät staattis
 Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. WCAG 2.2, 1.4.11 Non-text Contrast, https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html. ColorBrewer, https://colorbrewer2.org/. Oskari style JSON, https://github.com/oskariorg/oskari-docs/blob/master/md/documentation/examples/oskari-style.md.
+
+### 40. Koeajojen data ulkoisella levyllä
+
+Koeajojen syötteet, välitiedostot, tulokset, DuckDB-kannat ja käännöshakemistot ovat ulkoisella levyllä, eivät työaseman levyllä. Ulkoinen levy on exFAT, joten syötekansioista poistetaan `._`-tiedostot ennen ajoa. Jos työkalu ei toimi exFAT:lla, ajo tehdään ulkoisen levyn APFS-levykuvassa. Git-repot pysyvät työaseman levyllä. **Päätös 13.12.2026.**
+
+Idea. Työaseman levy ei täyty koeajoista.
+
+Motiivi. 13.12.2026 työaseman levyllä oli vapaata enää 1,3 Gt, koska rakennusten tulokset, käännöshakemistot ja koeajojen välitiedostot olivat siellä. Karttapullautin kaatui, kun se luki exFAT-levyn `._`-tiedostoja, ja PostgreSQL ei toimi exFAT-levyllä. Lähde: sessiorepon lessons-learned.md.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
 
 ## 4. Käsitteet
 
