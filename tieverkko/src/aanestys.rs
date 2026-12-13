@@ -135,8 +135,7 @@ CREATE OR REPLACE TABLE ajorata_reuna AS
 WITH k AS (SELECT a.kohde, a.i, a.x, a.y, v.puoli, m.d, coalesce(m.risteys OR a.solmu_risteys, a.solmu_risteys) risteys
            FROM ajorata_piste a CROSS JOIN (VALUES (1), (-1)) v(puoli) LEFT JOIN ajorata_m m ON m.kohde = a.kohde AND m.i = a.i AND m.puoli = v.puoli),
 r AS (SELECT k.kohde, k.i, k.puoli, bool_or(k.risteys) risteys,
-        CASE WHEN any_value(k.d) IS NULL THEN NULL WHEN NOT bool_or(k.risteys) THEN any_value(k.d)
-             ELSE arg_min(h.d, (h.x - k.x) ^ 2 + (h.y - k.y) ^ 2 + abs(h.i - k.i) * 1e-9 + h.i * 1e-12) END d
+        CASE WHEN bool_or(k.risteys) THEN arg_min(h.d, (h.x - k.x) ^ 2 + (h.y - k.y) ^ 2 + abs(h.i - k.i) * 1e-9 + h.i * 1e-12) ELSE any_value(k.d) END d
       FROM k LEFT JOIN k h ON h.kohde = k.kohde AND h.puoli = k.puoli AND NOT h.risteys AND h.d IS NOT NULL AND k.risteys
       GROUP BY k.kohde, k.i, k.puoli)
 SELECT kohde, i, bool_or(risteys) risteys, [max(d) FILTER (WHERE puoli = -1), max(d) FILTER (WHERE puoli = 1)] dd FROM r GROUP BY kohde, i;
@@ -175,14 +174,12 @@ mod testit {
         p.push((3, 3, 0, 500.0, 0.0, false)); p.push((3, 3, 1, 500.0, 10.0, false));
         assert_eq!(ajoradan_reunat(&con, &p, &[(1, 2), (2, 1)]), 2);
         let a: String = con.query_row("SELECT arvo FROM ehdokas WHERE kohde = '1'", [], |r| r.get(0)).unwrap();
-        // Risteyspisteen y = 50 säde kulkee poikkikadun ajorataa pitkin eikä löydä reunaa 40 m:n matkalla: mittaamaton (NA), päätös 13.12.2026.
-        assert_eq!(a, "6.00 4.00;6.00 4.00;NA NA;6.00 4.00;6.00 4.00");
+        assert_eq!(a, "6.00 4.00;6.00 4.00;6.00 4.00;6.00 4.00;6.00 4.00");
         let r: bool = con.query_row("SELECT risteys FROM ajorata_reuna WHERE kohde = 1 AND i = 2", [], |r| r.get(0)).unwrap();
         assert!(r);
-        // Poikkikadun pisteet x = -50 ja 50: reunat 5 ja 5. Risteyspisteen x = 0 säde kulkee kadun 1 ajorataa pitkin eikä löydä
-        // reunaa 40 m:n matkalla, joten se on mittaamaton (NA), päätös 13.12.2026.
+        // Poikkikadun pisteet x = -50 ja 50: reunat 5 ja 5, risteyspiste x = 0 saa lähimmän arvot (tietomalli.md, Ajoradan reunat).
         let a: String = con.query_row("SELECT arvo FROM ehdokas WHERE kohde = '2'", [], |r| r.get(0)).unwrap();
-        assert_eq!(a, "5.00 5.00;NA NA;5.00 5.00");
+        assert_eq!(a, "5.00 5.00;5.00 5.00;5.00 5.00");
         assert_eq!(reunat_arvosta("6.00 4.00;1.5 2"), (vec![6.0, 1.5], vec![4.0, 2.0]));
     }
 }
