@@ -6,7 +6,7 @@
 //! Konfidenssi tien ja puolen mukaan: kattavuus / (1 + MAD), jossa kattavuus on lähteen äänten osuus tien poikkileikkauksista
 //! ja MAD on mediaani lähteen äänen poikkeamasta muiden lähteiden mediaaniin samassa poikkileikkauksessa.
 //!
-//! Oletukset ilman lähdettä, kirjattu huoliksi: poikkileikkausväli VALI_M, säde SADE_M ja reunakiven kaltevuusraja, joka on
+//! Oletukset ilman lähdettä, kirjattu huoliksi: poikkileikkausväli VALI_M, säde SADE_M. Reunakiven kiinteä kaltevuusraja, joka oli
 //! koko rasterin kaltevuuden 98 %:n persentiili.
 //!
 //! Komento: tieverkko reunaaanestys KERROKSET RASTERIT ETULIITE ULOS.geojson. ULOS on ulkoreuna, ULOS-tiet.geojson tiekohtaiset viivat. KERROKSET sisältää EPSG:3067-tiedostot
@@ -56,13 +56,6 @@ fn kaltevuus(z: &Rasteri<f32>, r: usize, c: usize) -> Option<f32> {
     Some((((b - a) / (2.0 * p)).powi(2) + ((d - cc_) / (2.0 * p)).powi(2)).sqrt())
 }
 
-/// Koko rasterin kaltevuuden 98 %:n persentiili joka 4. rivistä ja sarakkeesta, kuten kuvissa.
-fn kaltevuus98(z: &Rasteri<f32>) -> f32 {
-    let mut v: Vec<f32> = vec![];
-    for r in (1..z.h.saturating_sub(1)).step_by(4) { for c in (1..z.w.saturating_sub(1)).step_by(4) { if let Some(s) = kaltevuus(z, r, c) { v.push(s); } } }
-    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    v.get(v.len() * 98 / 100).copied().unwrap_or(f32::INFINITY)
-}
 
 /// Asfaltin raja: matka keskeltä ensimmäiseen ei-asfalttipikseliin, kun se on luokkaa 0 (muu) tai 2 (sora tai hiekka).
 fn asfaltti(l: &Rasteri<u8>, x: f64, y: f64, nx: f64, ny: f64) -> Option<f64> {
@@ -75,14 +68,25 @@ fn asfaltti(l: &Rasteri<u8>, x: f64, y: f64, nx: f64, ny: f64) -> Option<f64> {
     None
 }
 
-/// Reunakivi: matka keskeltä ensimmäiseen kohtaan, jossa kaltevuus on vähintään raja.
-fn reunakivi(z: &Rasteri<f32>, raja: f32, x: f64, y: f64, nx: f64, ny: f64) -> Option<f64> {
-    let askel = z.p / 2.0; let mut s = askel;
+/// Reunakivi, käyttäjä 13.12.2026: "kohta, jossa kaltevuus laskee selvästi ympäristöään jyrkemmäksi". Säteen jyrkin kohta ennen
+/// ensimmäistä pikseliä, joka ei ole maanpintaa (luokka 1 asfaltti tai 2 sora tai hiekka). Rakennukset, puut ja varjot jäävät pois,
+/// eikä kiinteää kaltevuusrajaa tarvita. Ei ääntä, jos säde ei ala maanpinnalta. Palauttaa matkan ja suunnan: true, kun maanpinta
+/// nousee tieltä poispäin. Käyttäjä 13.12.2026: "jos on nouseva, on reunakivi ja ajorata loppuu siihen" ja "jos on laskeva,
+/// asvaltin ja pientareen välissä kulkee jalankulkija. tai jos on reunaviiva, reunaviivan ja pientareen välissä".
+fn reunakivi(z: &Rasteri<f32>, l: &Rasteri<u8>, x: f64, y: f64, nx: f64, ny: f64) -> Option<(f64, bool)> {
+    let askel = z.p / 2.0; let mut s = askel; let mut paras: Option<(f32, f64)> = None;
     while s < SADE_M {
-        if let Some((r, c)) = z.kohta(x + nx * s, y + ny * s) { if kaltevuus(z, r, c).is_some_and(|k| k >= raja) { return Some(s); } }
+        let (px, py) = (x + nx * s, y + ny * s);
+        if !matches!(l.arvo(px, py), Some(1) | Some(2)) { break; }
+        if let Some((r, c)) = z.kohta(px, py) {
+            if let Some(k) = kaltevuus(z, r, c) { if paras.is_none_or(|(pk, _)| k > pk) { paras = Some((k, s)); } }
+        }
         s += askel;
     }
-    None
+    let (_, d) = paras?;
+    let zz = |t: f64| z.arvo(x + nx * t, y + ny * t).filter(|v| *v > -9998.0);
+    let (a, b) = (zz(d - z.p)?, zz(d + z.p)?);
+    Some((d, b > a))
 }
 
 /// Poikkileikkaukset viivan c pisteistä VALI_M:n välein: (järjestys, x, y, oikea normaali nx, ny).
@@ -106,21 +110,22 @@ pub fn reunaaanestys(kerrokset: &Path, rasterit: &Path, etu: &str, ulos: &Path) 
     let log = |m: &str| eprintln!("[{:7.1}s] {m}", t0.elapsed().as_secs_f64());
     let l = lue_u8(&rasterit.join(format!("{etu}-luokat.bin")), &rasterit.join(format!("{etu}-luokat.hdr")));
     let z = lue_f32(&rasterit.join(format!("{etu}-korkeus.bin")), &rasterit.join(format!("{etu}-korkeus.hdr")));
-    let raja = kaltevuus98(&z);
-    log(&format!("rasterit luettu, reunakiven kaltevuusraja {raja:.3} m/m"));
+    log("rasterit luettu");
     let con = duckdb::Connection::open_in_memory().unwrap();
     con.execute_batch("LOAD spatial").unwrap();
     let q = |n: &str| format!("'{}'", kerrokset.join(n).to_string_lossy().replace('\'', "''"));
     let ajoneuvo: Vec<String> = crate::digiroad::VEHICLE.iter().filter(|h| **h != "service").map(|h| format!("'{h}'")).collect();
     con.execute_batch(&format!("
 CREATE TABLE tie AS SELECT row_number() OVER () tie, osm_id, highway,
-  TRY_CAST(regexp_extract(other_tags, '\"width\"=>\"([0-9.]+)\"', 1) AS DOUBLE) width, geom
+  TRY_CAST(regexp_extract(other_tags, '\"width\"=>\"([0-9.]+)\"', 1) AS DOUBLE) width,
+  coalesce(TRY_CAST(regexp_extract(other_tags, '\"layer\"=>\"(-?[0-9]+)\"', 1) AS INTEGER), CASE WHEN other_tags LIKE '%\"bridge\"=>%' THEN 1 WHEN other_tags LIKE '%\"tunnel\"=>%' THEN -1 ELSE 0 END) taso, geom
 FROM ST_Read({}) WHERE highway IN ({});
 CREATE TABLE hki AS SELECT ST_Union_Agg(ST_MakeValid(geom)) g FROM ST_Read({});
 CREATE TABLE hki_raja AS SELECT ST_Boundary(g) b, g FROM hki;
 CREATE TABLE dr AS SELECT ARVO arvo, geom FROM ST_Read({}) WHERE ARVO IS NOT NULL;
 CREATE TABLE poikki (pid BIGINT, tie BIGINT, i BIGINT, puoli VARCHAR, x DOUBLE, y DOUBLE, nx DOUBLE, ny DOUBLE);
-CREATE TABLE aani (pid BIGINT, lahde VARCHAR, d DOUBLE);",
+CREATE TABLE aani (pid BIGINT, lahde VARCHAR, d DOUBLE);
+CREATE TABLE piennar (pid BIGINT, d DOUBLE);",
         q("viiva-osm-tie.geojson"), ajoneuvo.join(","), q("polygoni-hki-ajorata-alue.geojson"), q("viiva-digiroad-leveys.geojson"))).unwrap();
     // Poikkileikkaukset ja laseräänet Rustissa.
     let mut st = con.prepare("SELECT tie, width, ST_AsGeoJSON(geom) FROM tie ORDER BY tie").unwrap();
@@ -129,6 +134,7 @@ CREATE TABLE aani (pid BIGINT, lahde VARCHAR, d DOUBLE);",
     {
         let mut ap = con.appender("poikki").unwrap();
         let mut aa = con.appender("aani").unwrap();
+        let mut pn = con.appender("piennar").unwrap();
         for (tie, width, gj) in &tiet {
             let g: serde_json::Value = serde_json::from_str(gj).unwrap();
             let c: Vec<(f64, f64)> = g["coordinates"].as_array().unwrap().iter().map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap())).collect();
@@ -137,7 +143,12 @@ CREATE TABLE aani (pid BIGINT, lahde VARCHAR, d DOUBLE);",
                     let (ux, uy) = (nx * sx, ny * sx);
                     ap.append_row(duckdb::params![pid, tie, i as i64, puoli, x, y, ux, uy]).unwrap();
                     if let Some(d) = asfaltti(&l, x, y, ux, uy) { aa.append_row(duckdb::params![pid, "laser_asfaltti", d]).unwrap(); }
-                    if let Some(d) = reunakivi(&z, raja, x, y, ux, uy) { aa.append_row(duckdb::params![pid, "laser_reunakivi", d]).unwrap(); }
+                    // Nouseva kohta on reunakivi ja äänestää ajoradan reunasta; laskeva on piennar, joka kirjataan erikseen.
+                    match reunakivi(&z, &l, x, y, ux, uy) {
+                        Some((d, true)) => aa.append_row(duckdb::params![pid, "laser_reunakivi", d]).unwrap(),
+                        Some((d, false)) => pn.append_row(duckdb::params![pid, d]).unwrap(),
+                        None => {}
+                    }
                     if let Some(w) = width { aa.append_row(duckdb::params![pid, "osm_width", w / 2.0]).unwrap(); }
                     pid += 1;
                 }
@@ -145,6 +156,7 @@ CREATE TABLE aani (pid BIGINT, lahde VARCHAR, d DOUBLE);",
         }
     }
     drop(l); drop(z);
+    log(&format!("pientareita (laskeva, ei ääntä) {}", con.query_row("SELECT count(*) FROM piennar", [], |r| r.get::<_, i64>(0)).unwrap()));
     log(&format!("teitä {}, poikkileikkauksia {pid}", tiet.len()));
     // Helsingin ajorata-alue: lähin ajorata-alueen raja säteellä, kun piste on alueen sisällä.
     con.execute_batch(&format!("
@@ -178,6 +190,13 @@ FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, 
         let (lahde, n, c, mad) = r.unwrap();
         log(&format!("konfidenssi {lahde}: tie-puolia {n}, keskimäärin {c:?}, MAD-mediaani {mad:?} m"));
     }
+    // Virheenjäljitys: TIEVERKKO_AANET=POLKU.csv kirjoittaa jokaisen äänen ja painon sekä äänestetyn reunan poikkileikkauksittain.
+    if let Some(p) = std::env::var_os("TIEVERKKO_AANET") {
+        con.execute(&format!("COPY (SELECT p.tie, p.i, p.puoli, p.x, p.y, p.nx, p.ny, a.lahde, a.d, l.c paino, l.kattavuus, l.mad, r.d reuna
+  FROM a JOIN poikki p USING (pid) JOIN luotto l ON l.tie = a.tie AND l.puoli = a.puoli AND l.lahde = a.lahde LEFT JOIN reuna r USING (pid)
+  UNION ALL SELECT p.tie, p.i, p.puoli, p.x, p.y, p.nx, p.ny, 'laser_piennar', n.d, NULL, NULL, NULL, r.d FROM piennar n JOIN poikki p USING (pid) LEFT JOIN reuna r USING (pid)
+  ORDER BY 1, 3, 2, 8) TO '{}' (HEADER)", p.to_string_lossy().replace('\'', "''")), []).unwrap();
+    }
     // Ulkoreuna, käyttäjä 13.12.2026: "no siihen varmaan saa jonkun algoritmin että ulkoreuna on reunimmainen ulkona eikä muualla".
     // Tien peräkkäisistä poikkileikkauksista, joissa molemmat puolet on äänestetty, tehdään nelikulmio. Nelikulmiot yhdistetään,
     // ja reuna on yhdistetyn alueen raja. Risteyksessä toisen tien reuna jää toisen tien alueen sisään eikä ole rajalla.
@@ -187,18 +206,29 @@ WITH r AS (SELECT tie, i, max(rx) FILTER (WHERE puoli = 'oikea') ox, max(ry) FIL
                   max(rx) FILTER (WHERE puoli = 'vasen') vx, max(ry) FILTER (WHERE puoli = 'vasen') vy
            FROM reuna WHERE d IS NOT NULL GROUP BY tie, i HAVING count(*) = 2),
 q AS (SELECT *, lead(i) OVER w i2, lead(ox) OVER w ox2, lead(oy) OVER w oy2, lead(vx) OVER w vx2, lead(vy) OVER w vy2 FROM r WINDOW w AS (PARTITION BY tie ORDER BY i)),
-p AS (SELECT ST_MakeValid(ST_MakePolygon(ST_MakeLine([ST_Point(ox, oy), ST_Point(ox2, oy2), ST_Point(vx2, vy2), ST_Point(vx, vy), ST_Point(ox, oy)]))) g
+p0 AS (SELECT q.tie, ST_MakePolygon(ST_MakeLine([ST_Point(ox, oy), ST_Point(ox2, oy2), ST_Point(vx2, vy2), ST_Point(vx, vy), ST_Point(ox, oy)])) g
       FROM q WHERE i2 = i + 1)
-SELECT unnest(ST_Dump(ST_LineMerge(ST_Boundary(ST_Union_Agg(g))))).geom g FROM p;").unwrap();
+SELECT p0.tie, t.taso, p0.g, ST_IsValid(p0.g) kelpo FROM p0 JOIN tie t USING (tie);
+CREATE TABLE ulkoreuna_raja AS
+SELECT taso, unnest(ST_Dump(ST_LineMerge(ST_Boundary(ST_Union_Agg(ST_MakeValid(g)))))).geom g FROM ulkoreuna GROUP BY taso;").unwrap();
+    // Reviewin huolet 13.12.2026: epäkelvot nelikulmiot ennen ST_MakeValidia, puuttuvien nelikulmioiden osuus ja muun kuin
+    // tason 0 tiet. Unioni tehdään tasoittain (OSM layer, muuten bridge 1 ja tunnel -1), koska päätöksen 13.12.2026 mukaan
+    // eri tasolla kulkeva ajorata ei katkaise alla tai päällä kulkevan tien reunaa.
+    let n = |q: &str| con.query_row(q, [], |r| r.get::<_, i64>(0)).unwrap();
+    log(&format!("nelikulmioita {}, epäkelpoja ennen korjausta {}, poikkileikkausvälejä {}, joista nelikulmio puuttuu {}, muun kuin tason 0 teitä {}",
+        n("SELECT count(*) FROM ulkoreuna"), n("SELECT count(*) FROM ulkoreuna WHERE NOT kelpo"),
+        n("SELECT count(*) FROM poikki p WHERE puoli = 'oikea' AND EXISTS (SELECT 1 FROM poikki q WHERE q.tie = p.tie AND q.puoli = 'oikea' AND q.i = p.i + 1)"),
+        n("SELECT count(*) FROM poikki p WHERE puoli = 'oikea' AND EXISTS (SELECT 1 FROM poikki q WHERE q.tie = p.tie AND q.puoli = 'oikea' AND q.i = p.i + 1)") - n("SELECT count(*) FROM ulkoreuna"),
+        n("SELECT count(*) FROM tie WHERE taso <> 0")));
     {
-        let mut st = con.prepare("SELECT ST_AsGeoJSON(g) FROM ulkoreuna WHERE ST_GeometryType(g) = 'LINESTRING'").unwrap();
-        let viivat: Vec<String> = st.query_map([], |r| r.get::<_, String>(0)).unwrap().map(|x| x.unwrap()).collect();
+        let mut st = con.prepare("SELECT taso, ST_AsGeoJSON(g) FROM ulkoreuna_raja WHERE ST_GeometryType(g) = 'LINESTRING' ORDER BY taso").unwrap();
+        let viivat: Vec<(i64, String)> = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))).unwrap().map(|x| x.unwrap()).collect();
         use std::io::Write;
         let mut f = std::io::BufWriter::new(std::fs::File::create(ulos).unwrap());
         write!(f, "{{\"type\":\"FeatureCollection\",\"crs\":{{\"type\":\"name\",\"properties\":{{\"name\":\"EPSG:3067\"}}}},\"features\":[").unwrap();
-        for (n, g) in viivat.iter().enumerate() {
+        for (n, (taso, g)) in viivat.iter().enumerate() {
             if n > 0 { write!(f, ",").unwrap(); }
-            write!(f, "\n{{\"type\":\"Feature\",\"properties\":{{}},\"geometry\":{g}}}").unwrap();
+            write!(f, "\n{{\"type\":\"Feature\",\"properties\":{{\"taso\":{taso}}},\"geometry\":{g}}}").unwrap();
         }
         writeln!(f, "\n]}}").unwrap();
         log(&format!("ulkoreunan viivoja {}", viivat.len()));
