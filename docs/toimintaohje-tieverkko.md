@@ -318,7 +318,7 @@ Idea. Käyttäjä saa pyytämänsä tiedostot pyytämältään alueelta.
 
 Motiivi. 13.12.2026 brief käski käyttää Rust-alikomentoja, ja agentti alkoi kääntää tieverkkoa, mitä ei pyydetty. Toisessa briefissä luki "uusin Protomaps-build", ja agentti latasi koko maailman 140 Gt:n tiedostoa, vaikka käyttäjä pyysi Suomea. Kolmas agentti kieltäytyi lataamasta, koska briefissä ei mainittu käyttäjän lupaa.
 
-Suunnitteluperiaatteet. Valmiista aineistosta rajataan vain tarvittava alue verkosta luettavalla otteella, eikä koko tiedostoa ladata.
+Suunnitteluperiaatteet. Valmiista aineistosta rajataan vain tarvittava alue verkosta luettavalla otteella, eikä koko tiedostoa ladata. Valmiista koko maailman tai Euroopan aineistosta tehdään heti Suomen rajaus tai Suomen suorakulmio, eikä laajempaa tiedostoa säilytetä.
 
 Kirjallisuus. Ei luettua lähdettä.
 
@@ -355,6 +355,18 @@ Idea. Scope on käyttäjän päätös.
 Motiivi. 13.12.2026 kysymykseen karttatiilien rakentamiseen tarvittavasta aineistosta vastattiin aluksi kertomalla, ettei projekti rakenna tiiliä. Käyttäjä vastasi päättävänsä projektin scopen.
 
 Suunnitteluperiaatteet. Sääntö 10, Ei uusia mekanismeja ilman tarvetta. Tarpeen määrittelee käyttäjä.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 27. Jatko uudelleenkäynnistyksen jälkeen
+
+Uudelleenkäynnistyksen jälkeen tarkistetaan ensin, onko ulkoinen levy kiinni, ja katsotaan levyltä keskeneräiset tiedostot. Agentit käynnistetään samoilla briefeillä, ja niitä ohjeistetaan tekemään keskeneräiset tulokset uudelleen. Koordinaattorille raportoidaan, kun ajot ovat käynnissä.
+
+Idea. Katkennut työ jatkuu ilman, että mitään tehdään kahdesti tai jätetään puolivalmiiksi.
+
+Motiivi. 13.12.2026 kone käynnistettiin uudelleen kesken latausten. Ulkoinen levy ei kiinnittynyt itsestään, ja Overturen rajauksen tulokset jäivät keskeneräisiksi.
+
+Suunnitteluperiaatteet. Sääntö 23, Lataus on vain lataus.
 
 Kirjallisuus. Ei luettua lähdettä.
 
