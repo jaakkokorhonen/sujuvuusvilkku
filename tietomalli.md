@@ -553,6 +553,8 @@ Kullakin kulkutavalla on oma segmenttinsä ja oma viivansa. Etäisyys mitataan k
 
 **Päätös 12.12.2026.** Reunapolygonin äänestyksessä on yksi ääni lähdettä kohden, ja painoja ei ole. Kaikki ehdokkaat äänestävät, myös kevyen liikenteen OSM:n `width` ja Helsingin `osan_leveys`. Tasapelin ratkaisee kiinteä lähdejärjestys, jossa tarkimmin mitattu lähde voittaa: Helsingin ajorata-alue, Helsingin `osan_leveys`, OSM:n `width`, Digiroadin leveys, tieluokan mediaanileveys ja oletusleveys. Esimerkiksi kun OSM:n `width` on 3 m ja `osan_leveys` 4 m, valitaan 4 m. Järjestys on käyttäjän päätös 13.12.2026. **Peruste.** Äänestys tehdään useasta lähteestä, ja painoilla ei ole lähdettä, joten ne lisätään vasta, kun data näyttää tarpeen. Lähdejärjestystä ei ole vielä kirjattu tähän.
 
+**Päätös 13.12.2026, konfidenssi.** Tien reunan äänestyksessä reuna on konfidenssilla painotettu mediaani, ja kunkin äänestäjän konfidenssi mitataan datasta. Käyttäjän sanat: "paras olisi jos äänstäjiltä saataisiin konfidenssitasoja minkä perusteella etsitään konfidenssitasoilla kerrottu mediaan" ja konfidenssin lähteeksi valinta "Datasta mitattuna". **Tulkinta, koordinaattori 13.12.2026.** Tämä ei ole ristiriidassa yllä olevan päätöksen 12.12.2026 kanssa. Siinä kiellettiin painot, joille ei ole lähdettä, eli kiinteät painot ja lähteiden etusijajärjestys. Datasta mitattu konfidenssi on paino, jolla on lähde. Lähteitä ei karsita, ja kaikki lähteet oletetaan oikeiksi (käyttäjä 13.12.2026: "kyllä me oletetaan että kaikki annetut tiedot on oikeita. nämä tulee viranomaisilta."). Laserkeilaus on viranomaislähde ja siten tasavertainen äänestäjä. Kokeen toteutus on tieverkko reunaaanestys (reunaaanestys.rs). Konfidenssin kaavan muoto, kattavuus / (1 + MAD), on Oletus.
+
 **Päätös 12.12.2026.** Oletusleveys 6 m säilyy, ja väylällä on aina vähintään kaksi kaistaa. **Peruste.** Käyttäjän päätös 12.12.2026, sanamuoto sessiorepossa. Kaksi kulkutapaa ei koskaan ole samalla viivalla, joten viivojen jättäminen keskiviivalle ei kelpaa. Oletusleveys on kaksi 3 m kaistaa.
 
 ```text
@@ -583,6 +585,20 @@ keskiviiva 0                    0,25 W        0,375 W       reuna 0,5 W
 **Oletus.** Pyörän etäisyys 0,375 W on ajokaistan ulomman puolikkaan keskikohta. Laki sanoo vain "niin lähellä ajoradan oikeaa reunaa kuin turvallisuutta vaarantamatta on mahdollista", 19 §, eikä lukua ole muualla.
 
 **Oletus.** Pientareen leveyttä ei ole Digiroadissa, joten piennar piirretään ajoradan reunaan 0,5 W.
+
+### Poikkileikkaus risteävällä ajoradalla
+
+**Käyttäjän polku.** [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen.
+
+**Historia.** 13.12.2026.
+
+**Päätös 13.12.2026, sillat ja rampit.** Sillat ja rampit ovat tavallisia ajoratoja. Eri tasolla kulkeva ajorata ei katkaise alla tai päällä kulkevan tien reunaviivaa, eikä sen kohtaa käytetä reunan mittaukseen. Jos reuna ei näy, esimerkiksi ilmakuvassa sillan alla, reunaviivalla on siinä kohdassa vähemmän ääniä, ja reuna määräytyy jäljellä olevasta datasta. **Peruste.** Käyttäjän sanat: "Niin, sillat ja rampit on kaistoja siinä missä muutkin." ja "No sitten reunaviivalle on vaan vähemmän äänestysdataa, jos ei näy ilmakuvassa. Mitä sitten?" Eritasoliittymässä ramppi tai silta ylittää ajoradan ilman yhteistä OSM-solmua. Siksi kohta ei ole risteys osion Risteys määritelmän mukaan, eikä osion Ajoradan reunat sääntö risteävästä ajoradasta koske sitä sanamuotonsa mukaan.
+
+**Päätös 13.12.2026, liikenneympyrät.** Liikenneympyrä käsitellään kuten muut poikkeuksellisen muotoiset risteykset. Se on tavallinen tasoristeys, ja siihen sovelletaan samoja risteyssääntöjä kuin muihin risteyksiin, myös osion Ajoradan reunat sääntöä lähimmästä risteyksen ulkopuolisesta pisteestä. **Peruste.** Käyttäjän sanat: "liikenneympyrää käsitellään niin kuin muitakin poikkeuksellisen muotoisia risteyksiä. ei siinä ole mitään tasoristeystä mikä olisi piilossa".
+
+**Päätös 13.12.2026, risteyksen suu.** Osion Ajoradan reunat sääntö "Kun poikkileikkaus osuu risteävään ajorataan, käytetään lähimmän risteyksen ulkopuolisen pisteen etäisyyksiä" tulkitaan näin: säde osuu risteävään ajorataan, kun se leikkaa sellaisen tien, joka jakaa solmun mitattavan tien kanssa (osio Risteys). Silloin sen puolen etäisyytenä käytetään saman palan lähimmän mitatun risteyksen ulkopuolisen pisteen etäisyyttä. Eri tasossa ylittävä tie ei ole risteys. **Peruste.** Koordinaattorin tulkinta 13.12.2026, johdettu osiosta Risteys ja yllä olevasta siltapäätöksestä, jossa käyttäjä sanoi: "Niin, sillat ja rampit on kaistoja siinä missä muutkin."
+
+**Päätös 13.12.2026, mittaamaton piste.** Kun tien pisteen puoli on Helsingin ajorata-alueen ulkopuolella, siltä lähteeltä ei tule ääntä. Pisteelle ei kopioida lähimmän pisteen arvoa, vaan reuna määräytyy niistä lähteistä, joilla on mittaus. Jos yhdelläkään lähteellä ei ole mittausta, käytetään nykyistä varalähdettä: ensin Digiroadin leveyden puolikasta ja sen puuttuessa oletusta 3 m. **Peruste.** Käyttäjän sanat: "reunaviivalle on vaan vähemmän äänestysdataa, jos ei näy". Koordinaattorin tulkinta 13.12.2026.
 
 ### Viivan tasoitus
 

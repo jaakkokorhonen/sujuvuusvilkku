@@ -234,11 +234,20 @@ impl Reunat {
     /// Viiva siirrettynä osuudella f leveydestä W kulkusuunnan oikealle, kun W on kaksi kertaa oman puolen d: f > 0 siirtää
     /// oikealle 2 f d_O ja f < 0 vasemmalle 2 |f| d_V. Auto 0,25, pyörä 0,375 ja kävely -0,5 ovat siis 0,5 d, 0,75 d ja d.
     pub fn siirra(&self, c: &[f64], f: f64) -> Vec<f64> {
+        // Kävely (f = -0,5) pientareella: keskikohta KAVELY_ULKONA_M ajoradan reunan ulkopuolella, käyttäjä 9.12.2026.
+        let lisa = if f <= -0.5 + 1e-9 { KAVELY_ULKONA_M } else { 0.0 };
+        self.siirra_lisalla(c, f, lisa)
+    }
+    /// Ajoradan reunaviivat (oikea, vasen) viivan c kulkusuuntaan: siirto d_O oikealle ja d_V vasemmalle samoilla
+    /// pisteittäisillä reunoilla ja mediaanilla kuin kaistojen siirrossa, ilman kävelyn lisäystä KAVELY_ULKONA_M.
+    /// Virheenjäljitys, ympäristömuuttuja TIEVERKKO_REUNAT; vasemman reunan määritelmä on oletus, review 13.12.2026.
+    pub fn reunaviivat(&self, c: &[f64]) -> (Vec<f64>, Vec<f64>) {
+        (self.siirra_lisalla(c, 0.5, 0.0), self.siirra_lisalla(c, -0.5, 0.0))
+    }
+    fn siirra_lisalla(&self, c: &[f64], f: f64, lisa: f64) -> Vec<f64> {
         // Pisteittäiset reunat tasoitetaan mediaanilla yhdeksästä naapurista, jotta liittymän levennys ei tee viivaan piikkiä.
         let puoli = if f >= 0.0 { &self.o } else { &self.v };
         let r = if self.tihea { mediaani9(puoli) } else { puoli.clone() };
-        // Kävely (f = -0,5) pientareella: keskikohta KAVELY_ULKONA_M ajoradan reunan ulkopuolella, käyttäjä 9.12.2026.
-        let lisa = if f <= -0.5 + 1e-9 { KAVELY_ULKONA_M } else { 0.0 };
         let d: Vec<f64> = r.iter().map(|x| -2.0 * f * x + lisa).collect();
         if self.tihea { siirra_pisteittain(&tihenna(c, TIHENNYS_M), &d) } else { siirra_pisteittain(c, &d) }
     }
@@ -283,5 +292,25 @@ mod reunatestit {
         let s = rt.siirra(&c, 0.25);
         assert!((s[0] - 2.0).abs() < 1e-9 && (s[s.len() - 2] - 2.0).abs() < 1e-9, "{s:?}");
         assert_eq!(Reunat::vakio(3, 4.0).siirra(&c, 0.375), offset_curve(&c, -3.0));
+    }
+
+    #[test]
+    fn reunaviivojen_vali_on_leveys_ja_oikea_reuna_oikealla() {
+        // Itään kulkeva suora, leveys L = 7 m eli d = 3,5 m kummallekin puolelle.
+        let c = vec![0.0, 0.0, 10.0, 0.0, 20.0, 0.0];
+        let (o, v) = Reunat::vakio(3, 3.5).reunaviivat(&c);
+        // Vakioleveydellä GEOS voi jättää suoran välipisteet pois, joten verrataan kaikkia jäljelle jääneitä pisteitä.
+        assert!(o.len() >= 4 && v.len() >= 4);
+        for (po, pv) in o.chunks(2).zip(v.chunks(2)) {
+            assert!((pv[1] - po[1] - 7.0).abs() < 1e-6, "reunojen väli ei ole 7 m");
+            assert!(po[1] < 0.0 && pv[1] > 0.0, "oikea reuna ei ole kulkusuunnan oikealla");
+        }
+        // Pisteittäiset eri leveydet: oikealla 2 m, vasemmalla 5 m.
+        let (o, v) = Reunat { o: vec![2.0; 3], v: vec![5.0; 3], tihea: false }.reunaviivat(&c);
+        assert!(o.chunks(2).all(|p| (p[1] + 2.0).abs() < 1e-6) && v.chunks(2).all(|p| (p[1] - 5.0).abs() < 1e-6));
+        // Pisteittäin vaihtuva leveys kulkee pisteittäisen siirron kautta, ja pisteitä on yhtä monta kuin viivassa.
+        let (o, v) = Reunat { o: vec![2.0, 3.0, 4.0], v: vec![5.0, 5.5, 5.0], tihea: false }.reunaviivat(&c);
+        assert_eq!((o.len(), v.len()), (6, 6));
+        for i in 0..3 { assert!((v[2 * i + 1] - o[2 * i + 1] - [7.0, 8.5, 9.0][i]).abs() < 1e-6, "pisteittäinen leveys väärin"); }
     }
 }

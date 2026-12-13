@@ -364,12 +364,12 @@ pub fn luo_alue_segmentti(con: &duckdb::Connection) {
 }
 
 /// Taulun segmentti s-rivin ll aluetiedoston geometriaksi SQL:llä: little-endian Int32 lon,lat, kiintopiste 1e-7 astetta.
-/// Pyöristyksen jälkeen peräkkäiset identtiset pisteet poistetaan kuten funktiossa geometria_blob.
+/// Pyöristyksen jälkeen peräkkäiset identtiset pisteet poistetaan kuten funktiossa geometria_blob. Piste säilyy, kun se
+/// eroaa edellisestä pisteestä, ja vertailu lukee vain kaksi pistettä, joten kysely on lineaarinen rivin pistemäärässä.
 const GEOMETRIA_SQL: &str = "unhex(array_to_string(list_transform(list_transform(flatten(CASE
-  WHEN len(list_filter(list_transform(range(len(s.ll) // 2), lambda i: [round(s.ll[2 * i + 1] * 1e7)::BIGINT, round(s.ll[2 * i + 2] * 1e7)::BIGINT]),
-    lambda v, j: j = 1 OR v <> list_transform(range(len(s.ll) // 2), lambda i: [round(s.ll[2 * i + 1] * 1e7)::BIGINT, round(s.ll[2 * i + 2] * 1e7)::BIGINT])[j - 1])) >= 2
-  THEN list_filter(list_transform(range(len(s.ll) // 2), lambda i: [round(s.ll[2 * i + 1] * 1e7)::BIGINT, round(s.ll[2 * i + 2] * 1e7)::BIGINT]),
-    lambda v, j: j = 1 OR v <> list_transform(range(len(s.ll) // 2), lambda i: [round(s.ll[2 * i + 1] * 1e7)::BIGINT, round(s.ll[2 * i + 2] * 1e7)::BIGINT])[j - 1])
+  WHEN len(list_filter(range(len(s.ll) // 2), lambda i: i = 0 OR round(s.ll[2 * i + 1] * 1e7)::BIGINT <> round(s.ll[2 * i - 1] * 1e7)::BIGINT OR round(s.ll[2 * i + 2] * 1e7)::BIGINT <> round(s.ll[2 * i] * 1e7)::BIGINT)) >= 2
+  THEN list_transform(list_filter(range(len(s.ll) // 2), lambda i: i = 0 OR round(s.ll[2 * i + 1] * 1e7)::BIGINT <> round(s.ll[2 * i - 1] * 1e7)::BIGINT OR round(s.ll[2 * i + 2] * 1e7)::BIGINT <> round(s.ll[2 * i] * 1e7)::BIGINT),
+    lambda i: [round(s.ll[2 * i + 1] * 1e7)::BIGINT, round(s.ll[2 * i + 2] * 1e7)::BIGINT])
   ELSE [[round(s.ll[1] * 1e7)::BIGINT, round(s.ll[2] * 1e7)::BIGINT], [round(s.ll[len(s.ll) - 1] * 1e7)::BIGINT, round(s.ll[len(s.ll)] * 1e7)::BIGINT]] END),
   lambda v: lpad(to_hex(v & 4294967295), 8, '0')), lambda h: h[7:8] || h[5:6] || h[3:4] || h[1:2]), ''))";
 

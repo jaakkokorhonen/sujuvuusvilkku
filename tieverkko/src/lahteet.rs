@@ -111,6 +111,8 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
     run("osm_way", &format!("CREATE TABLE osm_way AS SELECT id, refs AS nodes, tags FROM ({tiet})"));
     run("osm_node", &format!("CREATE TABLE osm_node AS SELECT n.id, n.lon, n.lat FROM ST_ReadOSM({p}) n
   WHERE n.kind='node' AND n.id IN (SELECT DISTINCT unnest(nodes) FROM osm_way)"));
+    // OSM-kääntöpaikat, käyttäjä 10.12.2026: umpipää, jossa ei ole kääntöpaikkaa, on pisto eikä siihen tehdä U-käännöstä, risteys.rs.
+    run("kaantopaikka", &format!("CREATE TABLE kaantopaikka AS SELECT id, lon, lat FROM ST_ReadOSM({p}) WHERE kind='node' AND tags['highway'] IN ('turning_circle', 'turning_loop')"));
     // Maanmittauslaitoksen maastotietokannan polut ja ajopolut, tietomalli.md Maastotietokannan polut ja ajopolut.
     // Kohde jää pois, kun OSM-tie on enintään 8 m kohteen keskipisteestä ja suuntaero on enintään 30°. Muut kohteet
     // lisätään OSM-teiksi: polku highway=path ja ajopolku highway=track. Päätepiste liitetään lähimpään OSM-solmuun

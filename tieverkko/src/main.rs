@@ -9,15 +9,19 @@
 //!   postinumerot KANSIO  hakee ja siivoaa kaikki Suomen postinumeroalueet, hae.rs
 //!   kunnat KANSIO  hakee ja siivoaa kaikki Suomen kunnat, hae.rs
 //!   tarkista KANSIO  julkaisun tarkistukset, tarkista.rs
+//!   reunaaanestys KERROKSET RASTERIT ETULIITE ULOS.geojson  tien reunan äänestyskoe, reunaaanestys.rs
 //! ALUE on postinumero, oletuksena kaikki rajakansion postinumerot/*.geojson. Aluetiedoston nimi on
 //! ALUE-SHA256-vVERSIO.db tai .pmtiles, versio ympäristömuuttujasta APP_VERSION_NAME, esimerkiksi 0.1.0.
 //! Yksi tiedosto rajauksen sisältä: LAHDEKANSIO RAJAKANSIO --polygon RAJAUS.geojson ULOS.db,
 //! esimerkiksi testien test/tieverkkoSQLite.db rajauksella scripts/kehitys-alue.geojson.
 //! Valitsin --nopeusalueet ETULIITE kirjoittaa nopeusrajoitusalueen linkit ETULIITE-sql.geojson.
 //! Rakennus ei lataa lähteitä, vaan pysähtyy virheeseen, jos odotettua lähdedataa ei löydy. Valitsin --salli-lataus sallii verkkohaun alikomennoissa hae ja pohjakartat. Ilman sitä ohjelma tulostaa, mitä ladataan, arvioidun koon ja keston sekä kohteen, ja pysähtyy.
+//! Ympäristömuuttuja TIEVERKKO_REUNAT=POLKU.geojson kirjoittaa ajoneuvoteiden ajoradan reunaviivat virheenjäljitystä varten.
 //! Moduulit: lahteet (lähteet muistikantaan), osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
 //! pientareet, alueet), harm (harmonisointi), alueet (aluetiedostot), geom (viivafunktiot).
 mod aanestys;
+mod reunaaanestys;
+mod ajolinja;
 mod ajorata;
 mod alueet;
 mod digiroad;
@@ -56,11 +60,38 @@ pub const LAHDE_MML: u8 = 1;
 /// Helsingin kevyen liikenteen alueen osan_leveys.
 pub const LAHDE_HKI: u8 = 2;
 /// Ajoneuvotien palat, joilla kävely kulkee jalkakäytävällä tai rinnakkaisella kävelyväylällä, pientare::Sidewalks::walk_elsewhere. Lokiin.
+/// Ajoneuvoteiden reunaviivat (tie-id, ensimmäinen solmu, lähde, leveys m, oikea, vasen) ETRS-TM35FIN:ssä, kun
+/// ympäristömuuttuja TIEVERKKO_REUNAT on asetettu. Virheenjäljitys, ei tuotantoformaattia.
+type Reunaviiva = (i64, i64, &'static str, f64, Vec<f64>, Vec<f64>);
+static REUNAVIIVAT: std::sync::Mutex<Vec<Reunaviiva>> = std::sync::Mutex::new(vec![]);
+
+/// Kirjoittaa kerätyt reunaviivat GeoJSONiksi lon,lat-koordinaatein tie-id:n ja solmun mukaan järjestettynä.
+fn kirjoita_reunaviivat(o: &osm::Osm, polku: &str) -> usize {
+    let mut v = std::mem::take(&mut *REUNAVIIVAT.lock().unwrap());
+    v.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
+    let mut f = std::io::BufWriter::new(std::fs::File::create(polku).unwrap());
+    use std::io::Write;
+    write!(f, "{{\"type\":\"FeatureCollection\",\"features\":[").unwrap();
+    let mut n = 0;
+    for (tie, solmu, lahde, leveys, oikea, vasen) in &v {
+        for (puoli, c) in [("oikea", oikea), ("vasen", vasen)] {
+            if c.len() < 4 { continue; }
+            let ll = o.inv(c);
+            let k: Vec<String> = ll.chunks(2).map(|p| format!("[{:.7},{:.7}]", p[0], p[1])).collect();
+            if n > 0 { write!(f, ",").unwrap(); }
+            write!(f, "\n{{\"type\":\"Feature\",\"properties\":{{\"tie\":{tie},\"solmu\":{solmu},\"lahde\":\"{lahde}\",\"leveys\":{leveys:.2},\"puoli\":\"{puoli}\"}},\"geometry\":{{\"type\":\"LineString\",\"coordinates\":[{}]}}}}", k.join(",")).unwrap();
+            n += 1;
+        }
+    }
+    writeln!(f, "\n]}}").unwrap();
+    n
+}
+
 static KAVELY_MUUALLA: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 /// Digiroad-linkki tai Digiroadin nopeusrajoitusalue.
 pub const LAHDE_DR: u8 = 4;
 
-fn ohje() -> ! { eprintln!("{}", include_str!("main.rs").lines().skip(3).take(13).map(|l| &l[4.min(l.len())..]).collect::<Vec<_>>().join("\n")); std::process::exit(2) }
+fn ohje() -> ! { eprintln!("{}", include_str!("main.rs").lines().skip(3).take(14).map(|l| &l[4.min(l.len())..]).collect::<Vec<_>>().join("\n")); std::process::exit(2) }
 
 /// Rajakansion kaikki postinumerot, kun alueita ei annettu.
 fn kaikki_alueet(rajat: &str) -> Vec<String> {
@@ -104,6 +135,8 @@ fn main() {
         // Kehitysnäkymän pintatiedosto: tieverkko pinta LAHDEKANSIO ALUE.db ULOS.json, pinta.rs.
         "pinta" if a.len() == 5 => pinta::pinta(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), std::path::Path::new(&a[4])),
         // Kehitysnäkymän ajoradan reunat: tieverkko ajorata LAHDEKANSIO RAJAKANSIO ALUE ULOS.geojson, ajorata.rs.
+        // Tien reunan äänestyskoe: tieverkko reunaaanestys KERROKSET RASTERIT ETULIITE ULOS.geojson, reunaaanestys.rs.
+        "reunaaanestys" if a.len() == 6 => reunaaanestys::reunaaanestys(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), &a[4], std::path::Path::new(&a[5])),
         "ajorata" if a.len() == 6 => ajorata::ajorata(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), &a[4], std::path::Path::new(&a[5])),
         "pohjakartat" if a.len() >= 4 => {
             pohjakartat_lupa(&a[3]);
@@ -225,12 +258,24 @@ fn tieverkot(mut a: Vec<String>) {
     log(&format!("segmenttejä {maara}, kulkutapojen siivouksen delta {n} riviä"));
     let nr = risteys::sovita(&con);
     log(&format!("risteyspäät sovitettu {nr}"));
+    let ulk0 = ajolinja::ulkona(&con);
+    log(&format!("autorivejä ajorata-alueen ulkona ennen tasoitusta {ulk0:?}"));
+    let nl = ajolinja::ketjut(&con);
+    log(&format!("ajolinjoja {nl}"));
+    let nt = ajolinja::tasoita(&con);
+    let pisteet: i64 = con.query_row("SELECT coalesce(sum(len(ll)) // 2, 0) FROM segmentti", [], |r| r.get(0)).unwrap();
+    log(&format!("tasoitettu {nt} riviä, pisteitä {pisteet}"));
+    log(&format!("autorivejä ajorata-alueen ulkona tasoituksen jälkeen {:?}", ajolinja::ulkona(&con)));
+    if let Some(p) = std::env::var_os("TIEVERKKO_REUNAT") { log(&format!("reunaviivoja kirjoitettu {}", kirjoita_reunaviivat(&o, &p.to_string_lossy()))); }
     if rajaus {
         let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
         let osm_base = serde_json::json!({ "koko": o.osm_base }).to_string().replace("\":\"", "\": \"");
         alueet::luo_alue_segmentti(&con);
+        log("alueen segmentit luotu");
         alueet::kirjoita_kaikki_alueelle(&con, &nimi);
+        log("alueen rivit kirjoitettu");
         alueet::write_db(&con, std::path::Path::new(&a[4]), &nimi, &nimi, &osm_base);
+        log("aluetiedosto kirjoitettu");
     } else {
         alueet::write(&con, &a[2], &a[3], &a[4..], &o.osm_base);
     }
@@ -252,7 +297,7 @@ fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pient
     let mut st = con.prepare("SELECT DISTINCT LINK_ID::VARCHAR FROM dr_liikennemerkit WHERE TYYPPI = 'E1' AND LINK_ID IS NOT NULL").unwrap();
     for r in st.query_map([], |r| r.get::<_, String>(0)).unwrap() { e1.insert(r.unwrap()); }
     let mut rivit: Vec<(String, &str, &str, String)> = vec![];
-    let mut pisteet: Vec<(i64, i64, i64, f64, f64)> = vec![];
+    let mut pisteet: Vec<(i64, i64, i64, f64, f64, bool)> = vec![];
     for (((wi, ids), mt), pid) in o.pieces.iter().zip(matches).zip(pala_id) {
         let w = &o.ways[*wi];
         let t = &w.tags;
@@ -261,7 +306,11 @@ fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pient
         // Helsingin osan_leveys. Näin saman kohteen ehdokkaat ovat samassa yksikössä.
         if VEHICLE.contains(t.get("highway").map(|s| s.as_str()).unwrap_or("")) {
             if let Some(v) = mt.as_ref().and_then(|m| digiroad::width_at(&dr.lev, m)) { rivit.push((kohde.clone(), "leveys", "digiroad", v.to_string())); }
-            for (i, p) in geom::tihenna(&o.coords(ids), geom::TIHENNYS_M).chunks(2).enumerate() { pisteet.push((*pid, w.id, i as i64, p[0], p[1])); }
+            // Risteys tietomallin mukaan: solmu, jota käyttää useampi tie. tihenna säilyttää kärjet, joten kärki tunnistetaan koordinaatista.
+            let ris: Vec<(f64, f64)> = ids.iter().filter(|n| o.uses.get(n).is_some_and(|c| *c > 1)).map(|n| o.nodes_map[n]).collect();
+            for (i, p) in geom::tihenna(&o.coords(ids), geom::TIHENNYS_M).chunks(2).enumerate() {
+                pisteet.push((*pid, w.id, i as i64, p[0], p[1], ris.iter().any(|q| q.0 == p[0] && q.1 == p[1])));
+            }
         } else {
             if let Some(v) = t.get("width").filter(|_| osm::width_m(t).is_some()) { rivit.push((kohde.clone(), "leveys", "osm", v.clone())); }
             let g = o.coords(ids);
@@ -275,7 +324,13 @@ fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pient
     }
     aanestys::lisaa_ehdokkaat(con, &rivit);
     // Ajoneuvotien reunat Helsingin ajorata-alueesta ehdokkaiksi, aanestys::ajoradan_reunat.
-    let na = aanestys::ajoradan_reunat(con, &pisteet);
+    // Tiet, jotka jakavat solmun (tietomalli.md osio Risteys), risteyksen suun tunnistukseen.
+    let mut solmun_tiet: HashMap<i64, Vec<i64>> = HashMap::new();
+    for w in &o.ways { for n in w.nodes.iter().collect::<HashSet<_>>() { solmun_tiet.entry(*n).or_default().push(w.id); } }
+    let mut naapurit: HashSet<(i64, i64)> = HashSet::new();
+    for t in solmun_tiet.values().filter(|t| t.len() > 1) { for a in t { for b in t { if a != b { naapurit.insert((*a, *b)); } } } }
+    let naapurit: Vec<(i64, i64)> = naapurit.into_iter().collect();
+    let na = aanestys::ajoradan_reunat(con, &pisteet, &naapurit);
     eprintln!("ajoradan reunat ajorata-alueesta {na} palalle");
     let n = |s: &str| con.query_row(s, [], |r| r.get::<_, i64>(0)).unwrap();
     eprintln!("ehdokkaita leveys {} suojatie {}", n("SELECT count(*) FROM ehdokas WHERE ominaisuus = 'leveys'"), n("SELECT count(*) FROM ehdokas WHERE ominaisuus = 'suojatie'"));
@@ -379,13 +434,24 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
     // pisteittäiset d_O ja d_V, muuten Digiroadin leveyden W puolikas kummallekin puolelle, muuten ei reunoja.
     let reunat: Option<geom::Reunat> = if let Some(a) = lev_m("hki_ajorata") {
         lahde0.set(lahde0.get() | LAHDE_HKI);
-        let (ro, rv) = aanestys::reunat_arvosta(a);
+        let (mut ro, mut rv) = aanestys::reunat_arvosta(a);
+        // Mittaamaton puoli (NA) ei äänestä; siinä varalähde kuten ilman ehdokasta, päätös 13.12.2026.
+        let vara = mt.and_then(|m| digiroad::width_at(&dr.lev, m)).map(|v| v as f64 / 200.0).unwrap_or(geom::OLETUS_W_M / 2.0);
+        for x in ro.iter_mut().chain(rv.iter_mut()) { if x.is_nan() { *x = vara; } }
         Some(geom::Reunat { o: ro, v: rv, tihea: true })
     } else {
         Some(lev_m("digiroad").map(|a| geom::Reunat::vakio(ids.len(), a.parse::<i64>().unwrap() as f64 / 200.0))
             // Käyttäjä 9.12.2026: väylällä on aina vähintään kaksi kaistaa; leveys tuntematon -> oletus W = 6 m.
             .unwrap_or_else(|| geom::Reunat::vakio(ids.len(), geom::OLETUS_W_M / 2.0)))
     };
+    if std::env::var_os("TIEVERKKO_REUNAT").is_some() && h != "service" && digiroad::VEHICLE.contains(&h) {
+        let lahde = if lev_m("hki_ajorata").is_some() { "hki_ajorata" } else if lev_m("digiroad").is_some() { "digiroad" } else { "oletus" };
+        let r = reunat.as_ref().unwrap();
+        let mut lev: Vec<f64> = r.o.iter().zip(&r.v).map(|(a, b)| a + b).collect();
+        lev.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let (oikea, vasen) = r.reunaviivat(&o.coords(ids));
+        REUNAVIIVAT.lock().unwrap().push((w.id, ids[0], lahde, lev.get(lev.len() / 2).copied().unwrap_or(0.0), oikea, vasen));
+    }
     // emit: direction 1 = OSM-järjestys, -1 = vastaan
     let emit = |b: &mut Build, direction: i32, kind: &str, offset_frac: f64, rakennettu: bool, modes: &[&str], keep_right: f64, shift: f64| {
         let modes: Vec<String> = modes.iter().filter(|m| allowed.contains(**m)).map(|m| m.to_string()).collect();
@@ -421,7 +487,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
         }
         // Jalkakäytävät: pientare-moduuli päättää, rakennetaanko ja millä puolilla.
         let sw = pt.sidewalks(o, w, ids, reunat.as_ref(), no_foot);
-        if sw.walk_elsewhere { KAVELY_MUUALLA.fetch_add(1, std::sync::atomic::Ordering::Relaxed); if std::env::var("KM").is_ok() { eprintln!("KM {} {:?}", w.id, reunat.as_ref().map(|r| format!("{:?}", r))); } }
+        if sw.walk_elsewhere { KAVELY_MUUALLA.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
         let cyc = |side: &str| -> Option<&str> {
             tv(&format!("cycleway:{side}")).or(tv("cycleway:both")).or(if side == "right" || ow == 0 { tv("cycleway") } else { None })
         };
