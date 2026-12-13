@@ -451,6 +451,13 @@ digraph solmun_paikka {
 
 **Päätös 13.12.2026, säilytys.** Lähdedata ja ajojen tulokset ovat vain USB-levyllä polussa `/Volumes/TUF ESD-T1A/Sujuvuusvilkku`, ja Giteaan menevät vain skriptit ja raportit. **Peruste.** Käyttäjän sanoin "lähdedata ja ajojen tulokset ovat vain USB-levyllä ja Giteaan menevät vain skriptit ja raportit" ja "lähdedatat pidetään usb levyn sujuvuusvilkku kansiossa, eikä lähdetä hamstraamaan mihinkään omiin paikkoihin". Yllä olevan kappaleen "ulkoisella levyllä, jonka polku on sessiorepossa" ei ole muutettu.
 
+**Päätös 13.12.2026, laserkeilauksen naapurilehdet.** Laserkeilauksen naapurilehdet ladataan, ja ne rajataan heti latauksen jälkeen. Vanha eli alkuperäinen tiedosto poistetaan, kun sitä ei tarvita. **Peruste.** Käyttäjän sanoin, järjestyksessä: "kyllä, ladataan myös naapurilehdet. nehän voi clipata sen jälkeen", "Saa leikata heti kun tulee." ja "Saa poistaa vanha tiedosto, kun sitä ei tarvita." **Koordinaattorin tarkennus 13.12.2026.** Alkuperäisen saa poistaa, kun kaikki seuraavat ehdot täyttyvät:
+- rajatun version pistemäärä on sama kuin alkuperäisen pisteiden määrä rajan sisällä
+- rajatun version bbox on rajapolygonin sisällä
+- koordinaatisto on EPSG:3067
+- alkuperäisen url, sha256, koko ja pistemäärä on kirjattu luetteloon
+- mikään ajo ei enää lue alkuperäistä
+
 **Päätös 13.12.2026.** Tiedosto- ja kansionimissä ei käytetä ä-, ö- eikä å-kirjaimia. Ne korvataan a:lla ja o:lla, esimerkiksi `00220-Jatkasaari.geojson`. **Peruste.** Ulkoisella levyllä ääkkösellisiä nimiä ei löytynyt tavallisella poistolla, ja käyttäjä kielsi ääkköset 13.12.2026.
 
 **Päätös 13.12.2026.** Pohjakartta otetaan Protomapsin koosteesta komennolla `pmtiles extract` suoraan verkosta Suomen tai alueen rajauksella. Koko maailman tiedostoa ei ladata. **Peruste.** Hyväksytyn tavan 8.12.2026 jatke. Koko maailman tiedoston lataus olisi kestänyt päiviä, ja käyttäjä pyysi Suomea.
@@ -607,6 +614,8 @@ keskiviiva 0                    0,25 W        0,375 W       reuna 0,5 W
 **Päätös 13.12.2026, risteyksen suu.** Osion Ajoradan reunat sääntö "Kun poikkileikkaus osuu risteävään ajorataan, käytetään lähimmän risteyksen ulkopuolisen pisteen etäisyyksiä" tulkitaan näin: säde osuu risteävään ajorataan, kun se leikkaa sellaisen tien, joka jakaa solmun mitattavan tien kanssa (osio Risteys). Silloin sen puolen etäisyytenä käytetään saman palan lähimmän mitatun risteyksen ulkopuolisen pisteen etäisyyttä. Eri tasossa ylittävä tie ei ole risteys. **Peruste.** Koordinaattorin tulkinta 13.12.2026, johdettu osiosta Risteys ja yllä olevasta siltapäätöksestä, jossa käyttäjä sanoi: "Niin, sillat ja rampit on kaistoja siinä missä muutkin."
 
 **Päätös 13.12.2026, mittaamaton piste.** Kun tien pisteen puoli on Helsingin ajorata-alueen ulkopuolella, siltä lähteeltä ei tule ääntä. Pisteelle ei kopioida lähimmän pisteen arvoa, vaan reuna määräytyy niistä lähteistä, joilla on mittaus. Jos yhdelläkään lähteellä ei ole mittausta, käytetään nykyistä varalähdettä: ensin Digiroadin leveyden puolikasta ja sen puuttuessa oletusta 3 m. **Peruste.** Käyttäjän sanat: "reunaviivalle on vaan vähemmän äänestysdataa, jos ei näy". Koordinaattorin tulkinta 13.12.2026.
+
+**Päätös 13.12.2026, reuna ei näy säteen matkalla.** Kun säde ei löydä ajorata-alueen reunaa säteen enimmäispituuden matkalla, puoli on mittaamaton eikä mitattu. Siltä lähteeltä ei tule ääntä, eikä risteyksen suun piste saa siltä arvoa. Säteen enimmäispituus on Oletus, osio Oletukset, joita kalibroidaan myöhemmin. **Peruste.** Käyttäjän sanat: "reunaviivalle on vaan vähemmän äänestysdataa, jos ei näy". Koordinaattorin tulkinta 13.12.2026.
 
 ### Viivan tasoitus
 

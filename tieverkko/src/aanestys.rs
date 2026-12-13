@@ -95,7 +95,8 @@ pub const REUNA_JANA_M: f64 = 40.0;
 /// (kutsuja antaa tiedon, pisteet-kentän viimeinen arvo). Eri tasossa ylittävä silta tai ramppi ei ole risteys, tietomalli.md
 /// osio Poikkileikkaus risteävällä ajoradalla, päätös 13.12.2026. Säde osuu risteävään ajorataan, kun se leikkaa sellaisen tien
 /// keskiviivan, joka jakaa solmun mitattavan tien kanssa (naapurit: tiepari a, b), päätös 13.12.2026 risteyksen suusta. Silloin
-/// sen puolen etäisyys on saman palan lähimmän mitatun ei-risteyspisteen etäisyys. Ajorata-alueen ulkopuolinen puoli ei äänestä
+/// sen puolen etäisyys on saman palan lähimmän mitatun ei-risteyspisteen etäisyys. Säde, joka ei löydä reunaa janan matkalla,
+/// on mittaamaton (päätös 13.12.2026, reuna ei näy janan matkalla). Ajorata-alueen ulkopuolinen puoli ei äänestä
 /// (arvo NA), päätös 13.12.2026 mittaamattomasta pisteestä, ja kutsuja käyttää siinä varalähdettä. Palasta, jolla
 /// ei ole yhtään mitattua puolta, ei tule ehdokasta. Tulos on taulussa ajorata_reuna ja ehdokkaina lähteellä hki_ajorata.
 /// Palauttaa ehdokkaiden määrän.
@@ -129,7 +130,7 @@ CREATE OR REPLACE TABLE ajorata_m AS
   SELECT s.kohde, s.way_id, s.i, s.x, s.y, s.ux, s.uy, s.puoli, d.d,
     s.solmu_risteys OR (d.d IS NOT NULL AND EXISTS (SELECT 1 FROM ajorata_naapuri n JOIN ajorata_viiva v ON v.way_id = n.b WHERE n.a = s.way_id
       AND ST_Intersects(v.g, ST_MakeLine(ST_Point(s.x, s.y), ST_Point(s.x + s.puoli * s.ux * d.d, s.y + s.puoli * s.uy * d.d))))) risteys
-  FROM sade s LEFT JOIN sade_d d USING (kohde, i, puoli);
+  FROM sade s LEFT JOIN (SELECT kohde, i, puoli, CASE WHEN d < {l} - 0.01 THEN d END d FROM sade_d) d USING (kohde, i, puoli);
 CREATE OR REPLACE TABLE ajorata_reuna AS
 WITH k AS (SELECT a.kohde, a.i, a.x, a.y, v.puoli, m.d, coalesce(m.risteys OR a.solmu_risteys, a.solmu_risteys) risteys
            FROM ajorata_piste a CROSS JOIN (VALUES (1), (-1)) v(puoli) LEFT JOIN ajorata_m m ON m.kohde = a.kohde AND m.i = a.i AND m.puoli = v.puoli),
@@ -174,12 +175,14 @@ mod testit {
         p.push((3, 3, 0, 500.0, 0.0, false)); p.push((3, 3, 1, 500.0, 10.0, false));
         assert_eq!(ajoradan_reunat(&con, &p, &[(1, 2), (2, 1)]), 2);
         let a: String = con.query_row("SELECT arvo FROM ehdokas WHERE kohde = '1'", [], |r| r.get(0)).unwrap();
-        assert_eq!(a, "6.00 4.00;6.00 4.00;6.00 4.00;6.00 4.00;6.00 4.00");
+        // Risteyspisteen y = 50 säde kulkee poikkikadun ajorataa pitkin eikä löydä reunaa 40 m:n matkalla: mittaamaton (NA), päätös 13.12.2026.
+        assert_eq!(a, "6.00 4.00;6.00 4.00;NA NA;6.00 4.00;6.00 4.00");
         let r: bool = con.query_row("SELECT risteys FROM ajorata_reuna WHERE kohde = 1 AND i = 2", [], |r| r.get(0)).unwrap();
         assert!(r);
-        // Poikkikadun pisteet x = -50 ja 50: reunat 5 ja 5, risteyspiste x = 0 saa lähimmän arvot.
+        // Poikkikadun pisteet x = -50 ja 50: reunat 5 ja 5. Risteyspisteen x = 0 säde kulkee kadun 1 ajorataa pitkin eikä löydä
+        // reunaa 40 m:n matkalla, joten se on mittaamaton (NA), päätös 13.12.2026.
         let a: String = con.query_row("SELECT arvo FROM ehdokas WHERE kohde = '2'", [], |r| r.get(0)).unwrap();
-        assert_eq!(a, "5.00 5.00;5.00 5.00;5.00 5.00");
+        assert_eq!(a, "5.00 5.00;NA NA;5.00 5.00");
         assert_eq!(reunat_arvosta("6.00 4.00;1.5 2"), (vec![6.0, 1.5], vec![4.0, 2.0]));
     }
 }
