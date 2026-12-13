@@ -116,12 +116,13 @@ CREATE OR REPLACE TEMP TABLE sade_d AS
 SELECT kohde, i, puoli, max(ST_Length(o)) FILTER (WHERE ST_Distance(o, ST_Point(x, y)) < 0.01) d FROM (
   SELECT s.kohde, s.i, s.puoli, s.x, s.y, unnest(ST_Dump(ST_Intersection(s.g, a.u))).geom o FROM sade s JOIN sade_alue a USING (kohde, i, puoli))
 GROUP BY ALL;
-CREATE OR REPLACE TABLE ajorata_reuna AS
-WITH m AS (
-  SELECT s.kohde, s.way_id, s.i, s.x, s.y, s.puoli, d.d,
+CREATE OR REPLACE TABLE ajorata_m AS
+  SELECT s.kohde, s.way_id, s.i, s.x, s.y, s.ux, s.uy, s.puoli, d.d,
     d.d IS NULL OR d.d >= {l} - 0.01 OR EXISTS (SELECT 1 FROM ajorata_viiva v WHERE v.way_id <> s.way_id AND d.d > 1
       AND ST_Intersects(v.g, ST_MakeLine(ST_Point(s.x + s.puoli * s.ux, s.y + s.puoli * s.uy), ST_Point(s.x + s.puoli * s.ux * d.d, s.y + s.puoli * s.uy * d.d)))) risteys
-  FROM sade s LEFT JOIN sade_d d USING (kohde, i, puoli)),
+  FROM sade s LEFT JOIN sade_d d USING (kohde, i, puoli);
+CREATE OR REPLACE TABLE ajorata_reuna AS
+WITH m AS (SELECT * FROM ajorata_m),
 p AS (SELECT kohde, i, any_value(x) x, any_value(y) y, max(d) FILTER (WHERE puoli = -1) d_o, max(d) FILTER (WHERE puoli = 1) d_v, bool_or(risteys) risteys FROM m GROUP BY kohde, i),
 kaikki AS (SELECT a.kohde, a.i, a.x, a.y, p.d_o, p.d_v, coalesce(p.risteys, true) risteys FROM ajorata_piste a LEFT JOIN p USING (kohde, i))
 SELECT k.kohde, k.i, k.risteys, (arg_min([h.d_o, h.d_v], (h.x - k.x) ^ 2 + (h.y - k.y) ^ 2 + abs(h.i - k.i) * 1e-9 + h.i * 1e-12)) dd
@@ -130,6 +131,10 @@ INSERT INTO ehdokas SELECT kohde::VARCHAR, 'leveys', 'hki_ajorata', string_agg(p
   (SELECT paino FROM aanestys_saanto WHERE ominaisuus = 'leveys' AND lahde = 'hki_ajorata')
 FROM ajorata_reuna GROUP BY kohde HAVING bool_and(dd IS NOT NULL);
 ")).unwrap();
+    // Virheenjäljitys: TIEVERKKO_REUNAT_SADE=POLKU.csv kirjoittaa säteet (EPSG:3067), mitatun etäisyyden ja risteysmerkinnän.
+    if let Some(p) = std::env::var_os("TIEVERKKO_REUNAT_SADE") {
+        con.execute(&format!("COPY (SELECT m.kohde, m.way_id, m.i, m.puoli, m.x, m.y, m.ux, m.uy, m.d, m.risteys, r.risteys piste_risteys, r.dd FROM ajorata_m m JOIN ajorata_reuna r USING (kohde, i) ORDER BY kohde, i, puoli) TO '{}' (HEADER)", p.to_string_lossy().replace('\'', "''")), []).unwrap();
+    }
     con.query_row("SELECT count(*) FROM ehdokas WHERE lahde = 'hki_ajorata'", [], |r| r.get(0)).unwrap()
 }
 
