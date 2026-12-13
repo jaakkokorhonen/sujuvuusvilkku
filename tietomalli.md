@@ -457,6 +457,8 @@ digraph solmun_paikka {
 
 **Päätös 13.12.2026.** Rautatieverkko, eli Väyläviraston sijaintiraiteet, liikennepaikat ja laiturit, on lähde, jolla junassa kulkeminen tunnistetaan. **Peruste.** Käyttäjän sanoin "rautatieverkko halutaan niin voidaan tunnistaa kun ollaan junassa".
 
+**Päätös 13.12.2026.** Lauttareitit ovat lähde, jolla tunnistetaan, että kulkija on lautalla. Lähteet ovat EuroRegionalMapin lauttareitit (`FerryL`, rajattu Suomen suorakulmioon), OSM:n `route=ferry` ja Digiroadin lauttayhteydet. **Peruste.** Käyttäjän sanoin "lauttareitit tarvitaan että voidaan tunnistaa kun ollaan lautassa". Äänestys- ja tunnistussääntö on ehdotuksena, eikä sitä toteuteta ennen käyttäjän hyväksyntää.
+
 **Päätös 13.12.2026.** Maanteillä ajoradan reunojen ehdokkaita ovat Väyläviraston poikkileikkauksen leveystiedot, kaistat, pientareet, reunatuet ja tiemerkinnät. Ne täydentävät reunapolygonin ehdokkaita samalla tavalla kuin kaupunkien katualueet, eikä rivin "Reunapolygoni ja äänestys" sanamuoto muutu. **Peruste.** Käyttäjän sana 13.12.2026.
 
 **Päätös 13.12.2026.** Ehtojen hyväksyntää, tiliä tai tunnuksia vaativat aineistot kirjataan issueen, ja hankinnan tekee käyttäjä. Esimerkkejä ovat Copernicus Urban Atlas ja CORINE sekä tunnuksen takana olevat kuntien katualueet (Lahti, Lappeenranta, Kokkola, Nurmijärvi, Kouvola, Vihti, Salo, Kauniainen ja Pietarsaari). **Peruste.** Käyttäjän sana 13.12.2026 ja issue 79.
