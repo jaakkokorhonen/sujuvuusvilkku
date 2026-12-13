@@ -5,12 +5,14 @@ tags:
 category: sujuvuusvilkku
 type: guide
 status: draft
-version: "1.7"
+version: "1.8"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-07"
 next_review: "2027-03-07"
 changelog:
+  - date: "2026-12-13"
+    change: Lähteiden yhteensopivuus mitattuna ja avoimet lähdekysymykset ehdotuksina
   - date: "2026-12-13"
     change: Reunapolygonin tasapelin lähdejärjestys
   - date: "2026-12-07"
@@ -464,6 +466,25 @@ digraph solmun_paikka {
 **Päätös 13.12.2026.** Maanteillä ajoradan reunojen ehdokkaita ovat Väyläviraston poikkileikkauksen leveystiedot, kaistat, pientareet, reunatuet ja tiemerkinnät. Ne täydentävät reunapolygonin ehdokkaita samalla tavalla kuin kaupunkien katualueet, eikä rivin "Reunapolygoni ja äänestys" sanamuoto muutu. **Peruste.** Käyttäjän sana 13.12.2026.
 
 **Päätös 13.12.2026.** Ehtojen hyväksyntää, tiliä tai tunnuksia vaativat aineistot kirjataan issueen, ja hankinnan tekee käyttäjä. Esimerkkejä ovat Copernicus Urban Atlas ja CORINE sekä tunnuksen takana olevat kuntien katualueet (Lahti, Lappeenranta, Kokkola, Nurmijärvi, Kouvola, Vihti, Salo, Kauniainen ja Pietarsaari). **Peruste.** Käyttäjän sana 13.12.2026 ja issue 79.
+
+### Lähteiden yhteensopivuus
+
+Todettu datan arvioinnissa 13.12.2026 mittaamalla:
+
+- Digiroadin kenttä `LINK_MMLID` vastaa maastotietokannan kenttää `mtk_id` 98,6–99,7 prosentissa linkeistä, ja geometria on sama 96–99,9 prosentissa.
+- Digiroadin maanteiden leveys on tasan Väyläviraston kaistojen leveyksien summa 91–96 prosentissa pisteistä.
+- Väyläviraston GeoJSON-tiedostoissa ei ole koordinaattijärjestelmän tietoa, ja koordinaatit ovat ETRS-TM35FIN eli EPSG:3067.
+- Digiroad-paketin lisenssitiedosto nimeää tekijäksi Väyläviraston. Tämä dokumentti antaa Digiroadin lähdemerkinnäksi Fintrafficin, katso Rakennuksen lähdetietokanta ja Nopeusrajoitus.
+
+### Avoimet lähdekysymykset
+
+- Digiroadin lähdemerkintä on ristiriidassa paketin lisenssitiedoston kanssa. Lisenssitiedosto nimeää tekijäksi Väyläviraston, ja tämä dokumentti nimeää Fintrafficin. Oikeaa lähdemerkintää ei ole päätetty.
+- **Ehdotus.** Johdettu lähde saa saman äänen kuin lähde, josta se on johdettu. Riippumattomuus mitataan ennen kuin lähde saa oman äänen. Esimerkiksi Digiroadin maanteiden leveys on 91–96 prosentissa pisteistä Väyläviraston kaistojen summa, joten ne äänestäisivät yhdellä äänellä.
+- **Ehdotus.** Tampereen ja Turun ajorata-alueet tulevat reunapolygonin tasapelijärjestykseen Helsingin ajorata-alueen rinnalle.
+- **Ehdotus.** Liikennevalot ja suojatiet äänestetään OSM:stä ja Digiroadista.
+- **Ehdotus.** Nopeusrajoitus äänestetään Digiroadista, Väylävirastosta ja OSM:stä. Nykyinen päätös 5.12.2026 on, että Digiroad on nopeusrajoituksen luvun master.
+- **Ehdotus.** Lautta ja juna lisätään kulkutavoiksi.
+- **Ehdotus.** Espoon katualueita ei käytetä ennen kuin niiden lisenssi on vahvistettu.
 
 ## Segmenttien rakennussäännöt
 

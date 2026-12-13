@@ -6,12 +6,14 @@ category: sujuvuusvilkku
 type: guide
 status: published
 classification: public
-version: "3.4"
+version: "3.5"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
+  - date: "2026-12-13"
+    change: "Säännöt 35 ja 36, yhteiset ohjeet samana päivänä ja lähteen CRS lukiessa"
   - date: "2026-12-13"
     change: "Sääntö 34, nimet sanoin ja koodit vain ohjelmalle"
   - date: "2026-12-13"
@@ -457,6 +459,30 @@ Motiivi. Alisessiot kirjoittivat käyttäjälle tehtäväkoodeja kuten y2, rp2, 
 Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
+
+### 35. Yhteiset ohjeet kirjataan toimintaohjeeseen samana päivänä
+
+Ohje, joka koskee useampaa sessiota tai agenttia, kirjataan tähän toimintaohjeeseen samana päivänä, kun se annetaan. Pelkkä muistiinpano yhden session muistissa ei riitä. **Päätös 13.12.2026.**
+
+Idea. Jokainen sessio ja agentti lukee saman ohjeen, joten ohjetta ei tarvitse antaa uudelleen.
+
+Motiivi. Lessons learned 13.12.2026. Nimiä koskeva ohje oli annettu jo aiemmin, mutta se oli vain koordinaattorin muistissa, ja alisessiot toistivat saman virheen, katso sääntö 34.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 36. Lähteen CRS asetetaan lukiessa, jos tiedosto ei kerro sitä
+
+Kun lähdetiedosto ei kerro koordinaattijärjestelmäänsä, koordinaattijärjestelmä asetetaan lukuvaiheessa nimenomaisesti, eikä ohjelman oletukseen luoteta. Esimerkiksi Väyläviraston GeoJSON-tiedostoissa ei ole CRS-tietoa, ja koordinaatit ovat ETRS-TM35FIN eli EPSG:3067, vaikka GeoJSONin oletus on WGS 84. **Päätös 13.12.2026.**
+
+Idea. Väärä koordinaattijärjestelmä siirtää koko lähteen väärään paikkaan ilman virheilmoitusta.
+
+Motiivi. Datan arvioinnissa 13.12.2026 todettiin, että Väyläviraston GeoJSON-tiedostoista puuttuu CRS ja koordinaatit ovat EPSG:3067.
+
+Suunnitteluperiaatteet. Fail fast: oletus, joka ei pidä, korvataan nimenomaisella asetuksella lukuvaiheessa.
+
+Kirjallisuus. RFC 7946, The GeoJSON Format, luku 4, jonka mukaan GeoJSONin koordinaattijärjestelmä on WGS 84.
 
 ## 4. Käsitteet
 
