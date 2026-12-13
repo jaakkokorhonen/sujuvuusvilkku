@@ -197,7 +197,7 @@ pub const KEVYT_SIIRTO_M: f64 = 0.75;
 pub const KAVELY_ULKONA_M: f64 = 0.2;
 
 /// Liukuva mediaani yhdeksästä naapurista (±20 m), jotta risteyksen suu (enintään 4 pistettä) ei levitä viivaa.
-pub fn mediaani5(x: &[f64]) -> Vec<f64> {
+pub fn mediaani9(x: &[f64]) -> Vec<f64> {
     let n = x.len();
     (0..n).map(|i| {
         // Ikkuna ±4 pistettä, päissä yksipuolinen: viivan pää on risteyksessä, jonka suu levittäisi reunan.
@@ -234,9 +234,9 @@ impl Reunat {
     /// Viiva siirrettynä osuudella f leveydestä W kulkusuunnan oikealle, kun W on kaksi kertaa oman puolen d: f > 0 siirtää
     /// oikealle 2 f d_O ja f < 0 vasemmalle 2 |f| d_V. Auto 0,25, pyörä 0,375 ja kävely -0,5 ovat siis 0,5 d, 0,75 d ja d.
     pub fn siirra(&self, c: &[f64], f: f64) -> Vec<f64> {
-        // Pisteittäiset reunat tasoitetaan mediaanilla viidestä naapurista, jotta liittymän levennys ei tee viivaan piikkiä.
+        // Pisteittäiset reunat tasoitetaan mediaanilla yhdeksästä naapurista, jotta liittymän levennys ei tee viivaan piikkiä.
         let puoli = if f >= 0.0 { &self.o } else { &self.v };
-        let r = if self.tihea { mediaani5(puoli) } else { puoli.clone() };
+        let r = if self.tihea { mediaani9(puoli) } else { puoli.clone() };
         // Kävely (f = -0,5) pientareella: keskikohta KAVELY_ULKONA_M ajoradan reunan ulkopuolella, käyttäjä 9.12.2026.
         let lisa = if f <= -0.5 + 1e-9 { KAVELY_ULKONA_M } else { 0.0 };
         let d: Vec<f64> = r.iter().map(|x| -2.0 * f * x + lisa).collect();

@@ -443,7 +443,7 @@ digraph solmun_paikka {
 
 ### Lähdeaineistojen sijainti, nimet ja avaimet
 
-**Päätös 13.12.2026.** Koko maan lähdeaineistot ovat ulkoisella levyllä, jonka polku on sessiorepossa, kansioittain: `osm`, `digiroad`, `maastokartat`, `rajat`, `karttatiilet`, `tiilipohja` ja `eurooppa`. Jokaisesta latauksesta kirjataan lähde, päivä ja koko raporttitiedostoon samaan hakemistoon. Ladattu data säilytetään lähteen muodossa, ja purku tai yhdistäminen tehdään vasta, kun ajo sitä tarvitsee. **Peruste.** Käyttäjän sana "Kirjaa nämä spekseihin" 13.12.2026 ja periaate yhdestä maanlaajuisesta kannasta.
+**Päätös 13.12.2026.** Koko maan lähdeaineistot ovat ulkoisella levyllä, jonka polku on sessiorepossa, kansioittain: `osm`, `digiroad`, `maastokartat`, `rajat`, `karttatiilet`, `tiilipohja`, `eurooppa` ja `vaylavirasto` (alikansiot `tiet` ja `radat`), ja kaupunkien katualueet ovat kansiossa `rajat/katualueet`. Jokaisesta latauksesta kirjataan lähde, päivä ja koko raporttitiedostoon samaan hakemistoon. Ladattu data säilytetään lähteen muodossa, ja purku tai yhdistäminen tehdään vasta, kun ajo sitä tarvitsee. **Peruste.** Käyttäjän sana "Kirjaa nämä spekseihin" 13.12.2026 ja periaate yhdestä maanlaajuisesta kannasta.
 
 **Päätös 13.12.2026.** Tiedosto- ja kansionimissä ei käytetä ä-, ö- eikä å-kirjaimia. Ne korvataan a:lla ja o:lla, esimerkiksi `00220-Jatkasaari.geojson`. **Peruste.** Ulkoisella levyllä ääkkösellisiä nimiä ei löytynyt tavallisella poistolla, ja käyttäjä kielsi ääkköset 13.12.2026.
 
@@ -452,6 +452,14 @@ digraph solmun_paikka {
 **Päätös 13.12.2026.** Kaupunkien omat katualuepolygonit ovat ajoradan reunojen ehdokkaita samalla perusteella kuin Helsingin ajorata-alue: Espoon `GIS:InfStreet`, Tampereen `Katualueen_osa_*_RpaStreetPart_Polygon_gsview` ja Turun `GIS:Katualueet`. Ehdokkaat ladataan kansioon `rajat/katualueet`. Rivin "Reunapolygoni ja äänestys" sanamuoto ei muutu. **Peruste.** Käyttäjän sana 13.12.2026. Koko maan kattavaa avointa ajoratapolygonia ei löytynyt: Overture, MML, Digiroad ja EuroGeographics ovat viivoja. Selvitys on tiedostossa `reu1-raportti.md` ja issuessa 79.
 
 **Päätös 13.12.2026.** MML:n API-avain luetaan macOS:n avainnipusta nimellä `mml-api-key`. Arvoa ei tulosteta, ei kirjoiteta tiedostoon eikä raporttiin. **Peruste.** Sama tapa on jo käytössä tiedostossa `tieverkko/src/hae.rs`.
+
+**Päätös 13.12.2026.** EuroGeographicsin (mapsforeurope.org) token luetaan macOS:n avainnipusta nimellä `mapsforeurope-token` samalla tavalla kuin MML-avain. **Peruste.** Käyttäjän sana "päivitä dokumentit" 13.12.2026 ja MML-avaimen käytäntö.
+
+**Päätös 13.12.2026.** Rautatieverkko, eli Väyläviraston sijaintiraiteet, liikennepaikat ja laiturit, on lähde, jolla junassa kulkeminen tunnistetaan. **Peruste.** Käyttäjän sanoin "rautatieverkko halutaan niin voidaan tunnistaa kun ollaan junassa".
+
+**Päätös 13.12.2026.** Maanteillä ajoradan reunojen ehdokkaita ovat Väyläviraston poikkileikkauksen leveystiedot, kaistat, pientareet, reunatuet ja tiemerkinnät. Ne täydentävät reunapolygonin ehdokkaita samalla tavalla kuin kaupunkien katualueet, eikä rivin "Reunapolygoni ja äänestys" sanamuoto muutu. **Peruste.** Käyttäjän sana 13.12.2026.
+
+**Päätös 13.12.2026.** Ehtojen hyväksyntää, tiliä tai tunnuksia vaativat aineistot kirjataan issueen, ja hankinnan tekee käyttäjä. Esimerkkejä ovat Copernicus Urban Atlas ja CORINE sekä tunnuksen takana olevat kuntien katualueet (Lahti, Lappeenranta, Kokkola, Nurmijärvi, Kouvola, Vihti, Salo, Kauniainen ja Pietarsaari). **Peruste.** Käyttäjän sana 13.12.2026 ja issue 79.
 
 ## Segmenttien rakennussäännöt
 
