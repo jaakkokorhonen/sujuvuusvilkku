@@ -31,7 +31,7 @@ if [ ! -d "$BASEMAPS_SRC" ]; then
   git -C "$BASEMAPS_SRC" checkout 42ffaaa4a85a41bfcb23e43cc0f5b492a5eca123
   git -C "$BASEMAPS_SRC" apply "$SKRIPTI/basemaps-v4.15.2-sujuvuusvilkku.patch"
 fi
-(cd "$BASEMAPS_SRC/tiles" && "${MVN_ENV[@]}" mvn -q clean package -DskipTests)
+(cd "$BASEMAPS_SRC/tiles" && ${MVN_ENV[@]+"${MVN_ENV[@]}"} mvn -q clean package -DskipTests)
 
 # 2. Alueen 00430 raja ja OSM-ote.
 mkdir -p "$P/data/sources" "$TMP"
