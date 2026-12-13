@@ -425,7 +425,7 @@ digraph solmun_paikka {
 
 ### Lähdeaineistojen sijainti, nimet ja avaimet
 
-**Päätös 13.12.2026.** Koko maan lähdeaineistot ovat hakemistossa `/Volumes/TUF ESD-T1A/Sujuvuusvilkku` kansioittain: `osm`, `digiroad`, `maastokartat`, `rajat`, `karttatiilet`, `tiilipohja` ja `eurooppa`. Jokaisesta latauksesta kirjataan lähde, päivä ja koko raporttitiedostoon samaan hakemistoon. Ladattu data säilytetään lähteen muodossa, ja purku tai yhdistäminen tehdään vasta, kun ajo sitä tarvitsee. **Peruste.** Käyttäjän sana "Kirjaa nämä spekseihin" 13.12.2026 ja periaate yhdestä maanlaajuisesta kannasta.
+**Päätös 13.12.2026.** Koko maan lähdeaineistot ovat ulkoisella levyllä, jonka polku on sessiorepossa, kansioittain: `osm`, `digiroad`, `maastokartat`, `rajat`, `karttatiilet`, `tiilipohja` ja `eurooppa`. Jokaisesta latauksesta kirjataan lähde, päivä ja koko raporttitiedostoon samaan hakemistoon. Ladattu data säilytetään lähteen muodossa, ja purku tai yhdistäminen tehdään vasta, kun ajo sitä tarvitsee. **Peruste.** Käyttäjän sana "Kirjaa nämä spekseihin" 13.12.2026 ja periaate yhdestä maanlaajuisesta kannasta.
 
 **Päätös 13.12.2026.** Tiedosto- ja kansionimissä ei käytetä ä-, ö- eikä å-kirjaimia. Ne korvataan a:lla ja o:lla, esimerkiksi `00220-Jatkasaari.geojson`. **Peruste.** Ulkoisella levyllä ääkkösellisiä nimiä ei löytynyt tavallisella poistolla, ja käyttäjä kielsi ääkköset 13.12.2026.
 
