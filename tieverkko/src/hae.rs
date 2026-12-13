@@ -268,7 +268,7 @@ fn pura(zip: &Path, tv: &Path, paketti: &str) {
 
 fn mml(tv: &Path, v: &str) {
     let (nimi, bbox) = v.split_once(':').expect("MML_BBOX nimi:lon_min,lat_min,lon_max,lat_max");
-    let f = tv.join("mml").join(format!("{nimi}-tieviiva.json"));
+    let f = tv.join("mml").join(format!("{}-tieviiva.json", ilman_aakkosia(nimi)));
     if f.is_file() { return; }
     // Lupa ennen API-avaimen lukemista avainnipusta.
     vaadi_lupa(MML, &f.display().to_string());
@@ -295,9 +295,14 @@ pub const KUNNAT: &str = "https://geo.stat.fi/geoserver/tilastointialueet/wfs?se
 /// Kentät sessiorepon lahteet/rajat/kunnat-tiedostoista, luettu 8.12.2026. Lähteen id ja name jäävät pois.
 const KUNTA_KENTAT: [&str; 4] = ["kunta", "nimi", "namn", "vuosi"];
 
-/// Tiedostonimi <postinumero>-<nimi>.geojson: " - " ja välilyönnit viivoiksi, peräkkäiset viivat yhdeksi.
+/// Tiedostonimiin ei ä/ö/å: ä ja å tulevat a:ksi, ö o:ksi (tietomalli.md, Lähdeaineistojen sijainti).
+pub fn ilman_aakkosia(s: &str) -> String {
+    s.chars().map(|c| match c { 'ä' | 'å' => 'a', 'Ä' | 'Å' => 'A', 'ö' => 'o', 'Ö' => 'O', c => c }).collect()
+}
+
+/// Tiedostonimi <postinumero>-<nimi>.geojson: " - " ja välilyönnit viivoiksi, peräkkäiset viivat yhdeksi, ei ä/ö/å.
 pub fn pno_tiedostonimi(posti_alue: &str, nimi: &str) -> String {
-    let n = nimi.replace(" - ", "-").replace(' ', "-");
+    let n = ilman_aakkosia(nimi).replace(" - ", "-").replace(' ', "-");
     let mut s = String::new();
     for c in n.chars() { if !(c == '-' && s.ends_with('-')) { s.push(c); } }
     format!("{posti_alue}-{}.geojson", s.trim_matches('-'))
@@ -367,7 +372,13 @@ mod testit {
     use super::*;
     #[test]
     fn tiedostonimi_kuten_sessiorepossa() {
-        assert_eq!(pno_tiedostonimi("00100", "Helsinki keskusta - Etu-Töölö"), "00100-Helsinki-keskusta-Etu-Töölö.geojson");
+        assert_eq!(pno_tiedostonimi("00100", "Helsinki keskusta - Etu-Töölö"), "00100-Helsinki-keskusta-Etu-Toolo.geojson");
+    }
+    #[test]
+    fn tiedostonimessa_ei_aakkosia() {
+        assert_eq!(pno_tiedostonimi("00220", "Jätkäsaari"), "00220-Jatkasaari.geojson");
+        assert_eq!(pno_tiedostonimi("00930", "Östersundom Åbo Ärtti"), "00930-Ostersundom-Abo-Artti.geojson");
+        assert_eq!(ilman_aakkosia("äöåÄÖÅ"), "aoaAOA");
     }
     #[test]
     fn lahde_rivit_url_haettu_sha() {
