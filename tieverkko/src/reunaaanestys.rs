@@ -114,11 +114,13 @@ pub fn reunaaanestys(kerrokset: &Path, rasterit: &Path, etu: &str, ulos: &Path) 
     let con = duckdb::Connection::open_in_memory().unwrap();
     con.execute_batch("LOAD spatial").unwrap();
     let q = |n: &str| format!("'{}'", kerrokset.join(n).to_string_lossy().replace('\'', "''"));
-    let ajoneuvo: Vec<String> = crate::digiroad::VEHICLE.iter().filter(|h| **h != "service").map(|h| format!("'{h}'")).collect();
+    // Bussikatu on ajorata, käyttäjä 14.12.2026: "kyllä bussillekin tehdään kaistat ja sille tulee tien reunat".
+    let ajoneuvo: Vec<String> = crate::digiroad::VEHICLE.iter().filter(|h| **h != "service").chain(["busway"].iter()).map(|h| format!("'{h}'")).collect();
     con.execute_batch(&format!("
 CREATE TABLE tie AS SELECT row_number() OVER () tie, osm_id, highway,
   TRY_CAST(regexp_extract(other_tags, '\"width\"=>\"([0-9.]+)\"', 1) AS DOUBLE) width,
-  coalesce(TRY_CAST(regexp_extract(other_tags, '\"layer\"=>\"(-?[0-9]+)\"', 1) AS INTEGER), CASE WHEN other_tags LIKE '%\"bridge\"=>%' THEN 1 WHEN other_tags LIKE '%\"tunnel\"=>%' THEN -1 ELSE 0 END) taso, geom
+  coalesce(TRY_CAST(regexp_extract(other_tags, '\"layer\"=>\"(-?[0-9]+)\"', 1) AS INTEGER), CASE WHEN other_tags LIKE '%\"bridge\"=>%' THEN 1 WHEN other_tags LIKE '%\"tunnel\"=>%' THEN -1 ELSE 0 END) taso,
+  regexp_extract(other_tags, '\"junction\"=>\"(roundabout|circular)\"', 1) <> '' ympyra, geom
 FROM ST_Read({}) WHERE highway IN ({});
 CREATE TABLE hki AS SELECT ST_Union_Agg(ST_MakeValid(geom)) g FROM ST_Read({});
 CREATE TABLE hki_raja AS SELECT ST_Boundary(g) b, g FROM hki;
@@ -142,7 +144,9 @@ CREATE TABLE piennar (pid BIGINT, d DOUBLE);",
                 for (puoli, sx) in [("oikea", 1.0), ("vasen", -1.0)] {
                     let (ux, uy) = (nx * sx, ny * sx);
                     ap.append_row(duckdb::params![pid, tie, i as i64, puoli, x, y, ux, uy]).unwrap();
-                    if let Some(d) = asfaltti(&l, x, y, ux, uy) { aa.append_row(duckdb::params![pid, "laser_asfaltti", d]).unwrap(); }
+                    // laser_asfaltti (pintaluokka) pois äänestyksestä, vain korkeusrasteri. Käyttäjä 14.12.2026: "ota harmaa kerros
+                    // pois ja jätä pelkkä rasteri/tienreunuskivi", "pitäisi olla vain korkeusrasteri".
+                    if std::env::var_os("TIEVERKKO_LASER_ASFALTTI").is_some() { if let Some(d) = asfaltti(&l, x, y, ux, uy) { aa.append_row(duckdb::params![pid, "laser_asfaltti", d]).unwrap(); } }
                     // Nouseva kohta on reunakivi ja äänestää ajoradan reunasta; laskeva on piennar, joka kirjataan erikseen.
                     match reunakivi(&z, &l, x, y, ux, uy) {
                         Some((d, true)) => aa.append_row(duckdb::params![pid, "laser_reunakivi", d]).unwrap(),
@@ -169,15 +173,43 @@ WHERE ST_Contains(h.g, ST_Point(p.x, p.y)) AND ST_Intersects(ST_MakeLine(ST_Poin
 INSERT INTO aani SELECT pid, 'digiroad', arg_min(arvo, e) / 200.0 FROM (
   SELECT p.pid, d.arvo, ST_Distance(ST_Point(p.x, p.y), d.geom) e FROM poikki p JOIN dr d ON ST_DWithin(ST_Point(p.x, p.y), d.geom, {SADE_M})) GROUP BY pid;")).unwrap();
     log("Digiroadin äänet");
+    // Symmetria: liikenneympyrä (OSM junction=roundabout|circular). Toisiinsa liittyvät kehän tiet ovat yksi kohde.
+    // Kehä on peilisymmetrinen jokaisen tienhaaran suuntaan: akseli kulkee kehän keskipisteestä haaran liitoskohtaan.
+    // Kehän poikkileikkaus P peilataan kunkin akselin yli; lähin saman puolen kehän poikkileikkaus Q antaa mittaavien
+    // lähteiden (hki_ajorata, laser_asfaltti, laser_reunakivi) äänten mediaanin. Symmetriaääni P:ssä = näiden mediaani
+    // yli haarojen. Muoto tulee OSM:n kehäviivasta, ympyrää ei oleteta. Ei uusia lukuja.
+    // Käyttäjä 14.12.2026: "tiedetään että tämä ympyrä on symmetrinen", "tehdään symmetriakerros",
+    // "sen pitää olla symmetrinen kunkin tienhaaran suuntaan, niin monta kuin haaroja on".
+    con.execute_batch("
+CREATE TABLE rengas AS SELECT row_number() OVER () rengas, g, ST_X(ST_Centroid(g)) cx, ST_Y(ST_Centroid(g)) cy FROM (SELECT unnest(ST_Dump(ST_Union_Agg(geom))).geom g FROM (SELECT ST_Buffer(geom, 0.01) geom FROM tie WHERE ympyra));
+CREATE TABLE tie_rengas AS SELECT t.tie, r.rengas FROM tie t JOIN rengas r ON t.ympyra AND ST_Intersects(t.geom, r.g);
+CREATE TABLE haara AS SELECT DISTINCT r.rengas, ST_X(e) mx, ST_Y(e) my FROM tie t, rengas r,
+  LATERAL (SELECT unnest([ST_StartPoint(t.geom), ST_EndPoint(t.geom)]) e) WHERE NOT t.ympyra AND ST_Intersects(e, r.g);
+CREATE TABLE kp AS SELECT p.pid, p.puoli, p.x, p.y, tr.rengas FROM poikki p JOIN tie_rengas tr USING (tie);
+CREATE TABLE mit AS SELECT pid, median(d) d FROM aani WHERE lahde IN ('hki_ajorata', 'laser_asfaltti', 'laser_reunakivi') AND d IS NOT NULL GROUP BY pid;
+CREATE TABLE peili AS SELECT k.pid, k.puoli, k.rengas, h.mx, h.my,
+  r.cx + 2 * ((k.x - r.cx) * ux + (k.y - r.cy) * uy) * ux - (k.x - r.cx) px,
+  r.cy + 2 * ((k.x - r.cx) * ux + (k.y - r.cy) * uy) * uy - (k.y - r.cy) py
+FROM kp k JOIN rengas r USING (rengas) JOIN haara h USING (rengas),
+  LATERAL (SELECT (h.mx - r.cx) / sqrt((h.mx - r.cx)^2 + (h.my - r.cy)^2) ux, (h.my - r.cy) / sqrt((h.mx - r.cx)^2 + (h.my - r.cy)^2) uy);
+CREATE TABLE peili_q AS SELECT pe.pid, pe.mx, pe.my, arg_min(q.pid, (q.x - pe.px)^2 + (q.y - pe.py)^2) qpid
+  FROM peili pe JOIN kp q ON q.rengas = pe.rengas AND q.puoli = pe.puoli GROUP BY ALL;
+INSERT INTO aani SELECT pq.pid, 'symmetria', median(m.d) FROM peili_q pq JOIN mit m ON m.pid = pq.qpid GROUP BY pq.pid;").unwrap();
+    { let n: i64 = con.query_row("SELECT count(*) FROM haara", [], |r| r.get(0)).unwrap(); log(&format!("liikenneympyröiden haaroja {n}")); }
+    { let n: i64 = con.query_row("SELECT count(*) FROM rengas", [], |r| r.get(0)).unwrap(); log(&format!("liikenneympyröitä {n}, symmetriaäänet")); }
     // Konfidenssi ja painotettu mediaani.
     con.execute_batch("
 CREATE TABLE a AS SELECT a.*, p.tie, p.puoli FROM aani a JOIN poikki p USING (pid) WHERE a.d IS NOT NULL;
 CREATE TABLE muut AS SELECT x.pid, x.lahde, abs(x.d - median(y.d)) poik FROM a x JOIN a y ON y.pid = x.pid AND y.lahde <> x.lahde GROUP BY x.pid, x.lahde, x.d;
+-- OSM width:n paino puoleen, käyttäjä 14.12.2026: OSM width (leveydestä) painoarvo puoleen.
+-- Helsingin ajorata-alueen paino kolmanneksella ylös (x 4/3), käyttäjä 14.12.2026: Helsingin ajorata-alueen painoarvoa voi vielä nostaa kolmanneksen.
+-- Laserrasterin (laser_asfaltti, laser_reunakivi) paino kaksinkertaiseksi, käyttäjä 14.12.2026: tuplaa rasterin painoarvo.
+-- Digiroadin paino puoleen ja mediaani kaksi kierrosta, käyttäjä 14.12.2026: 9 pisteen mediaania kaksi kierrosta, Digiroad painoarvo puoleen.
 CREATE TABLE luotto AS
 WITH n AS (SELECT tie, puoli, count(*) n FROM poikki GROUP BY ALL),
      k AS (SELECT tie, puoli, lahde, count(*) k FROM a GROUP BY ALL),
      m AS (SELECT a.tie, a.puoli, a.lahde, median(muut.poik) mad FROM a JOIN muut USING (pid, lahde) GROUP BY ALL)
-SELECT k.tie, k.puoli, k.lahde, k.k / n.n kattavuus, m.mad, (k.k / n.n) / (1 + coalesce(m.mad, 0)) c
+SELECT k.tie, k.puoli, k.lahde, k.k / n.n kattavuus, m.mad, (k.k / n.n) / (1 + coalesce(m.mad, 0)) * CASE WHEN k.lahde IN ('osm_width', 'digiroad') THEN 0.5 WHEN k.lahde IN ('laser_asfaltti', 'laser_reunakivi') THEN 2 WHEN k.lahde = 'hki_ajorata' THEN 4.0 / 3 ELSE 1 END c
 FROM k JOIN n USING (tie, puoli) LEFT JOIN m USING (tie, puoli, lahde);
 CREATE TABLE reuna AS
 WITH w AS (SELECT a.pid, a.d, l.c, sum(l.c) OVER (PARTITION BY a.pid ORDER BY a.d, a.lahde) kum, sum(l.c) OVER (PARTITION BY a.pid) yht, count(*) OVER (PARTITION BY a.pid) aania
@@ -185,6 +217,34 @@ WITH w AS (SELECT a.pid, a.d, l.c, sum(l.c) OVER (PARTITION BY a.pid ORDER BY a.
 SELECT p.pid, p.tie, p.i, p.puoli, min(w.d) FILTER (WHERE w.kum >= w.yht / 2) d, any_value(w.aania) aania,
   p.x + p.nx * min(w.d) FILTER (WHERE w.kum >= w.yht / 2) rx, p.y + p.ny * min(w.d) FILTER (WHERE w.kum >= w.yht / 2) ry
 FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, p.nx, p.ny;").unwrap();
+    // Tien leveys ensin, risteys levennyksenä. Käyttäjä 14.12.2026: "eikö voisi ensin päätellä teiden leveydet ja vasta
+    // sitten niiden väliin piirtää risteyksen?", "kulman muoto on sitä risteystä. vain tien leveys pätee, ja risteys on
+    // siihen aina levennys". Suu: poikkileikkauksen säde leikkaa toisen saman tason tien, joka koskee tähän tiehen (yhteinen
+    // solmu, tietomalli.md Risteys). Tien leveys per tie+puoli = mediaani äänestetyistä d:istä suun ulkopuolella.
+    // Suun ulkopuolella reuna = tien leveys. Suulla reuna = max(tien leveys, äänestetty d), kun TIEVERKKO_SUU=aanet (oletus),
+    // tai tien leveys, kun TIEVERKKO_SUU=ei (vertailu, review 14.12.2026). Ei uusia lukuja.
+    let suu_aanet = std::env::var("TIEVERKKO_SUU").map(|v| v != "ei").unwrap_or(true);
+    con.execute_batch(&format!("
+CREATE TABLE suu AS SELECT DISTINCT p.pid FROM poikki p JOIN tie t ON t.tie = p.tie JOIN tie o ON o.tie <> t.tie AND o.taso = t.taso AND ST_Intersects(t.geom, o.geom)
+  WHERE ST_Intersects(ST_MakeLine(ST_Point(p.x, p.y), ST_Point(p.x + p.nx * {SADE_M}, p.y + p.ny * {SADE_M})), o.geom);
+CREATE TABLE tieleveys AS SELECT r.tie, r.puoli, median(r.d) l, count(*) n, quantile_cont(r.d, 0.9) - quantile_cont(r.d, 0.1) vaihtelu
+  FROM reuna r WHERE r.d IS NOT NULL AND r.pid NOT IN (SELECT pid FROM suu) GROUP BY ALL;
+CREATE OR REPLACE TABLE reuna AS SELECT p.pid, p.tie, p.i, p.puoli,
+  CASE WHEN p.pid IN (SELECT pid FROM suu) AND {suu_aanet} THEN greatest(tl.l, coalesce(r.d, tl.l)) ELSE coalesce(tl.l, r.d) END d,
+  r.aania, 0.0::DOUBLE rx, 0.0::DOUBLE ry
+FROM poikki p LEFT JOIN reuna r USING (pid) LEFT JOIN tieleveys tl ON tl.tie = p.tie AND tl.puoli = p.puoli;
+UPDATE reuna SET rx = p.x + p.nx * reuna.d, ry = p.y + p.ny * reuna.d FROM poikki p WHERE p.pid = reuna.pid;
+UPDATE reuna SET rx = NULL, ry = NULL WHERE d IS NULL;")).unwrap();
+    {
+        let (ns, nt, nv): (i64, i64, Option<f64>) = con.query_row("SELECT (SELECT count(*) FROM suu), count(*), median(vaihtelu) FROM tieleveys", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+        log(&format!("suun poikkileikkauksia {ns}, tien leveyksiä {nt}, leveyden 10–90 %:n vaihtelu mediaani {nv:?} m, suun äänet {suu_aanet}"));
+    }
+    // Tasoitustapa vertailuun, käyttäjä 14.12.2026: "tee toinen vertailuksi chaikinilla ja kolmas risteys::sovita metodilla".
+    // mediaani9 (oletus): geom::mediaani9 äänestettyyn d:hen. chaikin: risteys::chaikin 4 kierrosta (kuten ajolinja::tasoita)
+    // valmiisiin ulkoreunan viivoihin. sovita ei sovellu sellaisenaan, ks. tasoitustapa.
+    let tapa = tasoitustapa();
+    log(&format!("tasoitus {tapa}"));
+    if tapa == "mediaani9" { tasoita_reuna(&con); }
     let mut st = con.prepare("SELECT lahde, count(*), round(avg(c), 3), round(median(mad), 2) FROM luotto GROUP BY lahde ORDER BY lahde").unwrap();
     for r in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, Option<f64>>(2)?, r.get::<_, Option<f64>>(3)?))).unwrap() {
         let (lahde, n, c, mad) = r.unwrap();
@@ -228,6 +288,7 @@ SELECT taso, unnest(ST_Dump(ST_LineMerge(ST_Boundary(ST_Union_Agg(ST_MakeValid(g
         write!(f, "{{\"type\":\"FeatureCollection\",\"crs\":{{\"type\":\"name\",\"properties\":{{\"name\":\"EPSG:3067\"}}}},\"features\":[").unwrap();
         for (n, (taso, g)) in viivat.iter().enumerate() {
             if n > 0 { write!(f, ",").unwrap(); }
+            let g = if tapa == "chaikin" { chaikin_geojson(g) } else { g.clone() };
             write!(f, "\n{{\"type\":\"Feature\",\"properties\":{{\"taso\":{taso}}},\"geometry\":{g}}}").unwrap();
         }
         writeln!(f, "\n]}}").unwrap();
@@ -236,7 +297,7 @@ SELECT taso, unnest(ST_Dump(ST_LineMerge(ST_Boundary(ST_Union_Agg(ST_MakeValid(g
     let ulos_tiet = ulos.with_file_name(format!("{}-tiet.geojson", ulos.file_stem().unwrap().to_string_lossy()));
     let ulos = ulos_tiet.as_path();
     // Tiekohtaiset reunaviivat: peräkkäiset poikkileikkaukset samalla tiellä ja puolella, katko puuttuvan kohdalla.
-    let mut st = con.prepare("SELECT tie, puoli, i, rx, ry, aania FROM reuna WHERE d IS NOT NULL ORDER BY tie, puoli, i").unwrap();
+    let mut st = con.prepare("SELECT tie, puoli, i, rx, ry, coalesce(aania, 0) FROM reuna WHERE d IS NOT NULL ORDER BY tie, puoli, i").unwrap();
     let rivit: Vec<(i64, String, i64, f64, f64, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))).unwrap().map(|x| x.unwrap()).collect();
     let mut viivat: Vec<(i64, String, Vec<(f64, f64)>, i64)> = vec![];
     let mut edell: Option<(i64, String, i64)> = None;
@@ -260,6 +321,68 @@ SELECT taso, unnest(ST_Dump(ST_LineMerge(ST_Boundary(ST_Union_Agg(ST_MakeValid(g
     log(&format!("äänestetyn reunan viivoja {n}"));
 }
 
+/// Äänestetyn etäisyyden tasoitus kuten tieverkon rakennuksessa (tietomalli.md, "Viivan tasoitus"): geom::mediaani9 kullekin
+/// tie+puoli-sarjalle järjestyksessä i. Puuttuva d tai väliin jäävä i katkaisee sarjan; kukin pätkä tasoitetaan erikseen
+/// eikä aukkoja täytetä. Syöte on (i, d) i:n mukaan järjestettynä.
+fn tasoita_patkittain(s: &[(i64, Option<f64>)]) -> Vec<Option<f64>> {
+    let mut out = vec![None; s.len()];
+    let mut k = 0;
+    while k < s.len() {
+        if s[k].1.is_none() { k += 1; continue; }
+        let mut j = k + 1;
+        while j < s.len() && s[j].1.is_some() && s[j].0 == s[j - 1].0 + 1 { j += 1; }
+        let d: Vec<f64> = s[k..j].iter().map(|x| x.1.unwrap()).collect();
+        for (o, m) in out[k..j].iter_mut().zip(crate::geom::mediaani9(&crate::geom::mediaani9(&d))) { *o = Some(m); }
+        k = j;
+    }
+    out
+}
+
+/// Korvaa reuna-taulun d:n tasoitetulla ja laskee rx, ry siitä. Äänestetty d säilyy sarakkeessa d_aanestetty.
+fn tasoita_reuna(con: &duckdb::Connection) {
+    let mut rivit: Vec<(i64, i64, String, i64, Option<f64>)> = Vec::new();
+    {
+        let mut st = con.prepare("SELECT pid, tie, puoli, i, d FROM reuna ORDER BY tie, puoli, i").unwrap();
+        for r in st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).unwrap() { rivit.push(r.unwrap()); }
+    }
+    con.execute_batch("CREATE TEMP TABLE reuna_tasoitus (pid BIGINT, d DOUBLE)").unwrap();
+    {
+        let mut ap = con.appender("reuna_tasoitus").unwrap();
+        let mut a = 0;
+        while a < rivit.len() {
+            let mut b = a + 1;
+            while b < rivit.len() && rivit[b].1 == rivit[a].1 && rivit[b].2 == rivit[a].2 { b += 1; }
+            let s: Vec<(i64, Option<f64>)> = rivit[a..b].iter().map(|r| (r.3, r.4)).collect();
+            for (r, d) in rivit[a..b].iter().zip(tasoita_patkittain(&s)) { ap.append_row(duckdb::params![r.0, d]).unwrap(); }
+            a = b;
+        }
+    }
+    con.execute_batch("ALTER TABLE reuna ADD COLUMN d_aanestetty DOUBLE; UPDATE reuna SET d_aanestetty = d;
+UPDATE reuna SET d = t.d, rx = p.x + p.nx * t.d, ry = p.y + p.ny * t.d FROM reuna_tasoitus t, poikki p WHERE reuna.pid = t.pid AND p.pid = t.pid;
+DROP TABLE reuna_tasoitus").unwrap();
+}
+
+/// TIEVERKKO_TASOITUS: mediaani9 (oletus) tai chaikin. risteys::sovita on sidottu segmentti-tauluun (OSM-solmut s, e,
+/// ajoratapolygonit, kääntöpaikat) ja pariuttaa ajolinjojen päitä solmussa; ulkoreunan viivoilla ei ole solmuja eikä päitä
+/// pariutettavaksi, joten sitä ei voi käyttää ilman uutta merkitystä ja lukuja.
+fn tasoitustapa() -> String {
+    let t = std::env::var("TIEVERKKO_TASOITUS").unwrap_or_else(|_| "mediaani9".into());
+    match t.as_str() {
+        "mediaani9" | "chaikin" => t,
+        "sovita" => panic!("TIEVERKKO_TASOITUS=sovita: risteys::sovita ei sovellu ulkoreunaan sellaisenaan (ei solmuja eikä pariutettavia päitä)"),
+        _ => panic!("TIEVERKKO_TASOITUS: tuntematon {t}, sallitut mediaani9 | chaikin"),
+    }
+}
+
+/// LineString-GeoJSON tasoitettuna risteys::chaikin-funktiolla 4 kierrosta. Suljetun renkaan alku- ja loppupiste pysyvät.
+fn chaikin_geojson(g: &str) -> String {
+    let mut v: serde_json::Value = serde_json::from_str(g).unwrap();
+    let ll: Vec<f64> = v["coordinates"].as_array().unwrap().iter().flat_map(|p| [p[0].as_f64().unwrap(), p[1].as_f64().unwrap()]).collect();
+    let t = crate::risteys::chaikin(&ll, 3); // 3 kierrosta, käyttäjä 14.12.2026: kokeile vielä testialua Chaikinin 3 kierroksella
+    v["coordinates"] = serde_json::Value::Array(t.chunks(2).map(|p| serde_json::json!([p[0], p[1]])).collect());
+    v.to_string()
+}
+
 #[cfg(test)]
 mod testit {
     use super::*;
@@ -277,5 +400,13 @@ mod testit {
         let mk = |loppu: u8| Rasteri { w: 8, h: 1, x0: 0.0, y0: 1.0, p: 1.0, d: vec![1, 1, 1, 1, loppu, loppu, loppu, loppu] };
         assert!((asfaltti(&mk(0), 0.5, 0.5, 1.0, 0.0).unwrap() - 3.5).abs() < 1e-9);
         assert_eq!(asfaltti(&mk(3), 0.5, 0.5, 1.0, 0.0), None);
+    }
+
+    #[test]
+    fn tasoitus_katkeaa_puuttuvaan_ja_i_aukkoon() {
+        let s = [(0, Some(1.0)), (1, Some(9.0)), (2, Some(1.0)), (3, None), (4, Some(5.0)), (6, Some(7.0)), (7, Some(3.0)), (8, Some(4.0))];
+        let t = tasoita_patkittain(&s);
+        // Pätkä 0..=2: mediaani [1,9,1] = 1 joka kohdassa. NULL säilyy. i=4 yksin. i=6..=8 [7,3,4] -> 4.
+        assert_eq!(t, vec![Some(1.0), Some(1.0), Some(1.0), None, Some(5.0), Some(4.0), Some(4.0), Some(4.0)]);
     }
 }
