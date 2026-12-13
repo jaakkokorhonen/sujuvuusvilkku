@@ -1,5 +1,6 @@
 {"juuri": "lahteet::lue",
  "suunnitelma_osio": "Rakennuksen kutsu- ja taulumalli",
+ "suunnitelma_kuva": "docs/mallit/suunnitelma-solmun-paikka.svg",
  "funktiot": {"lahteet::lue": ["Solmun paikan äänestys:", "crate::aanestys::solmun_paikka(&con)"], "aanestys::luo_taulut": null, "aanestys::solmun_paikka": null, "aanestys::luo_delta": null, "aanestys::sovella_delta": null},
  "taulut": ["ehdokas", "aanestys_saanto", "osm_node", "osm_node_delta", "lahde_meta"],
  "ryhmat": {

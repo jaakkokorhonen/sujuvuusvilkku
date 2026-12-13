@@ -1,6 +1,12 @@
 //! Tuottaa tieverkon Rust-koodista DOT-mallin yhdestä kohteesta ja vertaa sitä suunnitelmaan.
 //!
 //! Käyttö: generoi-dot SRC KOHDE.json SUUNNITELMA.dot GENEROITU.dot [RELEASE]
+//!        generoi-dot kuva KOHDE.json SPEKSI.md
+//!
+//! GitHub ei piirrä DOT-lohkoa Markdownissa, joten speksi näyttää suunnitelman SVG-kuvana, jonka polku on kohteen
+//! kentässä suunnitelma_kuva. Alikomento kuva piirtää sen Graphvizin dot-ohjelmalla speksin DOT-lohkosta ja kirjoittaa
+//! kuvaan lohkon tiivisteen. Vertailu pysähtyy paluuarvolla 2, jos kuvan tiiviste ei vastaa speksin lohkoa, jotta
+//! kuva ei jää vanhaksi.
 //!
 //! Mallit ovat kaksi eri asiaa:
 //! - Suunnitelma on käsin tehty DOT, joka kirjoitetaan speksiin ennen toteutusta. SUUNNITELMA on joko DOT-tiedosto
@@ -447,10 +453,57 @@ fn viivatyyli(laji: &str) -> &'static str {
     }
 }
 
+/// FNV-1a 64 -tiiviste suunnitelman DOT-tekstistä.
+fn tiiviste(s: &str) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in s.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("{h:016x}")
+}
+
+const KUVAN_MERKKI: &str = "<!-- generoi-dot suunnitelma ";
+
+/// Piirtää suunnitelman SVG-kuvaksi ja kirjoittaa siihen DOT-lohkon tiivisteen.
+fn piirra_kuva(kohde: &Value, speksi: &Path) {
+    let kuva = kohde["suunnitelma_kuva"].as_str().unwrap_or_else(|| lopeta("kohteesta puuttuu kenttä suunnitelma_kuva".into()));
+    let dot = suunnitelman_teksti(speksi, kohde["suunnitelma_osio"].as_str());
+    let mut prosessi = std::process::Command::new("dot").arg("-Tsvg")
+        .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn()
+        .unwrap_or_else(|e| lopeta(format!("Graphvizin dot-ohjelmaa ei voitu ajaa: {e}")));
+    use std::io::Write;
+    prosessi.stdin.take().unwrap().write_all(dot.as_bytes()).unwrap();
+    let tulos = prosessi.wait_with_output().unwrap();
+    if !tulos.status.success() {
+        lopeta(format!("dot epäonnistui: {}", String::from_utf8_lossy(&tulos.stderr)));
+    }
+    let svg = String::from_utf8(tulos.stdout).unwrap();
+    let alku = svg.find("<svg").unwrap_or_else(|| lopeta("dot ei tuottanut SVG:tä".into()));
+    let sisalto = format!("{}{KUVAN_MERKKI}{} -->\n{}", &svg[..alku], tiiviste(&dot), &svg[alku..]);
+    std::fs::write(kuva, sisalto).unwrap_or_else(|e| lopeta(format!("{kuva}: {e}")));
+    println!("{kuva} piirretty, tiiviste {}", tiiviste(&dot));
+}
+
+/// Pysäyttää ajon, jos speksin kuva ei vastaa speksin DOT-lohkoa.
+fn tarkista_kuva(kohde: &Value, dot: &str) {
+    let Some(kuva) = kohde["suunnitelma_kuva"].as_str() else { return };
+    let svg = std::fs::read_to_string(kuva).unwrap_or_else(|e| lopeta(format!("{kuva}: {e}; piirrä se: generoi-dot kuva KOHDE.json SPEKSI.md")));
+    let kuvan = svg.split(KUVAN_MERKKI).nth(1).and_then(|s| s.split(' ').next()).unwrap_or("");
+    if kuvan != tiiviste(dot) {
+        lopeta(format!("{kuva} on vanha: se ei vastaa speksin suunnitelmaa; piirrä se uudelleen: generoi-dot kuva KOHDE.json SPEKSI.md"));
+    }
+}
+
 fn main() {
     let argit: Vec<String> = std::env::args().collect();
+    if argit.len() == 4 && argit[1] == "kuva" {
+        let kohde: Value = serde_json::from_str(&std::fs::read_to_string(&argit[2]).unwrap()).unwrap();
+        piirra_kuva(&kohde, Path::new(&argit[3]));
+        return;
+    }
     if argit.len() != 5 && argit.len() != 6 {
-        eprintln!("käyttö: generoi-dot SRC KOHDE.json SUUNNITELMA.dot GENEROITU.dot [RELEASE]");
+        eprintln!("käyttö: generoi-dot SRC KOHDE.json SUUNNITELMA.dot GENEROITU.dot [RELEASE]\n       generoi-dot kuva KOHDE.json SPEKSI.md");
         std::process::exit(2);
     }
     let kohde: Value = serde_json::from_str(&std::fs::read_to_string(&argit[2]).unwrap()).unwrap();
@@ -519,7 +572,9 @@ fn main() {
         }
     }
 
-    let kasin = lue_kasin(&suunnitelman_teksti(Path::new(&argit[3]), kohde["suunnitelma_osio"].as_str()));
+    let suunnitelma = suunnitelman_teksti(Path::new(&argit[3]), kohde["suunnitelma_osio"].as_str());
+    tarkista_kuva(&kohde, &suunnitelma);
+    let kasin = lue_kasin(&suunnitelma);
     if kasin.is_empty() {
         lopeta(format!("suunnitelmasta {} ei löytynyt yhtään kaarta", argit[3]));
     }
