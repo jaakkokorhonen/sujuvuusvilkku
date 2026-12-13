@@ -5,7 +5,7 @@ tags:
 category: sujuvuusvilkku
 type: guide
 status: draft
-version: "1.4"
+version: "1.5"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-07"
@@ -23,6 +23,8 @@ changelog:
     change: Päätökset 12.12.2026, reunapolygonin äänestys ja oletusleveys, viivan tasoitus, pintakerros, pistoke, liikenneympyrä ja dismount, testit elementeittäin
   - date: "2026-12-13"
     change: Kutsu- ja taulumallin suunnitelma vain speksissä, generoi-dot lukee sen tietomalli.md:stä
+  - date: "2026-12-13"
+    change: Kutsu- ja taulumallin riviviitteet ja järjestysnumerot nykyisestä koodista
 classification: public
 ---
 
@@ -391,6 +393,8 @@ Kohde on solmun paikan äänestys. Kun koodin rakenne muuttuu, suunnitelma-DOT p
 // Päivitetty 12.12.2026 päätösten mukaan: avaintuplien tarkistus osm_node -> sovella_delta peruttiin commitissa a338e97
 // käyttäjän päätöksellä 8.12.2026, ja lahde_meta-rivi sekä sen sääntöjen string_agg-luku poistettiin commitissa 7899464,
 // koska säännöt kirjataan speksiin eikä kantaan, toteutussuunnitelma-duckdb-rust.md.
+// Riviviitteet ja kaarten järjestysnumerot 13.12.2026 commitin 6eb33c4 koodista. Numero on kaaren järjestys 1, 2, 3 ...,
+// kuten generoi-dot numeroi toteutuksen, joten samat numerot tarkoittavat samaa järjestystä.
 digraph solmun_paikka {
   rankdir=LR; bgcolor="#0a0a0a"; fontname="Helvetica"; fontcolor="#a0a0a0"; pad=0.3;
   node [fontname="Helvetica", fontsize=11, color="#a0a0a0", fontcolor="#f2f2f2"];
@@ -406,24 +410,24 @@ digraph solmun_paikka {
     aanestys_saanto [fontcolor="#009E73"];
     lahde_meta [fontcolor="#CC79A7"]; }
   edge [style=solid];
-  lue -> luo_taulut [label="1 kutsuu :151"];
-  lue -> solmun_paikka [label="3 kutsuu :157"];
-  solmun_paikka -> luo_delta [label="4 kutsuu :70"];
-  solmun_paikka -> sovella_delta [label="6 kutsuu :75"];
+  lue -> luo_taulut [label="1 kutsuu lahteet.rs:172"];
+  lue -> solmun_paikka [label="7 kutsuu lahteet.rs:178"];
+  solmun_paikka -> luo_delta [label="8 kutsuu aanestys.rs:69"];
+  solmun_paikka -> sovella_delta [label="13 kutsuu aanestys.rs:74"];
   edge [style=dashed];
-  luo_taulut -> ehdokas [label="1 CREATE :38", fontcolor="#009E73"];
-  luo_taulut -> aanestys_saanto [label="1 CREATE, INSERT :39-41", fontcolor="#009E73"];
-  lue -> ehdokas [label="2 INSERT lahteet.rs:152", fontcolor="#009E73"];
-  luo_delta -> osm_node_delta [label="4 CREATE :13", fontcolor="#0072B2"];
-  solmun_paikka -> osm_node_delta [label="5 INSERT :71", fontcolor="#0072B2"];
-  sovella_delta -> osm_node [label="6 DELETE, INSERT :28-29", fontcolor="#0072B2"];
-  sovella_delta -> osm_node_delta [label="6 DROP :30", fontcolor="#0072B2"];
+  luo_taulut -> ehdokas [label="2 CREATE aanestys.rs:36", fontcolor="#009E73"];
+  luo_taulut -> aanestys_saanto [label="3 CREATE, DELETE, INSERT aanestys.rs:37, 38, 39", fontcolor="#009E73"];
+  lue -> ehdokas [label="4 INSERT lahteet.rs:173", fontcolor="#009E73"];
+  luo_delta -> osm_node_delta [label="9 CREATE aanestys.rs:14", fontcolor="#0072B2"];
+  solmun_paikka -> osm_node_delta [label="11 INSERT aanestys.rs:70", fontcolor="#0072B2"];
+  sovella_delta -> osm_node [label="15 DELETE, INSERT aanestys.rs:26, 27", fontcolor="#0072B2"];
+  sovella_delta -> osm_node_delta [label="16 DROP aanestys.rs:28", fontcolor="#0072B2"];
   edge [style=dotted];
-  osm_node -> lue [label="2 SELECT :154", fontcolor="#0072B2"];
-  aanestys_saanto -> lue [label="2 JOIN :155", fontcolor="#009E73"];
-  ehdokas -> solmun_paikka [label="5 arg_max :73", fontcolor="#009E73"];
-  osm_node -> luo_delta [label="4 SELECT skeema :13", fontcolor="#0072B2"];
-  osm_node_delta -> sovella_delta [label="6 SELECT :20-29", fontcolor="#0072B2"];
+  osm_node -> lue [label="5 SELECT lahteet.rs:175", fontcolor="#0072B2"];
+  aanestys_saanto -> lue [label="6 SELECT lahteet.rs:176", fontcolor="#009E73"];
+  ehdokas -> solmun_paikka [label="12 SELECT aanestys.rs:72", fontcolor="#009E73"];
+  osm_node -> luo_delta [label="10 SELECT aanestys.rs:14", fontcolor="#0072B2"];
+  osm_node_delta -> sovella_delta [label="14 SELECT aanestys.rs:21, 22, 26, 27", fontcolor="#0072B2"];
 }
 ```
 

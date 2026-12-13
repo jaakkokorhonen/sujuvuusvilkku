@@ -6,433 +6,433 @@ body{margin:0;background:#0a0a0a;color:#f2f2f2;font:16px/1.5 Helvetica,Arial,san
 main{max-width:1240px;margin:0 auto;padding:24px 16px}
 h1{font-size:28px;margin:0 0 8px}h2{font-size:20px;margin:32px 0 4px}p{color:#a0a0a0;margin:0 0 12px;max-width:80ch}
 code{font-family:Menlo,monospace;color:#f2f2f2}
-.pic{border:1px solid #3a3a3a;border-radius:12px;padding:16px;display:flex;align-items:flex-end;gap:16px;overflow:auto}
+/* Selite on aina kaavion vieressä, kuten käyttäjä pyysi 8.12.2026. */
+.pic{border:1px solid #3a3a3a;border-radius:12px;padding:16px;display:flex;flex-direction:row;align-items:flex-end;gap:16px;overflow:auto}
 .pic>svg{flex:1 1 auto;min-width:0;max-width:100%;height:auto}
 .sel{flex:none;display:flex;flex-direction:column;gap:.2em;font-size:9px;line-height:1.35;color:#a0a0a0}
 .sel span{white-space:nowrap}
-@media(max-width:600px){.pic{flex-direction:column;align-items:stretch}}
 </style></head><body><main>
 <h1>Solmun paikan äänestys: suunnitelma ja toteutus</h1>
-<p>Suunnitelma on <code>tietomalli.md</code>:n osiossa Rakennuksen kutsu- ja taulumalli. Toteutus on tuotettu työkalulla <code>generoi-dot</code> commitista <code>2b3648a</code>. Punainen kaari on suunnitelman ja toteutuksen ero.</p>
-<section><h2>Suunnitelma</h2><p>Käsin kirjoitettu, speksissä ennen koodia.</p><div class="pic"><svg width="644pt" height="487pt"
- viewBox="0.00 0.00 644.00 487.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 465.6)">
+<p>Suunnitelma on <code>tietomalli.md</code>:n osiossa Rakennuksen kutsu- ja taulumalli. Toteutus on tuotettu työkalulla <code>generoi-dot</code> commitista <code>6eb33c4</code>. Punainen kaari on suunnitelman ja toteutuksen ero.</p>
+<section><h2>Suunnitelma</h2><p>Käsin kirjoitettu, speksissä ennen koodia.</p><div class="pic"><svg width="784pt" height="491pt"
+ viewBox="0.00 0.00 784.00 491.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 469.31)">
 <title>solmun_paikka</title>
-<polygon fill="#0a0a0a" stroke="none" points="-21.6,21.6 -21.6,-465.6 622.1,-465.6 622.1,21.6 -21.6,21.6"/>
+<polygon fill="#0a0a0a" stroke="none" points="-21.6,21.6 -21.6,-469.31 762.35,-469.31 762.35,21.6 -21.6,21.6"/>
 <g id="clust1" class="cluster">
 <title>cluster_rust</title>
-<path fill="#0a0a0a" stroke="#3a3a3a" d="M20,-307C20,-307 580.5,-307 580.5,-307 586.5,-307 592.5,-313 592.5,-319 592.5,-319 592.5,-424 592.5,-424 592.5,-430 586.5,-436 580.5,-436 580.5,-436 20,-436 20,-436 14,-436 8,-430 8,-424 8,-424 8,-319 8,-319 8,-313 14,-307 20,-307"/>
-<text xml:space="preserve" text-anchor="middle" x="300.25" y="-418.7" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#a0a0a0">Rust&#45;funktiot</text>
+<path fill="#0a0a0a" stroke="#3a3a3a" d="M20,-310.71C20,-310.71 720.75,-310.71 720.75,-310.71 726.75,-310.71 732.75,-316.71 732.75,-322.71 732.75,-322.71 732.75,-427.71 732.75,-427.71 732.75,-433.71 726.75,-439.71 720.75,-439.71 720.75,-439.71 20,-439.71 20,-439.71 14,-439.71 8,-433.71 8,-427.71 8,-427.71 8,-322.71 8,-322.71 8,-316.71 14,-310.71 20,-310.71"/>
+<text xml:space="preserve" text-anchor="middle" x="370.38" y="-422.41" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#a0a0a0">Rust&#45;funktiot</text>
 </g>
 <g id="clust2" class="cluster">
 <title>cluster_db</title>
-<path fill="#0a0a0a" stroke="#3a3a3a" d="M476.5,-8C476.5,-8 565.5,-8 565.5,-8 571.5,-8 577.5,-14 577.5,-20 577.5,-20 577.5,-287 577.5,-287 577.5,-293 571.5,-299 565.5,-299 565.5,-299 476.5,-299 476.5,-299 470.5,-299 464.5,-293 464.5,-287 464.5,-287 464.5,-20 464.5,-20 464.5,-14 470.5,-8 476.5,-8"/>
-<text xml:space="preserve" text-anchor="middle" x="521" y="-281.7" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#a0a0a0">DuckDB&#45;taulut</text>
+<path fill="#0a0a0a" stroke="#3a3a3a" d="M616.75,-11.71C616.75,-11.71 705.75,-11.71 705.75,-11.71 711.75,-11.71 717.75,-17.71 717.75,-23.71 717.75,-23.71 717.75,-290.71 717.75,-290.71 717.75,-296.71 711.75,-302.71 705.75,-302.71 705.75,-302.71 616.75,-302.71 616.75,-302.71 610.75,-302.71 604.75,-296.71 604.75,-290.71 604.75,-290.71 604.75,-23.71 604.75,-23.71 604.75,-17.71 610.75,-11.71 616.75,-11.71"/>
+<text xml:space="preserve" text-anchor="middle" x="661.25" y="-285.41" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#a0a0a0">DuckDB&#45;taulut</text>
 </g>
 <!-- lue -->
 <g id="node1" class="node">
 <title>lue</title>
-<path fill="none" stroke="#a0a0a0" d="M72.5,-351C72.5,-351 28,-351 28,-351 22,-351 16,-345 16,-339 16,-339 16,-327 16,-327 16,-321 22,-315 28,-315 28,-315 72.5,-315 72.5,-315 78.5,-315 84.5,-321 84.5,-327 84.5,-327 84.5,-339 84.5,-339 84.5,-345 78.5,-351 72.5,-351"/>
-<text xml:space="preserve" text-anchor="middle" x="50.25" y="-328.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">lahteet::lue</text>
+<path fill="none" stroke="#a0a0a0" d="M72.5,-354.71C72.5,-354.71 28,-354.71 28,-354.71 22,-354.71 16,-348.71 16,-342.71 16,-342.71 16,-330.71 16,-330.71 16,-324.71 22,-318.71 28,-318.71 28,-318.71 72.5,-318.71 72.5,-318.71 78.5,-318.71 84.5,-324.71 84.5,-330.71 84.5,-330.71 84.5,-342.71 84.5,-342.71 84.5,-348.71 78.5,-354.71 72.5,-354.71"/>
+<text xml:space="preserve" text-anchor="middle" x="50.25" y="-332.26" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">lahteet::lue</text>
 </g>
 <!-- luo_taulut -->
 <g id="node2" class="node">
 <title>luo_taulut</title>
-<path fill="none" stroke="#a0a0a0" d="M286.88,-351C286.88,-351 199.62,-351 199.62,-351 193.62,-351 187.62,-345 187.62,-339 187.62,-339 187.62,-327 187.62,-327 187.62,-321 193.62,-315 199.62,-315 199.62,-315 286.88,-315 286.88,-315 292.88,-315 298.88,-321 298.88,-327 298.88,-327 298.88,-339 298.88,-339 298.88,-345 292.88,-351 286.88,-351"/>
-<text xml:space="preserve" text-anchor="middle" x="243.25" y="-328.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">aanestys::luo_taulut</text>
+<path fill="none" stroke="#a0a0a0" d="M324.38,-354.71C324.38,-354.71 237.12,-354.71 237.12,-354.71 231.12,-354.71 225.12,-348.71 225.12,-342.71 225.12,-342.71 225.12,-330.71 225.12,-330.71 225.12,-324.71 231.12,-318.71 237.12,-318.71 237.12,-318.71 324.38,-318.71 324.38,-318.71 330.38,-318.71 336.38,-324.71 336.38,-330.71 336.38,-330.71 336.38,-342.71 336.38,-342.71 336.38,-348.71 330.38,-354.71 324.38,-354.71"/>
+<text xml:space="preserve" text-anchor="middle" x="280.75" y="-332.26" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">aanestys::luo_taulut</text>
 </g>
 <!-- lue&#45;&gt;luo_taulut -->
 <g id="edge1" class="edge">
 <title>lue&#45;&gt;luo_taulut</title>
-<path fill="none" stroke="#a0a0a0" d="M84.96,-333C110.91,-333 147.54,-333 178.91,-333"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="178.68,-335.45 185.68,-333 178.68,-330.55 178.68,-335.45"/>
-<text xml:space="preserve" text-anchor="middle" x="129.88" y="-334.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">1 kutsuu :151</text>
+<path fill="none" stroke="#a0a0a0" d="M84.97,-336.71C119.53,-336.71 174.11,-336.71 216.71,-336.71"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="216.55,-339.16 223.55,-336.71 216.55,-334.26 216.55,-339.16"/>
+<text xml:space="preserve" text-anchor="middle" x="148.62" y="-337.91" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">1 kutsuu lahteet.rs:172</text>
 </g>
 <!-- solmun_paikka -->
 <g id="node3" class="node">
 <title>solmun_paikka</title>
-<path fill="none" stroke="#a0a0a0" d="M299.25,-405C299.25,-405 187.25,-405 187.25,-405 181.25,-405 175.25,-399 175.25,-393 175.25,-393 175.25,-381 175.25,-381 175.25,-375 181.25,-369 187.25,-369 187.25,-369 299.25,-369 299.25,-369 305.25,-369 311.25,-375 311.25,-381 311.25,-381 311.25,-393 311.25,-393 311.25,-399 305.25,-405 299.25,-405"/>
-<text xml:space="preserve" text-anchor="middle" x="243.25" y="-382.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">aanestys::solmun_paikka</text>
+<path fill="none" stroke="#a0a0a0" d="M336.75,-408.71C336.75,-408.71 224.75,-408.71 224.75,-408.71 218.75,-408.71 212.75,-402.71 212.75,-396.71 212.75,-396.71 212.75,-384.71 212.75,-384.71 212.75,-378.71 218.75,-372.71 224.75,-372.71 224.75,-372.71 336.75,-372.71 336.75,-372.71 342.75,-372.71 348.75,-378.71 348.75,-384.71 348.75,-384.71 348.75,-396.71 348.75,-396.71 348.75,-402.71 342.75,-408.71 336.75,-408.71"/>
+<text xml:space="preserve" text-anchor="middle" x="280.75" y="-386.26" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">aanestys::solmun_paikka</text>
 </g>
 <!-- lue&#45;&gt;solmun_paikka -->
 <g id="edge2" class="edge">
 <title>lue&#45;&gt;solmun_paikka</title>
-<path fill="none" stroke="#a0a0a0" d="M84.96,-342.53C108.16,-349.09 139.88,-358.06 168.77,-366.23"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="167.97,-368.55 175.37,-368.09 169.3,-363.83 167.97,-368.55"/>
-<text xml:space="preserve" text-anchor="middle" x="129.88" y="-362.82" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">3 kutsuu :157</text>
+<path fill="none" stroke="#a0a0a0" d="M84.83,-346.11C90.71,-347.69 96.77,-349.28 102.5,-350.71 135.94,-359.05 173.12,-367.55 204.75,-374.56"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="203.83,-376.87 211.19,-375.99 204.88,-372.08 203.83,-376.87"/>
+<text xml:space="preserve" text-anchor="middle" x="148.62" y="-373.41" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">7 kutsuu lahteet.rs:178</text>
 </g>
 <!-- ehdokas -->
 <g id="node8" class="node">
 <title>ehdokas</title>
-<path fill="none" stroke="#a0a0a0" d="M549.25,-156.73C549.25,-158.53 536.59,-160 521,-160 505.41,-160 492.75,-158.53 492.75,-156.73 492.75,-156.73 492.75,-127.27 492.75,-127.27 492.75,-125.47 505.41,-124 521,-124 536.59,-124 549.25,-125.47 549.25,-127.27 549.25,-127.27 549.25,-156.73 549.25,-156.73"/>
-<path fill="none" stroke="#a0a0a0" d="M549.25,-156.73C549.25,-154.92 536.59,-153.45 521,-153.45 505.41,-153.45 492.75,-154.92 492.75,-156.73"/>
-<text xml:space="preserve" text-anchor="middle" x="521" y="-137.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#009e73">ehdokas</text>
+<path fill="none" stroke="#a0a0a0" d="M689.5,-160.44C689.5,-162.24 676.84,-163.71 661.25,-163.71 645.66,-163.71 633,-162.24 633,-160.44 633,-160.44 633,-130.98 633,-130.98 633,-129.18 645.66,-127.71 661.25,-127.71 676.84,-127.71 689.5,-129.18 689.5,-130.98 689.5,-130.98 689.5,-160.44 689.5,-160.44"/>
+<path fill="none" stroke="#a0a0a0" d="M689.5,-160.44C689.5,-158.63 676.84,-157.16 661.25,-157.16 645.66,-157.16 633,-158.63 633,-160.44"/>
+<text xml:space="preserve" text-anchor="middle" x="661.25" y="-141.26" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#009e73">ehdokas</text>
 </g>
 <!-- lue&#45;&gt;ehdokas -->
 <g id="edge7" class="edge">
 <title>lue&#45;&gt;ehdokas</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M65.96,-314.57C103.76,-268.91 209.72,-151.17 329.25,-109 375.46,-92.7 391.42,-99.53 439.5,-109 444.37,-109.96 465.49,-118.65 484.87,-126.86"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="483.67,-129.01 491.07,-129.5 485.59,-124.5 483.67,-129.01"/>
-<text xml:space="preserve" text-anchor="middle" x="243.25" y="-201.75" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">2 INSERT lahteet.rs:152</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M68.53,-318.23C112.76,-272.44 235.87,-154.45 366.75,-112.71 456.94,-83.95 486.87,-94.41 579.75,-112.71 584.62,-113.67 605.74,-122.36 625.12,-130.58"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="623.92,-132.72 631.32,-133.21 625.84,-128.22 623.92,-132.72"/>
+<text xml:space="preserve" text-anchor="middle" x="280.75" y="-191.9" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">4 INSERT lahteet.rs:173</text>
 </g>
 <!-- luo_taulut&#45;&gt;ehdokas -->
 <g id="edge5" class="edge">
 <title>luo_taulut&#45;&gt;ehdokas</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M249.96,-314.57C260.44,-284.02 285.73,-223.17 329.25,-192.25 370.07,-163.25 391.18,-182.15 439.5,-169 454.36,-164.96 470.5,-159.71 484.4,-154.93"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="485.07,-157.29 490.87,-152.67 483.46,-152.66 485.07,-157.29"/>
-<text xml:space="preserve" text-anchor="middle" x="384.38" y="-193.45" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">1 CREATE :38</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M286.98,-318.31C296.88,-287.21 321.51,-224.84 366.75,-195.96 406.89,-170.34 533.24,-182.92 579.75,-172.71 594.79,-169.41 610.97,-164.3 624.85,-159.42"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="625.54,-161.77 631.3,-157.09 623.88,-157.16 625.54,-161.77"/>
+<text xml:space="preserve" text-anchor="middle" x="473.25" y="-197.16" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">2 CREATE aanestys.rs:36</text>
 </g>
 <!-- aanestys_saanto -->
 <g id="node9" class="node">
 <title>aanestys_saanto</title>
-<path fill="none" stroke="#a0a0a0" d="M569.5,-102.73C569.5,-104.53 547.76,-106 521,-106 494.24,-106 472.5,-104.53 472.5,-102.73 472.5,-102.73 472.5,-73.27 472.5,-73.27 472.5,-71.47 494.24,-70 521,-70 547.76,-70 569.5,-71.47 569.5,-73.27 569.5,-73.27 569.5,-102.73 569.5,-102.73"/>
-<path fill="none" stroke="#a0a0a0" d="M569.5,-102.73C569.5,-100.92 547.76,-99.45 521,-99.45 494.24,-99.45 472.5,-100.92 472.5,-102.73"/>
-<text xml:space="preserve" text-anchor="middle" x="521" y="-83.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#009e73">aanestys_saanto</text>
+<path fill="none" stroke="#a0a0a0" d="M709.75,-106.44C709.75,-108.24 688.01,-109.71 661.25,-109.71 634.49,-109.71 612.75,-108.24 612.75,-106.44 612.75,-106.44 612.75,-76.98 612.75,-76.98 612.75,-75.18 634.49,-73.71 661.25,-73.71 688.01,-73.71 709.75,-75.18 709.75,-76.98 709.75,-76.98 709.75,-106.44 709.75,-106.44"/>
+<path fill="none" stroke="#a0a0a0" d="M709.75,-106.44C709.75,-104.63 688.01,-103.16 661.25,-103.16 634.49,-103.16 612.75,-104.63 612.75,-106.44"/>
+<text xml:space="preserve" text-anchor="middle" x="661.25" y="-87.26" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#009e73">aanestys_saanto</text>
 </g>
 <!-- luo_taulut&#45;&gt;aanestys_saanto -->
 <g id="edge6" class="edge">
 <title>luo_taulut&#45;&gt;aanestys_saanto</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M246.26,-314.76C251.69,-274.58 270.49,-178.17 329.25,-129.25 366.77,-98.02 422.47,-88.87 464.01,-86.85"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="463.97,-89.3 470.87,-86.59 463.78,-84.41 463.97,-89.3"/>
-<text xml:space="preserve" text-anchor="middle" x="384.38" y="-130.45" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">1 CREATE, INSERT :39&#45;41</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M283.46,-318.45C288.33,-277.82 306.08,-179.81 366.75,-132.96 402.78,-105.14 529.2,-96.07 603.86,-93.12"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="603.84,-95.57 610.74,-92.86 603.65,-90.68 603.84,-95.57"/>
+<text xml:space="preserve" text-anchor="middle" x="473.25" y="-134.16" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">3 CREATE, DELETE, INSERT aanestys.rs:37, 38, 39</text>
 </g>
 <!-- luo_delta -->
 <g id="node4" class="node">
 <title>luo_delta</title>
-<path fill="none" stroke="#a0a0a0" d="M563.12,-351C563.12,-351 478.88,-351 478.88,-351 472.88,-351 466.88,-345 466.88,-339 466.88,-339 466.88,-327 466.88,-327 466.88,-321 472.88,-315 478.88,-315 478.88,-315 563.12,-315 563.12,-315 569.12,-315 575.12,-321 575.12,-327 575.12,-327 575.12,-339 575.12,-339 575.12,-345 569.12,-351 563.12,-351"/>
-<text xml:space="preserve" text-anchor="middle" x="521" y="-328.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">aanestys::luo_delta</text>
+<path fill="none" stroke="#a0a0a0" d="M703.38,-354.71C703.38,-354.71 619.12,-354.71 619.12,-354.71 613.12,-354.71 607.12,-348.71 607.12,-342.71 607.12,-342.71 607.12,-330.71 607.12,-330.71 607.12,-324.71 613.12,-318.71 619.12,-318.71 619.12,-318.71 703.38,-318.71 703.38,-318.71 709.38,-318.71 715.38,-324.71 715.38,-330.71 715.38,-330.71 715.38,-342.71 715.38,-342.71 715.38,-348.71 709.38,-354.71 703.38,-354.71"/>
+<text xml:space="preserve" text-anchor="middle" x="661.25" y="-332.26" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">aanestys::luo_delta</text>
 </g>
 <!-- solmun_paikka&#45;&gt;luo_delta -->
 <g id="edge3" class="edge">
 <title>solmun_paikka&#45;&gt;luo_delta</title>
-<path fill="none" stroke="#a0a0a0" d="M311.71,-373.79C356.49,-365.02 414.83,-353.59 458.37,-345.07"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="458.71,-347.5 465.11,-343.75 457.77,-342.69 458.71,-347.5"/>
-<text xml:space="preserve" text-anchor="middle" x="384.38" y="-370.73" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">4 kutsuu :70</text>
+<path fill="none" stroke="#a0a0a0" d="M349,-379.68C355,-378.74 360.98,-377.82 366.75,-376.96 446.67,-365.02 539.04,-352.57 598.47,-344.74"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="598.52,-347.21 605.14,-343.87 597.88,-342.35 598.52,-347.21"/>
+<text xml:space="preserve" text-anchor="middle" x="473.25" y="-378.16" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">8 kutsuu aanestys.rs:69</text>
 </g>
 <!-- sovella_delta -->
 <g id="node5" class="node">
 <title>sovella_delta</title>
-<path fill="none" stroke="#a0a0a0" d="M572.5,-405C572.5,-405 469.5,-405 469.5,-405 463.5,-405 457.5,-399 457.5,-393 457.5,-393 457.5,-381 457.5,-381 457.5,-375 463.5,-369 469.5,-369 469.5,-369 572.5,-369 572.5,-369 578.5,-369 584.5,-375 584.5,-381 584.5,-381 584.5,-393 584.5,-393 584.5,-399 578.5,-405 572.5,-405"/>
-<text xml:space="preserve" text-anchor="middle" x="521" y="-382.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">aanestys::sovella_delta</text>
+<path fill="none" stroke="#a0a0a0" d="M712.75,-408.71C712.75,-408.71 609.75,-408.71 609.75,-408.71 603.75,-408.71 597.75,-402.71 597.75,-396.71 597.75,-396.71 597.75,-384.71 597.75,-384.71 597.75,-378.71 603.75,-372.71 609.75,-372.71 609.75,-372.71 712.75,-372.71 712.75,-372.71 718.75,-372.71 724.75,-378.71 724.75,-384.71 724.75,-384.71 724.75,-396.71 724.75,-396.71 724.75,-402.71 718.75,-408.71 712.75,-408.71"/>
+<text xml:space="preserve" text-anchor="middle" x="661.25" y="-386.26" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">aanestys::sovella_delta</text>
 </g>
 <!-- solmun_paikka&#45;&gt;sovella_delta -->
 <g id="edge4" class="edge">
 <title>solmun_paikka&#45;&gt;sovella_delta</title>
-<path fill="none" stroke="#a0a0a0" d="M311.71,-387C353.26,-387 406.48,-387 448.73,-387"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="448.51,-389.45 455.51,-387 448.51,-384.55 448.51,-389.45"/>
-<text xml:space="preserve" text-anchor="middle" x="384.38" y="-388.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">6 kutsuu :75</text>
+<path fill="none" stroke="#a0a0a0" d="M348.98,-390.71C416.55,-390.71 520.29,-390.71 589.19,-390.71"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="588.9,-393.16 595.9,-390.71 588.9,-388.26 588.9,-393.16"/>
+<text xml:space="preserve" text-anchor="middle" x="473.25" y="-391.91" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">13 kutsuu aanestys.rs:74</text>
 </g>
 <!-- osm_node_delta -->
 <g id="node7" class="node">
 <title>osm_node_delta</title>
-<path fill="none" stroke="#a0a0a0" d="M568.75,-210.73C568.75,-212.53 547.35,-214 521,-214 494.65,-214 473.25,-212.53 473.25,-210.73 473.25,-210.73 473.25,-181.27 473.25,-181.27 473.25,-179.47 494.65,-178 521,-178 547.35,-178 568.75,-179.47 568.75,-181.27 568.75,-181.27 568.75,-210.73 568.75,-210.73"/>
-<path fill="none" stroke="#a0a0a0" d="M568.75,-210.73C568.75,-208.92 547.35,-207.45 521,-207.45 494.65,-207.45 473.25,-208.92 473.25,-210.73"/>
-<text xml:space="preserve" text-anchor="middle" x="521" y="-191.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0072b2">osm_node_delta</text>
+<path fill="none" stroke="#a0a0a0" d="M709,-214.44C709,-216.24 687.6,-217.71 661.25,-217.71 634.9,-217.71 613.5,-216.24 613.5,-214.44 613.5,-214.44 613.5,-184.98 613.5,-184.98 613.5,-183.18 634.9,-181.71 661.25,-181.71 687.6,-181.71 709,-183.18 709,-184.98 709,-184.98 709,-214.44 709,-214.44"/>
+<path fill="none" stroke="#a0a0a0" d="M709,-214.44C709,-212.63 687.6,-211.16 661.25,-211.16 634.9,-211.16 613.5,-212.63 613.5,-214.44"/>
+<text xml:space="preserve" text-anchor="middle" x="661.25" y="-195.26" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0072b2">osm_node_delta</text>
 </g>
 <!-- solmun_paikka&#45;&gt;osm_node_delta -->
 <g id="edge9" class="edge">
 <title>solmun_paikka&#45;&gt;osm_node_delta</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M302.26,-368.55C305.6,-366.05 308.64,-363.21 311.25,-360 340.18,-324.33 297.31,-291.25 329.25,-258.25 364.08,-222.26 393.33,-254.41 439.5,-235 448.36,-231.27 449.05,-227.59 457.5,-223 461.39,-220.88 465.49,-218.81 469.64,-216.81"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="470.48,-219.12 475.78,-213.93 468.4,-214.68 470.48,-219.12"/>
-<text xml:space="preserve" text-anchor="middle" x="384.38" y="-259.45" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">5 INSERT :71</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M339.76,-372.26C343.1,-369.76 346.14,-366.92 348.75,-363.71 377.68,-328.04 333.22,-293.34 366.75,-261.96 401.52,-229.43 535,-254.96 579.75,-238.71 588.79,-235.43 589.3,-231.3 597.75,-226.71 601.64,-224.59 605.74,-222.52 609.89,-220.52"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="610.73,-222.83 616.03,-217.64 608.65,-218.39 610.73,-222.83"/>
+<text xml:space="preserve" text-anchor="middle" x="473.25" y="-263.16" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">11 INSERT aanestys.rs:70</text>
 </g>
 <!-- luo_delta&#45;&gt;osm_node_delta -->
 <g id="edge8" class="edge">
 <title>luo_delta&#45;&gt;osm_node_delta</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M466.45,-334.73C434.8,-332.52 397.16,-323.73 376.19,-296.88 345.51,-257.6 412.27,-227.51 465.04,-210.79"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="465.63,-213.17 471.59,-208.77 464.18,-208.49 465.63,-213.17"/>
-<text xml:space="preserve" text-anchor="middle" x="384.38" y="-288.32" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">4 CREATE :13</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M606.96,-344.76C557.86,-348.61 487.73,-344.88 450.38,-300.59 403.11,-244.53 527.58,-217.36 604.94,-206.21"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="605.1,-208.66 611.69,-205.27 604.42,-203.81 605.1,-208.66"/>
+<text xml:space="preserve" text-anchor="middle" x="473.25" y="-292.04" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">9 CREATE aanestys.rs:14</text>
 </g>
 <!-- osm_node -->
 <g id="node6" class="node">
 <title>osm_node</title>
-<path fill="none" stroke="#a0a0a0" d="M554.12,-48.73C554.12,-50.53 539.28,-52 521,-52 502.72,-52 487.88,-50.53 487.88,-48.73 487.88,-48.73 487.88,-19.27 487.88,-19.27 487.88,-17.47 502.72,-16 521,-16 539.28,-16 554.12,-17.47 554.12,-19.27 554.12,-19.27 554.12,-48.73 554.12,-48.73"/>
-<path fill="none" stroke="#a0a0a0" d="M554.12,-48.73C554.12,-46.92 539.28,-45.45 521,-45.45 502.72,-45.45 487.88,-46.92 487.88,-48.73"/>
-<text xml:space="preserve" text-anchor="middle" x="521" y="-29.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0072b2">osm_node</text>
+<path fill="none" stroke="#a0a0a0" d="M694.38,-52.44C694.38,-54.24 679.53,-55.71 661.25,-55.71 642.97,-55.71 628.12,-54.24 628.12,-52.44 628.12,-52.44 628.12,-22.98 628.12,-22.98 628.12,-21.18 642.97,-19.71 661.25,-19.71 679.53,-19.71 694.38,-21.18 694.38,-22.98 694.38,-22.98 694.38,-52.44 694.38,-52.44"/>
+<path fill="none" stroke="#a0a0a0" d="M694.38,-52.44C694.38,-50.63 679.53,-49.16 661.25,-49.16 642.97,-49.16 628.12,-50.63 628.12,-52.44"/>
+<text xml:space="preserve" text-anchor="middle" x="661.25" y="-33.26" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0072b2">osm_node</text>
 </g>
 <!-- sovella_delta&#45;&gt;osm_node -->
 <g id="edge10" class="edge">
 <title>sovella_delta&#45;&gt;osm_node</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M469.26,-368.63C465.05,-366.08 461.06,-363.21 457.5,-360 385.09,-294.65 375.78,-262.33 351.44,-167.88 334.67,-102.79 424.45,-63.23 479.83,-45.35"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="480.35,-47.75 486.3,-43.32 478.88,-43.08 480.35,-47.75"/>
-<text xml:space="preserve" text-anchor="middle" x="384.38" y="-159.32" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">6 DELETE, INSERT :28&#45;29</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M612.07,-372.22C526.99,-337.24 366.53,-256.36 422.25,-161.84 464.46,-90.24 563.28,-58.22 619.75,-45.34"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="619.97,-47.8 626.28,-43.9 618.92,-43.02 619.97,-47.8"/>
+<text xml:space="preserve" text-anchor="middle" x="473.25" y="-163.04" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">15 DELETE, INSERT aanestys.rs:26, 27</text>
 </g>
 <!-- sovella_delta&#45;&gt;osm_node_delta -->
 <g id="edge11" class="edge">
 <title>sovella_delta&#45;&gt;osm_node_delta</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M457.1,-371.94C428.45,-361.58 397.54,-344.52 381.44,-316.88 355.78,-272.84 415.83,-236.88 465.02,-215.95"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="465.88,-218.24 471.41,-213.3 464,-213.71 465.88,-218.24"/>
-<text xml:space="preserve" text-anchor="middle" x="384.38" y="-308.32" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">6 DROP :30</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M597.44,-388.11C549.1,-382.38 485.61,-365.97 453,-320.59 409.17,-259.58 529.49,-224.66 605.1,-209.26"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="605.31,-211.72 611.69,-207.95 604.35,-206.91 605.31,-211.72"/>
+<text xml:space="preserve" text-anchor="middle" x="473.25" y="-312.04" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">16 DROP aanestys.rs:28</text>
 </g>
 <!-- osm_node&#45;&gt;lue -->
 <g id="edge12" class="edge">
 <title>osm_node&#45;&gt;lue</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M487.72,-29.23C425.01,-21.33 283.37,-10.28 175.25,-52.25 136.24,-67.39 124.57,-76.45 102.5,-112 63.92,-174.14 54.35,-262.42 51.99,-306.22"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="49.55,-306 51.67,-313.1 54.45,-306.22 49.55,-306"/>
-<text xml:space="preserve" text-anchor="middle" x="243.25" y="-53.45" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">2 SELECT :154</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M627.94,-29.18C529.44,-5.35 231.78,50.06 102.5,-111.71 78.04,-142.32 61.04,-257.52 54.38,-310.17"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="51.98,-309.6 53.55,-316.85 56.84,-310.2 51.98,-309.6"/>
+<text xml:space="preserve" text-anchor="middle" x="280.75" y="-33.16" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">5 SELECT lahteet.rs:175</text>
 </g>
 <!-- osm_node&#45;&gt;luo_delta -->
 <g id="edge15" class="edge">
 <title>osm_node&#45;&gt;luo_delta</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M487.54,-44.77C447.88,-59.64 384.11,-90.72 359.69,-143.12 352.41,-158.74 356.95,-215.28 457.5,-303 460.45,-305.57 463.65,-307.97 467,-310.19"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="465.52,-312.16 472.76,-313.73 468.08,-307.98 465.52,-312.16"/>
-<text xml:space="preserve" text-anchor="middle" x="384.38" y="-144.32" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">4 SELECT skeema :13</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M627.83,-43.49C578.26,-54.08 486.95,-81.8 448.5,-146.84 403.93,-222.24 522.58,-284.11 600.13,-315.14"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="599.15,-317.38 606.56,-317.67 600.95,-312.82 599.15,-317.38"/>
+<text xml:space="preserve" text-anchor="middle" x="473.25" y="-148.04" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">10 SELECT aanestys.rs:14</text>
 </g>
 <!-- osm_node_delta&#45;&gt;sovella_delta -->
 <g id="edge16" class="edge">
 <title>osm_node_delta&#45;&gt;sovella_delta</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M473,-205.72C437.5,-215.73 391.73,-235.29 370.19,-272.12 345.46,-314.42 400.48,-346.37 450.87,-365.7"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="449.75,-367.9 457.16,-368.05 451.46,-363.31 449.75,-367.9"/>
-<text xml:space="preserve" text-anchor="middle" x="384.38" y="-273.32" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">6 SELECT :20&#45;29</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M613.49,-199.76C558.06,-202.7 468.8,-217 426,-275.84 379.62,-339.6 504.12,-369.69 589.21,-382.47"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="588.79,-384.89 596.07,-383.47 589.5,-380.04 588.79,-384.89"/>
+<text xml:space="preserve" text-anchor="middle" x="473.25" y="-277.04" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">14 SELECT aanestys.rs:21, 22, 26, 27</text>
 </g>
 <!-- ehdokas&#45;&gt;solmun_paikka -->
 <g id="edge14" class="edge">
 <title>ehdokas&#45;&gt;solmun_paikka</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M492.52,-149.44C480.7,-153.68 467.37,-160 457.5,-169 445.16,-180.26 452.95,-192.09 439.5,-202 399.26,-231.66 363.39,-187.73 329.25,-224.25 287.69,-268.71 348.55,-311.91 311.25,-360 310.38,-361.12 309.45,-362.2 308.48,-363.23"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="307.12,-361.16 303.55,-367.66 310.39,-364.81 307.12,-361.16"/>
-<text xml:space="preserve" text-anchor="middle" x="384.38" y="-225.45" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">5 arg_max :73</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M632.77,-153.15C620.95,-157.39 607.62,-163.71 597.75,-172.71 585.41,-183.97 593.65,-196.45 579.75,-205.71 540.15,-232.1 400.87,-194.78 366.75,-227.96 323.12,-270.39 386.05,-315.62 348.75,-363.71 347.88,-364.83 346.95,-365.91 345.98,-366.94"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="344.62,-364.87 341.05,-371.37 347.89,-368.52 344.62,-364.87"/>
+<text xml:space="preserve" text-anchor="middle" x="473.25" y="-229.16" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">12 SELECT aanestys.rs:72</text>
 </g>
 <!-- aanestys_saanto&#45;&gt;lue -->
 <g id="edge13" class="edge">
 <title>aanestys_saanto&#45;&gt;lue</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M472.11,-76.99C401.75,-63.55 268.68,-48.8 175.25,-103.25 99.55,-147.37 67.47,-255.87 56.3,-306.36"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="53.94,-305.68 54.88,-313.03 58.73,-306.69 53.94,-305.68"/>
-<text xml:space="preserve" text-anchor="middle" x="243.25" y="-104.45" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">2 JOIN :155</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M612.33,-82.25C527.59,-67.86 347.51,-47.95 212.75,-106.96 153.03,-133.11 139.8,-150.24 102.5,-203.71 79.28,-237 64.77,-282.23 57.35,-310.44"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="54.99,-309.76 55.64,-317.14 59.74,-310.96 54.99,-309.76"/>
+<text xml:space="preserve" text-anchor="middle" x="280.75" y="-108.16" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">6 SELECT lahteet.rs:176</text>
 </g>
 <!-- lahde_meta -->
 <g id="node10" class="node">
 <title>lahde_meta</title>
-<path fill="none" stroke="#a0a0a0" d="M557.12,-264.73C557.12,-266.53 540.93,-268 521,-268 501.07,-268 484.88,-266.53 484.88,-264.73 484.88,-264.73 484.88,-235.27 484.88,-235.27 484.88,-233.47 501.07,-232 521,-232 540.93,-232 557.12,-233.47 557.12,-235.27 557.12,-235.27 557.12,-264.73 557.12,-264.73"/>
-<path fill="none" stroke="#a0a0a0" d="M557.12,-264.73C557.12,-262.92 540.93,-261.45 521,-261.45 501.07,-261.45 484.88,-262.92 484.88,-264.73"/>
-<text xml:space="preserve" text-anchor="middle" x="521" y="-245.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cc79a7">lahde_meta</text>
+<path fill="none" stroke="#a0a0a0" d="M697.38,-268.44C697.38,-270.24 681.18,-271.71 661.25,-271.71 641.32,-271.71 625.12,-270.24 625.12,-268.44 625.12,-268.44 625.12,-238.98 625.12,-238.98 625.12,-237.18 641.32,-235.71 661.25,-235.71 681.18,-235.71 697.38,-237.18 697.38,-238.98 697.38,-238.98 697.38,-268.44 697.38,-268.44"/>
+<path fill="none" stroke="#a0a0a0" d="M697.38,-268.44C697.38,-266.63 681.18,-265.16 661.25,-265.16 641.32,-265.16 625.12,-266.63 625.12,-268.44"/>
+<text xml:space="preserve" text-anchor="middle" x="661.25" y="-249.26" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cc79a7">lahde_meta</text>
 </g>
 </g>
 </svg>
 <div class="sel"><span>kutsu →</span><span>järjestys <span style="color:#f2f2f2">8</span></span><span><span style="color:#e5484d">ei toteutettu →</span></span><span><span style="color:#009E73">Äänestys</span></span><span><span style="color:#0072B2">OSM</span></span><span><span style="color:#CC79A7">Metatiedot</span></span></div></div></section>
-<section><h2>Toteutus</h2><p>Generoitu koodista, commit 2b3648a.</p><div class="pic"><svg width="681pt" height="544pt"
- viewBox="0.00 0.00 681.00 544.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
-<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 522.83)">
+<section><h2>Toteutus</h2><p>Generoitu koodista, commit 6eb33c4.</p><div class="pic"><svg width="728pt" height="546pt"
+ viewBox="0.00 0.00 728.00 546.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 523.96)">
 <title>generoitu</title>
-<polygon fill="#0a0a0a" stroke="none" points="-21.6,21.6 -21.6,-522.83 659.35,-522.83 659.35,21.6 -21.6,21.6"/>
+<polygon fill="#0a0a0a" stroke="none" points="-21.6,21.6 -21.6,-523.96 706.85,-523.96 706.85,21.6 -21.6,21.6"/>
 <g id="clust1" class="cluster">
 <title>cluster_rust</title>
-<path fill="#0a0a0a" stroke="#3a3a3a" d="M20,-364.23C20,-364.23 614,-364.23 614,-364.23 620,-364.23 626,-370.23 626,-376.23 626,-376.23 626,-481.23 626,-481.23 626,-487.23 620,-493.23 614,-493.23 614,-493.23 20,-493.23 20,-493.23 14,-493.23 8,-487.23 8,-481.23 8,-481.23 8,-376.23 8,-376.23 8,-370.23 14,-364.23 20,-364.23"/>
-<text xml:space="preserve" text-anchor="middle" x="317" y="-475.93" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#a0a0a0">Rust&#45;funktiot</text>
+<path fill="#0a0a0a" stroke="#3a3a3a" d="M20,-365.36C20,-365.36 665.25,-365.36 665.25,-365.36 671.25,-365.36 677.25,-371.36 677.25,-377.36 677.25,-377.36 677.25,-482.36 677.25,-482.36 677.25,-488.36 671.25,-494.36 665.25,-494.36 665.25,-494.36 20,-494.36 20,-494.36 14,-494.36 8,-488.36 8,-482.36 8,-482.36 8,-377.36 8,-377.36 8,-371.36 14,-365.36 20,-365.36"/>
+<text xml:space="preserve" text-anchor="middle" x="342.62" y="-477.06" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#a0a0a0">Rust&#45;funktiot</text>
 </g>
 <g id="clust2" class="cluster">
 <title>cluster_db</title>
-<path fill="#0a0a0a" stroke="#3a3a3a" d="M528.75,-65.23C528.75,-65.23 617.75,-65.23 617.75,-65.23 623.75,-65.23 629.75,-71.23 629.75,-77.23 629.75,-77.23 629.75,-344.23 629.75,-344.23 629.75,-350.23 623.75,-356.23 617.75,-356.23 617.75,-356.23 528.75,-356.23 528.75,-356.23 522.75,-356.23 516.75,-350.23 516.75,-344.23 516.75,-344.23 516.75,-77.23 516.75,-77.23 516.75,-71.23 522.75,-65.23 528.75,-65.23"/>
-<text xml:space="preserve" text-anchor="middle" x="573.25" y="-338.93" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#a0a0a0">DuckDB&#45;taulut</text>
+<path fill="#0a0a0a" stroke="#3a3a3a" d="M561.25,-66.36C561.25,-66.36 650.25,-66.36 650.25,-66.36 656.25,-66.36 662.25,-72.36 662.25,-78.36 662.25,-78.36 662.25,-345.36 662.25,-345.36 662.25,-351.36 656.25,-357.36 650.25,-357.36 650.25,-357.36 561.25,-357.36 561.25,-357.36 555.25,-357.36 549.25,-351.36 549.25,-345.36 549.25,-345.36 549.25,-78.36 549.25,-78.36 549.25,-72.36 555.25,-66.36 561.25,-66.36"/>
+<text xml:space="preserve" text-anchor="middle" x="605.75" y="-340.06" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#a0a0a0">DuckDB&#45;taulut</text>
 </g>
 <!-- luo_delta -->
 <g id="node1" class="node">
 <title>luo_delta</title>
-<path fill="none" stroke="#a0a0a0" d="M606,-408.23C606,-408.23 540.5,-408.23 540.5,-408.23 534.5,-408.23 528.5,-402.23 528.5,-396.23 528.5,-396.23 528.5,-384.23 528.5,-384.23 528.5,-378.23 534.5,-372.23 540.5,-372.23 540.5,-372.23 606,-372.23 606,-372.23 612,-372.23 618,-378.23 618,-384.23 618,-384.23 618,-396.23 618,-396.23 618,-402.23 612,-408.23 606,-408.23"/>
-<text xml:space="preserve" text-anchor="start" x="551.5" y="-390.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">luo_delta</text>
-<text xml:space="preserve" text-anchor="start" x="536.5" y="-381.68" font-family="Menlo" font-size="9.00" fill="#a0a0a0">aanestys.rs:13</text>
+<path fill="none" stroke="#a0a0a0" d="M647.88,-409.36C647.88,-409.36 563.62,-409.36 563.62,-409.36 557.62,-409.36 551.62,-403.36 551.62,-397.36 551.62,-397.36 551.62,-385.36 551.62,-385.36 551.62,-379.36 557.62,-373.36 563.62,-373.36 563.62,-373.36 647.88,-373.36 647.88,-373.36 653.88,-373.36 659.88,-379.36 659.88,-385.36 659.88,-385.36 659.88,-397.36 659.88,-397.36 659.88,-403.36 653.88,-409.36 647.88,-409.36"/>
+<text xml:space="preserve" text-anchor="start" x="559.62" y="-391.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">aanestys::luo_delta</text>
+<text xml:space="preserve" text-anchor="start" x="569" y="-382.81" font-family="Menlo" font-size="9.00" fill="#a0a0a0">aanestys.rs:13</text>
 </g>
 <!-- osm_node_delta -->
 <g id="node9" class="node">
 <title>osm_node_delta</title>
-<path fill="none" stroke="#a0a0a0" d="M621,-267.95C621,-269.76 599.6,-271.23 573.25,-271.23 546.9,-271.23 525.5,-269.76 525.5,-267.95 525.5,-267.95 525.5,-238.5 525.5,-238.5 525.5,-236.69 546.9,-235.23 573.25,-235.23 599.6,-235.23 621,-236.69 621,-238.5 621,-238.5 621,-267.95 621,-267.95"/>
-<path fill="none" stroke="#a0a0a0" d="M621,-267.95C621,-266.15 599.6,-264.68 573.25,-264.68 546.9,-264.68 525.5,-266.15 525.5,-267.95"/>
-<text xml:space="preserve" text-anchor="middle" x="573.25" y="-248.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0072b2">osm_node_delta</text>
+<path fill="none" stroke="#a0a0a0" d="M653.5,-269.09C653.5,-270.89 632.1,-272.36 605.75,-272.36 579.4,-272.36 558,-270.89 558,-269.09 558,-269.09 558,-239.63 558,-239.63 558,-237.83 579.4,-236.36 605.75,-236.36 632.1,-236.36 653.5,-237.83 653.5,-239.63 653.5,-239.63 653.5,-269.09 653.5,-269.09"/>
+<path fill="none" stroke="#a0a0a0" d="M653.5,-269.09C653.5,-267.28 632.1,-265.82 605.75,-265.82 579.4,-265.82 558,-267.28 558,-269.09"/>
+<text xml:space="preserve" text-anchor="middle" x="605.75" y="-249.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0072b2">osm_node_delta</text>
 </g>
 <!-- luo_delta&#45;&gt;osm_node_delta -->
 <g id="edge9" class="edge">
 <title>luo_delta&#45;&gt;osm_node_delta</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M528.01,-394.62C488.62,-395.65 433.41,-389.78 404.4,-353.85 367.87,-308.62 454.73,-279.03 516.93,-264.29"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="517.4,-266.7 523.67,-262.74 516.3,-261.92 517.4,-266.7"/>
-<text xml:space="preserve" text-anchor="start" x="383" y="-346.3" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">11 CREATE </text>
-<text xml:space="preserve" text-anchor="start" x="433.25" y="-346.3" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:14</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M551.54,-397C509.95,-397.99 454.76,-391.4 424.94,-354.99 385.35,-306.64 483.02,-277.54 549.71,-263.85"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="549.81,-266.33 556.19,-262.55 548.85,-261.52 549.81,-266.33"/>
+<text xml:space="preserve" text-anchor="start" x="402.38" y="-347.44" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">9 CREATE </text>
+<text xml:space="preserve" text-anchor="start" x="448.88" y="-347.44" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:14</text>
 </g>
 <!-- luo_taulut -->
 <g id="node2" class="node">
 <title>luo_taulut</title>
-<path fill="none" stroke="#a0a0a0" d="M338.5,-408.23C338.5,-408.23 273,-408.23 273,-408.23 267,-408.23 261,-402.23 261,-396.23 261,-396.23 261,-384.23 261,-384.23 261,-378.23 267,-372.23 273,-372.23 273,-372.23 338.5,-372.23 338.5,-372.23 344.5,-372.23 350.5,-378.23 350.5,-384.23 350.5,-384.23 350.5,-396.23 350.5,-396.23 350.5,-402.23 344.5,-408.23 338.5,-408.23"/>
-<text xml:space="preserve" text-anchor="start" x="282.5" y="-390.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">luo_taulut</text>
-<text xml:space="preserve" text-anchor="start" x="269" y="-381.68" font-family="Menlo" font-size="9.00" fill="#a0a0a0">aanestys.rs:35</text>
+<path fill="none" stroke="#a0a0a0" d="M358.12,-409.36C358.12,-409.36 270.88,-409.36 270.88,-409.36 264.88,-409.36 258.88,-403.36 258.88,-397.36 258.88,-397.36 258.88,-385.36 258.88,-385.36 258.88,-379.36 264.88,-373.36 270.88,-373.36 270.88,-373.36 358.12,-373.36 358.12,-373.36 364.12,-373.36 370.12,-379.36 370.12,-385.36 370.12,-385.36 370.12,-397.36 370.12,-397.36 370.12,-403.36 364.12,-409.36 358.12,-409.36"/>
+<text xml:space="preserve" text-anchor="start" x="266.88" y="-391.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">aanestys::luo_taulut</text>
+<text xml:space="preserve" text-anchor="start" x="277.75" y="-382.81" font-family="Menlo" font-size="9.00" fill="#a0a0a0">aanestys.rs:35</text>
 </g>
 <!-- ehdokas -->
 <g id="node6" class="node">
 <title>ehdokas</title>
-<path fill="none" stroke="#a0a0a0" d="M601.5,-213.95C601.5,-215.76 588.84,-217.23 573.25,-217.23 557.66,-217.23 545,-215.76 545,-213.95 545,-213.95 545,-184.5 545,-184.5 545,-182.69 557.66,-181.23 573.25,-181.23 588.84,-181.23 601.5,-182.69 601.5,-184.5 601.5,-184.5 601.5,-213.95 601.5,-213.95"/>
-<path fill="none" stroke="#a0a0a0" d="M601.5,-213.95C601.5,-212.15 588.84,-210.68 573.25,-210.68 557.66,-210.68 545,-212.15 545,-213.95"/>
-<text xml:space="preserve" text-anchor="middle" x="573.25" y="-194.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#009e73">ehdokas</text>
+<path fill="none" stroke="#a0a0a0" d="M634,-215.09C634,-216.89 621.34,-218.36 605.75,-218.36 590.16,-218.36 577.5,-216.89 577.5,-215.09 577.5,-215.09 577.5,-185.63 577.5,-185.63 577.5,-183.83 590.16,-182.36 605.75,-182.36 621.34,-182.36 634,-183.83 634,-185.63 634,-185.63 634,-215.09 634,-215.09"/>
+<path fill="none" stroke="#a0a0a0" d="M634,-215.09C634,-213.28 621.34,-211.82 605.75,-211.82 590.16,-211.82 577.5,-213.28 577.5,-215.09"/>
+<text xml:space="preserve" text-anchor="middle" x="605.75" y="-195.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#009e73">ehdokas</text>
 </g>
 <!-- luo_taulut&#45;&gt;ehdokas -->
 <g id="edge2" class="edge">
 <title>luo_taulut&#45;&gt;ehdokas</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M308.87,-371.92C314.14,-335.74 331.34,-255.36 383,-217.98 406.72,-200.81 488.4,-198.43 536.35,-198.59"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="536.08,-201.04 543.09,-198.63 536.11,-196.14 536.08,-201.04"/>
-<text xml:space="preserve" text-anchor="start" x="384.88" y="-221.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">2 CREATE </text>
-<text xml:space="preserve" text-anchor="start" x="431.38" y="-221.68" font-family="Menlo" font-size="9.00" fill="#009e73">aanestys.rs:36</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M318.55,-372.95C325.64,-336.6 346.9,-255.93 400.5,-219.11 427,-200.91 517.72,-199.05 568.89,-199.54"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="568.81,-201.99 575.84,-199.63 568.87,-197.09 568.81,-201.99"/>
+<text xml:space="preserve" text-anchor="start" x="402.38" y="-222.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">2 CREATE </text>
+<text xml:space="preserve" text-anchor="start" x="448.88" y="-222.81" font-family="Menlo" font-size="9.00" fill="#009e73">aanestys.rs:36</text>
 </g>
 <!-- aanestys_saanto -->
 <g id="node7" class="node">
 <title>aanestys_saanto</title>
-<path fill="none" stroke="#a0a0a0" d="M621.75,-159.95C621.75,-161.76 600.01,-163.23 573.25,-163.23 546.49,-163.23 524.75,-161.76 524.75,-159.95 524.75,-159.95 524.75,-130.5 524.75,-130.5 524.75,-128.69 546.49,-127.23 573.25,-127.23 600.01,-127.23 621.75,-128.69 621.75,-130.5 621.75,-130.5 621.75,-159.95 621.75,-159.95"/>
-<path fill="none" stroke="#a0a0a0" d="M621.75,-159.95C621.75,-158.15 600.01,-156.68 573.25,-156.68 546.49,-156.68 524.75,-158.15 524.75,-159.95"/>
-<text xml:space="preserve" text-anchor="middle" x="573.25" y="-140.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#009e73">aanestys_saanto</text>
+<path fill="none" stroke="#a0a0a0" d="M654.25,-161.09C654.25,-162.89 632.51,-164.36 605.75,-164.36 578.99,-164.36 557.25,-162.89 557.25,-161.09 557.25,-161.09 557.25,-131.63 557.25,-131.63 557.25,-129.83 578.99,-128.36 605.75,-128.36 632.51,-128.36 654.25,-129.83 654.25,-131.63 654.25,-131.63 654.25,-161.09 654.25,-161.09"/>
+<path fill="none" stroke="#a0a0a0" d="M654.25,-161.09C654.25,-159.28 632.51,-157.82 605.75,-157.82 578.99,-157.82 557.25,-159.28 557.25,-161.09"/>
+<text xml:space="preserve" text-anchor="middle" x="605.75" y="-141.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#009e73">aanestys_saanto</text>
 </g>
 <!-- luo_taulut&#45;&gt;aanestys_saanto -->
 <g id="edge3" class="edge">
 <title>luo_taulut&#45;&gt;aanestys_saanto</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M309.23,-371.96C317.02,-317.51 342.93,-158.3 383,-128.23 422.91,-98.28 481.72,-109.65 523.17,-123.98"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="522.12,-126.2 529.53,-126.26 523.77,-121.59 522.12,-126.2"/>
-<text xml:space="preserve" text-anchor="start" x="384.88" y="-147.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">3 CREATE </text>
-<text xml:space="preserve" text-anchor="start" x="431.38" y="-147.68" font-family="Menlo" font-size="9.00" fill="#009e73">aanestys.rs:37</text>
-<text xml:space="preserve" text-anchor="start" x="384.88" y="-138.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">DELETE </text>
-<text xml:space="preserve" text-anchor="start" x="422.38" y="-138.68" font-family="Menlo" font-size="9.00" fill="#009e73">aanestys.rs:38</text>
-<text xml:space="preserve" text-anchor="start" x="390.5" y="-129.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">INSERT </text>
-<text xml:space="preserve" text-anchor="start" x="425.75" y="-129.68" font-family="Menlo" font-size="9.00" fill="#009e73">aanestys.rs:39</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M314.85,-372.99C314.24,-323.6 320.24,-187.7 400.5,-129.36 445.84,-96.4 512.73,-110.45 557.47,-126.12"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="556.44,-128.36 563.86,-128.44 558.12,-123.75 556.44,-128.36"/>
+<text xml:space="preserve" text-anchor="start" x="402.38" y="-148.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">3 CREATE </text>
+<text xml:space="preserve" text-anchor="start" x="448.88" y="-148.81" font-family="Menlo" font-size="9.00" fill="#009e73">aanestys.rs:37</text>
+<text xml:space="preserve" text-anchor="start" x="402.38" y="-139.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">DELETE </text>
+<text xml:space="preserve" text-anchor="start" x="439.88" y="-139.81" font-family="Menlo" font-size="9.00" fill="#009e73">aanestys.rs:38</text>
+<text xml:space="preserve" text-anchor="start" x="408" y="-130.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">INSERT </text>
+<text xml:space="preserve" text-anchor="start" x="443.25" y="-130.81" font-family="Menlo" font-size="9.00" fill="#009e73">aanestys.rs:39</text>
 </g>
 <!-- solmun_paikka -->
 <g id="node3" class="node">
 <title>solmun_paikka</title>
-<path fill="none" stroke="#a0a0a0" d="M338.5,-462.23C338.5,-462.23 273,-462.23 273,-462.23 267,-462.23 261,-456.23 261,-450.23 261,-450.23 261,-438.23 261,-438.23 261,-432.23 267,-426.23 273,-426.23 273,-426.23 338.5,-426.23 338.5,-426.23 344.5,-426.23 350.5,-432.23 350.5,-438.23 350.5,-438.23 350.5,-450.23 350.5,-450.23 350.5,-456.23 344.5,-462.23 338.5,-462.23"/>
-<text xml:space="preserve" text-anchor="start" x="270.12" y="-444.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">solmun_paikka</text>
-<text xml:space="preserve" text-anchor="start" x="269" y="-435.68" font-family="Menlo" font-size="9.00" fill="#a0a0a0">aanestys.rs:68</text>
+<path fill="none" stroke="#a0a0a0" d="M370.5,-463.36C370.5,-463.36 258.5,-463.36 258.5,-463.36 252.5,-463.36 246.5,-457.36 246.5,-451.36 246.5,-451.36 246.5,-439.36 246.5,-439.36 246.5,-433.36 252.5,-427.36 258.5,-427.36 258.5,-427.36 370.5,-427.36 370.5,-427.36 376.5,-427.36 382.5,-433.36 382.5,-439.36 382.5,-439.36 382.5,-451.36 382.5,-451.36 382.5,-457.36 376.5,-463.36 370.5,-463.36"/>
+<text xml:space="preserve" text-anchor="start" x="254.5" y="-445.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">aanestys::solmun_paikka</text>
+<text xml:space="preserve" text-anchor="start" x="277.75" y="-436.81" font-family="Menlo" font-size="9.00" fill="#a0a0a0">aanestys.rs:68</text>
 </g>
 <!-- solmun_paikka&#45;&gt;luo_delta -->
 <g id="edge8" class="edge">
 <title>solmun_paikka&#45;&gt;luo_delta</title>
-<path fill="none" stroke="#a0a0a0" d="M350.89,-435.25C397.31,-425.81 470.32,-410.96 519.68,-400.92"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="520.15,-403.32 526.52,-399.53 519.17,-398.52 520.15,-403.32"/>
-<text xml:space="preserve" text-anchor="start" x="387.12" y="-431.97" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">10 kutsuu </text>
-<text xml:space="preserve" text-anchor="start" x="429.12" y="-431.97" font-family="Menlo" font-size="9.00" fill="#a0a0a0">aanestys.rs:69</text>
+<path fill="none" stroke="#a0a0a0" d="M382.95,-432.77C431.3,-423.74 495.92,-411.68 542.93,-402.9"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="543.28,-405.33 549.71,-401.64 542.38,-400.51 543.28,-405.33"/>
+<text xml:space="preserve" text-anchor="start" x="407.25" y="-433.1" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">8 kutsuu </text>
+<text xml:space="preserve" text-anchor="start" x="444" y="-433.1" font-family="Menlo" font-size="9.00" fill="#a0a0a0">aanestys.rs:69</text>
 </g>
 <!-- sovella_delta -->
 <g id="node4" class="node">
 <title>sovella_delta</title>
-<path fill="none" stroke="#a0a0a0" d="M606,-462.23C606,-462.23 540.5,-462.23 540.5,-462.23 534.5,-462.23 528.5,-456.23 528.5,-450.23 528.5,-450.23 528.5,-438.23 528.5,-438.23 528.5,-432.23 534.5,-426.23 540.5,-426.23 540.5,-426.23 606,-426.23 606,-426.23 612,-426.23 618,-432.23 618,-438.23 618,-438.23 618,-450.23 618,-450.23 618,-456.23 612,-462.23 606,-462.23"/>
-<text xml:space="preserve" text-anchor="start" x="542.12" y="-444.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">sovella_delta</text>
-<text xml:space="preserve" text-anchor="start" x="536.5" y="-435.68" font-family="Menlo" font-size="9.00" fill="#a0a0a0">aanestys.rs:19</text>
+<path fill="none" stroke="#a0a0a0" d="M657.25,-463.36C657.25,-463.36 554.25,-463.36 554.25,-463.36 548.25,-463.36 542.25,-457.36 542.25,-451.36 542.25,-451.36 542.25,-439.36 542.25,-439.36 542.25,-433.36 548.25,-427.36 554.25,-427.36 554.25,-427.36 657.25,-427.36 657.25,-427.36 663.25,-427.36 669.25,-433.36 669.25,-439.36 669.25,-439.36 669.25,-451.36 669.25,-451.36 669.25,-457.36 663.25,-463.36 657.25,-463.36"/>
+<text xml:space="preserve" text-anchor="start" x="550.25" y="-445.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">aanestys::sovella_delta</text>
+<text xml:space="preserve" text-anchor="start" x="569" y="-436.81" font-family="Menlo" font-size="9.00" fill="#a0a0a0">aanestys.rs:19</text>
 </g>
 <!-- solmun_paikka&#45;&gt;sovella_delta -->
 <g id="edge13" class="edge">
 <title>solmun_paikka&#45;&gt;sovella_delta</title>
-<path fill="none" stroke="#a0a0a0" d="M350.89,-444.23C397.31,-444.23 470.32,-444.23 519.68,-444.23"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="519.49,-446.68 526.49,-444.23 519.49,-441.78 519.49,-446.68"/>
-<text xml:space="preserve" text-anchor="start" x="387.12" y="-447.93" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">15 kutsuu </text>
-<text xml:space="preserve" text-anchor="start" x="429.12" y="-447.93" font-family="Menlo" font-size="9.00" fill="#a0a0a0">aanestys.rs:74</text>
+<path fill="none" stroke="#a0a0a0" d="M382.95,-445.36C428.21,-445.36 487.73,-445.36 533.72,-445.36"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="533.63,-447.81 540.63,-445.36 533.63,-442.91 533.63,-447.81"/>
+<text xml:space="preserve" text-anchor="start" x="404.62" y="-449.06" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">13 kutsuu </text>
+<text xml:space="preserve" text-anchor="start" x="446.62" y="-449.06" font-family="Menlo" font-size="9.00" fill="#a0a0a0">aanestys.rs:74</text>
 </g>
 <!-- solmun_paikka&#45;&gt;osm_node_delta -->
 <g id="edge11" class="edge">
 <title>solmun_paikka&#45;&gt;osm_node_delta</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M350.78,-429.91C356.24,-426.51 361.22,-422.34 365,-417.23 400,-369.88 342.1,-328.34 383,-285.98 385.37,-283.52 462,-270.83 517.01,-261.99"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="517.28,-264.43 523.8,-260.9 516.5,-259.59 517.28,-264.43"/>
-<text xml:space="preserve" text-anchor="start" x="384.12" y="-289.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">13 INSERT </text>
-<text xml:space="preserve" text-anchor="start" x="432.12" y="-289.68" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:70</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M373.66,-427.02C376.95,-424.5 379.96,-421.63 382.5,-418.36 418.69,-371.92 359.34,-329.21 400.5,-287.11 405.74,-281.75 490.96,-269.46 549.65,-261.55"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="549.63,-264.03 556.24,-260.67 548.98,-259.17 549.63,-264.03"/>
+<text xml:space="preserve" text-anchor="start" x="402.38" y="-290.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">11 INSERT </text>
+<text xml:space="preserve" text-anchor="start" x="448.88" y="-290.81" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:70</text>
 </g>
 <!-- osm_node -->
 <g id="node8" class="node">
 <title>osm_node</title>
-<path fill="none" stroke="#a0a0a0" d="M606.38,-105.95C606.38,-107.76 591.53,-109.23 573.25,-109.23 554.97,-109.23 540.12,-107.76 540.12,-105.95 540.12,-105.95 540.12,-76.5 540.12,-76.5 540.12,-74.69 554.97,-73.23 573.25,-73.23 591.53,-73.23 606.38,-74.69 606.38,-76.5 606.38,-76.5 606.38,-105.95 606.38,-105.95"/>
-<path fill="none" stroke="#a0a0a0" d="M606.38,-105.95C606.38,-104.15 591.53,-102.68 573.25,-102.68 554.97,-102.68 540.12,-104.15 540.12,-105.95"/>
-<text xml:space="preserve" text-anchor="middle" x="573.25" y="-86.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0072b2">osm_node</text>
+<path fill="none" stroke="#a0a0a0" d="M638.88,-107.09C638.88,-108.89 624.03,-110.36 605.75,-110.36 587.47,-110.36 572.62,-108.89 572.62,-107.09 572.62,-107.09 572.62,-77.63 572.62,-77.63 572.62,-75.83 587.47,-74.36 605.75,-74.36 624.03,-74.36 638.88,-75.83 638.88,-77.63 638.88,-77.63 638.88,-107.09 638.88,-107.09"/>
+<path fill="none" stroke="#a0a0a0" d="M638.88,-107.09C638.88,-105.28 624.03,-103.82 605.75,-103.82 587.47,-103.82 572.62,-105.28 572.62,-107.09"/>
+<text xml:space="preserve" text-anchor="middle" x="605.75" y="-87.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#0072b2">osm_node</text>
 </g>
 <!-- sovella_delta&#45;&gt;osm_node -->
 <g id="edge15" class="edge">
 <title>sovella_delta&#45;&gt;osm_node</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M528.21,-426.23C524.08,-423.57 520.17,-420.57 516.75,-417.23 391.2,-294.28 392.58,-195.62 404.4,-176.23 431.79,-131.26 491.17,-109.27 531.69,-99.12"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="532.06,-101.55 538.3,-97.54 530.93,-96.78 532.06,-101.55"/>
-<text xml:space="preserve" text-anchor="start" x="383" y="-186.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">18 DELETE </text>
-<text xml:space="preserve" text-anchor="start" x="433.25" y="-186.68" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:26</text>
-<text xml:space="preserve" text-anchor="start" x="390.5" y="-177.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">INSERT </text>
-<text xml:space="preserve" text-anchor="start" x="425.75" y="-177.68" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:27</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M553.97,-427.04C549.77,-424.48 545.79,-421.6 542.25,-418.36 407.86,-295.4 410.6,-197.29 423.06,-177.36 453.56,-128.6 520.23,-107.41 564.04,-98.49"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="564.31,-100.94 570.72,-97.2 563.38,-96.12 564.31,-100.94"/>
+<text xml:space="preserve" text-anchor="start" x="400.5" y="-187.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">15 DELETE </text>
+<text xml:space="preserve" text-anchor="start" x="450.75" y="-187.81" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:26</text>
+<text xml:space="preserve" text-anchor="start" x="408" y="-178.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">INSERT </text>
+<text xml:space="preserve" text-anchor="start" x="443.25" y="-178.81" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:27</text>
 </g>
 <!-- sovella_delta&#45;&gt;osm_node_delta -->
 <g id="edge16" class="edge">
 <title>sovella_delta&#45;&gt;osm_node_delta</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M528.32,-438.89C489.38,-431.63 435.26,-414.6 408.9,-374.85 375.85,-325.03 457.44,-288.12 517.12,-268.69"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="517.64,-271.1 523.57,-266.64 516.16,-266.43 517.64,-271.1"/>
-<text xml:space="preserve" text-anchor="start" x="387.5" y="-367.3" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">22 DROP </text>
-<text xml:space="preserve" text-anchor="start" x="428.75" y="-367.3" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:28</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M541.8,-438.49C501.74,-430.5 453.05,-413.25 427.56,-375.99 391.12,-322.69 484.54,-286.02 549.47,-267.76"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="550.07,-270.13 556.17,-265.91 548.77,-265.41 550.07,-270.13"/>
+<text xml:space="preserve" text-anchor="start" x="405" y="-368.44" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">16 DROP </text>
+<text xml:space="preserve" text-anchor="start" x="446.25" y="-368.44" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:28</text>
 </g>
 <!-- lue -->
 <g id="node5" class="node">
 <title>lue</title>
-<path fill="none" stroke="#a0a0a0" d="M88.25,-408.23C88.25,-408.23 28,-408.23 28,-408.23 22,-408.23 16,-402.23 16,-396.23 16,-396.23 16,-384.23 16,-384.23 16,-378.23 22,-372.23 28,-372.23 28,-372.23 88.25,-372.23 88.25,-372.23 94.25,-372.23 100.25,-378.23 100.25,-384.23 100.25,-384.23 100.25,-396.23 100.25,-396.23 100.25,-402.23 94.25,-408.23 88.25,-408.23"/>
-<text xml:space="preserve" text-anchor="start" x="51" y="-390.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">lue</text>
-<text xml:space="preserve" text-anchor="start" x="24" y="-381.68" font-family="Menlo" font-size="9.00" fill="#a0a0a0">lahteet.rs:55</text>
+<path fill="none" stroke="#a0a0a0" d="M88.25,-409.36C88.25,-409.36 28,-409.36 28,-409.36 22,-409.36 16,-403.36 16,-397.36 16,-397.36 16,-385.36 16,-385.36 16,-379.36 22,-373.36 28,-373.36 28,-373.36 88.25,-373.36 88.25,-373.36 94.25,-373.36 100.25,-379.36 100.25,-385.36 100.25,-385.36 100.25,-397.36 100.25,-397.36 100.25,-403.36 94.25,-409.36 88.25,-409.36"/>
+<text xml:space="preserve" text-anchor="start" x="31.88" y="-391.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#f2f2f2">lahteet::lue</text>
+<text xml:space="preserve" text-anchor="start" x="24" y="-382.81" font-family="Menlo" font-size="9.00" fill="#a0a0a0">lahteet.rs:55</text>
 </g>
 <!-- lue&#45;&gt;luo_taulut -->
 <g id="edge1" class="edge">
 <title>lue&#45;&gt;luo_taulut</title>
-<path fill="none" stroke="#a0a0a0" d="M100.51,-390.23C142.34,-390.23 207.11,-390.23 252.47,-390.23"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="252.19,-392.68 259.19,-390.23 252.19,-387.78 252.19,-392.68"/>
-<text xml:space="preserve" text-anchor="start" x="118.25" y="-393.93" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">1 kutsuu </text>
-<text xml:space="preserve" text-anchor="start" x="155" y="-393.93" font-family="Menlo" font-size="9.00" fill="#a0a0a0">lahteet.rs:172</text>
+<path fill="none" stroke="#a0a0a0" d="M100.56,-391.36C141.2,-391.36 203.7,-391.36 250.5,-391.36"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="250.23,-393.81 257.23,-391.36 250.23,-388.91 250.23,-393.81"/>
+<text xml:space="preserve" text-anchor="start" x="118.25" y="-395.06" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">1 kutsuu </text>
+<text xml:space="preserve" text-anchor="start" x="155" y="-395.06" font-family="Menlo" font-size="9.00" fill="#a0a0a0">lahteet.rs:172</text>
 </g>
 <!-- lue&#45;&gt;solmun_paikka -->
 <g id="edge7" class="edge">
 <title>lue&#45;&gt;solmun_paikka</title>
-<path fill="none" stroke="#a0a0a0" d="M100.74,-401.02C106.61,-402.47 112.58,-403.92 118.25,-405.23 163.34,-415.66 214.86,-426.34 252.3,-433.88"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="251.72,-436.26 259.06,-435.23 252.68,-431.45 251.72,-436.26"/>
-<text xml:space="preserve" text-anchor="start" x="118.25" y="-431.88" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">9 kutsuu </text>
-<text xml:space="preserve" text-anchor="start" x="155" y="-431.88" font-family="Menlo" font-size="9.00" fill="#a0a0a0">lahteet.rs:178</text>
+<path fill="none" stroke="#a0a0a0" d="M100.73,-402.2C106.6,-403.65 112.57,-405.07 118.25,-406.36 157.74,-415.31 201.97,-424.23 238.34,-431.28"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="237.63,-433.64 244.96,-432.56 238.55,-428.83 237.63,-433.64"/>
+<text xml:space="preserve" text-anchor="start" x="118.25" y="-432.24" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#a0a0a0">7 kutsuu </text>
+<text xml:space="preserve" text-anchor="start" x="155" y="-432.24" font-family="Menlo" font-size="9.00" fill="#a0a0a0">lahteet.rs:178</text>
 </g>
 <!-- lue&#45;&gt;ehdokas -->
 <g id="edge4" class="edge">
 <title>lue&#45;&gt;ehdokas</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M72.25,-371.88C111.78,-318.45 236.02,-163.25 383,-108.23 434.51,-88.95 464.96,-72.46 506.75,-108.23 528.62,-126.95 499.64,-149.08 516.75,-172.23 521.86,-179.14 529.22,-184.38 536.92,-188.3"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="535.89,-190.53 543.28,-191.18 537.91,-186.06 535.89,-190.53"/>
-<text xml:space="preserve" text-anchor="start" x="247.62" y="-190.18" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">6 INSERT </text>
-<text xml:space="preserve" text-anchor="start" x="290.38" y="-190.18" font-family="Menlo" font-size="9.00" fill="#009e73">lahteet.rs:173</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="5,2" d="M73.21,-372.99C115.56,-319.49 248.23,-164.12 400.5,-109.36 452.26,-90.75 480.41,-76.15 524.25,-109.36 547.8,-127.2 522.8,-151.12 542.25,-173.36 549.37,-181.5 559.39,-187.28 569.33,-191.33"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="568.38,-193.59 575.8,-193.71 570.07,-188.99 568.38,-193.59"/>
+<text xml:space="preserve" text-anchor="start" x="256.38" y="-199.25" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">4 INSERT </text>
+<text xml:space="preserve" text-anchor="start" x="299.12" y="-199.25" font-family="Menlo" font-size="9.00" fill="#009e73">lahteet.rs:173</text>
 </g>
 <!-- ehdokas&#45;&gt;solmun_paikka -->
 <g id="edge12" class="edge">
 <title>ehdokas&#45;&gt;solmun_paikka</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M544.51,-213.89C533.09,-219.42 519.54,-225.3 506.75,-229.23 453.44,-245.59 421.26,-209.4 383,-249.98 357.36,-277.18 386.78,-386.85 365,-417.23 362.92,-420.13 360.44,-422.73 357.71,-425.06"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="356.35,-423.02 352.14,-429.12 359.24,-426.98 356.35,-423.02"/>
-<text xml:space="preserve" text-anchor="start" x="383" y="-253.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">14 SELECT </text>
-<text xml:space="preserve" text-anchor="start" x="433.25" y="-253.68" font-family="Menlo" font-size="9.00" fill="#009e73">aanestys.rs:72</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M577.23,-212.1C561.87,-218.28 542.26,-225.54 524.25,-230.36 470.38,-244.77 438.76,-210.53 400.5,-251.11 374.86,-278.31 405.05,-388.55 382.5,-418.36 381.74,-419.36 380.94,-420.32 380.11,-421.25"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="378.63,-419.28 375.17,-425.84 381.96,-422.87 378.63,-419.28"/>
+<text xml:space="preserve" text-anchor="start" x="400.5" y="-254.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">12 SELECT </text>
+<text xml:space="preserve" text-anchor="start" x="450.75" y="-254.81" font-family="Menlo" font-size="9.00" fill="#009e73">aanestys.rs:72</text>
 </g>
 <!-- aanestys_saanto&#45;&gt;lue -->
 <g id="edge6" class="edge">
 <title>aanestys_saanto&#45;&gt;lue</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M527.88,-128.15C523.74,-125.29 519.92,-122 516.75,-118.23 506.35,-105.83 519.67,-92.97 506.75,-83.23 414.14,-13.37 353.18,-57.42 246.5,-102.98 179.96,-131.39 159.5,-143.79 118.25,-203.23 83.32,-253.55 68.29,-325.49 62.43,-363.81"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="60.06,-363.13 61.48,-370.41 64.91,-363.84 60.06,-363.13"/>
-<text xml:space="preserve" text-anchor="start" x="246.5" y="-106.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">8 SELECT </text>
-<text xml:space="preserve" text-anchor="start" x="291.5" y="-106.68" font-family="Menlo" font-size="9.00" fill="#009e73">lahteet.rs:176</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M556.9,-129.84C551.62,-126.85 546.59,-123.37 542.25,-119.36 529.69,-107.76 538.9,-94.18 524.25,-85.36 418.32,-21.59 359.98,-52.03 246.5,-101.11 177.24,-131.07 160.08,-149.56 118.25,-212.36 86.08,-260.65 70.11,-327.9 63.33,-364.7"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="60.95,-364.12 62.14,-371.44 65.77,-364.97 60.95,-364.12"/>
+<text xml:space="preserve" text-anchor="start" x="255.25" y="-104.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#009e73">6 SELECT </text>
+<text xml:space="preserve" text-anchor="start" x="300.25" y="-104.81" font-family="Menlo" font-size="9.00" fill="#009e73">lahteet.rs:176</text>
 </g>
 <!-- osm_node&#45;&gt;luo_delta -->
 <g id="edge10" class="edge">
 <title>osm_node&#45;&gt;luo_delta</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M539.76,-94C499.81,-99.31 434.62,-114.75 404.4,-159.6 347.28,-244.35 442.8,-289.69 516.75,-360.23 519.28,-362.64 522.05,-364.92 524.95,-367.05"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="523.49,-369.02 530.67,-370.92 526.24,-364.97 523.49,-369.02"/>
-<text xml:space="preserve" text-anchor="start" x="383" y="-163.3" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">12 SELECT </text>
-<text xml:space="preserve" text-anchor="start" x="433.25" y="-163.3" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:14</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M572.23,-93.97C529.39,-98.05 456.74,-112.18 423.06,-160.74 363.96,-245.96 464.63,-292.57 542.25,-361.36 545.18,-363.95 548.36,-366.37 551.7,-368.61"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="550.21,-370.56 557.45,-372.16 552.79,-366.4 550.21,-370.56"/>
+<text xml:space="preserve" text-anchor="start" x="400.5" y="-164.44" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">10 SELECT </text>
+<text xml:space="preserve" text-anchor="start" x="450.75" y="-164.44" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:14</text>
 </g>
 <!-- osm_node&#45;&gt;lue -->
 <g id="edge5" class="edge">
 <title>osm_node&#45;&gt;lue</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M553.7,-72.86C541.47,-62.04 524.48,-49.32 506.75,-43.23 341.27,13.68 223.3,32.73 118.25,-107.23 87.75,-147.87 68.51,-301.26 61.8,-363.62"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="59.39,-363.07 61.09,-370.29 64.27,-363.58 59.39,-363.07"/>
-<text xml:space="preserve" text-anchor="start" x="246.5" y="-12.66" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">7 SELECT </text>
-<text xml:space="preserve" text-anchor="start" x="291.5" y="-12.66" font-family="Menlo" font-size="9.00" fill="#0072b2">lahteet.rs:175</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M580.43,-74.07C565.15,-63.65 544.54,-51.49 524.25,-45.36 349.64,7.37 227.59,40.64 118.25,-105.36 87.41,-146.54 68.31,-302.18 61.72,-364.92"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="59.31,-364.41 61.02,-371.62 64.18,-364.91 59.31,-364.41"/>
+<text xml:space="preserve" text-anchor="start" x="255.25" y="-11.73" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">5 SELECT </text>
+<text xml:space="preserve" text-anchor="start" x="300.25" y="-11.73" font-family="Menlo" font-size="9.00" fill="#0072b2">lahteet.rs:175</text>
 </g>
 <!-- osm_node_delta&#45;&gt;sovella_delta -->
 <g id="edge14" class="edge">
 <title>osm_node_delta&#45;&gt;sovella_delta</title>
-<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M525.33,-252.3C485.9,-254.4 432.13,-264.51 404.4,-301.23 363.96,-354.76 457.29,-401.81 520.68,-426.3"/>
-<polygon fill="#a0a0a0" stroke="#a0a0a0" points="519.43,-428.45 526.84,-428.64 521.17,-423.87 519.43,-428.45"/>
-<text xml:space="preserve" text-anchor="start" x="383" y="-329.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">16 SELECT </text>
-<text xml:space="preserve" text-anchor="start" x="433.25" y="-329.68" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:21</text>
-<text xml:space="preserve" text-anchor="start" x="383" y="-320.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">SELECT </text>
-<text xml:space="preserve" text-anchor="start" x="420.5" y="-320.68" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:22</text>
-<text xml:space="preserve" text-anchor="start" x="383" y="-311.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">SELECT </text>
-<text xml:space="preserve" text-anchor="start" x="420.5" y="-311.68" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:26</text>
-<text xml:space="preserve" text-anchor="start" x="389.38" y="-302.68" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">SELECT </text>
-<text xml:space="preserve" text-anchor="start" x="426.88" y="-302.68" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:27</text>
+<path fill="none" stroke="#a0a0a0" stroke-dasharray="1,5" d="M557.79,-252.08C514.92,-252.95 454.2,-261.98 423.06,-302.36 382.38,-355.11 470.5,-399.38 537.99,-424.12"/>
+<polygon fill="#a0a0a0" stroke="#a0a0a0" points="536.85,-426.31 544.26,-426.38 538.51,-421.7 536.85,-426.31"/>
+<text xml:space="preserve" text-anchor="start" x="400.5" y="-330.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">14 SELECT </text>
+<text xml:space="preserve" text-anchor="start" x="450.75" y="-330.81" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:21</text>
+<text xml:space="preserve" text-anchor="start" x="400.5" y="-321.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">SELECT </text>
+<text xml:space="preserve" text-anchor="start" x="438" y="-321.81" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:22</text>
+<text xml:space="preserve" text-anchor="start" x="400.5" y="-312.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">SELECT </text>
+<text xml:space="preserve" text-anchor="start" x="438" y="-312.81" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:26</text>
+<text xml:space="preserve" text-anchor="start" x="406.88" y="-303.81" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#0072b2">SELECT </text>
+<text xml:space="preserve" text-anchor="start" x="444.38" y="-303.81" font-family="Menlo" font-size="9.00" fill="#0072b2">aanestys.rs:27</text>
 </g>
 <!-- lahde_meta -->
 <g id="node10" class="node">
 <title>lahde_meta</title>
-<path fill="none" stroke="#a0a0a0" d="M609.38,-321.95C609.38,-323.76 593.18,-325.23 573.25,-325.23 553.32,-325.23 537.12,-323.76 537.12,-321.95 537.12,-321.95 537.12,-292.5 537.12,-292.5 537.12,-290.69 553.32,-289.23 573.25,-289.23 593.18,-289.23 609.38,-290.69 609.38,-292.5 609.38,-292.5 609.38,-321.95 609.38,-321.95"/>
-<path fill="none" stroke="#a0a0a0" d="M609.38,-321.95C609.38,-320.15 593.18,-318.68 573.25,-318.68 553.32,-318.68 537.12,-320.15 537.12,-321.95"/>
-<text xml:space="preserve" text-anchor="middle" x="573.25" y="-302.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cc79a7">lahde_meta</text>
+<path fill="none" stroke="#a0a0a0" d="M641.88,-323.09C641.88,-324.89 625.68,-326.36 605.75,-326.36 585.82,-326.36 569.62,-324.89 569.62,-323.09 569.62,-323.09 569.62,-293.63 569.62,-293.63 569.62,-291.83 585.82,-290.36 605.75,-290.36 625.68,-290.36 641.88,-291.83 641.88,-293.63 641.88,-293.63 641.88,-323.09 641.88,-323.09"/>
+<path fill="none" stroke="#a0a0a0" d="M641.88,-323.09C641.88,-321.28 625.68,-319.82 605.75,-319.82 585.82,-319.82 569.62,-321.28 569.62,-323.09"/>
+<text xml:space="preserve" text-anchor="middle" x="605.75" y="-303.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cc79a7">lahde_meta</text>
 </g>
 </g>
 </svg>

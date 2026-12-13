@@ -461,6 +461,8 @@ fn main() {
     };
     let juuri = jaa(kohde["juuri"].as_str().unwrap()).0;
     let mut jarjestys: Vec<String> = vec![];
+    // Solmun nimi kaaviossa: moduuli::nimi, kun kohde nimeää moduulin, kuten suunnitelmassa.
+    let mut nayttonimi: HashMap<String, String> = HashMap::new();
     let mut kohteet: HashMap<String, Option<String>> = HashMap::new();
     let mut rajaukset: HashMap<String, Rajaus> = HashMap::new();
     for (k, v) in kohde["funktiot"].as_object().unwrap() {
@@ -474,6 +476,7 @@ fn main() {
             Some((a, b)) => Rajaus::Rivit(a.as_u64().unwrap() as usize, b.as_u64().unwrap() as usize),
         };
         rajaukset.insert(n.clone(), r);
+        nayttonimi.insert(n.clone(), k.clone());
         jarjestys.push(n);
     }
     let taulut_j: Vec<String> = kohde["taulut"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
@@ -506,13 +509,13 @@ fn main() {
     if ajo.tapahtumat.is_empty() {
         lopeta(format!("kohteesta {} ei löytynyt yhtään tapahtumaa: tarkista juuri, funktioiden moduulit ja rajaukset", argit[2]));
     }
-    // Kaari saa ensimmäisen tapahtumansa järjestysnumeron.
+    // Kaaret numeroidaan ensimmäisen tapahtumansa järjestyksessä 1, 2, 3 ..., kuten suunnitelmassa.
     let mut gen: Vec<((String, String), usize, Vec<String>)> = vec![];
-    for (n, (a, b, laji, paikka)) in ajo.tapahtumat.iter().enumerate() {
+    for (a, b, laji, paikka) in ajo.tapahtumat.iter() {
         let avain = (a.clone(), b.clone());
         match gen.iter_mut().find(|(k, _, _)| *k == avain) {
             Some((_, _, l)) => l.push(format!("{laji} {paikka}")),
-            None => gen.push((avain, n + 1, vec![format!("{laji} {paikka}")])),
+            None => gen.push((avain, gen.len() + 1, vec![format!("{laji} {paikka}")])),
         }
     }
 
@@ -531,7 +534,7 @@ fn main() {
         format!("  subgraph cluster_rust {{ label=\"Rust-funktiot\"; style=rounded; color=\"{VIIVA}\"; node [shape=box, style=rounded];"),
     ];
     for f in &jarjestys {
-        dot.push(format!("    {f} [label=<{f}<BR/><FONT FACE=\"Menlo\" POINT-SIZE=\"9\" COLOR=\"{HIMMEA}\">{}:{}</FONT>>];", fns[f].tiedosto, fns[f].alku));
+        dot.push(format!("    {f} [label=<{}<BR/><FONT FACE=\"Menlo\" POINT-SIZE=\"9\" COLOR=\"{HIMMEA}\">{}:{}</FONT>>];", html(&nayttonimi[f]), fns[f].tiedosto, fns[f].alku));
     }
     dot.push("  }".into());
     dot.push(format!("  subgraph cluster_db {{ label=\"DuckDB-taulut\"; style=rounded; color=\"{VIIVA}\"; node [shape=cylinder];"));
