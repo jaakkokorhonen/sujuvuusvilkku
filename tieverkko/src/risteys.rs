@@ -194,7 +194,7 @@ fn lue_polygonit(con: &duckdb::Connection, rivit: &[(i64, i64, i64, Vec<f64>, St
     let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
     for r in rivit { for p in r.3.chunks(2) { if p.len() == 2 { x0 = x0.min(p[0]); x1 = x1.max(p[0]); y0 = y0.min(p[1]); y1 = y1.max(p[1]); } } }
     if !x0.is_finite() { return vec![]; }
-    let q = format!("WITH g AS (SELECT ST_Transform(ST_MakeValid(geom), 'EPSG:3067', 'EPSG:4326', always_xy := true) g FROM hki_ajorata WHERE geom IS NOT NULL)
+    let q = format!("WITH g AS (SELECT ST_Transform(ST_MakeValid(geom), 'EPSG:3067', 'EPSG:4326', always_xy := true) g FROM kaupunki_ajorata WHERE geom IS NOT NULL)
         SELECT ST_AsText(g) t FROM g WHERE ST_Intersects(g, ST_MakeEnvelope({x0}, {y0}, {x1}, {y1})) ORDER BY t");
     let Ok(mut st) = con.prepare(&q) else { return vec![] };
     let w: Vec<String> = st.query_map([], |r| r.get(0)).unwrap().filter_map(|x| x.ok()).collect();

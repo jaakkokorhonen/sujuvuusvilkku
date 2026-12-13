@@ -171,15 +171,18 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
     }
     run("taajama", &format!("CREATE TABLE taajama AS {}", read_all(&[tv.join("taajama.json").to_string_lossy().to_string()])));
     run("hki_kevytliikenne", &format!("CREATE TABLE hki_kevytliikenne AS {}", read_all(&[tv.join("helsinki-kevytliikenne.json").to_string_lossy().to_string()])));
-    // Helsingin ajorata-alue, ajoradan reunat, tietomalli.md osio Kulkutapojen sivuttainen sijainti. Puuttuva tiedosto antaa
+    // Kaupunkien ajorata-alueet, ajoradan reunat, tietomalli.md osio Kulkutapojen sivuttainen sijainti. Puuttuva tiedosto antaa
     // tyhjän taulun, jolloin reunat tulevat Digiroadin leveydestä kuten ennen lähteen lisäystä.
-    if ajorata.is_file() { run("hki_ajorata", &format!("CREATE TABLE hki_ajorata AS {}", read_all(&[ajorata.to_string_lossy().to_string()]))); }
-    else { eprintln!("hki_ajorata tyhjä, tiedosto puuttuu: {}", ajorata.display()); run("hki_ajorata", "CREATE TABLE hki_ajorata (geom GEOMETRY)"); }
+    // Taulu kaupunki_ajorata sisältää kaupunkien ajoratapolygonit EPSG:3067:ssä. Kaupungit eivät ole päällekkäisiä, joten
+    // Helsingin, Tampereen ja Turun polygonit ovat samalla tasolla, käyttäjän päätös 13.12.2026.
+    if ajorata.is_file() { run("kaupunki_ajorata", &format!("CREATE TABLE kaupunki_ajorata AS SELECT geom FROM ({})", read_all(&[ajorata.to_string_lossy().to_string()]))); }
+    else { eprintln!("Helsingin ajorata-alue puuttuu: {}", ajorata.display()); run("kaupunki_ajorata", "CREATE TABLE kaupunki_ajorata (geom GEOMETRY)"); }
+    for (nimi, url, f) in kaupunki_ajorata(&con, &rajat.join("katualueet")) { tiedosto(&nimi, url, &f); }
     run("postinumeroalue", &format!("CREATE TABLE postinumeroalue AS {}", read_all(&files1(&rajat.join("postinumerot"), ".geojson"))));
     run("kunta", &format!("CREATE TABLE kunta AS {}", read_all(&files1(&rajat.join("kunnat"), ".geojson"))));
     kunta_kieli(&con, &lahde.join("kunnat-kieli"));
     crate::aanestys::luo_taulut(&con);
-    for t in ["osm_way", "osm_node", "dr_linkki", "dr_leveys", "dr_nopeusrajoitus", "dr_liikennemerkit", "taajama", "hki_kevytliikenne", "hki_ajorata", "postinumeroalue", "kunta"] {
+    for t in ["osm_way", "osm_node", "dr_linkki", "dr_leveys", "dr_nopeusrajoitus", "dr_liikennemerkit", "taajama", "hki_kevytliikenne", "kaupunki_ajorata", "postinumeroalue", "kunta"] {
         eprintln!("{t} {}", con.query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap());
     }
     // Rakennus lukee taulut tallennusjärjestyksessä kuten aiemmin erillisestä tiedostosta. Ilman tätä rinnakkainen
@@ -187,6 +190,32 @@ pub fn lue(lahde: &Path, rajat: &Path, tmp: &Path, paketit: &[String]) -> duckdb
     con.execute_batch("SET preserve_insertion_order=true").unwrap();
     eprintln!("lähteet luettu {:.0} s", t0.elapsed().as_secs_f64());
     con
+}
+
+/// Tampereen katualueen osien WFS-taso, reu1-raportti.md.
+pub const TAMPERE_KATU: &str = "https://geodata.tampere.fi/geoserver/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=locus:Katualueen_osa_katu_RpaStreetPart_Polygon_gsview&outputFormat=application/json";
+/// Turun katualueiden WFS-taso, reu1-raportti.md.
+pub const TURKU_KATU: &str = "https://turku.asiointi.fi/teklaogcweb/wfs.ashx?service=WFS&version=1.1.0&request=GetFeature&typeName=GIS:Katualueet";
+
+/// Tampereen ja Turun ajoratapolygonit tauluun kaupunki_ajorata kansiosta katualueet, tietomalli.md osio Kulkutapojen sivuttainen
+/// sijainti. Tampereen tiedosto tampere-katualueen-osa-katu.geojson on EPSG:3878 ilman crs-kenttää, ja ajorataa ovat rivit,
+/// joiden katuosalaji alkaa sanalla AJORATA. Turun tiedosto turku-katualueet.gml on EPSG:3877, ja ajorataa ovat rivit, joiden
+/// Katuosalaji on Ajorata. Rajaus on sama kuin data-arvio-raportti.md:n leveyksien ristiintarkistuksessa. Puuttuva tiedosto
+/// ohitetaan. Palauttaa luettujen tiedostojen lähdeviitteet: nimi, osoite ja tiedosto.
+fn kaupunki_ajorata(con: &duckdb::Connection, dir: &Path) -> Vec<(String, &'static str, PathBuf)> {
+    let mut v = vec![];
+    // GDAL nimeää Turun GML:n geometriasarakkeen elementin mukaan Geometry, Tampereen GeoJSONin geom.
+    for (nimi, url, tiedosto, crs, g, ehto) in [
+        ("tampere_ajorata", TAMPERE_KATU, "tampere-katualueen-osa-katu.geojson", "EPSG:3878", "geom", "katuosalaji LIKE 'AJORATA%'"),
+        ("turku_ajorata", TURKU_KATU, "turku-katualueet.gml", "EPSG:3877", "Geometry", "Katuosalaji = 'Ajorata'"),
+    ] {
+        let f = dir.join(tiedosto);
+        if !f.is_file() { eprintln!("{nimi} ohitettu, tiedosto puuttuu: {}", f.display()); continue; }
+        con.execute_batch(&format!("INSERT INTO kaupunki_ajorata SELECT ST_Transform({g}, '{crs}', 'EPSG:3067', always_xy := true) FROM ST_Read({})
+            WHERE {ehto} AND {g} IS NOT NULL AND ST_GeometryType({g}) IN ('POLYGON', 'MULTIPOLYGON')", q(f.to_string_lossy()))).unwrap();
+        v.push((nimi.to_string(), url, f));
+    }
+    v
 }
 
 /// Kuntien ensisijainen ja toissijainen kieli tauluun kunta_kieli tiedostosta kunnat-kieli/kuntien-kielet.csv, käyttäjä 9.12.2026.
@@ -282,6 +311,37 @@ fn osm_aikaleima(pbf: &Path) -> String {
 #[cfg(test)]
 mod tests {
     /// Kuntien kielet sessiorepon tiedostosta: Helsinki fi/sv, Inkoo sv/fi, Askola fi ilman toissijaista, ja lahde_meta-avaimet.
+    /// Tampereen ja Turun ajoratapolygonit tulevat tauluun kaupunki_ajorata EPSG:3067:ssä, ja muut katuosat jäävät pois.
+    /// Koordinaatit ovat todellisten tiedostojen ensimmäisistä kohteista, Tampere EPSG:3878 ja Turku EPSG:3877.
+    #[test]
+    fn kaupunki_ajorata_tampere_ja_turku() {
+        let dir = std::env::temp_dir().join(format!("kaupunki-ajorata-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let ruutu = |x: f64, y: f64| format!("[[[{x},{y}],[{},{y}],[{},{}],[{x},{}],[{x},{y}]]]", x + 10.0, x + 10.0, y + 10.0, y + 10.0);
+        std::fs::write(dir.join("tampere-katualueen-osa-katu.geojson"), format!(r#"{{"type":"FeatureCollection","features":[
+            {{"type":"Feature","properties":{{"katuosalaji":"AJORATA"}},"geometry":{{"type":"Polygon","coordinates":{}}}}},
+            {{"type":"Feature","properties":{{"katuosalaji":"PYSÄKÖINTIALUE"}},"geometry":{{"type":"Polygon","coordinates":{}}}}}]}}"#,
+            ruutu(24484822.0, 6821395.0), ruutu(24484900.0, 6821395.0))).unwrap();
+        let gml = |id: i64, laji: &str, x: f64, y: f64| format!(r#"<gml:featureMember><GIS:Katualueet gml:id="Katualueet.{id}"><GIS:Katuosalaji>{laji}</GIS:Katuosalaji>
+            <GIS:Geometry><gml:Polygon srsName="http://www.opengis.net/gml/srs/epsg.xml#3877"><gml:exterior><gml:LinearRing><gml:posList>{x} {y} {} {y} {} {} {x} {} {x} {y}</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></GIS:Geometry>
+            </GIS:Katualueet></gml:featureMember>"#, x + 10.0, x + 10.0, y + 10.0, y + 10.0);
+        std::fs::write(dir.join("turku-katualueet.gml"), format!(r#"<?xml version="1.0" encoding="utf-8"?>
+<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs" xmlns:gml="http://www.opengis.net/gml" xmlns:GIS="http://www.tekla.com/schemas/GIS">{}{}</wfs:FeatureCollection>"#,
+            gml(1, "Ajorata", 23457115.0, 6697413.0), gml(2, "Jalkakäytävä", 23457200.0, 6697413.0))).unwrap();
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("INSTALL spatial; LOAD spatial; CREATE TABLE kaupunki_ajorata (geom GEOMETRY)").unwrap();
+        let v = super::kaupunki_ajorata(&con, &dir);
+        assert_eq!(v.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["tampere_ajorata", "turku_ajorata"]);
+        let mut st = con.prepare("SELECT ST_X(ST_Centroid(geom)), ST_Y(ST_Centroid(geom)) FROM kaupunki_ajorata ORDER BY 1").unwrap();
+        let p: Vec<(f64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
+        assert_eq!(p.len(), 2, "{p:?}");
+        // EPSG:3067:ssä Turku on noin 237 000 itään ja 6 704 000 pohjoiseen, Tampere noin 325 000 ja 6 823 000.
+        assert!((230_000.0..250_000.0).contains(&p[0].0) && (6_700_000.0..6_720_000.0).contains(&p[0].1), "{p:?}");
+        assert!((320_000.0..335_000.0).contains(&p[1].0) && (6_815_000.0..6_830_000.0).contains(&p[1].1), "{p:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn kunta_kieli_csv() {
         let dir = std::path::Path::new("/Users/jaakkokorhonen/Claude/sujuvuusvilkku-sessio/lahteet/kunnat-kieli");

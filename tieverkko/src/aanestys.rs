@@ -5,7 +5,7 @@
 //! - Ehdokkaat ovat taulussa `ehdokas` sarakkein kohde, ominaisuus, lahde, arvo ja paino. Säännöt ovat taulussa
 //!   `aanestys_saanto`, jossa jokaisella rivillä on peruste: lähde tai merkintä oletus.
 //! - Arvo on lähteen kenttä sellaisenaan tekstinä, eikä yksiköitä muunneta: OSM width metreinä tagin tekstinä,
-//!   Helsingin osan_leveys metreinä ja Digiroadin DR_LEVEYS ARVO senttimetreinä. Helsingin ajorata-alueen arvo on
+//!   Helsingin osan_leveys metreinä ja Digiroadin DR_LEVEYS ARVO senttimetreinä. kaupunkien ajoratapolygonien arvo on
 //!   pisteittäiset reunat metreinä muodossa "d_O d_V;d_O d_V;...", funktio ajoradan_reunat.
 use duckdb::Connection;
 
@@ -30,21 +30,23 @@ COMMIT;")).unwrap();
     n
 }
 
-/// Ehdokas- ja sääntötaulut. Painot ovat oletuksia, kunnes kenttädata näyttää tarpeen, toteutussuunnitelma kohta 6.
-/// Säännöt toistavat nykyisen tuloksen, toteutussuunnitelma kohta 3.3 Nykyinen tulos.
+/// Ehdokas- ja sääntötaulut. Lähteillä on pätemisjärjestys eikä niitä äänestetä, käyttäjän päätös 13.12.2026,
+/// tietomalli.md osio Lähteiden pätemisjärjestys. Paino on järjestys: suurin paino pätee, ja muut lähteet käytetään vain,
+/// kun sitä ei ole. Järjestys on kaupunkien ajoratapolygonit, kaupunkien kevyen liikenteen alueet, Digiroad, maastotietokanta
+/// ja viimeisenä OSM.
 pub fn luo_taulut(con: &Connection) {
     con.execute_batch("CREATE TABLE IF NOT EXISTS ehdokas (kohde VARCHAR, ominaisuus VARCHAR, lahde VARCHAR, arvo VARCHAR, paino DOUBLE);
 CREATE TABLE IF NOT EXISTS aanestys_saanto (ominaisuus VARCHAR, lahde VARCHAR, paino DOUBLE, peruste VARCHAR);
 DELETE FROM aanestys_saanto;
 INSERT INTO aanestys_saanto VALUES
- ('solmun_paikka', 'osm', 2, 'oletus: OSM-solmu voittaa, kun maastotietokannan piste on 8 metrin sisällä, nykyinen tulos lahteet.rs'),
- ('solmun_paikka', 'mtk', 1, 'oletus: maastotietokannan piste, tietomalli.md Maastotietokannan polut ja ajopolut'),
- ('leveys', 'hki_ajorata', 4, 'käyttäjän päätös 9.12.2026, sanamuoto sessiorepossa, ajoneuvotiellä Helsingin ajorata-alueen reunat ensin, tietomalli.md osio Kulkutapojen sivuttainen sijainti'),
- ('leveys', 'osm', 3, 'oletus: nykyinen järjestys kevyen liikenteen tiellä main.rs, OSM width ensin; ajoneuvotiellä ehdokas on vain Digiroad, issue 38'),
- ('leveys', 'hki_kevytliikenne', 2, 'oletus: nykyinen järjestys kevyen liikenteen tiellä main.rs, Helsingin osan_leveys, kun OSM width puuttuu'),
- ('leveys', 'digiroad', 1, 'oletus: ajoneuvotien leveys main.rs, Digiroad DR_LEVEYS ARVO'),
- ('suojatie', 'osm', 2, 'oletus: nykyinen tulos osm.rs cross_ways, OSM crossing-tagit'),
- ('suojatie', 'digiroad', 1, 'oletus: Digiroad DR_LIIKENNEMERKIT TYYPPI E1 Suojatie, liikennemerkkiluettelo, liitetyllä linkillä')").unwrap();
+ ('solmun_paikka', 'mtk', 2, 'pätemisjärjestys, käyttäjän päätös 13.12.2026: maastotietokanta pätee ennen OSM:ää'),
+ ('solmun_paikka', 'osm', 1, 'pätemisjärjestys, käyttäjän päätös 13.12.2026: OSM viimeisenä, koska se on käyttäjien ilmoittamaa'),
+ ('leveys', 'kaupunki_ajorata', 4, 'käyttäjän päätökset 9.12.2026 ja 13.12.2026: Helsingin, Tampereen ja Turun ajoratapolygonit samalla tasolla ensin, tietomalli.md osio Kulkutapojen sivuttainen sijainti'),
+ ('leveys', 'hki_kevytliikenne', 3, 'tietomalli.md osio Kulkutapojen sivuttainen sijainti: Helsingin osan_leveys ennen OSM:n widthiä'),
+ ('leveys', 'digiroad', 2, 'pätemisjärjestys, käyttäjän päätös 13.12.2026: Digiroad pätee ennen OSM:ää'),
+ ('leveys', 'osm', 1, 'pätemisjärjestys, käyttäjän päätös 13.12.2026: OSM viimeisenä'),
+ ('suojatie', 'digiroad', 2, 'pätemisjärjestys, käyttäjän päätös 13.12.2026: Digiroad DR_LIIKENNEMERKIT TYYPPI E1 Suojatie ensin'),
+ ('suojatie', 'osm', 1, 'pätemisjärjestys, käyttäjän päätös 13.12.2026: OSM crossing-tagit viimeisenä')").unwrap();
 }
 
 /// Lisää ehdokkaat Appenderilla, paino taulusta aanestys_saanto. rivit: kohde, ominaisuus, lahde, arvo.
@@ -93,7 +95,7 @@ pub const REUNA_JANA_M: f64 = 40.0;
 /// leikataan yhdistettyyn ajorata-alueeseen, ja pisteestä alkavan osan pituus on etäisyys reunaan oikealle d_O ja vasemmalle d_V.
 /// Piste on risteyksessä, kun jana osuu toisen tien ajoradan keskiviivaan yli metrin päässä pisteestä tai alue ei kapene janan
 /// matkalla. Risteyksen piste ja alueen ulkopuolinen piste saavat lähimmän risteyksen ulkopuolisen pisteen arvot. Palasta, jolla
-/// sellaista pistettä ei ole, ei tule ehdokasta. Tulos on taulussa ajorata_reuna ja ehdokkaina lähteellä hki_ajorata.
+/// sellaista pistettä ei ole, ei tule ehdokasta. Tulos on taulussa ajorata_reuna ja ehdokkaina lähteellä kaupunki_ajorata.
 /// Palauttaa ehdokkaiden määrän.
 pub fn ajoradan_reunat(con: &Connection, pisteet: &[(i64, i64, i64, f64, f64)]) -> i64 {
     con.execute_batch("CREATE OR REPLACE TABLE ajorata_piste (kohde BIGINT, way_id BIGINT, i BIGINT, x DOUBLE, y DOUBLE)").unwrap();
@@ -103,7 +105,7 @@ pub fn ajoradan_reunat(con: &Connection, pisteet: &[(i64, i64, i64, f64, f64)]) 
     }
     let l = REUNA_JANA_M;
     con.execute_batch(&format!("
-CREATE OR REPLACE TEMP TABLE ajorata_alue AS SELECT ST_MakeValid(geom) geom FROM hki_ajorata WHERE geom IS NOT NULL;
+CREATE OR REPLACE TEMP TABLE ajorata_alue AS SELECT ST_MakeValid(geom) geom FROM kaupunki_ajorata WHERE geom IS NOT NULL;
 CREATE OR REPLACE TEMP TABLE ajorata_viiva AS SELECT kohde, way_id, ST_MakeLine(list(ST_Point(x, y) ORDER BY i)) g FROM ajorata_piste GROUP BY kohde, way_id HAVING count(*) > 1;
 CREATE OR REPLACE TEMP TABLE sade AS
 WITH p AS (SELECT *, coalesce(lead(x) OVER w, x) - coalesce(lag(x) OVER w, x) dx, coalesce(lead(y) OVER w, y) - coalesce(lag(y) OVER w, y) dy
@@ -126,14 +128,14 @@ p AS (SELECT kohde, i, any_value(x) x, any_value(y) y, max(d) FILTER (WHERE puol
 kaikki AS (SELECT a.kohde, a.i, a.x, a.y, p.d_o, p.d_v, coalesce(p.risteys, true) risteys FROM ajorata_piste a LEFT JOIN p USING (kohde, i))
 SELECT k.kohde, k.i, k.risteys, (arg_min([h.d_o, h.d_v], (h.x - k.x) ^ 2 + (h.y - k.y) ^ 2 + abs(h.i - k.i) * 1e-9 + h.i * 1e-12)) dd
 FROM kaikki k LEFT JOIN kaikki h ON h.kohde = k.kohde AND NOT h.risteys GROUP BY ALL;
-INSERT INTO ehdokas SELECT kohde::VARCHAR, 'leveys', 'hki_ajorata', string_agg(printf('%.2f %.2f', dd[1], dd[2]), ';' ORDER BY i),
-  (SELECT paino FROM aanestys_saanto WHERE ominaisuus = 'leveys' AND lahde = 'hki_ajorata')
+INSERT INTO ehdokas SELECT kohde::VARCHAR, 'leveys', 'kaupunki_ajorata', string_agg(printf('%.2f %.2f', dd[1], dd[2]), ';' ORDER BY i),
+  (SELECT paino FROM aanestys_saanto WHERE ominaisuus = 'leveys' AND lahde = 'kaupunki_ajorata')
 FROM ajorata_reuna GROUP BY kohde HAVING bool_and(dd IS NOT NULL);
 ")).unwrap();
-    con.query_row("SELECT count(*) FROM ehdokas WHERE lahde = 'hki_ajorata'", [], |r| r.get(0)).unwrap()
+    con.query_row("SELECT count(*) FROM ehdokas WHERE lahde = 'kaupunki_ajorata'", [], |r| r.get(0)).unwrap()
 }
 
-/// Ehdokkaan hki_ajorata arvo pisteittäisiksi reunoiksi (d_O, d_V) metreinä.
+/// Ehdokkaan kaupunki_ajorata arvo pisteittäisiksi reunoiksi (d_O, d_V) metreinä.
 pub fn reunat_arvosta(a: &str) -> (Vec<f64>, Vec<f64>) {
     a.split(';').map(|p| { let mut it = p.split(' ').map(|x| x.parse::<f64>().unwrap()); (it.next().unwrap(), it.next().unwrap()) }).unzip()
 }
@@ -141,11 +143,29 @@ pub fn reunat_arvosta(a: &str) -> (Vec<f64>, Vec<f64>) {
 #[cfg(test)]
 mod testit {
     use super::*;
+
+    /// Pätemisjärjestys, käyttäjän päätös 13.12.2026: Digiroad pätee ennen OSM:ää, maastotietokanta ennen OSM:ää,
+    /// ja OSM käytetään vain, kun muuta lähdettä ei ole.
+    #[test]
+    fn patemisjarjestys_digiroad_ja_maastotietokanta_ennen_osmia() {
+        let con = Connection::open_in_memory().unwrap();
+        con.execute_batch("INSTALL spatial; LOAD spatial; CREATE TABLE osm_node (id BIGINT, lon DOUBLE, lat DOUBLE); INSERT INTO osm_node VALUES (7, 25.0, 60.0)").unwrap();
+        luo_taulut(&con);
+        let r = |k: &str, o: &'static str, l: &'static str, a: &str| (k.to_string(), o, l, a.to_string());
+        lisaa_ehdokkaat(&con, &[r("1", "leveys", "osm", "3"), r("1", "leveys", "digiroad", "650"), r("2", "leveys", "osm", "4"),
+            r("7", "solmun_paikka", "osm", "POINT (25 60)"), r("7", "solmun_paikka", "mtk", "POINT (25.00001 60.00001)")]);
+        let l = leveys(&con);
+        assert_eq!(l["1"], ("digiroad".to_string(), "650".to_string()));
+        assert_eq!(l["2"], ("osm".to_string(), "4".to_string()));
+        assert_eq!(solmun_paikka(&con), 1);
+        let (lon, lat): (f64, f64) = con.query_row("SELECT lon, lat FROM osm_node WHERE id = 7", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!((lon, lat), (25.00001, 60.00001));
+    }
     // Katu 1 pohjoiseen x = 0, ajorata x -4..6 eli d_O 6 ja d_V 4. Poikkikatu 2 y = 50, ajorata y 45..55.
     #[test]
     fn reunat_ajorata_alueesta_ja_risteys_lahimmasta() {
         let con = Connection::open_in_memory().unwrap();
-        con.execute_batch("INSTALL spatial; LOAD spatial; CREATE TABLE hki_ajorata AS SELECT ST_GeomFromText(w) geom FROM (VALUES
+        con.execute_batch("INSTALL spatial; LOAD spatial; CREATE TABLE kaupunki_ajorata AS SELECT ST_GeomFromText(w) geom FROM (VALUES
  ('POLYGON((-4 -10, 6 -10, 6 110, -4 110, -4 -10))'), ('POLYGON((-60 45, 60 45, 60 55, -60 55, -60 45))')) t(w)").unwrap();
         luo_taulut(&con);
         let mut p = vec![];

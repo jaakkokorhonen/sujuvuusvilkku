@@ -377,7 +377,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
     let lahde0 = std::cell::Cell::new(if t.contains_key("mml:mtk_id") { LAHDE_MML } else { 0 } | if mt.is_some() { LAHDE_DR } else { 0 });
     // Ajoradan reunat OSM-järjestyksessä, tietomalli.md osio Kulkutapojen sivuttainen sijainti: Helsingin ajorata-alueen
     // pisteittäiset d_O ja d_V, muuten Digiroadin leveyden W puolikas kummallekin puolelle, muuten ei reunoja.
-    let reunat: Option<geom::Reunat> = if let Some(a) = lev_m("hki_ajorata") {
+    let reunat: Option<geom::Reunat> = if let Some(a) = lev_m("kaupunki_ajorata") {
         lahde0.set(lahde0.get() | LAHDE_HKI);
         let (ro, rv) = aanestys::reunat_arvosta(a);
         Some(geom::Reunat { o: ro, v: rv, tihea: true })
