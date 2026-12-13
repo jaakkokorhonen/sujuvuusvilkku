@@ -18,6 +18,7 @@
 //! Moduulit: lahteet (lähteet muistikantaan), osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
 //! pientareet, alueet), harm (harmonisointi), alueet (aluetiedostot), geom (viivafunktiot).
 mod aanestys;
+mod ajolinja;
 mod ajorata;
 mod alueet;
 mod digiroad;
@@ -225,6 +226,10 @@ fn tieverkot(mut a: Vec<String>) {
     log(&format!("segmenttejä {maara}, kulkutapojen siivouksen delta {n} riviä"));
     let nr = risteys::sovita(&con);
     log(&format!("risteyspäät sovitettu {nr}"));
+    let ulk0 = ajolinja::ulkona(&con);
+    let nl = ajolinja::ketjut(&con);
+    let nt = ajolinja::tasoita(&con);
+    log(&format!("ajolinjoja {nl}, tasoitettu {nt} riviä, autorivejä ajorata-alueen ulkona ennen {ulk0:?} jälkeen {:?}", ajolinja::ulkona(&con)));
     if rajaus {
         let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
         let osm_base = serde_json::json!({ "koko": o.osm_base }).to_string().replace("\":\"", "\": \"");
@@ -421,7 +426,7 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
         }
         // Jalkakäytävät: pientare-moduuli päättää, rakennetaanko ja millä puolilla.
         let sw = pt.sidewalks(o, w, ids, reunat.as_ref(), no_foot);
-        if sw.walk_elsewhere { KAVELY_MUUALLA.fetch_add(1, std::sync::atomic::Ordering::Relaxed); if std::env::var("KM").is_ok() { eprintln!("KM {} {:?}", w.id, reunat.as_ref().map(|r| format!("{:?}", r))); } }
+        if sw.walk_elsewhere { KAVELY_MUUALLA.fetch_add(1, std::sync::atomic::Ordering::Relaxed); }
         let cyc = |side: &str| -> Option<&str> {
             tv(&format!("cycleway:{side}")).or(tv("cycleway:both")).or(if side == "right" || ow == 0 { tv("cycleway") } else { None })
         };
