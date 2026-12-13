@@ -6,12 +6,14 @@ category: sujuvuusvilkku
 type: guide
 status: published
 classification: public
-version: "3.8"
+version: "3.9"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
+  - date: "2026-12-13"
+    change: "Sääntö Raskaat ajot yksi kerrallaan muistin mukaan"
   - date: "2026-12-13"
     change: "Säännöiltä numerot pois, jokaiselle koodinimi, viittaukset nimillä ja sääntöhakemisto"
   - date: "2026-12-13"
@@ -98,6 +100,7 @@ Vanha numero on taulukossa vain siirtymää varten. Proosassa sääntöön viita
 | [Karttakuva otetaan vasta, kun tiilet ovat latautuneet](#karttakuva-otetaan-vasta-kun-tiilet-ovat-latautuneet) | `karttakuva-ajoitus` | 40 |
 | [Karttatyylit](#karttatyylit) | `karttatyyli-suunnittelu` | 41 |
 | [Koeajojen data ulkoisella levyllä](#koeajojen-data-ulkoisella-levyllä) | `koeajo-sijoitus` | 42 |
+| [Raskaat ajot yksi kerrallaan muistin mukaan](#raskaat-ajot-yksi-kerrallaan-muistin-mukaan) | `muisti-vuorotus` | |
 
 ## 1. Ohjeen luonne
 
@@ -690,6 +693,20 @@ Koeajojen syötteet, välitiedostot, tulokset, DuckDB-kannat ja käännöshakemi
 Idea. Työaseman levy ei täyty koeajoista.
 
 Motiivi. 13.12.2026 työaseman levyllä oli vapaata enää 1,3 Gt, koska rakennusten tulokset, käännöshakemistot ja koeajojen välitiedostot olivat siellä. Karttapullautin kaatui, kun se luki exFAT-levyn `._`-tiedostoja, ja PostgreSQL ei toimi exFAT-levyllä. Lähde: sessiorepon lessons-learned.md.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### Raskaat ajot yksi kerrallaan muistin mukaan
+
+Koodinimi: `muisti-vuorotus`
+
+Raskaalle ajolle, kuten pistepilvelle, tieverkon rakennukselle tai DuckDB-ajolle, mitataan ensin yhden yksikön muistihuippu komennolla `/usr/bin/time -l`. Rinnakkaisten prosessien määrä valitaan niin, että huippu kertaa prosessit jää alle vapaan muistin. Raskaat ajot ajetaan yksi kerrallaan koordinaattorin antamalla vuorolla. `memory_pressure` ja `df -h /` tarkistetaan ennen ajoa ja sen aikana, ja ajo pysäytetään PID:llä, jos muistipaine nousee. **Päätös 13.12.2026.**
+
+Idea. Kone ei kaadu muistin loppumiseen, ja keskeneräiset ajot eivät katkea.
+
+Motiivi. 13.12.2026 pistepilviajo käytti koko 16 Gt:n muistin samaan aikaan muiden ajojen kanssa, eikä swap voinut kasvaa, koska työaseman levy oli lähes täynnä. Kone kaatui kernel paniciin, ja kaikki ajot katkesivat. Lähde: sessiorepon lessons-learned.md.
 
 Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
