@@ -550,6 +550,8 @@ Kullakin kulkutavalla on oma segmenttinsä ja oma viivansa. Etäisyys mitataan k
 
 **Päätös 13.12.2026.** Reunapolygonin ja leveyden lähteet eivät äänestä, vaan niillä on pätemisjärjestys: kaupunkien ajoratapolygonit, Helsingin `osan_leveys`, Digiroadin leveys, OSM:n `width` ja oletusleveys 6 m. Esimerkiksi kun OSM:n `width` on 3 m ja `osan_leveys` 4 m, valitaan 4 m, ja kun Digiroadin leveys on 6,5 m ja OSM:n `width` 3 m, valitaan 6,5 m. **Peruste.** Käyttäjän sanoin "lähteillä on pätemisjärjestys. esimerkiksi jos löytyy digiroadista, se pätee ensin, tai mml:tä se sitten, lopuksi osm mikä on käyttäjien ilmoittamaa. kaistoja me äänestettiin, mutta ei me mitä tahansa äänestetä". Tieluokan mediaanileveyttä ei ole toteutettu, joten se ei ole järjestyksessä.
 
+**Päätös 13.12.2026.** Pysäköintialueet ja liikenteenjakajat ovat kulkuväyliä ilman kaistoja. Ne kuvataan aukioina eikä ajoradan leveytenä, joten ne eivät kuulu ajoradan leveyden mittaukseen. Esimerkiksi Tapiolassa Espoon ajorata-alueen ero Digiroadiin on +5,02 m niiden kanssa ja +3,45 m ilman niitä. **Peruste.** Käyttäjän sanoin "Onhan pysäköintialueet ja liikenteenjakajatkin kulkuväyliä. Eli kyllä niistä pitää olla tietoinen, vaikkei niillä olekaan kaistoja. Ne on vaan sitten aukiomuotoisia." Aukion esitys tageina on avoin ehdotus, eikä koodia ole muutettu.
+
 **Päätös 12.12.2026.** Oletusleveys 6 m säilyy, ja väylällä on aina vähintään kaksi kaistaa. **Peruste.** Käyttäjän päätös 12.12.2026, sanamuoto sessiorepossa. Kaksi kulkutapaa ei koskaan ole samalla viivalla, joten viivojen jättäminen keskiviivalle ei kelpaa. Oletusleveys on kaksi 3 m kaistaa.
 
 ```text
