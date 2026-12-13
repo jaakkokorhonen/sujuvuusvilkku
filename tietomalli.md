@@ -5,7 +5,7 @@ tags:
 category: sujuvuusvilkku
 type: guide
 status: draft
-version: "1.3"
+version: "1.4"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-07"
@@ -19,6 +19,8 @@ changelog:
     change: Kutsu- ja taulumallista poistettu kolme kaarta päätösten a338e97 ja 7899464 mukaan
   - date: "2026-12-13"
     change: Päätökset 12.12.2026, reunapolygonin äänestys ja oletusleveys, viivan tasoitus, pintakerros, pistoke, liikenneympyrä ja dismount, testit elementeittäin
+  - date: "2026-12-13"
+    change: Kutsu- ja taulumallin suunnitelma vain speksissä, generoi-dot lukee sen tietomalli.md:stä
 classification: public
 ---
 
@@ -375,7 +377,7 @@ Toteutus: `tieverkko/src/lahteet.rs` lisää kohteet tauluihin `osm_way` ja `osm
 
 Tieverkon rakennuksen Rust-funktioiden ja DuckDB-taulujen suunnitelma kirjoitetaan tähän Graphviz DOT -mallina ennen toteutusta. Kaarissa on suunniteltu suoritusjärjestys ja riviviite. Kutsu on yhtenäinen viiva, kirjoitus katkoviiva ja luku pisteviiva. Jokaisesta releasesta tuotetaan toteutunut malli työkalulla `generoi-dot`, ja releasen jälkeen suunnitelmaa verrataan toteutukseen. Ero ei ole virhe vaan suunnitelman ja toteutuksen vertailu. **Päätös 8.12.2026.** Käyttäjä päätti, että malleja pidetään kaksi: käsin tehty suunnitelma speksissä ja releasesta generoitu toteutus.
 
-Kohde on solmun paikan äänestys. Kun koodin rakenne muuttuu, suunnitelma-DOT päivitetään speksiin ennen koodia. **Päätös 12.12.2026.** **Peruste.** Suunnitelma on vertailun lähtökohta, joten sen pitää olla kirjoitettu ennen toteutusta. Suunnitelma on myös tiedostona [docs/mallit/suunnitelma-solmun-paikka.dot](docs/mallit/suunnitelma-solmun-paikka.dot), jota `generoi-dot` lukee, ja kohde rajataan tiedostossa [docs/mallit/kohde-solmun-paikka.json](docs/mallit/kohde-solmun-paikka.json).
+Kohde on solmun paikan äänestys. Kun koodin rakenne muuttuu, suunnitelma-DOT päivitetään speksiin ennen koodia. **Päätös 12.12.2026.** **Peruste.** Suunnitelma on vertailun lähtökohta, joten sen pitää olla kirjoitettu ennen toteutusta. Suunnitelma on vain tässä osiossa: `generoi-dot` lukee sen alla olevasta DOT-lohkosta, kun suunnitelmaksi annetaan tietomalli.md. Kohde rajataan tiedostossa [docs/mallit/kohde-solmun-paikka.json](docs/mallit/kohde-solmun-paikka.json), ja sen kenttä `suunnitelma_osio` nimeää tämän osion. **Peruste.** Periaate Tietomalli kirjataan yhteen tiedostoon ennen koodia; erillinen DOT-tiedosto oli kopio, joka olisi voinut erkaantua speksistä.
 
 ```dot
 // Yhteinen kohde: solmun paikan äänestys, commit 7cedb6a. Käsin koodista luettu.

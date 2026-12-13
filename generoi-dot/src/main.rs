@@ -3,7 +3,9 @@
 //! Käyttö: generoi-dot SRC KOHDE.json SUUNNITELMA.dot GENEROITU.dot [RELEASE]
 //!
 //! Mallit ovat kaksi eri asiaa:
-//! - Suunnitelma on käsin tehty DOT, joka kirjoitetaan speksiin ennen toteutusta.
+//! - Suunnitelma on käsin tehty DOT, joka kirjoitetaan speksiin ennen toteutusta. SUUNNITELMA on joko DOT-tiedosto
+//!   tai speksin Markdown-tiedosto. Markdownista luetaan ensimmäinen ```dot-lohko otsikon jälkeen, jonka teksti on
+//!   kohteen kentässä suunnitelma_osio, jotta suunnitelma on vain speksissä.
 //! - Generoitu DOT tuotetaan jokaisesta releasesta, ja se näyttää toteutuneen lopputuloksen. RELEASE, esimerkiksi
 //!   commit tai tagi, kirjoitetaan tiedoston otsakkeeseen.
 //! Releasen jälkeen tulostetaan ero: kaaret, jotka toteutuivat ilman suunnitelmaa, suunnitellut kaaret, jotka eivät
@@ -381,9 +383,26 @@ impl<'a> Ajo<'a> {
 }
 
 /// Suunnitelman kaaret: (lähtö, kohde) -> (järjestysnumero, selitteen loppu).
-fn lue_kasin(polku: &Path) -> BTreeMap<(String, String), (usize, String)> {
+/// Suunnitelman DOT-teksti tiedostosta tai speksin osiosta.
+fn suunnitelman_teksti(polku: &Path, osio: Option<&str>) -> String {
+    let teksti = std::fs::read_to_string(polku).unwrap_or_else(|e| lopeta(format!("{}: {e}", polku.display())));
+    if polku.extension().is_none_or(|e| e != "md") {
+        return teksti;
+    }
+    let osio = osio.unwrap_or_else(|| lopeta("suunnitelma on Markdown-tiedosto, mutta kohteesta puuttuu kenttä suunnitelma_osio".into()));
+    let rivit: Vec<&str> = teksti.lines().collect();
+    let otsikko = rivit.iter().position(|r| r.starts_with('#') && r.trim_start_matches('#').trim() == osio)
+        .unwrap_or_else(|| lopeta(format!("{}: otsikkoa {osio:?} ei löytynyt", polku.display())));
+    let alku = (otsikko + 1..rivit.len()).find(|&i| rivit[i].trim() == "```dot")
+        .unwrap_or_else(|| lopeta(format!("{}: osiosta {osio:?} ei löytynyt ```dot-lohkoa", polku.display())));
+    let loppu = (alku + 1..rivit.len()).find(|&i| rivit[i].trim() == "```")
+        .unwrap_or_else(|| lopeta(format!("{}: osion {osio:?} dot-lohko ei pääty", polku.display())));
+    rivit[alku + 1..loppu].join("\n") + "\n"
+}
+
+fn lue_kasin(teksti: &str) -> BTreeMap<(String, String), (usize, String)> {
     let mut kaaret = BTreeMap::new();
-    for rivi in std::fs::read_to_string(polku).unwrap().lines() {
+    for rivi in teksti.lines() {
         let Some((vasen, oikea)) = rivi.split_once("->") else { continue };
         let a = vasen.trim().to_string();
         let b: String = oikea.trim().chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
@@ -497,7 +516,10 @@ fn main() {
         }
     }
 
-    let kasin = lue_kasin(Path::new(&argit[3]));
+    let kasin = lue_kasin(&suunnitelman_teksti(Path::new(&argit[3]), kohde["suunnitelma_osio"].as_str()));
+    if kasin.is_empty() {
+        lopeta(format!("suunnitelmasta {} ei löytynyt yhtään kaarta", argit[3]));
+    }
     let mut dot = vec![
         "// Generoitu: generoi-dot (Rust, syn ja sqlparser). Älä muokkaa käsin.".to_string(),
         format!("// Release: {}", argit.get(5).map(String::as_str).unwrap_or("ei annettu")),
