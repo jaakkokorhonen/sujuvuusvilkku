@@ -310,6 +310,54 @@ Suunnitteluperiaatteet. Oletetut ongelmat korjataan vasta, kun ne näkyvät data
 
 Kirjallisuus. Ei luettua lähdettä.
 
+### 23. Lataus on vain lataus
+
+Latauspyyntö toteutetaan suoraan curlilla, `pmtiles extract` -komennolla tai DuckDB-kyselyllä täsmälleen pyydetylle alueelle. Ohjelmaa ei käännetä eikä ajeta, ellei käyttäjä pyydä. Latausagentin briefissä on alue, työkalu, käyttäjän lupa päivämäärineen ja kielto käyttää ääkkösiä tiedostonimissä.
+
+Idea. Käyttäjä saa pyytämänsä tiedostot pyytämältään alueelta.
+
+Motiivi. 13.12.2026 brief käski käyttää Rust-alikomentoja, ja agentti alkoi kääntää tieverkkoa, mitä ei pyydetty. Toisessa briefissä luki "uusin Protomaps-build", ja agentti latasi koko maailman 140 Gt:n tiedostoa, vaikka käyttäjä pyysi Suomea. Kolmas agentti kieltäytyi lataamasta, koska briefissä ei mainittu käyttäjän lupaa.
+
+Suunnitteluperiaatteet. Valmiista aineistosta rajataan vain tarvittava alue verkosta luettavalla otteella, eikä koko tiedostoa ladata.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 24. Lataukset rinnakkain, yksi lähde agenttia kohden
+
+Lataukset ajetaan rinnakkain, ja jokainen lähde saa oman agenttinsa ja oman kansionsa.
+
+Idea. Hidas lähde ei viivästytä muita.
+
+Motiivi. 13.12.2026 käyttäjä kysyi, miksi agentteja oli vain yksi, ja pyysi neljä rinnakkaista latausta.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 25. Jäänteet poistetaan heti
+
+Kun keskeneräinen tai tarpeeton tiedosto on todettu, se poistetaan heti, ja poistosta raportoidaan. Poistoa ei jätetä ehdotukseksi.
+
+Idea. Käyttäjän ei tarvitse pyytää siivousta erikseen.
+
+Motiivi. 13.12.2026 kahdesta jäänteestä kerrottiin, että ne voi poistaa, ja käyttäjä joutui kahdesti pyytämään poistoa.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 26. Käyttäjä päättää scopen
+
+Kysymykseen siitä, mitä jokin vaatii, vastataan luettelolla. Vastaukseen ei liitetä arviota siitä, kannattaako tarve.
+
+Idea. Scope on käyttäjän päätös.
+
+Motiivi. 13.12.2026 kysymykseen karttatiilien rakentamiseen tarvittavasta aineistosta vastattiin aluksi kertomalla, ettei projekti rakenna tiiliä. Käyttäjä vastasi päättävänsä projektin scopen.
+
+Suunnitteluperiaatteet. Sääntö 10, Ei uusia mekanismeja ilman tarvetta. Tarpeen määrittelee käyttäjä.
+
+Kirjallisuus. Ei luettua lähdettä.
+
 ## 4. Käsitteet
 
 Jokainen käsite on **Ehdotus**, kunnes käyttäjä hyväksyy sen.

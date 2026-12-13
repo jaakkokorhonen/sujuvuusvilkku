@@ -419,6 +419,18 @@ digraph solmun_paikka {
 }
 ```
 
+### Lähdeaineistojen sijainti, nimet ja avaimet
+
+**Päätös 13.12.2026.** Koko maan lähdeaineistot ovat hakemistossa `/Volumes/TUF ESD-T1A/Sujuvuusvilkku` kansioittain: `osm`, `digiroad`, `maastokartat`, `rajat`, `karttatiilet`, `tiilipohja` ja `eurooppa`. Jokaisesta latauksesta kirjataan lähde, päivä ja koko raporttitiedostoon samaan hakemistoon. Ladattu data säilytetään lähteen muodossa, ja purku tai yhdistäminen tehdään vasta, kun ajo sitä tarvitsee. **Peruste.** Käyttäjän sana "Kirjaa nämä spekseihin" 13.12.2026 ja periaate yhdestä maanlaajuisesta kannasta.
+
+**Päätös 13.12.2026.** Tiedosto- ja kansionimissä ei käytetä ä-, ö- eikä å-kirjaimia. Ne korvataan a:lla ja o:lla, esimerkiksi `00220-Jatkasaari.geojson`. **Peruste.** Ulkoisella levyllä ääkkösellisiä nimiä ei löytynyt tavallisella poistolla, ja käyttäjä kielsi ääkköset 13.12.2026.
+
+**Päätös 13.12.2026.** Pohjakartta otetaan Protomapsin koosteesta komennolla `pmtiles extract` suoraan verkosta Suomen tai alueen rajauksella. Koko maailman tiedostoa ei ladata. **Peruste.** Hyväksytyn tavan 8.12.2026 jatke. Koko maailman tiedoston lataus olisi kestänyt päiviä, ja käyttäjä pyysi Suomea.
+
+**Päätös 13.12.2026.** Kaupunkien omat katualuepolygonit ovat ajoradan reunojen ehdokkaita samalla perusteella kuin Helsingin ajorata-alue: Espoon `GIS:InfStreet`, Tampereen `Katualueen_osa_*_RpaStreetPart_Polygon_gsview` ja Turun `GIS:Katualueet`. Ehdokkaat ladataan kansioon `rajat/katualueet`. Rivin "Reunapolygoni ja äänestys" sanamuoto ei muutu. **Peruste.** Käyttäjän sana 13.12.2026. Koko maan kattavaa avointa ajoratapolygonia ei löytynyt: Overture, MML, Digiroad ja EuroGeographics ovat viivoja. Selvitys on tiedostossa `reu1-raportti.md` ja issuessa 79.
+
+**Päätös 13.12.2026.** MML:n API-avain luetaan macOS:n avainnipusta nimellä `mml-api-key`. Arvoa ei tulosteta, ei kirjoiteta tiedostoon eikä raporttiin. **Peruste.** Sama tapa on jo käytössä tiedostossa `tieverkko/src/hae.rs`.
+
 ## Segmenttien rakennussäännöt
 
 **Käyttäjän polku.** [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), keskinopeudet segmenteittäin; [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen
