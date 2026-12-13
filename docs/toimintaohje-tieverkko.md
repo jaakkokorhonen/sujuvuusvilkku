@@ -6,12 +6,14 @@ category: sujuvuusvilkku
 type: guide
 status: published
 classification: public
-version: "3.2"
+version: "3.3"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
+  - date: "2026-12-13"
+    change: "Sääntö 32 ja pohjakartan päätökset 6–10"
   - date: "2026-12-13"
     change: "Säännöt 27–31, päätökset 12.12.2026"
   - date: "2026-12-09"
@@ -420,6 +422,18 @@ Suunnitteluperiaatteet. Jokaisella luvulla on lähde.
 
 Kirjallisuus. Ei luettua lähdettä.
 
+### 32. Yhteisen datatiedoston korvaaja ilmoittaa ensin
+
+Kun sessio korvaa tai poistaa yhteisen datakansion tiedoston, se kirjoittaa siitä rivin sessioiden yhteiseen muistiinpanokansioon ennen korvaamista. Rivillä on tiedosto, uusi tiedosto ja syy. **Päätös 13.12.2026.**
+
+Idea. Toinen sessio voi käyttää samaa tiedostoa kesken ajon.
+
+Motiivi. Planetiler-rakennuksen aikana toinen sessio korvasi vesi- ja maapolygonien zip-tiedostot Suomen gpkg-otteilla ilmoittamatta, ja rakennus kaatui. Lähde: sessiorepon lessons-learned.md, Lähdetiedosto vaihtui kesken rakennuksen.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
 ## 4. Käsitteet
 
 Jokainen käsite on **Ehdotus**, kunnes käyttäjä hyväksyy sen.
@@ -440,6 +454,11 @@ Nämä osiot päivitetään, kun tilanne muuttuu. Viimeksi päivitetty 8.12.2026
 3. Verkkohaut pysyvät speksin mukaisina, eli tieverkot-komento kutsuu hakua.
 4. Gitean mainiin yhdistetään ilman merge-sanaa. Merge-sana koskee vain GitHubin mainia.
 5. Viiden bugin korjauksista, commit c7e62f2, korjaukset 1 ja 5 pidetään, ja korjaukset 2–4 peruttiin commitissa a338e97. Leikkausluonnosten poisto sessiorepossa, commit 4dc06e1, jää voimaan. Lähde on käyttäjän sana "toteuta muut ehdotukset".
+6. Pohjakartta rakennetaan omalla Planetiler-profiililla skriptillä `scripts/pohjakartta/rakenna.sh`. Profiili on Protomaps basemaps 4.15.2 ja patch `scripts/pohjakartta/basemaps-v4.15.2-sujuvuusvilkku.patch`. Alueen 00430 tiedosto sisältää zoomit 11–15, jotka vastaavat alueen leveysasteella mittakaavoja 1:100 000, zoom 11,4, 1:50 000, zoom 12,4, ja 1:10 000, zoom 14,8. Lähde on käyttäjän valinta 13.12.2026 "Yksi tiedosto, zoomit 11–15".
+7. Pohjakartan omat kentät ovat OSM:n tageja sellaisenaan ilman omia luokituksia. Esimerkiksi tiekerroksen kenttä on `surface=gravel`. Tieluokka luetaan kentästä `kind_detail`, jossa on OSM:n highway-arvo. Lähde on käyttäjän hyväksyntä 13.12.2026.
+8. Omia pohjakarttatiiliä ei vielä kytketä sovellukseen. Ennen sitä tehdään laatutyö. Lähde on käyttäjän sana 13.12.2026 "ei me vielä korvata käytössä olevia tiiliä näillä tiilillä. on vielä paljon laatutyötä ennen kuin nämä on käyttökelpoisia".
+9. Kun tyyli värittää pinnan mukaan, OSM:n surface-arvot jaetaan kahteen luokkaan, päällystettyyn ja päällystämättömään. Esimerkiksi `asphalt` on päällystetty ja `gravel` päällystämätön. Värejä ei ole päätetty. Lähde on käyttäjän hyväksyntä 13.12.2026.
+10. Ensimmäisen Planetiler-rakennuksen kaatumisen syytä, `MessageInsufficientBufferException`, ei selvitetä. Väliaikaiskansio pidetään sisäisellä levyllä, kuten skripti tekee. Lähde on käyttäjän hyväksyntä 13.12.2026.
 
 ### Tila
 
