@@ -13,7 +13,7 @@ last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
   - date: "2026-12-13"
-    change: "Sääntö 40, koeajojen data ulkoisella levyllä"
+    change: "Sääntö 42, koeajojen data ulkoisella levyllä"
   - date: "2026-12-13"
     change: "Säännöt 37–41: kunnan karttapalvelut, hakutahti, sivutus, karttakuvat ja karttatyylit"
   - date: "2026-12-13"
@@ -548,7 +548,7 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. WCAG 2.2, 1.4.11 Non-text Contrast, https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html. ColorBrewer, https://colorbrewer2.org/. Oskari style JSON, https://github.com/oskariorg/oskari-docs/blob/master/md/documentation/examples/oskari-style.md.
 
-### 40. Koeajojen data ulkoisella levyllä
+### 42. Koeajojen data ulkoisella levyllä
 
 Koeajojen syötteet, välitiedostot, tulokset, DuckDB-kannat ja käännöshakemistot ovat ulkoisella levyllä, eivät työaseman levyllä. Ulkoinen levy on exFAT, joten syötekansioista poistetaan `._`-tiedostot ennen ajoa. Jos työkalu ei toimi exFAT:lla, ajo tehdään ulkoisen levyn APFS-levykuvassa. Git-repot pysyvät työaseman levyllä. **Päätös 13.12.2026.**
 
