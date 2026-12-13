@@ -9,6 +9,7 @@
 //!   postinumerot KANSIO  hakee ja siivoaa kaikki Suomen postinumeroalueet, hae.rs
 //!   kunnat KANSIO  hakee ja siivoaa kaikki Suomen kunnat, hae.rs
 //!   tarkista KANSIO  julkaisun tarkistukset, tarkista.rs
+//!   reunaaanestys KERROKSET RASTERIT ETULIITE ULOS.geojson  tien reunan äänestyskoe, reunaaanestys.rs
 //! ALUE on postinumero, oletuksena kaikki rajakansion postinumerot/*.geojson. Aluetiedoston nimi on
 //! ALUE-SHA256-vVERSIO.db tai .pmtiles, versio ympäristömuuttujasta APP_VERSION_NAME, esimerkiksi 0.1.0.
 //! Yksi tiedosto rajauksen sisältä: LAHDEKANSIO RAJAKANSIO --polygon RAJAUS.geojson ULOS.db,
@@ -19,6 +20,7 @@
 //! Moduulit: lahteet (lähteet muistikantaan), osm (tiet ja palat), digiroad (linkit, leveys, nopeusrajoitus), pientare (jalkakäytävät,
 //! pientareet, alueet), harm (harmonisointi), alueet (aluetiedostot), geom (viivafunktiot).
 mod aanestys;
+mod reunaaanestys;
 mod ajolinja;
 mod ajorata;
 mod alueet;
@@ -89,7 +91,7 @@ static KAVELY_MUUALLA: std::sync::atomic::AtomicUsize = std::sync::atomic::Atomi
 /// Digiroad-linkki tai Digiroadin nopeusrajoitusalue.
 pub const LAHDE_DR: u8 = 4;
 
-fn ohje() -> ! { eprintln!("{}", include_str!("main.rs").lines().skip(3).take(13).map(|l| &l[4.min(l.len())..]).collect::<Vec<_>>().join("\n")); std::process::exit(2) }
+fn ohje() -> ! { eprintln!("{}", include_str!("main.rs").lines().skip(3).take(14).map(|l| &l[4.min(l.len())..]).collect::<Vec<_>>().join("\n")); std::process::exit(2) }
 
 /// Rajakansion kaikki postinumerot, kun alueita ei annettu.
 fn kaikki_alueet(rajat: &str) -> Vec<String> {
@@ -133,6 +135,8 @@ fn main() {
         // Kehitysnäkymän pintatiedosto: tieverkko pinta LAHDEKANSIO ALUE.db ULOS.json, pinta.rs.
         "pinta" if a.len() == 5 => pinta::pinta(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), std::path::Path::new(&a[4])),
         // Kehitysnäkymän ajoradan reunat: tieverkko ajorata LAHDEKANSIO RAJAKANSIO ALUE ULOS.geojson, ajorata.rs.
+        // Tien reunan äänestyskoe: tieverkko reunaaanestys KERROKSET RASTERIT ETULIITE ULOS.geojson, reunaaanestys.rs.
+        "reunaaanestys" if a.len() == 6 => reunaaanestys::reunaaanestys(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), &a[4], std::path::Path::new(&a[5])),
         "ajorata" if a.len() == 6 => ajorata::ajorata(std::path::Path::new(&a[2]), std::path::Path::new(&a[3]), &a[4], std::path::Path::new(&a[5])),
         "pohjakartat" if a.len() >= 4 => {
             pohjakartat_lupa(&a[3]);
