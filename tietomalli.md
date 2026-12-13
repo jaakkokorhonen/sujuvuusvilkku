@@ -5,7 +5,7 @@ tags:
 category: sujuvuusvilkku
 type: guide
 status: draft
-version: "1.6"
+version: "1.7"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-07"
@@ -27,6 +27,8 @@ changelog:
     change: Kutsu- ja taulumallin riviviitteet ja järjestysnumerot nykyisestä koodista
   - date: "2026-12-13"
     change: Kutsu- ja taulumallin suunnitelma piirrettynä kuvana DOT-lohkon yläpuolella
+  - date: "2026-12-13"
+    change: Kutsu- ja taulumallin kuvan alle ryhmävärien selite
 classification: public
 ---
 
@@ -386,6 +388,8 @@ Tieverkon rakennuksen Rust-funktioiden ja DuckDB-taulujen suunnitelma kirjoiteta
 Kohde on solmun paikan äänestys. Kun koodin rakenne muuttuu, suunnitelma-DOT päivitetään speksiin ennen koodia. **Päätös 12.12.2026.** **Peruste.** Suunnitelma on vertailun lähtökohta, joten sen pitää olla kirjoitettu ennen toteutusta. Suunnitelma on vain tässä osiossa: `generoi-dot` lukee sen alla olevasta DOT-lohkosta, kun suunnitelmaksi annetaan tietomalli.md. Kohde rajataan tiedostossa [docs/mallit/kohde-solmun-paikka.json](docs/mallit/kohde-solmun-paikka.json), ja sen kenttä `suunnitelma_osio` nimeää tämän osion. **Peruste.** Periaate Tietomalli kirjataan yhteen tiedostoon ennen koodia; erillinen DOT-tiedosto oli kopio, joka olisi voinut erkaantua speksistä.
 
 ![Solmun paikan äänestyksen kutsu- ja taulumalli](docs/mallit/suunnitelma-solmun-paikka.svg)
+
+Ryhmävärit: $\color{#009E73}{\textsf{Äänestys}}$ taulut ehdokas ja aanestys_saanto, $\color{#0072B2}{\textsf{OSM}}$ taulut osm_node ja osm_node_delta, $\color{#CC79A7}{\textsf{Metatiedot}}$ taulu lahde_meta. Taulun nimi ja siihen liittyvien kaarten selitteet ovat ryhmän värillä, ja kutsujen selitteet ovat harmaita. Värit ovat tiedostosta [docs/mallit/kohde-solmun-paikka.json](docs/mallit/kohde-solmun-paikka.json).
 
 GitHub ei piirrä DOT-lohkoa, joten yllä on lohkosta piirretty kuva. Suunnitelma on alla oleva DOT-lohko, ja kuva piirretään siitä komennolla `generoi-dot kuva docs/mallit/kohde-solmun-paikka.json tietomalli.md` aina, kun lohko muuttuu. Vertailu pysähtyy, jos kuva ei vastaa lohkoa. **Päätös 13.12.2026.**
 
