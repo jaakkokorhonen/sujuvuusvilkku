@@ -615,11 +615,15 @@ Siirretty viiva tasoitetaan kahdella menetelmällä. Chaikinin kulmanleikkaus te
 
 **Käyttötarkoitus.** Kävelyrivien pinnan väritys kehitysnäkymässä.
 
-**Historia.** 12.12.2026.
+**Historia.** 12.12.2026, pätemisjärjestys 13.12.2026.
 
 Pintatieto ei kuulu tieverkon tuotantoformaattiin, vaan se on kehitysnäkymän sivutiedostossa. Rivi jaetaan osiin OSM-teiden kaarten mukaan, ja jokaisella osalla on pintaluokka.
 
-**Päätös 12.12.2026.** Varapinta tulee vain, kun rivillä ei ole yhtäkään tunnistettua kaarta. Silloin koko rivi on yksi tuntematon osa. Osittainen varapinta on uusi päätös, jota ei ole tehty. **Peruste.** Tietomalli kirjataan ennen koodia, ja koodin nykyinen käytös kirjataan speksiin sellaisenaan.
+**Päätös 12.12.2026, korvattu 13.12.2026.** Varapinta tulee vain, kun rivillä ei ole yhtäkään tunnistettua kaarta. Silloin koko rivi on yksi tuntematon osa. Osittainen varapinta on uusi päätös, jota ei ole tehty. **Peruste.** Tietomalli kirjataan ennen koodia, ja koodin nykyinen käytös kirjataan speksiin sellaisenaan.
+
+**Päätös 13.12.2026.** Pinnalla on pätemisjärjestys: ensin Helsingin katualueaineiston `materiaali` ja viimeisenä OSM:n `surface`. Järjestys koskee myös osittain tuntemattomia rivejä, joten jokainen osa saa pinnan ensimmäisestä lähteestä, jolla sille on arvo, ja edellinen päätös varapinnasta vain kokonaan tuntemattomalle riville korvataan. Esimerkiksi Helsingissä kadun osa, jolle katualueaineisto antaa Asfalttibetoni, saa sen, vaikka OSM:ssä olisi `surface=paving_stones`, ja osa ilman katualuetta saa OSM:n arvon. **Peruste.** Käyttäjän sanoin "No varmaan ensisijaisesti käyttää Helsingin katualueaineistoa ja sitten viimeisenä OSM-karttoja. Ja nyt varmaan sitten ilmakuvasta ja pintakeilaus-aineistosta saadaan lisää dataa.", välitetty koordinaattorisessiosta. Toteutus ei vielä lue Helsingin katualueaineistoa pinnalle.
+
+**Ehdotus.** Ilmakuvat ja laserkeilaus ovat tulevia pinnan lähteitä Helsingin katualueaineiston ja OSM:n väliin. Ilmakuvien haku kirjataan issueen, eikä niitä ole ladattu.
 
 ### Liikkumismuodot tageista
 
