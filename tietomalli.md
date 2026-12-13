@@ -124,6 +124,8 @@ Sovelluksen tieverkkotiedostoon tallennetaan tien `highway`-tagin arvo segmentin
 
 Lähde: johdettu OSM:stä. Risteys on solmu, joka esiintyy useamman tien solmulistassa tai saman tien solmulistassa kahdesti. Suljetun tien viimeinen solmu on sama kuin ensimmäinen, eikä sitä lasketa toiseen kertaan. Toinen ehto koskee tietä, joka palaa omaan välisolmuunsa, esimerkiksi ajouran kääntölenkkiä, ja ilman sitä tieverkkoon tuli segmenttejä, joiden alku- ja loppusolmu ovat samat: 26 Uudenmaan ja Varsinais-Suomen alueilla ja 8 Rovaniemellä, esimerkkinä OSM-tie 32654393. Risteyksellä ei ole omaa taulua eikä tyyppiä.
 
+**Katso myös.** Osio [Poikkileikkaus risteävällä ajoradalla](#poikkileikkaus-risteävällä-ajoradalla): päätös 13.12.2026, sillat ja rampit eivät ole risteyksiä, ja päätös 13.12.2026, liikenneympyrä on tavallinen tasoristeys.
+
 ## GPS-piste
 
 **Käyttäjän polku.** [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Raakadata](kayttajapolut.md#raakadata), keruu tallennuksen mukana
@@ -447,6 +449,8 @@ digraph solmun_paikka {
 
 **Päätös 13.12.2026.** Koko maan lähdeaineistot ovat ulkoisella levyllä, jonka polku on sessiorepossa, kansioittain: `osm`, `digiroad`, `maastokartat`, `rajat`, `karttatiilet`, `tiilipohja`, `eurooppa` ja `vaylavirasto` (alikansiot `tiet` ja `radat`), ja kaupunkien katualueet ovat kansiossa `rajat/katualueet`. Jokaisesta latauksesta kirjataan lähde, päivä ja koko raporttitiedostoon samaan hakemistoon. Ladattu data säilytetään lähteen muodossa, ja purku tai yhdistäminen tehdään vasta, kun ajo sitä tarvitsee. **Peruste.** Käyttäjän sana "Kirjaa nämä spekseihin" 13.12.2026 ja periaate yhdestä maanlaajuisesta kannasta.
 
+**Päätös 13.12.2026, säilytys.** Lähdedata ja ajojen tulokset ovat vain USB-levyllä polussa `/Volumes/TUF ESD-T1A/Sujuvuusvilkku`, ja Giteaan menevät vain skriptit ja raportit. **Peruste.** Käyttäjän sanoin "lähdedata ja ajojen tulokset ovat vain USB-levyllä ja Giteaan menevät vain skriptit ja raportit" ja "lähdedatat pidetään usb levyn sujuvuusvilkku kansiossa, eikä lähdetä hamstraamaan mihinkään omiin paikkoihin". Yllä olevan kappaleen "ulkoisella levyllä, jonka polku on sessiorepossa" ei ole muutettu.
+
 **Päätös 13.12.2026.** Tiedosto- ja kansionimissä ei käytetä ä-, ö- eikä å-kirjaimia. Ne korvataan a:lla ja o:lla, esimerkiksi `00220-Jatkasaari.geojson`. **Peruste.** Ulkoisella levyllä ääkkösellisiä nimiä ei löytynyt tavallisella poistolla, ja käyttäjä kielsi ääkköset 13.12.2026.
 
 **Päätös 13.12.2026.** Pohjakartta otetaan Protomapsin koosteesta komennolla `pmtiles extract` suoraan verkosta Suomen tai alueen rajauksella. Koko maailman tiedostoa ei ladata. **Peruste.** Hyväksytyn tavan 8.12.2026 jatke. Koko maailman tiedoston lataus olisi kestänyt päiviä, ja käyttäjä pyysi Suomea.
@@ -485,6 +489,8 @@ Todettu datan arvioinnissa 13.12.2026 mittaamalla:
 - **Ehdotus.** Nopeusrajoitus äänestetään Digiroadista, Väylävirastosta ja OSM:stä. Nykyinen päätös 5.12.2026 on, että Digiroad on nopeusrajoituksen luvun master.
 - **Ehdotus.** Lautta ja juna lisätään kulkutavoiksi.
 - **Ehdotus.** Espoon katualueita ei käytetä ennen kuin niiden lisenssi on vahvistettu.
+
+**Huomio 13.12.2026, katselmointi.** Ehdotus "Johdettu lähde saa saman äänen kuin lähde, josta se on johdettu" on ristiriidassa päätöksen 13.12.2026 kanssa, jonka mukaan kaikki lähteet oletetaan oikeiksi eivätkä lähteet karsi toisiaan. Ehdotus "Espoon katualueita ei käytetä ennen kuin niiden lisenssi on vahvistettu" on ristiriidassa päätöksen 13.12.2026 kanssa, joka listaa Espoon `GIS:InfStreet`-aineiston ehdokkaaksi. Kumpaakaan ei ole poistettu. Käyttäjä päättää.
 
 ## Segmenttien rakennussäännöt
 
@@ -554,6 +560,8 @@ Kullakin kulkutavalla on oma segmenttinsä ja oma viivansa. Etäisyys mitataan k
 **Päätös 12.12.2026.** Reunapolygonin äänestyksessä on yksi ääni lähdettä kohden, ja painoja ei ole. Kaikki ehdokkaat äänestävät, myös kevyen liikenteen OSM:n `width` ja Helsingin `osan_leveys`. Tasapelin ratkaisee kiinteä lähdejärjestys, jossa tarkimmin mitattu lähde voittaa: Helsingin ajorata-alue, Helsingin `osan_leveys`, OSM:n `width`, Digiroadin leveys, tieluokan mediaanileveys ja oletusleveys. Esimerkiksi kun OSM:n `width` on 3 m ja `osan_leveys` 4 m, valitaan 4 m. Järjestys on käyttäjän päätös 13.12.2026. **Peruste.** Äänestys tehdään useasta lähteestä, ja painoilla ei ole lähdettä, joten ne lisätään vasta, kun data näyttää tarpeen. Lähdejärjestystä ei ole vielä kirjattu tähän.
 
 **Päätös 13.12.2026, konfidenssi.** Tien reunan äänestyksessä reuna on konfidenssilla painotettu mediaani, ja kunkin äänestäjän konfidenssi mitataan datasta. Käyttäjän sanat: "paras olisi jos äänstäjiltä saataisiin konfidenssitasoja minkä perusteella etsitään konfidenssitasoilla kerrottu mediaan" ja konfidenssin lähteeksi valinta "Datasta mitattuna". **Tulkinta, koordinaattori 13.12.2026.** Tämä ei ole ristiriidassa yllä olevan päätöksen 12.12.2026 kanssa. Siinä kiellettiin painot, joille ei ole lähdettä, eli kiinteät painot ja lähteiden etusijajärjestys. Datasta mitattu konfidenssi on paino, jolla on lähde. Lähteitä ei karsita, ja kaikki lähteet oletetaan oikeiksi (käyttäjä 13.12.2026: "kyllä me oletetaan että kaikki annetut tiedot on oikeita. nämä tulee viranomaisilta."). Laserkeilaus on viranomaislähde ja siten tasavertainen äänestäjä. Kokeen toteutus on tieverkko reunaaanestys (reunaaanestys.rs). Konfidenssin kaavan muoto, kattavuus / (1 + MAD), on Oletus.
+
+**Huomio 13.12.2026, katselmointi.** Yllä olevan päätöksen 12.12.2026 kappaleessa on kaksi ristiriitaa. Se luettelee lähdejärjestyksen ja sanoo järjestyksen olevan käyttäjän päätös 13.12.2026, mutta päättyy lauseeseen "Lähdejärjestystä ei ole vielä kirjattu tähän". Lisäksi kiinteä lähdejärjestys tasapelin ratkaisijana on etusija, jota konfidenssipäätös 13.12.2026 ei käytä. Kappaletta ei ole muutettu, koska se on operatiivista tekstiä. Käyttäjä päättää, poistetaanko lähdejärjestys tasapelin ratkaisijana vai kirjataanko se erikseen.
 
 **Päätös 12.12.2026.** Oletusleveys 6 m säilyy, ja väylällä on aina vähintään kaksi kaistaa. **Peruste.** Käyttäjän päätös 12.12.2026, sanamuoto sessiorepossa. Kaksi kulkutapaa ei koskaan ole samalla viivalla, joten viivojen jättäminen keskiviivalle ei kelpaa. Oletusleveys on kaksi 3 m kaistaa.
 
@@ -726,6 +734,11 @@ Kun käyttödataa kertyy, tieverkkoa parannetaan käyttäjien toteutuneiden reit
 | alueen poikittaisten segmenttien solmuraja | 200, OTP `maxAreaNodes` | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
 | Helsingin leveyden liitos väylään | yli puolet väylän viivasta alueen sisällä | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
 | suojatien läheisyys X | metrimäärä päättämättä. Lähde tieliikennelaki 729/2018 16 §, joka ei anna metrimäärää | [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus |
+| reunan äänestyksen konfidenssi | kattavuus / (1 + MAD metreinä), tieverkko/src/reunaaanestys.rs | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
+| ajoradan reunan säteen enimmäispituus `REUNA_JANA_M` | 40 m, tieverkko/src/aanestys.rs | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
+| reunaäänestyksen säde `SADE_M` | 30 m, tieverkko/src/reunaaanestys.rs | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
+| reunaäänestyksen poikkileikkausväli `VALI_M` | 2 m, tieverkko/src/reunaaanestys.rs | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
+| reunakiven kaltevuusraja | alueen kaltevuuden 98 %:n persentiili, tieverkko/src/reunaaanestys.rs | [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen |
 
 ## Jakso
 

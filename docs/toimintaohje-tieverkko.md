@@ -702,6 +702,8 @@ Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
+Poikkeus 13.12.2026. Planetilerin väliaikaiskansio pysyy sisäisellä levyllä osion Päätökset kohdan 10 syyn vuoksi: ensimmäinen rakennus kaatui virheeseen `MessageInsufficientBufferException`, eikä syytä selvitetty. Lähdedata ja ajojen tulokset ovat muuten vain USB-levyllä käyttäjän sanoin "lähdedata ja ajojen tulokset ovat vain USB-levyllä ja Giteaan menevät vain skriptit ja raportit".
+
 ### Raskaat ajot yksi kerrallaan muistin mukaan
 
 Koodinimi: `muisti-vuorotus`
