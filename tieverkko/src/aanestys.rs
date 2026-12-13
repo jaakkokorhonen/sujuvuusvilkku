@@ -93,10 +93,18 @@ pub const REUNA_JANA_M: f64 = 40.0;
 /// leikataan yhdistettyyn ajorata-alueeseen, ja pisteestä alkavan osan pituus on etäisyys reunaan oikealle d_O ja vasemmalle d_V.
 /// Piste on risteyksessä, kun se on solmu, joka esiintyy useamman tien solmulistassa, tietomalli.md osio Risteys
 /// (kutsuja antaa tiedon, pisteet-kentän viimeinen arvo). Eri tasossa ylittävä silta tai ramppi ei ole risteys, tietomalli.md
-/// osio Poikkileikkaus risteävällä ajoradalla, päätös 13.12.2026. Risteyksen piste ja alueen ulkopuolinen piste saavat lähimmän risteyksen ulkopuolisen pisteen arvot. Palasta, jolla
-/// sellaista pistettä ei ole, ei tule ehdokasta. Tulos on taulussa ajorata_reuna ja ehdokkaina lähteellä hki_ajorata.
+/// osio Poikkileikkaus risteävällä ajoradalla, päätös 13.12.2026. Säde osuu risteävään ajorataan, kun se leikkaa sellaisen tien
+/// keskiviivan, joka jakaa solmun mitattavan tien kanssa (naapurit: tiepari a, b), päätös 13.12.2026 risteyksen suusta. Silloin
+/// sen puolen etäisyys on saman palan lähimmän mitatun ei-risteyspisteen etäisyys. Ajorata-alueen ulkopuolinen puoli ei äänestä
+/// (arvo NA), päätös 13.12.2026 mittaamattomasta pisteestä, ja kutsuja käyttää siinä varalähdettä. Palasta, jolla
+/// ei ole yhtään mitattua puolta, ei tule ehdokasta. Tulos on taulussa ajorata_reuna ja ehdokkaina lähteellä hki_ajorata.
 /// Palauttaa ehdokkaiden määrän.
-pub fn ajoradan_reunat(con: &Connection, pisteet: &[(i64, i64, i64, f64, f64, bool)]) -> i64 {
+pub fn ajoradan_reunat(con: &Connection, pisteet: &[(i64, i64, i64, f64, f64, bool)], naapurit: &[(i64, i64)]) -> i64 {
+    con.execute_batch("CREATE OR REPLACE TABLE ajorata_naapuri (a BIGINT, b BIGINT)").unwrap();
+    {
+        let mut ap = con.appender("ajorata_naapuri").unwrap();
+        for (a, b) in naapurit { ap.append_row(duckdb::params![a, b]).unwrap(); }
+    }
     con.execute_batch("CREATE OR REPLACE TABLE ajorata_piste (kohde BIGINT, way_id BIGINT, i BIGINT, x DOUBLE, y DOUBLE, solmu_risteys BOOLEAN)").unwrap();
     {
         let mut ap = con.appender("ajorata_piste").unwrap();
@@ -116,19 +124,25 @@ CREATE OR REPLACE TEMP TABLE sade_d AS
 SELECT kohde, i, puoli, max(ST_Length(o)) FILTER (WHERE ST_Distance(o, ST_Point(x, y)) < 0.01) d FROM (
   SELECT s.kohde, s.i, s.puoli, s.x, s.y, unnest(ST_Dump(ST_Intersection(s.g, a.u))).geom o FROM sade s JOIN sade_alue a USING (kohde, i, puoli))
 GROUP BY ALL;
+CREATE OR REPLACE TEMP TABLE ajorata_viiva AS SELECT kohde, way_id, ST_MakeLine(list(ST_Point(x, y) ORDER BY i)) g FROM ajorata_piste GROUP BY kohde, way_id HAVING count(*) > 1;
 CREATE OR REPLACE TABLE ajorata_m AS
   SELECT s.kohde, s.way_id, s.i, s.x, s.y, s.ux, s.uy, s.puoli, d.d,
-    d.d IS NULL OR s.solmu_risteys risteys
+    s.solmu_risteys OR (d.d IS NOT NULL AND EXISTS (SELECT 1 FROM ajorata_naapuri n JOIN ajorata_viiva v ON v.way_id = n.b WHERE n.a = s.way_id
+      AND ST_Intersects(v.g, ST_MakeLine(ST_Point(s.x, s.y), ST_Point(s.x + s.puoli * s.ux * d.d, s.y + s.puoli * s.uy * d.d))))) risteys
   FROM sade s LEFT JOIN sade_d d USING (kohde, i, puoli);
 CREATE OR REPLACE TABLE ajorata_reuna AS
-WITH m AS (SELECT * FROM ajorata_m),
-p AS (SELECT kohde, i, any_value(x) x, any_value(y) y, max(d) FILTER (WHERE puoli = -1) d_o, max(d) FILTER (WHERE puoli = 1) d_v, bool_or(risteys) risteys FROM m GROUP BY kohde, i),
-kaikki AS (SELECT a.kohde, a.i, a.x, a.y, p.d_o, p.d_v, coalesce(p.risteys, true) risteys FROM ajorata_piste a LEFT JOIN p USING (kohde, i))
-SELECT k.kohde, k.i, k.risteys, (arg_min([h.d_o, h.d_v], (h.x - k.x) ^ 2 + (h.y - k.y) ^ 2 + abs(h.i - k.i) * 1e-9 + h.i * 1e-12)) dd
-FROM kaikki k LEFT JOIN kaikki h ON h.kohde = k.kohde AND NOT h.risteys GROUP BY ALL;
-INSERT INTO ehdokas SELECT kohde::VARCHAR, 'leveys', 'hki_ajorata', string_agg(printf('%.2f %.2f', dd[1], dd[2]), ';' ORDER BY i),
+WITH k AS (SELECT a.kohde, a.i, a.x, a.y, v.puoli, m.d, coalesce(m.risteys OR a.solmu_risteys, a.solmu_risteys) risteys
+           FROM ajorata_piste a CROSS JOIN (VALUES (1), (-1)) v(puoli) LEFT JOIN ajorata_m m ON m.kohde = a.kohde AND m.i = a.i AND m.puoli = v.puoli),
+r AS (SELECT k.kohde, k.i, k.puoli, bool_or(k.risteys) risteys,
+        CASE WHEN any_value(k.d) IS NULL THEN NULL WHEN NOT bool_or(k.risteys) THEN any_value(k.d)
+             ELSE arg_min(h.d, (h.x - k.x) ^ 2 + (h.y - k.y) ^ 2 + abs(h.i - k.i) * 1e-9 + h.i * 1e-12) END d
+      FROM k LEFT JOIN k h ON h.kohde = k.kohde AND h.puoli = k.puoli AND NOT h.risteys AND h.d IS NOT NULL AND k.risteys
+      GROUP BY k.kohde, k.i, k.puoli)
+SELECT kohde, i, bool_or(risteys) risteys, [max(d) FILTER (WHERE puoli = -1), max(d) FILTER (WHERE puoli = 1)] dd FROM r GROUP BY kohde, i;
+INSERT INTO ehdokas SELECT kohde::VARCHAR, 'leveys', 'hki_ajorata',
+  string_agg(coalesce(printf('%.2f', dd[1]), 'NA') || ' ' || coalesce(printf('%.2f', dd[2]), 'NA'), ';' ORDER BY i),
   (SELECT paino FROM aanestys_saanto WHERE ominaisuus = 'leveys' AND lahde = 'hki_ajorata')
-FROM ajorata_reuna GROUP BY kohde HAVING bool_and(dd IS NOT NULL);
+FROM ajorata_reuna GROUP BY kohde HAVING bool_or(dd[1] IS NOT NULL OR dd[2] IS NOT NULL);
 ")).unwrap();
     // Virheenjäljitys: TIEVERKKO_REUNAT_SADE=POLKU.csv kirjoittaa säteet (EPSG:3067), mitatun etäisyyden ja risteysmerkinnän.
     if let Some(p) = std::env::var_os("TIEVERKKO_REUNAT_SADE") {
@@ -138,8 +152,9 @@ FROM ajorata_reuna GROUP BY kohde HAVING bool_and(dd IS NOT NULL);
 }
 
 /// Ehdokkaan hki_ajorata arvo pisteittäisiksi reunoiksi (d_O, d_V) metreinä.
+/// Mittaamaton puoli NA on NaN.
 pub fn reunat_arvosta(a: &str) -> (Vec<f64>, Vec<f64>) {
-    a.split(';').map(|p| { let mut it = p.split(' ').map(|x| x.parse::<f64>().unwrap()); (it.next().unwrap(), it.next().unwrap()) }).unzip()
+    a.split(';').map(|p| { let mut it = p.split(' ').map(|x| if x == "NA" { f64::NAN } else { x.parse::<f64>().unwrap() }); (it.next().unwrap(), it.next().unwrap()) }).unzip()
 }
 
 #[cfg(test)]
@@ -157,7 +172,7 @@ mod testit {
         for (i, x) in [-50.0, 0.0, 50.0].iter().enumerate() { p.push((2, 2, i as i64, *x, 50.0, *x == 0.0)); }
         // Katu 3 ajorata-alueen ulkopuolella ei saa ehdokasta.
         p.push((3, 3, 0, 500.0, 0.0, false)); p.push((3, 3, 1, 500.0, 10.0, false));
-        assert_eq!(ajoradan_reunat(&con, &p), 2);
+        assert_eq!(ajoradan_reunat(&con, &p, &[(1, 2), (2, 1)]), 2);
         let a: String = con.query_row("SELECT arvo FROM ehdokas WHERE kohde = '1'", [], |r| r.get(0)).unwrap();
         assert_eq!(a, "6.00 4.00;6.00 4.00;6.00 4.00;6.00 4.00;6.00 4.00");
         let r: bool = con.query_row("SELECT risteys FROM ajorata_reuna WHERE kohde = 1 AND i = 2", [], |r| r.get(0)).unwrap();

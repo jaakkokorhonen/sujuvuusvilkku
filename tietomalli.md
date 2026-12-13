@@ -575,6 +575,10 @@ keskiviiva 0                    0,25 W        0,375 W       reuna 0,5 W
 
 **Päätös 13.12.2026, liikenneympyrät.** Liikenneympyrä käsitellään kuten muut poikkeuksellisen muotoiset risteykset. Se on tavallinen tasoristeys, ja siihen sovelletaan samoja risteyssääntöjä kuin muihin risteyksiin, myös osion Ajoradan reunat sääntöä lähimmästä risteyksen ulkopuolisesta pisteestä. **Peruste.** Käyttäjän sanat: "liikenneympyrää käsitellään niin kuin muitakin poikkeuksellisen muotoisia risteyksiä. ei siinä ole mitään tasoristeystä mikä olisi piilossa".
 
+**Päätös 13.12.2026, risteyksen suu.** Osion Ajoradan reunat sääntö "Kun poikkileikkaus osuu risteävään ajorataan, käytetään lähimmän risteyksen ulkopuolisen pisteen etäisyyksiä" tulkitaan näin: säde osuu risteävään ajorataan, kun se leikkaa sellaisen tien, joka jakaa solmun mitattavan tien kanssa (osio Risteys). Silloin sen puolen etäisyytenä käytetään saman palan lähimmän mitatun risteyksen ulkopuolisen pisteen etäisyyttä. Eri tasossa ylittävä tie ei ole risteys. **Peruste.** Koordinaattorin tulkinta 13.12.2026, johdettu osiosta Risteys ja yllä olevasta siltapäätöksestä, jossa käyttäjä sanoi: "Niin, sillat ja rampit on kaistoja siinä missä muutkin."
+
+**Päätös 13.12.2026, mittaamaton piste.** Kun tien pisteen puoli on Helsingin ajorata-alueen ulkopuolella, siltä lähteeltä ei tule ääntä. Pisteelle ei kopioida lähimmän pisteen arvoa, vaan reuna määräytyy niistä lähteistä, joilla on mittaus. Jos yhdelläkään lähteellä ei ole mittausta, käytetään nykyistä varalähdettä: ensin Digiroadin leveyden puolikasta ja sen puuttuessa oletusta 3 m. **Peruste.** Käyttäjän sanat: "reunaviivalle on vaan vähemmän äänestysdataa, jos ei näy". Koordinaattorin tulkinta 13.12.2026.
+
 ### Viivan tasoitus
 
 **Käyttäjän polku.** [Tallennus](kayttajapolut.md#tallennus), segmenttien tunnistus; [Oman sujuvuuden katselu](kayttajapolut.md#oman-sujuvuuden-katselu), suunnat erikseen.

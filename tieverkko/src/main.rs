@@ -324,7 +324,13 @@ fn ehdokkaat(con: &duckdb::Connection, o: &osm::Osm, dr: &drload::Dr, pt: &pient
     }
     aanestys::lisaa_ehdokkaat(con, &rivit);
     // Ajoneuvotien reunat Helsingin ajorata-alueesta ehdokkaiksi, aanestys::ajoradan_reunat.
-    let na = aanestys::ajoradan_reunat(con, &pisteet);
+    // Tiet, jotka jakavat solmun (tietomalli.md osio Risteys), risteyksen suun tunnistukseen.
+    let mut solmun_tiet: HashMap<i64, Vec<i64>> = HashMap::new();
+    for w in &o.ways { for n in w.nodes.iter().collect::<HashSet<_>>() { solmun_tiet.entry(*n).or_default().push(w.id); } }
+    let mut naapurit: HashSet<(i64, i64)> = HashSet::new();
+    for t in solmun_tiet.values().filter(|t| t.len() > 1) { for a in t { for b in t { if a != b { naapurit.insert((*a, *b)); } } } }
+    let naapurit: Vec<(i64, i64)> = naapurit.into_iter().collect();
+    let na = aanestys::ajoradan_reunat(con, &pisteet, &naapurit);
     eprintln!("ajoradan reunat ajorata-alueesta {na} palalle");
     let n = |s: &str| con.query_row(s, [], |r| r.get::<_, i64>(0)).unwrap();
     eprintln!("ehdokkaita leveys {} suojatie {}", n("SELECT count(*) FROM ehdokas WHERE ominaisuus = 'leveys'"), n("SELECT count(*) FROM ehdokas WHERE ominaisuus = 'suojatie'"));
@@ -428,7 +434,10 @@ fn piece(b: &mut Build, dr: &drload::Dr, pt: &pientare::Pientare, taajama: &osm:
     // pisteittäiset d_O ja d_V, muuten Digiroadin leveyden W puolikas kummallekin puolelle, muuten ei reunoja.
     let reunat: Option<geom::Reunat> = if let Some(a) = lev_m("hki_ajorata") {
         lahde0.set(lahde0.get() | LAHDE_HKI);
-        let (ro, rv) = aanestys::reunat_arvosta(a);
+        let (mut ro, mut rv) = aanestys::reunat_arvosta(a);
+        // Mittaamaton puoli (NA) ei äänestä; siinä varalähde kuten ilman ehdokasta, päätös 13.12.2026.
+        let vara = mt.and_then(|m| digiroad::width_at(&dr.lev, m)).map(|v| v as f64 / 200.0).unwrap_or(geom::OLETUS_W_M / 2.0);
+        for x in ro.iter_mut().chain(rv.iter_mut()) { if x.is_nan() { *x = vara; } }
         Some(geom::Reunat { o: ro, v: rv, tihea: true })
     } else {
         Some(lev_m("digiroad").map(|a| geom::Reunat::vakio(ids.len(), a.parse::<i64>().unwrap() as f64 / 200.0))
