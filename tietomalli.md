@@ -5,7 +5,7 @@ tags:
 category: sujuvuusvilkku
 type: guide
 status: draft
-version: "1.1"
+version: "1.2"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-07"
@@ -15,6 +15,8 @@ changelog:
     change: Frontmatter lisätty
   - date: "2026-12-09"
     change: Rakennuksen kutsu- ja taulumalli DOT-suunnitelmana
+  - date: "2026-12-12"
+    change: Kutsu- ja taulumallista poistettu kolme kaarta päätösten a338e97 ja 7899464 mukaan
 classification: public
 ---
 
@@ -380,6 +382,9 @@ Kohde on solmun paikan äänestys. Suunnitelma on kirjoitettu jälkikäteen comm
 // kutsu yhtenäinen, kirjoitus katkoviiva, luku pisteviiva. Punainen on varattu toteutuksen erolle.
 // Taulun nimi ja siihen liittyvien kaarten selitteet ovat samalla ryhmän värillä; viivat ja kuvakkeet harmaita (Okabe–Ito), ryhmät kohde-solmun-paikka.json.
 // OSM #0072B2, Äänestys #009E73, Metatiedot #CC79A7. Kutsut ovat harmaita. Selite on HTML:nä kuvan yhteydessä.
+// Päivitetty 12.12.2026 päätösten mukaan: avaintuplien tarkistus osm_node -> sovella_delta peruttiin commitissa a338e97
+// käyttäjän päätöksellä 8.12.2026, ja lahde_meta-rivi sekä sen sääntöjen string_agg-luku poistettiin commitissa 7899464,
+// koska säännöt kirjataan speksiin eikä kantaan, toteutussuunnitelma-duckdb-rust.md.
 digraph solmun_paikka {
   rankdir=LR; bgcolor="#0a0a0a"; fontname="Helvetica"; fontcolor="#a0a0a0"; pad=0.3;
   node [fontname="Helvetica", fontsize=11, color="#a0a0a0", fontcolor="#f2f2f2"];
@@ -407,15 +412,12 @@ digraph solmun_paikka {
   solmun_paikka -> osm_node_delta [label="5 INSERT :71", fontcolor="#0072B2"];
   sovella_delta -> osm_node [label="6 DELETE, INSERT :28-29", fontcolor="#0072B2"];
   sovella_delta -> osm_node_delta [label="6 DROP :30", fontcolor="#0072B2"];
-  solmun_paikka -> lahde_meta [label="7 INSERT :77", fontcolor="#CC79A7"];
   edge [style=dotted];
   osm_node -> lue [label="2 SELECT :154", fontcolor="#0072B2"];
   aanestys_saanto -> lue [label="2 JOIN :155", fontcolor="#009E73"];
   ehdokas -> solmun_paikka [label="5 arg_max :73", fontcolor="#009E73"];
   osm_node -> luo_delta [label="4 SELECT skeema :13", fontcolor="#0072B2"];
   osm_node_delta -> sovella_delta [label="6 SELECT :20-29", fontcolor="#0072B2"];
-  osm_node -> sovella_delta [label="6 SELECT avaintuplat :25", fontcolor="#0072B2"];
-  aanestys_saanto -> solmun_paikka [label="7 string_agg :76", fontcolor="#009E73"];
 }
 ```
 
