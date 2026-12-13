@@ -6,12 +6,14 @@ category: sujuvuusvilkku
 type: guide
 status: published
 classification: public
-version: "3.5"
+version: "3.6"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
+  - date: "2026-12-13"
+    change: "Säännöt 37–41: kunnan karttapalvelut, hakutahti, sivutus, karttakuvat ja karttatyylit"
   - date: "2026-12-13"
     change: "Säännöt 35 ja 36, yhteiset ohjeet samana päivänä ja lähteen CRS lukiessa"
   - date: "2026-12-13"
@@ -483,6 +485,66 @@ Motiivi. Datan arvioinnissa 13.12.2026 todettiin, että Väyläviraston GeoJSON-
 Suunnitteluperiaatteet. Fail fast: oletus, joka ei pidä, korvataan nimenomaisella asetuksella lukuvaiheessa.
 
 Kirjallisuus. RFC 7946, The GeoJSON Format, luku 4, jonka mukaan GeoJSONin koordinaattijärjestelmä on WGS 84.
+
+### 37. Kunnan karttapalvelu on toissijainen lähde
+
+Kunnan karttapalvelusta, kuten Sitowise Louhi -palvelusta, haetaan vain kunnan omat tasot, esimerkiksi kaavat, asemakaavatiet, tienimet ja kunnan maaomaisuus. Valtakunnalliset tasot, kuten Lipas, SYKE, Museovirasto, Maanmittauslaitoksen kiinteistöt ja DVV:n rakennukset, haetaan aina alkuperäislähteestä. Johdettu periaatteesta 3 käyttäjän korjauspyynnöstä 13.12.2026.
+
+Idea. Kopio voi olla vanha, rajattu tai katkaistu, eikä sen lisenssi ole tiedossa.
+
+Motiivi. 13.12.2026 kuntien palveluiden valtakunnalliset tasot palauttivat tasan 10 000 kohdetta, virheen 500 tai 504 tai koko Suomen 15,7 miljoonaa rajamerkkiä. Lipaksen kopiossa oli muiden kuntien reittejä ja 242 kaksoiskappaletta. Käyttäjän sanamuoto: sessiorepon loydokset/kuntien-karttapalvelut/README.md.
+
+Suunnitteluperiaatteet. Haku tehdään alkuperäisestä lähteestä. Jokaisella luvulla on lähde.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 38. Julkisen palvelun hakutahti
+
+Julkisesta palvelusta haetaan yksi pyyntö kerrallaan, ja pyyntöjen välissä on 1,5 sekuntia ja 0–1 sekunnin satunnaisvaihtelu. Saman palvelun hakuja ei ajeta rinnakkain, vaikka osoite olisi eri kunnan. Verkkokatkon jälkeen odotetaan minuutteja, ja haku pysähtyy kolmen peräkkäisen virheen jälkeen. Haku tunnistautuu omalla User-Agent-nimellään, eikä rajoituksia kierretä.
+
+Idea. Palvelu ei esty eikä kuormitu, ja haku jatkuu katkon jälkeen.
+
+Motiivi. 13.12.2026 kaksi rinnakkaista hakua, noin kuusi pyyntöä sekunnissa, toivat aikakatkoja kunnan palvelusta. Käyttäjän sanamuoto: sessiorepon loydokset/kuntien-karttapalvelut/README.md. Overpass esti kyselymme pysyvästi 9.12.2026, ks. sääntö 15.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 39. Sivutus järjestetään ja kohdemäärä tarkistetaan
+
+Sivutettu haku järjestetään aina pysyvän tunnisteen mukaan. Haun jälkeen haettujen uniikkien kohteiden määrää verrataan palvelun ilmoittamaan määrään. Tasaluku, kuten 10 000, käsitellään palvelimen ylärajana, kunnes toisin todetaan.
+
+Idea. Haettu tiedosto sisältää jokaisen kohteen kerran.
+
+Motiivi. 13.12.2026 Kemiönsaaren liikuntareittien järjestämätön sivutus tuotti 1 242 kohdetta, joista uniikkeja oli 1 000. Sotkamon kahdessa tasossa palvelu ilmoitti tasan 10 000 kohdetta.
+
+Suunnitteluperiaatteet. Jokaisella luvulla on lähde.
+
+Kirjallisuus. OGC Web Feature Service 2.0, sortBy ja numberMatched, https://www.ogc.org/standard/wfs/.
+
+### 40. Karttakuva otetaan vasta, kun tiilet ovat latautuneet
+
+Karttatarkistuksen kuvakaappaus otetaan vasta, kun karttatiilet ovat latautuneet. Headless-Chromessa käytetään todellista odotusta (`--timeout`), ei virtuaaliaikaa, koska virtuaaliaika pysäyttää karttakirjaston työsäikeet. Piilossa olevan sovelluksen selainpaneelin kuvaa ei käytetä todisteena, koska tausta-ajossa kartta ei piirry.
+
+Idea. Tyhjä tai harmaa kuva ei ole todiste viasta.
+
+Motiivi. 13.12.2026 Oskarin taustakartta tulkittiin rikkinäiseksi, koska kuva otettiin ennen hitaiden WMS-tiilten latautumista. Staattisen kartan kolme ensimmäistä headless-kuvaa olivat harmaita virtuaaliajan vuoksi.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 41. Karttatyylit
+
+Luokkavärit otetaan ColorBrewerin värisokeille sopivista paleteista, ja symbolin kontrasti taustaan on vähintään 3:1. Merkitys ei perustu pelkkään väriin, vaan luokilla on lisäksi eri muoto tai viivatyyppi. Tiheille pistetasoille annetaan mittakaavaraja, esimerkiksi zoom 14, ja aluetäytöt ovat läpinäkyviä ohuella reunaviivalla. Oskarissa tyylit tallennetaan tauluun `oskari_maplayer_style`, ja omat ikonit ovat 32 × 32 pikselin SVG-kuvia. **Ehdotus.**
+
+Idea. Kartta on luettava myös värisokealle, eikä tiheä taso peitä muuta karttaa.
+
+Motiivi. 13.12.2026 Kemiönsaaren 18 368 kiinteistötunnusta peittivät staattisen kartan koko kunnan näkymässä.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
+
+Kirjallisuus. WCAG 2.2, 1.4.11 Non-text Contrast, https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html. ColorBrewer, https://colorbrewer2.org/. Oskari style JSON, https://github.com/oskariorg/oskari-docs/blob/master/md/documentation/examples/oskari-style.md.
 
 ## 4. Käsitteet
 
