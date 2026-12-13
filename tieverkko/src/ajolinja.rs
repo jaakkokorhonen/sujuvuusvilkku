@@ -115,8 +115,7 @@ pub fn tasoita(con: &duckdb::Connection) -> usize {
         if linjat.last().map(|v| v.0) != Some(l) { linjat.push((l, vec![])); }
         linjat.last_mut().unwrap().1.push(ix[&rivi]);
     }
-    let mut up = con.prepare("UPDATE segmentti SET ll = ?::DOUBLE[] WHERE id = ?").unwrap();
-    let mut n = 0;
+    let mut paivitys: Vec<(i64, Vec<f64>)> = vec![];
     for (_, jono) in &linjat {
         if jono.iter().any(|&i| rivit[i].3.len() < 4) { continue; }
         let osat: Vec<Vec<(f64, f64)>> = jono.iter().map(|&i| rivit[i].3.chunks(2).map(|p| (p[0], p[1])).collect()).collect();
@@ -125,12 +124,25 @@ pub fn tasoita(con: &duckdb::Connection) -> usize {
         for (&i, u) in jono.iter().zip(&uudet) {
             let ll: Vec<f64> = u.iter().flat_map(|p| [p.0, p.1]).collect();
             if ll == rivit[i].3 { continue; }
-            let lista = format!("[{}]", ll.iter().map(|v| format!("{v:.9}")).collect::<Vec<_>>().join(","));
-            up.execute(duckdb::params![lista, rivit[i].0]).unwrap();
-            n += 1;
+            paivitys.push((rivit[i].0, ll));
         }
     }
-    n
+    paivita_ll(con, &paivitys)
+}
+
+/// Päivittää taulun segmentti sarakkeen ll riveille (id, ll) yhdellä joukkokyselyllä: rivit appenderilla väliaikaiseen
+/// tauluun ja siitä yksi UPDATE. Arvot pyöristetään 9 desimaaliin samoin kuin aiempi rivikohtainen tekstimuotoinen UPDATE.
+pub fn paivita_ll(con: &duckdb::Connection, rivit: &[(i64, Vec<f64>)]) -> usize {
+    con.execute_batch("CREATE OR REPLACE TEMP TABLE ll_paivitys (id BIGINT, ll DOUBLE[])").unwrap();
+    {
+        let mut ap = con.appender("ll_paivitys").unwrap();
+        for (id, ll) in rivit {
+            let v = duckdb::types::Value::List(ll.iter().map(|x| duckdb::types::Value::Double(format!("{x:.9}").parse().unwrap())).collect());
+            ap.append_row(duckdb::params![id, v]).unwrap();
+        }
+    }
+    con.execute_batch("UPDATE segmentti SET ll = p.ll FROM ll_paivitys p WHERE segmentti.id = p.id; DROP TABLE ll_paivitys").unwrap();
+    rivit.len()
 }
 
 /// Autorivit, joilla on vähintään yksi piste Helsingin ajorata-alueen ulkopuolella. Ilman taulua hki_ajorata palauttaa None.

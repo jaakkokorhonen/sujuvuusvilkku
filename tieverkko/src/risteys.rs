@@ -168,15 +168,11 @@ pub fn sovita(con: &duckdb::Connection) -> usize {
             if alku { let mut uusi = ll[..ll.len() - 2].to_vec(); uusi.extend_from_slice(&r.3); r.3 = uusi; } else { r.3.extend_from_slice(&ll[2..]); }
         }
     }
-    let mut up = con.prepare("UPDATE segmentti SET ll = ?::DOUBLE[] WHERE id = ?").unwrap();
+    // Tasoitus tehdään kerran, ajolinja::tasoita koko linjalle (tietomalli, Viivan tasoitus: Chaikin 4 kierrosta).
     let mut muuttuneet: Vec<usize> = uudet.iter().map(|u| u.0).collect();
     muuttuneet.sort(); muuttuneet.dedup();
-    for i in muuttuneet {
-        rivit[i].3 = chaikin(&rivit[i].3, 4);
-        let r = &rivit[i];
-        let lista = format!("[{}]", r.3.iter().map(|v| format!("{v:.9}")).collect::<Vec<_>>().join(","));
-        up.execute(duckdb::params![lista, r.0]).unwrap();
-    }
+    let paivitys: Vec<(i64, Vec<f64>)> = muuttuneet.into_iter().map(|i| (rivit[i].0, rivit[i].3.clone())).collect();
+    crate::ajolinja::paivita_ll(con, &paivitys);
     uudet.len()
 }
 

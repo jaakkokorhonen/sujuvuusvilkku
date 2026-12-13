@@ -227,15 +227,22 @@ fn tieverkot(mut a: Vec<String>) {
     let nr = risteys::sovita(&con);
     log(&format!("risteyspäät sovitettu {nr}"));
     let ulk0 = ajolinja::ulkona(&con);
+    log(&format!("autorivejä ajorata-alueen ulkona ennen tasoitusta {ulk0:?}"));
     let nl = ajolinja::ketjut(&con);
+    log(&format!("ajolinjoja {nl}"));
     let nt = ajolinja::tasoita(&con);
-    log(&format!("ajolinjoja {nl}, tasoitettu {nt} riviä, autorivejä ajorata-alueen ulkona ennen {ulk0:?} jälkeen {:?}", ajolinja::ulkona(&con)));
+    let pisteet: i64 = con.query_row("SELECT coalesce(sum(len(ll)) // 2, 0) FROM segmentti", [], |r| r.get(0)).unwrap();
+    log(&format!("tasoitettu {nt} riviä, pisteitä {pisteet}"));
+    log(&format!("autorivejä ajorata-alueen ulkona tasoituksen jälkeen {:?}", ajolinja::ulkona(&con)));
     if rajaus {
         let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
         let osm_base = serde_json::json!({ "koko": o.osm_base }).to_string().replace("\":\"", "\": \"");
         alueet::luo_alue_segmentti(&con);
+        log("alueen segmentit luotu");
         alueet::kirjoita_kaikki_alueelle(&con, &nimi);
+        log("alueen rivit kirjoitettu");
         alueet::write_db(&con, std::path::Path::new(&a[4]), &nimi, &nimi, &osm_base);
+        log("aluetiedosto kirjoitettu");
     } else {
         alueet::write(&con, &a[2], &a[3], &a[4..], &o.osm_base);
     }
