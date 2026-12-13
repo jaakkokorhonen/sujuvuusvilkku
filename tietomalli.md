@@ -552,6 +552,12 @@ Kullakin kulkutavalla on oma segmenttinsä ja oma viivansa. Etäisyys mitataan k
 
 **Päätös 13.12.2026.** Pysäköintialueet ja liikenteenjakajat ovat kulkuväyliä ilman kaistoja. Ne kuvataan aukioina eikä ajoradan leveytenä, joten ne eivät kuulu ajoradan leveyden mittaukseen. Esimerkiksi Tapiolassa Espoon ajorata-alueen ero Digiroadiin on +5,02 m niiden kanssa ja +3,45 m ilman niitä. **Peruste.** Käyttäjän sanoin "Onhan pysäköintialueet ja liikenteenjakajatkin kulkuväyliä. Eli kyllä niistä pitää olla tietoinen, vaikkei niillä olekaan kaistoja. Ne on vaan sitten aukiomuotoisia." Aukion esitys tageina on avoin ehdotus, eikä koodia ole muutettu.
 
+**Päätös 13.12.2026.** Kun maastotietokannan polku ja OSM-tie ovat lähekkäin, kumpaakaan ei pudoteta pelkän läheisyyden perusteella. **Peruste.** Käyttäjän sanoin "voihan siellä olla kaksi tietä. äänestämiseen tarvitaan enemmän dataa kuin kaksi ristiriitaista että voidaan saada tulos". Esimerkiksi Rovaniemellä polku ja OSM-tie 5 m:n päässä toisistaan jäävät molemmat. Sääntö OSM ensin ja sen 8 m:n raja odottavat toteutuksen muutosta.
+
+**Päätös 13.12.2026.** Digiroadin leveys pätee ennen OSM:n `width`-arvoa. **Peruste.** Käyttäjän vastaus "kyllä".
+
+**Päätös 13.12.2026.** Liikenteenjakajat ja pysäköintialueet eivät kuulu ajoradan leveyden mittaukseen. **Peruste.** Käyttäjän sanoin "eivät kuulu. ne on kuitenkin alueita joilla voi liikkua. meillä on ratkaisematta, miten aukioita käsitellään." Aukioiden käsittely on avoin.
+
 **Päätös 12.12.2026.** Oletusleveys 6 m säilyy, ja väylällä on aina vähintään kaksi kaistaa. **Peruste.** Käyttäjän päätös 12.12.2026, sanamuoto sessiorepossa. Kaksi kulkutapaa ei koskaan ole samalla viivalla, joten viivojen jättäminen keskiviivalle ei kelpaa. Oletusleveys on kaksi 3 m kaistaa.
 
 ```text
