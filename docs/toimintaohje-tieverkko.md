@@ -6,12 +6,14 @@ category: sujuvuusvilkku
 type: guide
 status: published
 classification: public
-version: "3.3"
+version: "3.4"
 review_owner: jaakkokorhonen
 review_interval_days: 90
 last_reviewed: "2026-12-08"
 next_review: "2027-03-08"
 changelog:
+  - date: "2026-12-13"
+    change: "Sääntö 34, nimet sanoin ja koodit vain ohjelmalle"
   - date: "2026-12-13"
     change: "Sääntö 32 ja pohjakartan päätökset 6–10"
   - date: "2026-12-13"
@@ -441,6 +443,18 @@ Idea. Katkennut työ jatkuu ilman, että mitään tehdään kahdesti tai jätet�
 Motiivi. 13.12.2026 kone käynnistettiin uudelleen kesken latausten. Ulkoinen levy ei kiinnittynyt itsestään, ja Overturen rajauksen tulokset jäivät keskeneräisiksi.
 
 Suunnitteluperiaatteet. Sääntö 23, Lataus on vain lataus.
+
+Kirjallisuus. Ei luettua lähdettä.
+
+### 34. Nimet sanoin, koodit vain ohjelmalle
+
+Suunnitelmissa, dokumenteissa ja käyttäjälle kirjoitetuissa viesteissä tehtävät, agentit, säikeet ja luokat nimetään sanoin, esimerkiksi lauttatunnistus. Koodia käytetään vain siellä, missä ohjelma sen lukee, kuten haaran nimessä, tunnisteessa ja CSV-avaimessa. Silloinkin koodi on luettava tunnus, joka koostuu substantiivista ja verbistä, esimerkiksi `lautta-tunnistus`. Tunnus voi alkaa teknologian nimellä, esimerkiksi `python-lautta-tunnistus`. Kirjainnumeroyhdistelmiä, kuten y2, rp2 ja al1, ei käytetä. **Päätös 13.12.2026.**
+
+Idea. Lukija ymmärtää nimen ilman hakua, eivätkä eri sarjojen koodit törmää toisiinsa.
+
+Motiivi. Alisessiot kirjoittivat käyttäjälle tehtäväkoodeja kuten y2, rp2, al1 ja PK1–PK3, ja käyttäjä joutui kysymään, mitä niistä on sovittu. Sama ohje oli annettu jo 18.10.2026, mutta se oli kirjattu vain koordinaattorin muistiin eikä tähän ohjeeseen.
+
+Suunnitteluperiaatteet. Suoraa suunnitteluperiaatetta ei ole.
 
 Kirjallisuus. Ei luettua lähdettä.
 
