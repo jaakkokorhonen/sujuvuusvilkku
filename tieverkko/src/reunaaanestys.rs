@@ -178,6 +178,26 @@ const LEVEYS_RYHMA_SQL: &str = "CREATE TABLE leveys_ryhma AS SELECT p.pid,
        ELSE 'tie ' || p.tie || ' ' || p.puoli END avain
 FROM poikki p LEFT JOIN lahin_dr ld ON ld.pid = p.pid JOIN tie_vali tv ON tv.tie = p.tie;";
 
+/// Ryhmät, joissa on vain suupisteitä, eli tieleveys on NULL (tieleveys-taulussa ei ole ei-suupisteen ääntä). Leveys ryhmälle:
+/// 1. lähimmän ei-suupisteen tieleveys samalta tieltä ja puolelta (etäisyys indeksiin i:n väliltä, tasatilanteessa pienempi i);
+/// 2. muuten Digiroadin leveyden puolikas (dr-taulun ARVO / 200, sama dr_id kuin lahin_dr:ssä);
+/// 3. muuten oletus 3 m (geom::OLETUS_W_M / 2).
+/// Peruste: tietomalli.md, Päätös 13.12.2026, risteyksen suu (rivi 614) ja Päätös 13.12.2026, mittaamaton piste (rivi 616).
+/// Suun piste saa saman palan lähimmän mitatun ei-risteyspisteen arvon, muuten varalähteen. Lähteen tunniste on sarakkeessa lahde.
+fn leveys_suu_sql() -> String {
+    format!("CREATE TABLE leveys_suu_ryhma AS
+WITH g AS (SELECT lr.avain, p.tie, p.puoli, min(p.i) lo, max(p.i) hi, median(d.arvo) / 200.0 dr_w
+  FROM poikki p JOIN leveys_ryhma lr ON lr.pid = p.pid LEFT JOIN lahin_dr ld ON ld.pid = p.pid LEFT JOIN dr d ON d.dr_id = ld.dr_id
+  WHERE p.pid IN (SELECT pid FROM suu) AND lr.avain NOT IN (SELECT avain FROM tieleveys) GROUP BY ALL),
+n AS (SELECT p.tie, p.puoli, p.i, tl.l FROM poikki p JOIN leveys_ryhma lr ON lr.pid = p.pid JOIN tieleveys tl ON tl.avain = lr.avain
+  WHERE p.pid NOT IN (SELECT pid FROM suu)),
+lahin AS (SELECT g.avain, g.tie, g.puoli, n.l, row_number() OVER (PARTITION BY g.avain, g.tie, g.puoli
+  ORDER BY greatest(0, g.lo - n.i, n.i - g.hi), n.i) rn FROM g JOIN n ON n.tie = g.tie AND n.puoli = g.puoli)
+SELECT g.avain, g.tie, g.puoli, coalesce(la.l, g.dr_w, {}) l,
+  CASE WHEN la.l IS NOT NULL THEN 'naapuri' WHEN g.dr_w IS NOT NULL THEN 'digiroad' ELSE 'oletus' END lahde
+FROM g LEFT JOIN (SELECT avain, tie, puoli, l FROM lahin WHERE rn = 1) la USING (avain, tie, puoli);", crate::geom::OLETUS_W_M / 2.0)
+}
+
 pub fn reunaaanestys(kerrokset: &Path, rasterit: &Path, etu: &str, ulos: &Path) {
     let t0 = std::time::Instant::now();
     let log = |m: &str| eprintln!("[{:7.1}s] {m}", t0.elapsed().as_secs_f64());
@@ -334,6 +354,7 @@ FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, 
         log(&format!("risteysvälien d:n 10–90 %:n väli, mediaani {hm:?} m, maksimi {hx:?} m"));
     }
     let suu_aanet = std::env::var("TIEVERKKO_SUU").map(|v| v != "ei").unwrap_or(true);
+    let leveys_suu = leveys_suu_sql();
     con.execute_batch(&format!("
 CREATE TABLE suu AS SELECT DISTINCT p.pid FROM poikki p JOIN tie t ON t.tie = p.tie JOIN tie o ON o.tie <> t.tie AND o.taso = t.taso AND ST_Intersects(t.geom, o.geom)
   WHERE ST_Intersects(ST_MakeLine(ST_Point(p.x, p.y), ST_Point(p.x + p.nx * {SADE_M}, p.y + p.ny * {SADE_M})), o.geom);
@@ -348,15 +369,26 @@ CREATE TABLE lahin_dr AS SELECT pid, arg_min(dr_id, e) dr_id FROM (
 {LEVEYS_RYHMA_SQL}
 CREATE TABLE tieleveys AS SELECT lr.avain, median(r.d) l, count(*) n, quantile_cont(r.d, 0.9) - quantile_cont(r.d, 0.1) vaihtelu
   FROM reuna r JOIN leveys_ryhma lr ON lr.pid = r.pid WHERE r.d IS NOT NULL AND r.pid NOT IN (SELECT pid FROM suu) GROUP BY lr.avain;
+{leveys_suu}
 CREATE OR REPLACE TABLE reuna AS SELECT p.pid, p.tie, p.i, p.puoli,
-  CASE WHEN p.pid IN (SELECT pid FROM suu) AND {suu_aanet} THEN greatest(tl.l, coalesce(r.d, tl.l)) ELSE coalesce(tl.l, r.d) END d,
+  CASE WHEN p.pid IN (SELECT pid FROM suu) THEN
+    CASE WHEN {suu_aanet} THEN greatest(coalesce(tl.l, sr.l), coalesce(r.d, coalesce(tl.l, sr.l))) ELSE coalesce(tl.l, sr.l) END
+  ELSE coalesce(tl.l, r.d) END d,
   r.aania, 0.0::DOUBLE rx, 0.0::DOUBLE ry
-FROM poikki p LEFT JOIN reuna r ON r.pid = p.pid LEFT JOIN leveys_ryhma lr ON lr.pid = p.pid LEFT JOIN tieleveys tl ON tl.avain = lr.avain;
+FROM poikki p LEFT JOIN reuna r ON r.pid = p.pid LEFT JOIN leveys_ryhma lr ON lr.pid = p.pid LEFT JOIN tieleveys tl ON tl.avain = lr.avain
+  LEFT JOIN leveys_suu_ryhma sr ON sr.avain = lr.avain AND sr.tie = p.tie AND sr.puoli = p.puoli;
 UPDATE reuna SET rx = p.x + p.nx * reuna.d, ry = p.y + p.ny * reuna.d FROM poikki p WHERE p.pid = reuna.pid;
 UPDATE reuna SET rx = NULL, ry = NULL WHERE d IS NULL;")).unwrap();
     {
         let (ns, nt, nv): (i64, i64, Option<f64>) = con.query_row("SELECT (SELECT count(*) FROM suu), count(*), median(vaihtelu) FROM tieleveys", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
         log(&format!("suun poikkileikkauksia {ns}, leveysryhmiä {nt}, leveyden 10–90 %:n vaihtelu mediaani {nv:?} m, suun äänet {suu_aanet}"));
+    }
+    {
+        let mut st = con.prepare("SELECT lahde, count(*) FROM leveys_suu_ryhma GROUP BY lahde ORDER BY lahde").unwrap();
+        for r in st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))).unwrap() {
+            let (lahde, n) = r.unwrap();
+            log(&format!("suu-only leveysryhmä (tie, puoli, avain) lähde {lahde}: {n}"));
+        }
     }
     // Tasoitustapa vertailuun, käyttäjä 14.12.2026: "tee toinen vertailuksi chaikinilla ja kolmas risteys::sovita metodilla".
     // mediaani9 (oletus): geom::mediaani9 äänestettyyn d:hen. chaikin: risteys::chaikin 4 kierrosta (kuten ajolinja::tasoita)
@@ -632,6 +664,67 @@ mod testit {
             [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
         assert!(kehan_sama, "saman risteysvälin palat jakavat ryhmän");
         assert!(haara_eri, "haara risteyksen takana saa oman ryhmän, vaikka dr_id on sama");
+    }
+
+    /// Tieleveys pisteelle kuten reunaaanestys: ryhmän tieleveys, muuten suu-only-ryhmän leveys leveys_suu_ryhma-taulusta.
+    fn leveys_suu_testi(alustus: &str) -> duckdb::Connection {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("CREATE TABLE poikki (pid BIGINT, tie BIGINT, i BIGINT, puoli VARCHAR);
+            CREATE TABLE suu (pid BIGINT);
+            CREATE TABLE leveys_ryhma (pid BIGINT, avain VARCHAR);
+            CREATE TABLE tieleveys (avain VARCHAR, l DOUBLE);
+            CREATE TABLE lahin_dr (pid BIGINT, dr_id BIGINT);
+            CREATE TABLE dr (dr_id BIGINT, arvo BIGINT);").unwrap();
+        con.execute_batch(alustus).unwrap();
+        con.execute_batch(&leveys_suu_sql()).unwrap();
+        con
+    }
+
+    fn leveys_pisteelle(con: &duckdb::Connection, pid: i64) -> f64 {
+        con.query_row(&format!(
+            "SELECT coalesce(tl.l, sr.l) FROM poikki p JOIN leveys_ryhma lr ON lr.pid = p.pid
+             LEFT JOIN tieleveys tl ON tl.avain = lr.avain
+             LEFT JOIN leveys_suu_ryhma sr ON sr.avain = lr.avain AND sr.tie = p.tie AND sr.puoli = p.puoli
+             WHERE p.pid = {pid}"), [], |r| r.get(0)).unwrap()
+    }
+
+    #[test]
+    fn suu_ryhma_saa_lahimman_ei_suupisteen_leveyden_samalta_tieltä() {
+        // Tie 5 oikea: ei-suupiste pid 2 (i 9, ryhmä A, leveys 4 m) ja suu-only-ryhmä B pid 1 (i 10). Tie 6 ei saa 5:n leveyttä.
+        let con = leveys_suu_testi("
+            INSERT INTO poikki VALUES (1, 5, 10, 'oikea'), (2, 5, 9, 'oikea'), (3, 6, 10, 'oikea');
+            INSERT INTO suu VALUES (1), (3);
+            INSERT INTO leveys_ryhma VALUES (1, 'B'), (2, 'A'), (3, 'C');
+            INSERT INTO tieleveys VALUES ('A', 4.0);");
+        assert_eq!(leveys_pisteelle(&con, 1), 4.0, "suu-only-ryhmä saa naapurin leveyden");
+        let lahde: String = con.query_row("SELECT lahde FROM leveys_suu_ryhma WHERE avain = 'B'", [], |r| r.get(0)).unwrap();
+        assert_eq!(lahde, "naapuri");
+    }
+
+    #[test]
+    fn suu_tie_ilman_dr_ja_naapuria_saa_3_m() {
+        // Tie 7 on vain suupisteitä, ei dr-viivaa eikä ei-suupistettä: oletus 3 m (OLETUS_W_M / 2).
+        let con = leveys_suu_testi("
+            INSERT INTO poikki VALUES (1, 7, 3, 'oikea');
+            INSERT INTO suu VALUES (1);
+            INSERT INTO leveys_ryhma VALUES (1, 'tie 7 oikea');");
+        assert_eq!(leveys_pisteelle(&con, 1), 3.0, "varalähde 3 m");
+        let lahde: String = con.query_row("SELECT lahde FROM leveys_suu_ryhma", [], |r| r.get(0)).unwrap();
+        assert_eq!(lahde, "oletus");
+    }
+
+    #[test]
+    fn suu_ryhma_ilman_naapuria_saa_digiroadin_puolikkaan() {
+        // Dr-ryhma, jossa vain suupisteitä ja dr arvo 700 cm: leveys 3.5 m, ei 3 m.
+        let con = leveys_suu_testi("
+            INSERT INTO poikki VALUES (1, 8, 3, 'vasen');
+            INSERT INTO suu VALUES (1);
+            INSERT INTO leveys_ryhma VALUES (1, 'dr 42 0 vasen');
+            INSERT INTO lahin_dr VALUES (1, 42);
+            INSERT INTO dr VALUES (42, 700);");
+        assert_eq!(leveys_pisteelle(&con, 1), 3.5, "varalähde Digiroadin puolikas");
+        let lahde: String = con.query_row("SELECT lahde FROM leveys_suu_ryhma", [], |r| r.get(0)).unwrap();
+        assert_eq!(lahde, "digiroad");
     }
 
     /// Ulkoreuna 30 m neliöstä reikineen (WKT). Jos `ympyra`, kehä 5–25 m (ring-viiva), jonka keskipiste on (15, 15).
