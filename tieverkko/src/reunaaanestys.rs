@@ -171,6 +171,13 @@ fn ketjuta(n: usize, paatteet: &[Paate], osuvat: &[(i64, f64, f64, usize)]) -> V
     (0..n).map(|t| k.etsi(t)).collect()
 }
 
+/// Leveyden ryhmä poikkileikkauksittain. Avain: dr-viivan dr_id, risteysväli ja puoli risteysvälin suunnassa, tai ilman dr-viivaa (tie, puoli).
+/// Risteysväli mukana, koska ryhmä ei jatku risteyksen yli (tietomalli.md, Risteys, rivi 123).
+const LEVEYS_RYHMA_SQL: &str = "CREATE TABLE leveys_ryhma AS SELECT p.pid,
+  CASE WHEN ld.dr_id IS NOT NULL THEN 'dr ' || ld.dr_id || ' ' || tv.vali || ' ' || CASE WHEN tv.kaanto THEN CASE p.puoli WHEN 'oikea' THEN 'vasen' ELSE 'oikea' END ELSE p.puoli END
+       ELSE 'tie ' || p.tie || ' ' || p.puoli END avain
+FROM poikki p LEFT JOIN lahin_dr ld ON ld.pid = p.pid JOIN tie_vali tv ON tv.tie = p.tie;";
+
 pub fn reunaaanestys(kerrokset: &Path, rasterit: &Path, etu: &str, ulos: &Path) {
     let t0 = std::time::Instant::now();
     let log = |m: &str| eprintln!("[{:7.1}s] {m}", t0.elapsed().as_secs_f64());
@@ -332,14 +339,13 @@ CREATE TABLE suu AS SELECT DISTINCT p.pid FROM poikki p JOIN tie t ON t.tie = p.
   WHERE ST_Intersects(ST_MakeLine(ST_Point(p.x, p.y), ST_Point(p.x + p.nx * {SADE_M}, p.y + p.ny * {SADE_M})), o.geom);
 -- Leveyden ryhmä. Käyttäjä 14.12.2026: sitä voi käyttää koko sille osuudelle mikä on ilmoitetusti saman leveyksistä.
 -- Osuus on Digiroadin leveysviiva (dr_id), jonka ilmoittama leveys on sama koko viivalla. Poikkileikkauksen lähin dr-viiva
--- SADE_M:n sisällä (sama haku kuin digiroad-äänessä) antaa ryhmän (dr_id, vali_puoli). Ilman dr-viivaa ryhmä on (tie, puoli),
+-- SADE_M:n sisällä (sama haku kuin digiroad-äänessä) antaa ryhmän (dr_id, vali, vali_puoli). Ryhmä ei jatku risteyksen yli:
+-- vali on ketjuta-funktion risteysväli, ja ketju katkeaa risteyssolmuun (tietomalli.md, Risteys, rivi 123: risteys on jaettu
+-- OSM-solmu). Sama dr_id kehän palalla ja sen haaralla saa siis eri ryhmät. Ilman dr-viivaa ryhmä on (tie, puoli),
 -- eli OSM-tie, jonka width-tagi on ilmoitettu koko tielle. Tieleveys lasketaan ryhmittäin, ja reuna joinaa saman avaimen.
 CREATE TABLE lahin_dr AS SELECT pid, arg_min(dr_id, e) dr_id FROM (
   SELECT p.pid, d.dr_id, ST_Distance(ST_Point(p.x, p.y), d.geom) e FROM poikki p JOIN dr d ON ST_DWithin(ST_Point(p.x, p.y), d.geom, {SADE_M})) GROUP BY pid;
-CREATE TABLE leveys_ryhma AS SELECT p.pid,
-  CASE WHEN ld.dr_id IS NOT NULL THEN 'dr ' || ld.dr_id || ' ' || CASE WHEN tv.kaanto THEN CASE p.puoli WHEN 'oikea' THEN 'vasen' ELSE 'oikea' END ELSE p.puoli END
-       ELSE 'tie ' || p.tie || ' ' || p.puoli END avain
-FROM poikki p LEFT JOIN lahin_dr ld ON ld.pid = p.pid JOIN tie_vali tv ON tv.tie = p.tie;
+{LEVEYS_RYHMA_SQL}
 CREATE TABLE tieleveys AS SELECT lr.avain, median(r.d) l, count(*) n, quantile_cont(r.d, 0.9) - quantile_cont(r.d, 0.1) vaihtelu
   FROM reuna r JOIN leveys_ryhma lr ON lr.pid = r.pid WHERE r.d IS NOT NULL AND r.pid NOT IN (SELECT pid FROM suu) GROUP BY lr.avain;
 CREATE OR REPLACE TABLE reuna AS SELECT p.pid, p.tie, p.i, p.puoli,
@@ -365,9 +371,9 @@ UPDATE reuna SET rx = NULL, ry = NULL WHERE d IS NULL;")).unwrap();
     }
     // Virheenjäljitys: TIEVERKKO_AANET=POLKU.csv kirjoittaa jokaisen äänen ja painon sekä äänestetyn reunan poikkileikkauksittain.
     if let Some(p) = std::env::var_os("TIEVERKKO_AANET") {
-        con.execute(&format!("COPY (SELECT p.tie, p.i, p.puoli, p.x, p.y, p.nx, p.ny, a.lahde, a.d, l.c paino, l.kattavuus, l.mad, r.d reuna
+        con.execute(&format!("COPY (SELECT p.tie, p.i, p.puoli, p.x, p.y, p.nx, p.ny, a.lahde, a.d, l.c paino, l.kattavuus, l.mad, r.d reuna, p.pid IN (SELECT pid FROM suu) suu
   FROM a JOIN poikki p USING (pid) JOIN luotto l ON l.tie = a.tie AND l.puoli = a.puoli AND l.lahde = a.lahde LEFT JOIN reuna r USING (pid)
-  UNION ALL SELECT p.tie, p.i, p.puoli, p.x, p.y, p.nx, p.ny, 'laser_piennar', n.d, NULL, NULL, NULL, r.d FROM piennar n JOIN poikki p USING (pid) LEFT JOIN reuna r USING (pid)
+  UNION ALL SELECT p.tie, p.i, p.puoli, p.x, p.y, p.nx, p.ny, 'laser_piennar', n.d, NULL, NULL, NULL, r.d, p.pid IN (SELECT pid FROM suu) FROM piennar n JOIN poikki p USING (pid) LEFT JOIN reuna r USING (pid)
   ORDER BY 1, 3, 2, 8) TO '{}' (HEADER)", p.to_string_lossy().replace('\'', "''")), []).unwrap();
     }
     // Ulkoreuna, käyttäjä 13.12.2026: "no siihen varmaan saa jonkun algoritmin että ulkoreuna on reunimmainen ulkona eikä muualla".
@@ -606,6 +612,26 @@ mod testit {
         let t = tasoita_patkittain(&s);
         // Pätkä 0..=2: mediaani [1,9,1] = 1 joka kohdassa. NULL säilyy. i=4 yksin. i=6..=8 [7,3,4] -> 4.
         assert_eq!(t, vec![Some(1.0), Some(1.0), Some(1.0), None, Some(5.0), Some(4.0), Some(4.0), Some(4.0)]);
+    }
+
+    #[test]
+    fn leveysryhma_ei_jatku_risteyksen_yli() {
+        // Kehän palat 265 ja 266 ovat samassa risteysvälissä (vali 10) ja haara 115 omassa (vali 30). Kaikilla sama dr_id 7.
+        // Kehä saa yhden ryhmän, haara oman, joten haaran leveys ei tule kehän mediaanista.
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("CREATE TABLE poikki (pid BIGINT, tie BIGINT, puoli VARCHAR);
+            CREATE TABLE lahin_dr (pid BIGINT, dr_id BIGINT);
+            CREATE TABLE tie_vali (tie BIGINT, vali BIGINT, kaanto BOOLEAN);
+            INSERT INTO poikki VALUES (1, 265, 'oikea'), (2, 266, 'oikea'), (3, 115, 'oikea');
+            INSERT INTO lahin_dr VALUES (1, 7), (2, 7), (3, 7);
+            INSERT INTO tie_vali VALUES (265, 10, false), (266, 10, false), (115, 30, false);").unwrap();
+        con.execute_batch(LEVEYS_RYHMA_SQL).unwrap();
+        let (kehan_sama, haara_eri): (bool, bool) = con.query_row(
+            "SELECT (SELECT avain FROM leveys_ryhma WHERE pid = 1) = (SELECT avain FROM leveys_ryhma WHERE pid = 2),
+                    (SELECT avain FROM leveys_ryhma WHERE pid = 1) <> (SELECT avain FROM leveys_ryhma WHERE pid = 3)",
+            [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert!(kehan_sama, "saman risteysvälin palat jakavat ryhmän");
+        assert!(haara_eri, "haara risteyksen takana saa oman ryhmän, vaikka dr_id on sama");
     }
 
     /// Ulkoreuna 30 m neliöstä reikineen (WKT). Jos `ympyra`, kehä 5–25 m (ring-viiva), jonka keskipiste on (15, 15).
