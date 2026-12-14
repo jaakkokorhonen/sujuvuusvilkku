@@ -992,4 +992,16 @@ CREATE TABLE solmu_suu (pid BIGINT);").unwrap();
         let kehassa = suu_testi(&[a, b, haara], &[(1, 1), (2, 1)]);
         assert!(!osuu(&kehassa), "saman kehän pala ei ole suu: {kehassa:?}");
     }
+
+    #[test]
+    fn geojson_koordinaatti_jasentyy_kuten_str_parse() {
+        // Todellinen 00430-koordinaatti viiva-osm-tie.geojson:sta. Ilman float_roundtrip-ominaisuutta serde_json
+        // antaa tästä 1 ulp:n eron str::parse::<f64>-tulokseen.
+        let teksti = "[383339.02691089164,6681674.071331134997308]";
+        let v: serde_json::Value = serde_json::from_str(teksti).unwrap();
+        let x = v[0].as_f64().unwrap();
+        let y = v[1].as_f64().unwrap();
+        assert_eq!(x, "383339.02691089164".parse::<f64>().unwrap(), "x: serde_json {x:?}");
+        assert_eq!(y, "6681674.071331134997308".parse::<f64>().unwrap(), "y: serde_json {y:?}");
+    }
 }

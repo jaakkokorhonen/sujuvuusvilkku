@@ -10,7 +10,7 @@ proj = "0.30"
 rusqlite = { version = "0.32", features = ["bundled"] }
 rayon = "1"
 blake2 = "0.10"
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 ureq = "3"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 md-5 = "0.10"
