@@ -157,20 +157,21 @@ impl Ketjut {
     }
 }
 
-/// Tiet ketjuiksi risteysväleiksi. Kaksi päätä liittyy samaan väliin vain, jos ne ovat eri teiden päitä samassa pisteessä
-/// eikä piste ole risteyssolmu (ks. solmut_asteesta). Kahden tien liitos on risteys, joten teitä ei ketjuteta lainkaan:
-/// jokainen tie on oma välinsä, ja leveysryhmä katkeaa risteykseen (tietomalli.md, Johdettu 14.12.2026, leveysryhmä katkeaa
-/// risteykseen). Solmut tulevat samasta joukosta kuin suu ja pala_paate.
+/// Tiet ketjuiksi leveysryhmän väleiksi. Kaksi päätä liittyy samaan väliin, kun ne ovat eri teiden päitä samassa pisteessä
+/// ja piste ei ole haarautumissolmu (ks. haarautumat_asteesta). Kahden tien liitos (1 + 1) ei katkaise ketjua, koska tie jatkuu
+/// samana osuutena, vaikka liitos on risteys suun luokittelussa (tietomalli.md, Johdettu 14.12.2026, leveysryhmä katkeaa
+/// risteykseen). Haarautumissolmu (vähintään kolme suuntaa) katkaisee ketjun. Suu (solmu_suu, pala_paate) käyttää rivin 125
+/// risteyksiä (solmut_asteesta), joten haarat ja risteykset ovat kaksi eri joukkoa.
 /// Kääntö solmussa: kummallekin tielle yksikkövektori solmusta tien sisään (ks. suunta). Jos vektorit osoittavat vastakkaisiin
 /// suuntiin (pistetulo < 0), tiet jatkavat samaa ketjua samaan suuntaan ja kaanto = (loppu_a == loppu_b). Muuten (pistetulo >= 0)
 /// kaanto = NOT (loppu_a == loppu_b). Palauttaa (juuri, kaanto) indeksin mukaan; kaanto = tie on käänteinen juureen nähden.
-fn ketjuta(n: usize, paatteet: &[Paate], solmut: &HashSet<(i64, u64, u64)>) -> Vec<(usize, bool)> {
+fn ketjuta(n: usize, paatteet: &[Paate], haarat: &HashSet<(i64, u64, u64)>) -> Vec<(usize, bool)> {
     let avain = |taso: i64, x: f64, y: f64| (taso, x.to_bits(), y.to_bits());
     let mut paikat: BTreeMap<(i64, u64, u64), Vec<Paate>> = BTreeMap::new();
     for p in paatteet { paikat.entry(avain(p.taso, p.x, p.y)).or_default().push(*p); }
     let mut k = Ketjut::new(n);
     for (a, ps) in &paikat {
-        if ps.len() != 2 || ps[0].tie == ps[1].tie || solmut.contains(a) { continue; }
+        if ps.len() != 2 || ps[0].tie == ps[1].tie || haarat.contains(a) { continue; }
         let ((ux, uy), (vx, vy)) = (suunta(&ps[0]), suunta(&ps[1]));
         let samat_paat = ps[0].loppu == ps[1].loppu;
         let kaanto = if ux * vx + uy * vy < 0.0 { samat_paat } else { !samat_paat };
@@ -199,6 +200,23 @@ fn solmut_asteesta(tiet: &[(i64, Vec<(f64, f64)>)]) -> Vec<(i64, f64, f64)> {
         }
     }
     tiedot.into_iter().filter(|(_, (teita, saman_tien_kerrat))| *teita >= 2 || *saman_tien_kerrat >= 2)
+        .map(|((t, xb, yb), _)| (t, f64::from_bits(xb), f64::from_bits(yb))).collect()
+}
+
+/// Haarautumissolmut asteen mukaan (ketjuta, tietomalli.md, Johdettu 14.12.2026, leveysryhmä katkeaa risteykseen): solmun aste on
+/// suuntien määrä. Tie, jonka sisäpiste on solmussa (läpikulku), antaa 2, tien päätepiste antaa 1. Haarautuminen on solmu, jonka
+/// aste on vähintään 3, eli läpikulkeva tie ja siihen päättyvä tie (T). Kahden tien liitos (1 + 1) ei ole haarautuminen.
+/// Suljetun tien alku ja loppu ovat sama piste, joten se antaa 2 eikä ole haarautuminen. Tiet = (taso, OSM-tien pisteet).
+fn haarautumat_asteesta(tiet: &[(i64, Vec<(f64, f64)>)]) -> Vec<(i64, f64, f64)> {
+    let mut aste: BTreeMap<(i64, u64, u64), u32> = BTreeMap::new();
+    for (taso, c) in tiet {
+        let n = c.len();
+        for (j, &(x, y)) in c.iter().enumerate() {
+            let a = if j == 0 || j + 1 == n { 1 } else { 2 };
+            *aste.entry((*taso, x.to_bits(), y.to_bits())).or_default() += a;
+        }
+    }
+    aste.into_iter().filter(|(_, a)| *a >= 3)
         .map(|((t, xb, yb), _)| (t, f64::from_bits(xb), f64::from_bits(yb))).collect()
 }
 
@@ -473,7 +491,8 @@ FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, 
             v
         };
         let n = con.query_row("SELECT count(*) + 1 FROM tie", [], |r| r.get::<_, i64>(0)).unwrap() as usize;
-        let ketjut = ketjuta(n, &paatteet, &solmu_set);
+        let haara_set = solmu_joukko(&haarautumat_asteesta(&geometriat));
+        let ketjut = ketjuta(n, &paatteet, &haara_set);
         let mut ap = con.appender("tie_vali").unwrap();
         for t in 1..n { let (v, k) = ketjut[t]; ap.append_row(duckdb::params![t as i64, v as i64, k]).unwrap(); }
     }
@@ -497,9 +516,9 @@ FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, 
     con.execute_batch(&format!("
 -- Leveyden ryhmä. Käyttäjä 14.12.2026: sitä voi käyttää koko sille osuudelle mikä on ilmoitetusti saman leveyksistä.
 -- Osuus on Digiroadin leveysviiva (dr_id), jonka ilmoittama leveys on sama koko viivalla. Poikkileikkauksen lähin dr-viiva
--- SADE_M:n sisällä (sama haku kuin digiroad-äänessä) antaa ryhmän (dr_id, vali, vali_puoli). Ryhmä ei jatku risteyksen yli:
--- vali on ketjuta-funktion risteysväli, ja ketju katkeaa risteyssolmuun (tietomalli.md, osio Risteys: risteys on jaettu
--- OSM-solmu). Sama dr_id kehän palalla ja sen haaralla saa siis eri ryhmät. Ilman dr-viivaa ryhmä on (tie, puoli),
+-- SADE_M:n sisällä (sama haku kuin digiroad-äänessä) antaa ryhmän (dr_id, vali, vali_puoli). Ryhmä ei jatku haarautumisen yli:
+-- vali on ketjuta-funktion väli, ja ketju katkeaa haarautumissolmuun, jossa on vähintään kolme suuntaa (tietomalli.md,
+-- Johdettu 14.12.2026, leveysryhmä katkeaa risteykseen). Kahden tien liitos ei katkaise. Sama dr_id kehän palalla ja sen haaralla saa siis eri ryhmät. Ilman dr-viivaa ryhmä on (tie, puoli),
 -- eli OSM-tie, jonka width-tagi on ilmoitettu koko tielle. Tieleveys lasketaan ryhmittäin, ja reuna joinaa saman avaimen.
 {lahin}
 {LEVEYS_RYHMA_SQL}
@@ -802,16 +821,33 @@ mod testit {
     }
 
     #[test]
-    fn ketju_katkeaa_risteyssolmuun() {
-        // Tie 1 päättyy solmuun (1,0), johon tie 2 alkaa. Ilman risteyssolmua ne liittyisivät (ks. ketju_haarautuminen),
-        // mutta kahden tien liitos on risteys, joten väli katkeaa.
+    fn ketju_katkeaa_haarautumaan() {
+        // Tie 1 päättyy pisteeseen (1,0), johon tie 2 alkaa. Tie 3 kulkee pisteen läpi, joten solmu on haarautuminen (aste 3)
+        // ja väli katkeaa. Ilman haaraa sama liitos ketjuuntuu (ks. liitos_ei_katkaise_leveysryhmaa).
         let paatteet = [paate(1, false, 0.0, 0.0, 1.0, 0.0), paate(1, true, 1.0, 0.0, 0.0, 0.0),
                         paate(2, false, 1.0, 0.0, 2.0, 0.0), paate(2, true, 2.0, 0.0, 1.0, 0.0)];
-        let solmut: HashSet<(i64, u64, u64)> = [(0, 1.0f64.to_bits(), 0.0f64.to_bits())].into_iter().collect();
-        let k = ketjuta(3, &paatteet, &solmut);
-        assert_ne!(k[1].0, k[2].0, "liitos risteyssolmussa ei ketjuta teitä");
-        let ilman = ketjuta(3, &paatteet, &HashSet::new());
-        assert_eq!(ilman[1].0, ilman[2].0, "sama liitos ilman solmua ketjuuntuu");
+        let haara: HashSet<(i64, u64, u64)> = [(0, 1.0f64.to_bits(), 0.0f64.to_bits())].into_iter().collect();
+        let k = ketjuta(3, &paatteet, &haara);
+        assert_ne!(k[1].0, k[2].0, "haarautuminen katkaisee ketjun");
+    }
+
+    #[test]
+    fn liitos_ei_katkaise_leveysryhmaa() {
+        // Kaksi tietä 1+1 liitoksessa (1,0): sama leveysryhmä, mutta liitoksen piste on suu (rivi 125 risteys).
+        let tiet = [(0i64, vec![(0.0, 0.0), (1.0, 0.0)]), (0, vec![(1.0, 0.0), (2.0, 0.0)])];
+        assert!(haarautumat_asteesta(&tiet).is_empty(), "kahden tien liitos ei ole haarautuminen");
+        assert_eq!(solmut_asteesta(&tiet), vec![(0, 1.0, 0.0)], "liitos on risteys, eli suu");
+        let paatteet = [paate(1, false, 0.0, 0.0, 1.0, 0.0), paate(1, true, 1.0, 0.0, 0.0, 0.0),
+                        paate(2, false, 1.0, 0.0, 2.0, 0.0), paate(2, true, 2.0, 0.0, 1.0, 0.0)];
+        let k = ketjuta(3, &paatteet, &solmu_joukko(&haarautumat_asteesta(&tiet)));
+        assert_eq!(k[1].0, k[2].0, "liitos ei katkaise ryhmää");
+    }
+
+    #[test]
+    fn t_haarautuminen_on_haara() {
+        // Tie 1 kulkee (1,0) läpi, tie 2 päättyy siihen: läpikulku 2 + päätös 1 = 3 suuntaa.
+        let tiet = [(0i64, vec![(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)]), (0, vec![(1.0, 0.0), (1.0, 1.0)])];
+        assert_eq!(haarautumat_asteesta(&tiet), vec![(0, 1.0, 0.0)], "T on haarautuminen");
     }
 
     /// Solmut asteesta, tiet (taso, pisteet), järjestettyinä (x, y).
