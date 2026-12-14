@@ -171,16 +171,23 @@ fn ketjuta(n: usize, paatteet: &[Paate], osuvat: &[(i64, f64, f64, usize)]) -> V
     (0..n).map(|t| k.etsi(t)).collect()
 }
 
-/// Risteyssolmut (tietomalli.md, Risteys, rivi 123: risteys on solmu, johon useampi tie liittyy, ja se on jaettu OSM-solmu).
-/// Koordinaattori johti speksistä: risteyssolmu on piste, jossa vähintään kolme saman tason tietä kohtaa. Kohtaaminen = tien
-/// päätepiste tai tien sisäpiste solmussa, ja tie, jonka sisäpiste on solmussa, lasketaan yhdeksi. Umpikuja (1 tie) ja kahden
-/// tien liitos (2 tietä) eivät ole solmuja. Solmut lasketaan SQL:llä (SOLMU_SQL). Ehdokkaat ovat tien päätepisteitä, joten
-/// tie, joka kulkee solmun läpi ilman päätepistettä muualla, ei yksin tee solmua; vain ehdokkaita tutkitaan.
-const SOLMU_SQL: &str = "CREATE TABLE solmu AS
-WITH e AS (SELECT DISTINCT taso, ST_X(ST_StartPoint(geom)) x, ST_Y(ST_StartPoint(geom)) y FROM tie
-           UNION SELECT DISTINCT taso, ST_X(ST_EndPoint(geom)), ST_Y(ST_EndPoint(geom)) FROM tie)
-SELECT e.taso, e.x, e.y FROM e JOIN tie o ON o.taso = e.taso AND ST_Intersects(o.geom, ST_Point(e.x, e.y))
-GROUP BY ALL HAVING count(DISTINCT o.tie) >= 3;";
+/// Risteyssolmut asteen mukaan (tietomalli.md, Risteys, rivi 123: risteys on solmu, johon useampi tie liittyy, ja se on jaettu
+/// OSM-solmu). Koordinaattorin ohje: solmun aste on suuntien määrä. Tie, jonka sisäpiste on solmussa (läpikulku), antaa 2,
+/// tien päätepiste antaa 1. Risteys on solmu, jonka aste on vähintään 3: T (läpi + päättyvä = 3) ja kahden läpikulun
+/// kohtaaminen (2 + 2) ovat risteyksiä, liitos (1 + 1) ja umpikuja (1) eivät. Ehdokkaat ovat kaikki OSM-tien pisteet samalla
+/// tasolla. tiet = (taso, OSM-tien pisteet järjestyksessä). Solmu on OSM-solmu, joten pisteet tunnistetaan tarkoilla koordinaateilla.
+fn solmut_asteesta(tiet: &[(i64, Vec<(f64, f64)>)]) -> Vec<(i64, f64, f64)> {
+    let mut aste: BTreeMap<(i64, u64, u64), u32> = BTreeMap::new();
+    for (taso, c) in tiet {
+        let n = c.len();
+        for (j, &(x, y)) in c.iter().enumerate() {
+            let a = if j == 0 || j + 1 == n { 1 } else { 2 };
+            *aste.entry((*taso, x.to_bits(), y.to_bits())).or_default() += a;
+        }
+    }
+    aste.into_iter().filter(|(_, a)| *a >= 3)
+        .map(|((t, xb, yb), _)| (t, f64::from_bits(xb), f64::from_bits(yb))).collect()
+}
 
 struct Solmut { ruudut: HashMap<(i64, i64, i64), Vec<(f64, f64)>> }
 
@@ -266,12 +273,13 @@ CREATE TABLE solmu_suu (pid BIGINT);",
     let mut st = con.prepare("SELECT tie, width, ST_AsGeoJSON(geom), taso FROM tie ORDER BY tie").unwrap();
     let tiet: Vec<(i64, Option<f64>, String, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(|x| x.unwrap()).collect();
     // Risteyssolmut kaikista teistä ennen poikkileikkauksia, jotta jokaisen pisteen solmutarkistus näkee koko verkon.
-    con.execute_batch(SOLMU_SQL).unwrap();
-    let solmut = {
-        let mut st = con.prepare("SELECT taso, x, y FROM solmu").unwrap();
-        let v: Vec<(i64, f64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().map(|x| x.unwrap()).collect();
-        Solmut::new(&v)
-    };
+    let geometriat: Vec<(i64, Vec<(f64, f64)>)> = tiet.iter().map(|(_, _, gj, taso)| {
+        let g: serde_json::Value = serde_json::from_str(gj).unwrap();
+        (*taso, g["coordinates"].as_array().unwrap().iter().map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap())).collect())
+    }).collect();
+    let solmu_pisteet = solmut_asteesta(&geometriat);
+    let solmu_n = solmu_pisteet.len();
+    let solmut = Solmut::new(&solmu_pisteet);
     let mut pid = 0i64;
     let mut solmu_pisteita = 0usize;
     {
@@ -304,7 +312,7 @@ CREATE TABLE solmu_suu (pid BIGINT);",
         }
     }
     drop(l); drop(z);
-    log(&format!("risteyssolmuja {}, solmussa olevia poikkileikkauspisteitä {solmu_pisteita}", con.query_row("SELECT count(*) FROM solmu", [], |r| r.get::<_, i64>(0)).unwrap()));
+    log(&format!("risteyssolmuja {solmu_n}, solmussa olevia poikkileikkauspisteitä {solmu_pisteita}"));
     log(&format!("pientareita (laskeva, ei ääntä) {}", con.query_row("SELECT count(*) FROM piennar", [], |r| r.get::<_, i64>(0)).unwrap()));
     log(&format!("teitä {}, poikkileikkauksia {pid}", tiet.len()));
     // Helsingin ajorata-alue: lähin ajorata-alueen raja säteellä, kun piste on alueen sisällä.
@@ -694,43 +702,40 @@ mod testit {
         assert_eq!(k[2].0, k[3].0);
     }
 
-    /// Solmut SOLMU_SQL:llä tiedoista (tie, taso, WKT), järjestettyinä (x, y).
-    fn solmut_sql(tiet: &[(i64, i64, &str)]) -> Vec<(f64, f64)> {
-        let con = duckdb::Connection::open_in_memory().unwrap();
-        con.execute_batch("LOAD spatial; CREATE TABLE tie (tie BIGINT, taso BIGINT, geom GEOMETRY);").unwrap();
-        for (t, taso, wkt) in tiet {
-            con.execute_batch(&format!("INSERT INTO tie VALUES ({t}, {taso}, ST_GeomFromText('{wkt}'))")).unwrap();
-        }
-        con.execute_batch(SOLMU_SQL).unwrap();
-        let mut st = con.prepare("SELECT x, y FROM solmu ORDER BY x, y").unwrap();
-        st.query_map([], |r| Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?))).unwrap().map(|x| x.unwrap()).collect()
+    /// Solmut asteesta, tiet (taso, pisteet), järjestettyinä (x, y).
+    fn solmut_testi(tiet: &[(i64, &[(f64, f64)])]) -> Vec<(f64, f64)> {
+        let t: Vec<(i64, Vec<(f64, f64)>)> = tiet.iter().map(|(taso, c)| (*taso, c.to_vec())).collect();
+        let mut v: Vec<(f64, f64)> = solmut_asteesta(&t).into_iter().map(|(_, x, y)| (x, y)).collect();
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        v
     }
 
     #[test]
-    fn umpikuja_ja_kahden_tien_liitos_eivat_ole_solmuja() {
-        // Tie 1 päättyy (10 0) umpikujaan (0 0 ja 10 0 ovat yhden tien päitä). Tie 2 jatkaa tietä 1 pisteeseen (20 0).
-        let s = solmut_sql(&[(1, 0, "LINESTRING(0 0, 10 0)"), (2, 0, "LINESTRING(10 0, 20 0)")]);
-        assert!(s.is_empty(), "umpikuja ja kahden tien liitos eivät ole solmuja: {s:?}");
+    fn umpikuja_ja_liitos_eivat_ole_solmuja() {
+        // Umpikuja: yksi tie, päät (0 0) ja (10 0), aste 1 kumpikin. Liitos: kaksi päätettä (10 0), aste 1+1 = 2.
+        let s = solmut_testi(&[(0, &[(0.0, 0.0), (10.0, 0.0)]), (0, &[(10.0, 0.0), (20.0, 0.0)])]);
+        assert!(s.is_empty(), "umpikuja ja liitos (1+1) eivät ole solmuja: {s:?}");
     }
 
     #[test]
-    fn t_risteys_jatkuva_tie_jaettu_solmussa_on_solmu() {
-        // Jatkuva tie on jaettu kahdeksi OSM-tieksi solmussa (30 0), ja sivutie 5 päättyy siihen: kolme tietä kohtaa.
-        // Tie 2 ja 3 liittyvät pisteessä (20 0), eli kaksi tietä, joten se ei ole solmu.
-        let s = solmut_sql(&[(2, 0, "LINESTRING(10 0, 20 0)"), (3, 0, "LINESTRING(20 0, 30 0)"),
-                             (4, 0, "LINESTRING(30 0, 40 0)"), (5, 0, "LINESTRING(30 0, 30 10)")]);
-        assert_eq!(s, vec![(30.0, 0.0)], "T-risteyksen solmu on (30 0), kaksi tien liitosta ei ole");
+    fn t_lapikulku_ja_paate_on_solmu() {
+        // Tie kulkee (30 0) läpi sisäpisteenä (aste 2), ja sivutie päättyy siihen (aste 1): yhteensä 3.
+        let s = solmut_testi(&[(0, &[(20.0, 0.0), (30.0, 0.0), (40.0, 0.0)]), (0, &[(30.0, 0.0), (30.0, 10.0)])]);
+        assert_eq!(s, vec![(30.0, 0.0)], "T: läpikulku + päättyvä on solmu");
     }
 
     #[test]
-    fn solmun_lapi_kulkeva_tie_lasketaan_yhdeksi() {
-        // Tie 6 kulkee (50 0) läpi sisäpisteenä. Päätteet 7 ja 8 osuvat siihen: kolme tietä, joten solmu.
-        // Tie 6 on yksi tie, vaikka se koskettaa solmua kahdella pisteellä (ei vain yhdellä).
-        let s = solmut_sql(&[(6, 0, "LINESTRING(50 -10, 50 0, 50 10)"), (7, 0, "LINESTRING(50 0, 60 0)"), (8, 0, "LINESTRING(50 0, 45 5)")]);
-        assert_eq!(s, vec![(50.0, 0.0)]);
-        // Yksi läpikulkeva tie ja yksi päätepiste ovat vain kaksi tietä, joten ei solmu.
-        let kaksi = solmut_sql(&[(6, 0, "LINESTRING(50 -10, 50 0, 50 10)"), (7, 0, "LINESTRING(50 0, 60 0)")]);
-        assert!(kaksi.is_empty(), "läpikulkeva tie ja yksi päätepiste ovat kaksi tietä");
+    fn kaksi_lapikulkevaa_on_solmu() {
+        // Kaksi tietä kulkee (50 0) läpi sisäpisteinä: aste 2 + 2 = 4.
+        let s = solmut_testi(&[(0, &[(50.0, -10.0), (50.0, 0.0), (50.0, 10.0)]), (0, &[(40.0, 0.0), (50.0, 0.0), (60.0, 0.0)])]);
+        assert_eq!(s, vec![(50.0, 0.0)], "kahden läpikulun kohtaaminen on risteys");
+    }
+
+    #[test]
+    fn solmu_eri_tasolla_ei_yhdisty() {
+        // Sama piste, mutta eri tasot: 1 + 1 + 1 ei ole yhdellä tasolla solmu.
+        let s = solmut_testi(&[(0, &[(0.0, 0.0), (5.0, 0.0)]), (0, &[(5.0, 0.0), (10.0, 0.0)]), (1, &[(5.0, 0.0), (5.0, 5.0)])]);
+        assert!(s.is_empty(), "eri tasot eivät muodosta solmua");
     }
 
     #[test]
