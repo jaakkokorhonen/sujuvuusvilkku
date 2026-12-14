@@ -82,7 +82,7 @@ fn strip(r: &mut Row, group: &[&str]) {
     if !others.is_empty() { r.modes = others; } else { r.alive = false; }
 }
 
-pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(i64, i64)>, group: &[&str], min_len: f64) {
+pub fn harmonize(rows: &mut Vec<Row>, _nodes: &Map<(f64, f64)>, cross: &HashSet<(i64, i64)>, group: &[&str], min_len: f64) {
     let keep_crossing = !group.contains(&"car");
     let fixed = |r: &Row| keep_crossing && cross.contains(&(r.s, r.e));
     let mut protected = Set::default();
@@ -220,17 +220,22 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
         let r0 = *g.iter().max_by(|&&a, &&b| (nb.get(a).len(), -a).cmp(&(nb.get(b).len(), -b))).unwrap();
         for &n in g { rep.insert(n, r0); }
     }
-    let mut inner: Map<Vec<usize>> = Map::default();
-    for (i, r) in rows.iter().enumerate() {
-        if in_group(r, group) {
-            if let (Some(a), Some(b)) = (rep.get(&r.s), rep.get(&r.e)) {
-                if a == b { inner.entry(r.s).or_default().push(i); }
+    // Ryhmän sisäiset rivit: molemmat päät samassa edustajassa. Lasketaan uudelleen, kun ryhmiä jää pois.
+    let inner_of = |rep: &Map<i64>| -> Map<Vec<usize>> {
+        let mut inner: Map<Vec<usize>> = Map::default();
+        for (i, r) in rows.iter().enumerate() {
+            if in_group(r, group) {
+                if let (Some(a), Some(b)) = (rep.get(&r.s), rep.get(&r.e)) {
+                    if a == b { inner.entry(r.s).or_default().push(i); }
+                }
             }
         }
-    }
+        inner
+    };
+    let mut inner = inner_of(&rep);
     let empty: Vec<usize> = vec![];
     // Lyhin suunnattu yhteys, Dijkstra; keko järjestää (matka, solmu) kuten heapq.
-    let shortest = |rows: &Vec<Row>, a: i64, b: i64| -> Option<Vec<usize>> {
+    let shortest = |rows: &Vec<Row>, inner: &Map<Vec<usize>>, a: i64, b: i64| -> Option<Vec<usize>> {
         let mut dist: Map<f64> = Map::default();
         let mut prev_row: Map<usize> = Map::default();
         let mut heap: BinaryHeap<std::cmp::Reverse<(u64, i64)>> = BinaryHeap::new();
@@ -266,7 +271,37 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
         }
         (c, sq)
     };
+    // Tarkistus ennen yhdistämistä, tietomalli.md:529: liikenneympyrässä ajoradan segmentti vain sallittuun suuntaan. Jos ryhmän
+    // ulkopuolelle lähtevä rivi pitäisi kiinnittää edustajaan, eikä ryhmän sisältä ole polkua, ryhmää ei yhdistetä.
+    // Synteettistä viivaa ei tehdä, vaan solmut jäävät erillisiksi risteyksiksi.
+    let mut epaonnistuneet: Vec<i64> = vec![];
+    for i in 0..rows.len() {
+        if !in_group(&rows[i], group) { continue; }
+        let (rs, re) = (rows[i].s, rows[i].e);
+        if !rep.contains_key(&rs) && !rep.contains_key(&re) { continue; }
+        let s_ = *rep.get(&rs).unwrap_or(&rs);
+        let e_ = *rep.get(&re).unwrap_or(&re);
+        if dead_branch.contains(&pair(rs, re)) && s_ == rs && e_ == re { continue; }
+        if s_ == e_ { continue; }
+        let s_ok = s_ == rs || shortest(rows, &inner, s_, rs).map_or(false, |p| !p.is_empty());
+        let e_ok = e_ == re || shortest(rows, &inner, re, e_).map_or(false, |p| !p.is_empty());
+        if !s_ok || !e_ok {
+            epaonnistuneet.extend([rs, re].iter().filter_map(|n| rep.get(n).copied()));
+        }
+    }
+    epaonnistuneet.sort();
+    epaonnistuneet.dedup();
+    let yhdistamatta = epaonnistuneet.len();
+    if yhdistamatta > 0 {
+        rep.retain(|_, v| !epaonnistuneet.contains(&*v));
+        inner = inner_of(&rep);
+    }
+    eprintln!("harmonisointi {:?}: {} / {} risteysryhmää jäi yhdistämättä (tietomalli.md:529)", group, yhdistamatta, group_order.len());
+    // Rivit kootaan ensin erikseen ja muutokset tehdään vasta, kun kaikki polut on löytynyt. Jos polku puuttuu,
+    // ryhmää ei yhdistetä eikä rivejä muuteta lainkaan.
     let n0 = rows.len();
+    let mut uudet: Vec<Row> = vec![];
+    let mut kasitellyt: Vec<usize> = vec![];
     for i in 0..n0 {
         if !in_group(&rows[i], group) || (!rep.contains_key(&rows[i].s) && !rep.contains_key(&rows[i].e)) { continue; }
         let (rs, re) = (rows[i].s, rows[i].e);
@@ -275,12 +310,12 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
         // Umpihaaran rivi jää ennalleen vain, jos sen päät ovat jo edustajia. Muuten sisärivit kuolevat ja
         // ryhmän solmussa päättyvä ulkorivi jäisi irralleen, joten se liitetään edustajaan kuten muutkin.
         if dead_branch.contains(&pair(rs, re)) && s_ == rs && e_ == re { continue; }
-        if s_ == e_ { strip(&mut rows[i], group); continue; }
+        if s_ == e_ { kasitellyt.push(i); continue; }
         let mut c = rows[i].coords.clone();
         let mut sq = rows[i].seq.clone();
         let mut lh = rows[i].lahteet;
         if s_ != rs {
-            match shortest(rows, s_, rs) {
+            match shortest(rows, &inner, s_, rs) {
                 Some(path) if !path.is_empty() => {
                     for &k in &path { lh |= rows[k].lahteet; }
                     let (mut pc, mut ps) = chain(rows, &path);
@@ -288,33 +323,33 @@ pub fn harmonize(rows: &mut Vec<Row>, nodes: &Map<(f64, f64)>, cross: &HashSet<(
                     c = pc; sq = ps;
                 }
                 _ => {
-                    let p = nodes[&s_];
-                    let mut nc = vec![p.0, p.1]; nc.extend_from_slice(&c); c = nc;
-                    let mut ns = vec![s_]; ns.extend_from_slice(&sq); sq = ns;
+                    eprintln!("harmonisointi {:?}: solmusta {} ei ole polkua solmuun {}, ryhmää ei yhdistetä (tietomalli.md:529)", group, s_, rs);
+                    return;
                 }
             }
         }
         if e_ != re {
-            match shortest(rows, re, e_) {
+            match shortest(rows, &inner, re, e_) {
                 Some(path) if !path.is_empty() => {
                     for &k in &path { lh |= rows[k].lahteet; }
                     let (pc, ps) = chain(rows, &path);
                     c.extend_from_slice(&pc[2..]); sq.extend_from_slice(&ps[1..]);
                 }
                 _ => {
-                    let p = nodes[&e_];
-                    c.push(p.0); c.push(p.1); sq.push(e_);
+                    eprintln!("harmonisointi {:?}: solmusta {} ei ole polkua solmuun {}, ryhmää ei yhdistetä (tietomalli.md:529)", group, re, e_);
+                    return;
                 }
             }
         }
         let modes = gm(&rows[i], group);
-        let new = Row {
+        uudet.push(Row {
             s: s_, e: e_, seq: sq, len: length(&c), coords: c, changed: true,
             tag: rows[i].tag.clone(), lim: rows[i].lim, taaj: rows[i].taaj, modes, alive: true, lahteet: lh, nimi: rows[i].nimi.clone(),
-        };
-        strip(&mut rows[i], group);
-        rows.push(new);
+        });
+        kasitellyt.push(i);
     }
+    for &i in &kasitellyt { strip(&mut rows[i], group); }
+    rows.extend(uudet);
     // Suunnattu solmupari ja kulkutapa yksilöivät segmentin, tietomalli.md Segmentti tieverkossa.
     // Kun risteysryhmä yhdistetään, eri reittejä ryhmään tulevat rivit voivat saada saman
     // solmuparin, esimerkiksi rinnakkaiset polut. Kulkutapa jää vain lyhimmälle riville.
@@ -497,5 +532,20 @@ mod tests {
     #[test]
     fn eri_rajoitus_ei_yhdisty() {
         assert_eq!(elavat(Some(40)), vec![(1, 2, Some(30)), (2, 3, Some(40))]);
+    }
+
+    /// Kaksi risteyssolmua 10 ja 11 alle rajan, niiden välinen rivi 10 -> 11 on yksisuuntainen. Kaksisuuntainen
+    /// rivi 3 <-> 11 liittyy solmuun 11. Edustaja on 10, eikä polkua 11 -> 10 ole, joten ryhmää ei yhdistetä:
+    /// synteettistä riviä ei tehdä, tietomalli.md:529.
+    #[test]
+    fn yksisuuntainen_lyhyt_vali_ei_yhdista_ryhmaa() {
+        let mut rows = vec![rivi(1, 10, -50.0, 0.0, None), rivi(2, 10, 50.0, 0.0, None), rivi(10, 11, 0.0, 5.0, None),
+                            rivi(11, 3, 5.0, 60.0, None), rivi(3, 11, 60.0, 5.0, None), rivi(11, 99, 5.0, 90.0, None)];
+        let mut nodes = Map::default();
+        for (n, x) in [(1, -50.0), (2, 50.0), (10, 0.0), (11, 5.0), (3, 60.0), (99, 90.0)] { nodes.insert(n, (x, 0.0)); }
+        harmonize(&mut rows, &nodes, &HashSet::new(), &["car"], 30.0);
+        let mut e: Vec<(i64, i64)> = rows.iter().filter(|r| r.alive).map(|r| (r.s, r.e)).collect();
+        e.sort();
+        assert_eq!(e, vec![(1, 10), (2, 10), (3, 11), (10, 11), (11, 3), (11, 99)]);
     }
 }
