@@ -245,7 +245,16 @@ fn tieverkot(mut a: Vec<String>) {
     let katk = alueet::katkaistavat_rivit(&con);
     alueet::kirjoita_segmentit(&con, katk.iter().flat_map(|(id, r)| { let mut v = vec![]; write_row(&o, r, &mut v); v.into_iter().enumerate().map(move |(i, s)| (*id, i as i64, s)) }));
     drop(katk);
-    let n = alueet::siivoa_kulkutavat(&con);
+    // Rakennettavat alueet: autoverkon rajasolmut lasketaan vain niiden rajoista, ei kaikista postinumeroalueista.
+    let rakennettavat: Vec<String> = if rajaus {
+        let nimi = std::path::Path::new(&a[3]).file_name().unwrap().to_string_lossy().to_string();
+        alueet::lue_rajaus(&con, &a[3], &nimi);
+        vec![nimi]
+    } else {
+        alueet::lue_rakennettavat(&con, &a[2], &a[4..]);
+        a[4..].to_vec()
+    };
+    let n = alueet::siivoa_kulkutavat(&con, &rakennettavat);
     let nr = alueet::rajoitus_vain_ajoneuvolle(&con);
     // Kääntöpaikan lenkki saa tulotien nopeusrajoituksen, ei Digiroadin lähimmän tien rajoitusta.
     con.execute_batch("UPDATE segmentti r SET lim = (SELECT max(t.lim) FROM segmentti t WHERE t.s < 3000000000000000 AND t.e < 3000000000000000 AND t.lim IS NOT NULL AND (t.s = r.s OR t.e = r.s OR t.s = r.e OR t.e = r.e OR t.s = (r.s - 3000000000000000) // 10 OR t.e = (r.s - 3000000000000000) // 10 OR t.s = (r.e - 3000000000000000) // 10 OR t.e = (r.e - 3000000000000000) // 10)) WHERE (r.s >= 3000000000000000 OR r.e >= 3000000000000000) AND r.lim IS NOT NULL").unwrap();

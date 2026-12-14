@@ -47,14 +47,9 @@ pub fn write(con: &duckdb::Connection, rajat: &str, out: &str, alueet: &[String]
     let dir = std::path::Path::new(rajat).join("postinumerot");
     let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
     luo_alue_segmentti(con);
-    // Alueiden rajat samoista GeoJSON-tiedostoista, joista Rust lukee rajan.
-    con.execute_batch("CREATE OR REPLACE TABLE alueraja (alue VARCHAR, geom GEOMETRY); CREATE OR REPLACE TABLE alue_kokonaan (alue VARCHAR, id BIGINT, varma BOOLEAN)").unwrap();
-    let mut tiedostot = vec![];
-    for alue in alueet {
-        let f = files.iter().find(|p| p.file_name().unwrap().to_string_lossy().starts_with(&format!("{alue}-")) && p.extension().is_some_and(|e| e == "geojson")).unwrap_or_else(|| panic!("aluetta ei löytynyt: {alue}")).clone();
-        lue_raja(con, alue, &f);
-        tiedostot.push((alue.clone(), f));
-    }
+    // Alueiden rajat ovat taulussa alueraja, ks. lue_rakennettavat, joka kutsutaan ennen siivoa_kulkutavat.
+    con.execute_batch("CREATE OR REPLACE TABLE alue_kokonaan (alue VARCHAR, id BIGINT, varma BOOLEAN)").unwrap();
+    let tiedostot: Vec<(String, std::path::PathBuf)> = alueet.iter().map(|alue| (alue.clone(), alueen_tiedosto(&files, alue))).collect();
     tarkista_pisteet(con);
     con.execute_batch("CREATE OR REPLACE TABLE alue_luokka AS
 WITH g AS (SELECT id, ST_MakeLine(list_transform(range(len(ll) // 2), lambda i: ST_Point(ll[2 * i + 1], ll[2 * i + 2]))) geom FROM segmentti)
@@ -148,6 +143,27 @@ FROM alue_kokonaan k JOIN segmentti s USING (id)"), []).unwrap();
 
 /// Alueen raja tauluun alueraja. Rajatiedostossa ei ole saraketta, joka järjestäisi rivit, ja Rust lukee rajan
 /// features[0]:sta, joten tiedosto, jossa on muu kuin yksi rivi, pysäyttää ajon.
+/// Alueen raja postinumerot-kansion tiedostosta, jonka nimi alkaa "<alue>-" ja päättyy ".geojson".
+fn alueen_tiedosto(files: &[std::path::PathBuf], alue: &str) -> std::path::PathBuf {
+    files.iter().find(|p| p.file_name().unwrap().to_string_lossy().starts_with(&format!("{alue}-")) && p.extension().is_some_and(|e| e == "geojson"))
+        .unwrap_or_else(|| panic!("aluetta ei löytynyt: {alue}")).clone()
+}
+
+/// Rakennettavien alueiden rajat taulussa alueraja, samoista tiedostoista kuin rakennuksessa. Autoverkon rajasolmut lasketaan
+/// näistä (poista_saavuttamaton_auto), joten kutsu on ennen siivoa_kulkutavat. Palauttaa ei mitään, taulu on tilassa.
+pub fn lue_rakennettavat(con: &duckdb::Connection, rajat: &str, alueet: &[String]) {
+    let dir = std::path::Path::new(rajat).join("postinumerot");
+    let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
+    con.execute_batch("CREATE OR REPLACE TABLE alueraja (alue VARCHAR, geom GEOMETRY)").unwrap();
+    for alue in alueet { lue_raja(con, alue, &alueen_tiedosto(&files, alue)); }
+}
+
+/// Rajauksessa rakennettava alue on rajauksen polygoni, nimenä nimi. Taulu alueraja kuten lue_rakennettavat.
+pub fn lue_rajaus(con: &duckdb::Connection, polygoni: &str, nimi: &str) {
+    con.execute_batch("CREATE OR REPLACE TABLE alueraja (alue VARCHAR, geom GEOMETRY)").unwrap();
+    con.execute("INSERT INTO alueraja SELECT ?, ST_Union_Agg(geom) FROM ST_Read(?)", [nimi, polygoni]).unwrap();
+}
+
 fn lue_raja(con: &duckdb::Connection, alue: &str, f: &std::path::Path) {
     let n: i64 = con.query_row("SELECT count(*) FROM ST_Read(?)", [f.to_str().unwrap()], |r| r.get(0)).unwrap();
     assert!(n == 1, "aluerajatiedostossa {} on {n} riviä, odotettiin yhtä", f.display());
@@ -164,9 +180,11 @@ fn tarkista_pisteet(con: &duckdb::Connection) {
 mod pienet_testit {
     use super::*;
 
+    fn alue() -> Vec<String> { vec!["00430".to_string()] }
+
     fn kanta() -> duckdb::Connection {
         let con = duckdb::Connection::open_in_memory().unwrap();
-        con.execute_batch("INSTALL spatial; LOAD spatial; CREATE TABLE alueraja (alue VARCHAR, geom GEOMETRY); CREATE TABLE postinumeroalue (posti_alue VARCHAR, geom GEOMETRY)").unwrap();
+        con.execute_batch("INSTALL spatial; LOAD spatial; CREATE TABLE alueraja (alue VARCHAR, geom GEOMETRY)").unwrap();
         con
     }
 
@@ -266,7 +284,7 @@ INSERT INTO segmentti VALUES (0, 1, 2, [], 'tertiary,car', NULL, 0), (1, 2, 1, [
  (5, 4, 3, [], 'tertiary,car', NULL, 0), (6, 3, 5, [], 'service,car', NULL, 0), (7, 5, 3, [], 'service,car', NULL, 0),
  (8, 2, 6, [], 'service,walk', NULL, 0), (9, 6, 7, [], 'service,car,walk', NULL, 0), (10, 7, 8, [], 'service,car', NULL, 0),
  (11, 8, 2, [], 'service,walk', NULL, 0), (12, 7, -9, [], 'service,car', NULL, 0)").unwrap();
-        assert_eq!(poista_saavuttamaton_auto(&con), 2);
+        assert_eq!(poista_saavuttamaton_auto(&con, &alue()), 2);
         let v: Vec<(i64, String)> = con.prepare("SELECT id, tags FROM segmentti WHERE id >= 8 ORDER BY id").unwrap()
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|x| x.unwrap()).collect();
         let odotettu = [(8, "service,walk"), (9, "service,walk"), (11, "service,walk"), (12, "service,car")];
@@ -287,7 +305,7 @@ CREATE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], 
 INSERT INTO segmentti VALUES (0, 1, 2, [], 'tertiary,car', NULL, 0), (1, 2, 1, [], 'tertiary,car', NULL, 0),
  (2, 2, 3, [], 'tertiary,car', NULL, 0), (3, 3, 2, [], 'tertiary,car', NULL, 0),
  (4, 9, 3, [], 'residential,car', NULL, 4), (5, 10, 3, [], 'residential,car', NULL, 0), (6, 11, 12, [], 'residential,car', NULL, 4)").unwrap();
-        assert_eq!(poista_saavuttamaton_auto(&con), 2);
+        assert_eq!(poista_saavuttamaton_auto(&con, &alue()), 2);
         let v: Vec<i64> = con.prepare("SELECT id FROM segmentti ORDER BY id").unwrap()
             .query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
         assert_eq!(v, vec![0, 1, 2, 3, 4]);
@@ -307,10 +325,33 @@ CREATE TABLE pala (id BIGINT, way_id BIGINT, nodes BIGINT[]); INSERT INTO pala V
 CREATE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT);
 INSERT INTO segmentti VALUES (0, 1, 2, [], 'tertiary,car', NULL, 0), (1, 2, 1, [], 'tertiary,car', NULL, 0),
  (2, 2, 3, [], 'tertiary,car', NULL, 0), (3, 3, 2, [], 'tertiary,car', NULL, 0), (4, 3, 4, [], 'tertiary,car', NULL, 0);
-INSERT INTO postinumeroalue VALUES ('00430', ST_GeomFromText('POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))'))")).unwrap();
-            assert_eq!(poista_saavuttamaton_auto(&con), 0, "complete = {complete}");
+INSERT INTO alueraja VALUES ('00430', ST_GeomFromText('POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))'))")).unwrap();
+            assert_eq!(poista_saavuttamaton_auto(&con, &alue()), 0, "complete = {complete}");
             let car: i64 = con.query_row("SELECT count(*) FROM segmentti WHERE list_contains(string_split(tags, ',')[2:], 'car')", [], |r| r.get(0)).unwrap();
             assert_eq!(car, 5, "complete = {complete}");
+        }
+    }
+
+    /// Kaksi aluetta taulussa, 00430 (0..10) ja 00431 (10..20). Tie 1-2 on kaksisuuntainen: solmu 1 (5 5) on 00430:ssa, ja
+    /// solmu 2 (15 5) on 00431:ssä. Kolmio 4-5-6 on kokonaan 00430:ssa ja kulkee kaksisuuntaisesti.
+    /// Jos vain 00430 rakennetaan, solmu 2 on rakentamattomalla alueella, joten solmu 1 on rajasolmu. Pääosa alkaa solmusta 1,
+    /// kolmio ei yllä siihen, ja kolmion kuusi car-segmenttiä poistuvat. Jos 00431 rakennetaan, rajasolmua ei ole, pääosa alkaa
+    /// tiheimmästä solmusta 4, ja tie 1-2 poistuu. Vain rakennettavien alueiden raja määrää, mikä on rajasolmu.
+    #[test]
+    fn rakentamattoman_alueen_naapuri_on_rajasolmu() {
+        for (alueet, odotettu) in [(vec!["00430".to_string()], 6), (vec!["00430".to_string(), "00431".to_string()], 2)] {
+            let con = kanta();
+            con.execute_batch("CREATE TABLE osm_node (id BIGINT, lon DOUBLE, lat DOUBLE);
+INSERT INTO osm_node VALUES (1, 5.0, 5.0), (2, 15.0, 5.0), (4, 2.0, 2.0), (5, 4.0, 2.0), (6, 3.0, 4.0);
+CREATE TABLE osm_way (id BIGINT, nodes BIGINT[]); INSERT INTO osm_way VALUES (1, [1, 2]), (2, [4, 5, 6, 4]);
+CREATE TABLE pala (id BIGINT, way_id BIGINT, nodes BIGINT[]); INSERT INTO pala VALUES (0, 1, [1, 2]), (1, 2, [4, 5, 6, 4]);
+CREATE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT);
+INSERT INTO segmentti VALUES (0, 1, 2, [], 'tertiary,car', NULL, 0), (1, 2, 1, [], 'tertiary,car', NULL, 0),
+ (2, 4, 5, [], 'tertiary,car', NULL, 0), (3, 5, 4, [], 'tertiary,car', NULL, 0), (4, 5, 6, [], 'tertiary,car', NULL, 0),
+ (5, 6, 5, [], 'tertiary,car', NULL, 0), (6, 6, 4, [], 'tertiary,car', NULL, 0), (7, 4, 6, [], 'tertiary,car', NULL, 0);
+INSERT INTO alueraja VALUES ('00430', ST_GeomFromText('POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))')),
+  ('00431', ST_GeomFromText('POLYGON((10 0, 20 0, 20 10, 10 10, 10 0))'))").unwrap();
+            assert_eq!(poista_saavuttamaton_auto(&con, &alueet), odotettu, "rakennettavat {alueet:?}");
         }
     }
 
@@ -618,7 +659,7 @@ pub fn rajoitus_vain_ajoneuvolle(con: &duckdb::Connection) -> usize {
 /// kun risteysryhmän viivat jatkuvat tunnistesolmuun samaa reittiä. Kulkutapa jää ensimmäiselle segmentille tunnisteen
 /// ja tagin sijainnin järjestyksessä; tagien ensimmäinen osa on tie ja taajama säilyy aina. Segmentti, jolle ei jää muuta
 /// kulkutapaa kuin taajama, poistetaan. Palauttaa deltan rivimäärän.
-pub fn siivoa_kulkutavat(con: &duckdb::Connection) -> i64 {
+pub fn siivoa_kulkutavat(con: &duckdb::Connection, rakennettavat: &[String]) -> i64 {
     crate::aanestys::luo_delta(con, "segmentti");
     con.execute_batch("INSERT INTO segmentti_delta BY NAME
 WITH osa AS (
@@ -631,7 +672,7 @@ uusi AS (
 SELECT g.* REPLACE (u.tags AS tags), CASE WHEN u.jaa THEN 'muutos' ELSE 'poisto' END muutos
 FROM segmentti g JOIN uusi u USING (id) WHERE NOT u.jaa OR u.tags <> g.tags").unwrap();
     let n = crate::aanestys::sovella_delta(con, "segmentti", &["id"]) + poista_kavelyn_umpipaat(con);
-    let auto = poista_saavuttamaton_auto(con);
+    let auto = poista_saavuttamaton_auto(con, rakennettavat);
     eprintln!("autoverkon pääosasta irrallisia car-segmenttejä {auto}");
     n + auto
 }
@@ -641,7 +682,7 @@ FROM segmentti g JOIN uusi u USING (id) WHERE NOT u.jaa OR u.tags <> g.tags").un
 /// rajasolmuihin. Rajasolmu on negatiivinen tunniste tai solmu, jonka vieressä tien osm_way solmulistassa on solmu,
 /// jota ei ole taulussa osm_node, eli alueen reunalla katkaistun tien pää, tai solmu tiellä, jolla ei ole palaa
 /// taulussa pala, eli rajauksessa pois jääneellä tiellä. Johdettu koordinaattori 14.12.2026: rajasolmu on myös solmu,
-/// jonka naapuri on alueen polygonin (taulu postinumeroalue, sama rajatiedosto, jolla rakennus rajataan) ulkopuolella,
+/// jonka naapuri on rakennettavan alueen polygonin (taulu alueraja, rakennettavat alueet, ks. lue_rakennettavat) ulkopuolella,
 /// jolloin rajasolmu riippuu alueen rajasta eikä rajaustavasta (osmium simple vs complete_ways). Jos rajasolmuja ei ole, lähtösolmu on
 /// solmu, jossa on eniten car-segmenttien päitä, tasatilanteessa pienin tunniste. Pääosa on lähtösolmuista
 /// eteenpäin ja taaksepäin saavutettavien solmujen leikkaus. Segmentti kuuluu pääosaan, kun molemmat päät ovat
@@ -650,7 +691,10 @@ FROM segmentti g JOIN uusi u USING (id) WHERE NOT u.jaa OR u.tags <> g.tags").un
 /// Digiroad näyttää yksisuuntaisen ajoneuvotien, esim. Asetelmankuja AJOSUUNTA 3, vaikka sisääntulo puuttuu aineistosta.
 /// Muilta car-segmenteiltä poistetaan car; segmentti, jolle ei jää muuta
 /// kulkutapaa kuin taajama, poistetaan. Palauttaa deltan rivimäärän eli car-merkinnän menettäneiden segmenttien määrän.
-pub fn poista_saavuttamaton_auto(con: &duckdb::Connection) -> i64 {
+pub fn poista_saavuttamaton_auto(con: &duckdb::Connection, rakennettavat: &[String]) -> i64 {
+    assert!(!rakennettavat.is_empty(), "rakennettavia alueita ei ole");
+    // Rakennettavat alueet SQL-listana. Alueen nimi on postinumero tai rajauksen tiedostonimi, joista lainausmerkit poistetaan.
+    let lista = rakennettavat.iter().map(|a| format!("'{}'", a.replace('\'', "''"))).collect::<Vec<_>>().join(",");
     crate::aanestys::luo_delta(con, "segmentti");
     con.execute_batch(&format!("CREATE OR REPLACE TEMP TABLE auto_reuna AS
 SELECT g.id, g.s, g.e, g.lahteet FROM segmentti g WHERE list_contains(string_split(g.tags, ',')[2:], 'car');
@@ -661,7 +705,7 @@ naapuri AS (
   SELECT n[i] x, n[i - 1] y FROM w, range(2, len(n) + 1) r(i)
   UNION ALL SELECT n[i], n[i + 1] FROM w, range(1, len(n)) r(i)),
 ulko AS (
-  SELECT DISTINCT o.id FROM osm_node o, (SELECT ST_Union_Agg(geom) g FROM postinumeroalue) a
+  SELECT DISTINCT o.id FROM osm_node o, (SELECT ST_Union_Agg(geom) g FROM alueraja WHERE alue IN ({lista})) a
   WHERE o.id IN (SELECT y FROM naapuri) AND NOT ST_Contains(a.g, ST_Point(o.lon, o.lat))),
 vieras AS (
   SELECT DISTINCT x FROM naapuri WHERE y NOT IN (SELECT id FROM osm_node) OR y IN (SELECT id FROM ulko)

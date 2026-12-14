@@ -18,6 +18,11 @@ use std::path::Path;
 
 const VALI_M: f64 = 2.0;
 const SADE_M: f64 = 30.0;
+/// Etäisyystoleranssi metreinä: viivan päätepiste lisätään poikkileikkaukseksi, jos säännöllisen välin viimeinen
+/// poikkileikkaus on tätä kauempana siitä (ks. poikkileikkaukset).
+const PISTE_TOL_M: f64 = 1e-6;
+/// Digiroadin leveys on ARVO senttimetreinä, joten puolileveys metreinä on ARVO / 100 / 2 = ARVO / DR_ARVO_JAKAJA.
+const DR_ARVO_JAKAJA: f64 = 200.0;
 
 struct Rasteri<T> { w: usize, h: usize, x0: f64, y0: f64, p: f64, d: Vec<T> }
 
@@ -96,7 +101,7 @@ fn reunakivi(z: &Rasteri<f32>, l: &Rasteri<u8>, x: f64, y: f64, nx: f64, ny: f64
 
 /// Poikkileikkaukset viivan c pisteistä VALI_M:n välein: (järjestys, x, y, oikea normaali nx, ny, matka alusta s).
 /// Alkupiste (i=0) on ensimmäinen poikkileikkaus. Viimeinen janan päätepiste lisätään viimeiseksi poikkileikkaukseksi,
-/// jos säännöllinen väli ei osu siihen (etäisyys > 1e-6 m), jotta nelikulmio ulottuu tien loppuun asti.
+/// jos säännöllinen väli ei osu siihen (etäisyys > PISTE_TOL_M), jotta nelikulmio ulottuu tien loppuun asti.
 /// Päätepisteen normaali on viimeisen janan normaali, kuten muissakin kohdissa.
 fn poikkileikkaukset(c: &[(f64, f64)]) -> Vec<(usize, f64, f64, f64, f64, f64)> {
     let mut out = vec![]; let mut seur = 0.0; let mut kuljettu = 0.0;
@@ -114,7 +119,7 @@ fn poikkileikkaukset(c: &[(f64, f64)]) -> Vec<(usize, f64, f64, f64, f64, f64)> 
     }
     if let (Some((p, nx, ny)), Some(&(_, px, py, _, _, _))) = (viimeinen, out.last()) {
         let (dx, dy) = (p.0 - px, p.1 - py);
-        if (dx * dx + dy * dy).sqrt() > 1e-6 { out.push((out.len(), p.0, p.1, nx, ny, kuljettu)); }
+        if (dx * dx + dy * dy).sqrt() > PISTE_TOL_M { out.push((out.len(), p.0, p.1, nx, ny, kuljettu)); }
     }
     out
 }
@@ -152,26 +157,20 @@ impl Ketjut {
     }
 }
 
-/// Tiet ketjuiksi risteysväleiksi. Kaksi päätä liittyy, kun samassa pisteessä (sama taso) on täsmälleen kaksi tien päätä eikä
-/// mikään muu saman tason tie kulje pisteen kautta. osuvat = (taso, x, y, tie) kaikki tiet, joiden geometria sisältää pisteen.
-/// Peruste: solmu, jossa on tasan kaksi naapuria, ei ole risteys, ja vähintään kolme naapuria on risteys (tietomalli.md,
-/// Risteys: solmu esiintyy useamman tien solmulistassa; harmonisointi: tasan kaksi sallittua naapuria ei ole risteys).
-/// Naapurit lasketaan vain taulun `tie` teistä (ajoneuvotiet), joten kolmas tie, joka kulkee pisteen läpi, katkaisee ketjun.
+/// Tiet ketjuiksi risteysväleiksi. Kaksi päätä liittyy samaan väliin vain, jos ne ovat eri teiden päitä samassa pisteessä
+/// eikä piste ole risteyssolmu (ks. solmut_asteesta). Kahden tien liitos on risteys, joten teitä ei ketjuteta lainkaan:
+/// jokainen tie on oma välinsä, ja leveysryhmä katkeaa risteykseen (tietomalli.md, Johdettu 14.12.2026, leveysryhmä katkeaa
+/// risteykseen). Solmut tulevat samasta joukosta kuin suu ja pala_paate.
 /// Kääntö solmussa: kummallekin tielle yksikkövektori solmusta tien sisään (ks. suunta). Jos vektorit osoittavat vastakkaisiin
 /// suuntiin (pistetulo < 0), tiet jatkavat samaa ketjua samaan suuntaan ja kaanto = (loppu_a == loppu_b). Muuten (pistetulo >= 0)
-/// kaanto = NOT (loppu_a == loppu_b). Käyttäjä 14.12.2026: tien kulkusuunta ratkaisee kääntöpäätöksen, ei pelkkä pään nimi.
-/// Palauttaa (juuri, kaanto) indeksin mukaan; kaanto = tie on käänteinen juureen nähden.
-fn ketjuta(n: usize, paatteet: &[Paate], osuvat: &[(i64, f64, f64, usize)]) -> Vec<(usize, bool)> {
+/// kaanto = NOT (loppu_a == loppu_b). Palauttaa (juuri, kaanto) indeksin mukaan; kaanto = tie on käänteinen juureen nähden.
+fn ketjuta(n: usize, paatteet: &[Paate], solmut: &HashSet<(i64, u64, u64)>) -> Vec<(usize, bool)> {
     let avain = |taso: i64, x: f64, y: f64| (taso, x.to_bits(), y.to_bits());
     let mut paikat: BTreeMap<(i64, u64, u64), Vec<Paate>> = BTreeMap::new();
     for p in paatteet { paikat.entry(avain(p.taso, p.x, p.y)).or_default().push(*p); }
-    let mut lapi: BTreeMap<(i64, u64, u64), Vec<usize>> = BTreeMap::new();
-    for &(taso, x, y, t) in osuvat { lapi.entry(avain(taso, x, y)).or_default().push(t); }
     let mut k = Ketjut::new(n);
     for (a, ps) in &paikat {
-        if ps.len() != 2 || ps[0].tie == ps[1].tie { continue; }
-        let kulkee = lapi.get(a).is_some_and(|v| v.iter().any(|t| *t != ps[0].tie && *t != ps[1].tie));
-        if kulkee { continue; }
+        if ps.len() != 2 || ps[0].tie == ps[1].tie || solmut.contains(a) { continue; }
         let ((ux, uy), (vx, vy)) = (suunta(&ps[0]), suunta(&ps[1]));
         let samat_paat = ps[0].loppu == ps[1].loppu;
         let kaanto = if ux * vx + uy * vy < 0.0 { samat_paat } else { !samat_paat };
@@ -180,21 +179,26 @@ fn ketjuta(n: usize, paatteet: &[Paate], osuvat: &[(i64, f64, f64, usize)]) -> V
     (0..n).map(|t| k.etsi(t)).collect()
 }
 
-/// Risteyssolmut asteen mukaan (tietomalli.md, Risteys, rivi 123: risteys on solmu, johon useampi tie liittyy, ja se on jaettu
-/// OSM-solmu). Koordinaattorin ohje: solmun aste on suuntien määrä. Tie, jonka sisäpiste on solmussa (läpikulku), antaa 2,
-/// tien päätepiste antaa 1. Risteys on solmu, jonka aste on vähintään 3: T (läpi + päättyvä = 3) ja kahden läpikulun
-/// kohtaaminen (2 + 2) ovat risteyksiä, liitos (1 + 1) ja umpikuja (1) eivät. Ehdokkaat ovat kaikki OSM-tien pisteet samalla
-/// tasolla. tiet = (taso, OSM-tien pisteet järjestyksessä). Solmu on OSM-solmu, joten pisteet tunnistetaan tarkoilla koordinaateilla.
+/// Risteyssolmut (tietomalli.md, osio Risteys): solmu on risteys, jos se esiintyy vähintään kahden eri tien solmulistassa,
+/// tai saman tien solmulistassa kahdesti. Suljetun tien viimeinen solmu on sama kuin ensimmäinen, joten sitä ei lasketa
+/// toiseen kertaan. Kahden tien liitos (1 + 1) on risteys. Umpikuja, eli yhden tien pää ilman muita teitä, ei ole risteys.
+/// Ehdokkaat ovat kaikki OSM-tien pisteet samalla tasolla. tiet = (taso, OSM-tien pisteet
+/// järjestyksessä). Solmu on OSM-solmu, joten pisteet tunnistetaan tarkoilla koordinaateilla.
 fn solmut_asteesta(tiet: &[(i64, Vec<(f64, f64)>)]) -> Vec<(i64, f64, f64)> {
-    let mut aste: BTreeMap<(i64, u64, u64), u32> = BTreeMap::new();
+    // Avain (taso, x-bitit, y-bitit) -> (eri teitä, enimmäismäärä yhdessä tiessä).
+    let mut tiedot: BTreeMap<(i64, u64, u64), (u32, u32)> = BTreeMap::new();
     for (taso, c) in tiet {
         let n = c.len();
-        for (j, &(x, y)) in c.iter().enumerate() {
-            let a = if j == 0 || j + 1 == n { 1 } else { 2 };
-            *aste.entry((*taso, x.to_bits(), y.to_bits())).or_default() += a;
+        let c = if n > 1 && c[0] == c[n - 1] { &c[..n - 1] } else { &c[..] };
+        let mut kertoja: HashMap<(i64, u64, u64), u32> = HashMap::new();
+        for &(x, y) in c { *kertoja.entry((*taso, x.to_bits(), y.to_bits())).or_default() += 1; }
+        for (avain, k) in kertoja {
+            let e = tiedot.entry(avain).or_default();
+            e.0 += 1;
+            e.1 = e.1.max(k);
         }
     }
-    aste.into_iter().filter(|(_, a)| *a >= 3)
+    tiedot.into_iter().filter(|(_, (teita, saman_tien_kerrat))| *teita >= 2 || *saman_tien_kerrat >= 2)
         .map(|((t, xb, yb), _)| (t, f64::from_bits(xb), f64::from_bits(yb))).collect()
 }
 
@@ -214,14 +218,14 @@ fn solmut_viivalla(c: &[(f64, f64)], taso: i64, solmut: &HashSet<(i64, u64, u64)
 }
 
 /// Pisteen palan päiden risteyssolmut: viimeinen solmu ennen matkaa s ja ensimmäinen solmu sen jälkeen. Tien pää ei ole solmu,
-/// joten pään puolella palalla ei ole solmua. Peruste: tietomalli.md, Risteys (rivi 123).
+/// joten pään puolella palalla ei ole solmua. Peruste: tietomalli.md, osio Risteys.
 fn palan_paatteet(solmut: &[(f64, f64, f64)], s: f64) -> Vec<(f64, f64)> {
     solmut.iter().filter(|v| v.0 <= s).last().into_iter().chain(solmut.iter().find(|v| v.0 > s))
         .map(|v| (v.1, v.2)).collect()
 }
 
 /// Suupisteet (taulu suu). Säteen osuma tiehen o kelpaa suuksi vain, jos o kulkee pisteen palan päiden risteyssolmun kautta
-/// (taulu pala_paate). Peruste: tietomalli.md, Risteys (rivi 123): risteys on jaettu OSM-solmu, joten suu on risteyksessä, ei missä
+/// (taulu pala_paate). Peruste: tietomalli.md, osio Risteys: risteys on jaettu OSM-solmu, joten suu on risteyksessä, ei missä
 /// tahansa kohdassa, jossa tiet koskettavat. 1+1-liitos ei ole risteys eikä tee suuta. Saman liikenneympyrän kehä (tie_rengas)
 /// ei kelpaa toistensa osumiksi, joten vastakkainen kehäpala saarekkeen yli ei ole suu. Solmu-suu säilyy ennallaan.
 fn suu_sql() -> String {
@@ -287,7 +291,7 @@ fn lahin_dr_sql() -> String {
 }
 
 /// Leveyden ryhmä poikkileikkauksittain. Avain: dr-viivan dr_id, risteysväli ja puoli risteysvälin suunnassa, tai ilman dr-viivaa (tie, puoli).
-/// Risteysväli mukana, koska ryhmä ei jatku risteyksen yli (tietomalli.md, Risteys, rivi 123).
+/// Risteysväli mukana, koska ryhmä ei jatku risteyksen yli (tietomalli.md, osio Risteys).
 const LEVEYS_RYHMA_SQL: &str = "CREATE TABLE leveys_ryhma AS SELECT p.pid,
   CASE WHEN ld.dr_id IS NOT NULL THEN 'dr ' || ld.dr_id || ' ' || tv.vali || ' ' || CASE WHEN tv.kaanto THEN CASE p.puoli WHEN 'oikea' THEN 'vasen' ELSE 'oikea' END ELSE p.puoli END
        ELSE 'tie ' || p.tie || ' ' || p.puoli END avain
@@ -295,13 +299,13 @@ FROM poikki p LEFT JOIN lahin_dr ld ON ld.pid = p.pid JOIN tie_vali tv ON tv.tie
 
 /// Ryhmät, joissa on vain suupisteitä, eli tieleveys on NULL (tieleveys-taulussa ei ole ei-suupisteen ääntä). Leveys ryhmälle:
 /// 1. lähimmän ei-suupisteen tieleveys samalta tieltä ja puolelta (etäisyys indeksiin i:n väliltä, tasatilanteessa pienempi i);
-/// 2. muuten Digiroadin leveyden puolikas (dr-taulun ARVO / 200, sama dr_id kuin lahin_dr:ssä);
+/// 2. muuten Digiroadin leveyden puolikas (dr-taulun ARVO / DR_ARVO_JAKAJA, sama dr_id kuin lahin_dr:ssä);
 /// 3. muuten oletus 3 m (geom::OLETUS_W_M / 2).
-/// Peruste: tietomalli.md, Päätös 13.12.2026, risteyksen suu (rivi 614) ja Päätös 13.12.2026, mittaamaton piste (rivi 616).
+/// Peruste: tietomalli.md, Päätös 13.12.2026, risteyksen suu ja Päätös 13.12.2026, mittaamaton piste.
 /// Suun piste saa saman palan lähimmän mitatun ei-risteyspisteen arvon, muuten varalähteen. Lähteen tunniste on sarakkeessa lahde.
 fn leveys_suu_sql() -> String {
     format!("CREATE TABLE leveys_suu_ryhma AS
-WITH g AS (SELECT lr.avain, p.tie, p.puoli, min(p.i) lo, max(p.i) hi, median(d.arvo) / 200.0 dr_w
+WITH g AS (SELECT lr.avain, p.tie, p.puoli, min(p.i) lo, max(p.i) hi, median(d.arvo) / {DR_ARVO_JAKAJA:?} dr_w
   FROM poikki p JOIN leveys_ryhma lr ON lr.pid = p.pid LEFT JOIN lahin_dr ld ON ld.pid = p.pid LEFT JOIN dr d ON d.dr_id = ld.dr_id
   WHERE p.pid IN (SELECT pid FROM suu) AND lr.avain NOT IN (SELECT avain FROM tieleveys) GROUP BY ALL),
 n AS (SELECT p.tie, p.puoli, p.i, tl.l FROM poikki p JOIN leveys_ryhma lr ON lr.pid = p.pid JOIN tieleveys tl ON tl.avain = lr.avain
@@ -368,7 +372,7 @@ CREATE TABLE pala_paate (pid BIGINT, x DOUBLE, y DOUBLE);",
                 for (puoli, sx) in [("oikea", 1.0), ("vasen", -1.0)] {
                     let (ux, uy) = (nx * sx, ny * sx);
                     ap.append_row(duckdb::params![pid, tie, i as i64, puoli, x, y, ux, uy]).unwrap();
-                    // Palan päiden risteyssolmut (tietomalli.md, Risteys, rivi 123): suu vaatii, että osuttu tie kulkee näiden kautta.
+                    // Palan päiden risteyssolmut (tietomalli.md, osio Risteys): suu vaatii, että osuttu tie kulkee näiden kautta.
                     for (px, py) in palan_paatteet(&sol, s) { pp.append_row(duckdb::params![pid, px, py]).unwrap(); }
                     // laser_asfaltti (pintaluokka) pois äänestyksestä, vain korkeusrasteri. Käyttäjä 14.12.2026: "ota harmaa kerros
                     // pois ja jätä pelkkä rasteri/tienreunuskivi", "pitäisi olla vain korkeusrasteri".
@@ -380,7 +384,7 @@ CREATE TABLE pala_paate (pid BIGINT, x DOUBLE, y DOUBLE);",
                         None => {}
                     }
                     if let Some(w) = width { aa.append_row(duckdb::params![pid, "osm_width", w / 2.0]).unwrap(); }
-                    // Risteyssolmussa (alle VALI_M/2) piste on suu säteistä riippumatta (tietomalli.md, Risteys, rivi 123).
+                    // Risteyssolmussa (alle VALI_M/2) piste on suu säteistä riippumatta (tietomalli.md, osio Risteys).
                     if solmut.lahella(*taso, x, y) { ss.append_row(duckdb::params![pid]).unwrap(); solmu_pisteita += 1; }
                     pid += 1;
                 }
@@ -399,7 +403,7 @@ WHERE ST_Contains(h.g, ST_Point(p.x, p.y)) AND ST_Intersects(ST_MakeLine(ST_Poin
     log("Helsingin äänet");
     // Digiroad: lähimmän leveysviivan ARVO (cm) puolikkaana, lähin enintään säteen päässä.
     con.execute_batch(&format!("
-INSERT INTO aani SELECT pid, 'digiroad', arg_min(arvo, e) / 200.0 FROM (
+INSERT INTO aani SELECT pid, 'digiroad', arg_min(arvo, e) / {DR_ARVO_JAKAJA:?} FROM (
   SELECT p.pid, d.arvo, ST_Distance(ST_Point(p.x, p.y), d.geom) e FROM poikki p JOIN dr d ON ST_DWithin(ST_Point(p.x, p.y), d.geom, {SADE_M})) GROUP BY pid;")).unwrap();
     log("Digiroadin äänet");
     // Symmetria: liikenneympyrä (OSM junction=roundabout|circular). Toisiinsa liittyvät kehän tiet ovat yksi kohde.
@@ -468,13 +472,8 @@ FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, 
             }
             v
         };
-        let osuvat: Vec<(i64, f64, f64, usize)> = {
-            let mut st = con.prepare("SELECT DISTINCT p.taso, ST_X(p.g), ST_Y(p.g), o.tie FROM (SELECT taso, ST_StartPoint(geom) g FROM tie UNION ALL SELECT taso, ST_EndPoint(geom) FROM tie) p JOIN tie o ON o.taso = p.taso AND ST_Intersects(o.geom, p.g)").unwrap();
-            let rivit = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, i64>(3)? as usize))).unwrap();
-            rivit.map(|x| x.unwrap()).collect()
-        };
         let n = con.query_row("SELECT count(*) + 1 FROM tie", [], |r| r.get::<_, i64>(0)).unwrap() as usize;
-        let ketjut = ketjuta(n, &paatteet, &osuvat);
+        let ketjut = ketjuta(n, &paatteet, &solmu_set);
         let mut ap = con.appender("tie_vali").unwrap();
         for t in 1..n { let (v, k) = ketjut[t]; ap.append_row(duckdb::params![t as i64, v as i64, k]).unwrap(); }
     }
@@ -492,14 +491,14 @@ FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, 
     let suu_aanet = std::env::var("TIEVERKKO_SUU").map(|v| v != "ei").unwrap_or(true);
     let leveys_suu = leveys_suu_sql();
     let lahin = lahin_dr_sql();
-    // Suu = risteyssolmun piste (solmu_suu, tietomalli.md rivi 123) tai säteen leikkaama toinen saman tason tie, jonka täytyy
-    // kulkea pisteen palan päiden risteyssolmun kautta (suu_sql, Johdettu tietomalli.md:123 (koordinaattori 14.12.2026, ei käyttäjän päätös), tietomalli.md rivi 123).
+    // Suu = risteyssolmun piste (solmu_suu, tietomalli.md, osio Risteys) tai säteen leikkaama toinen saman tason tie, jonka täytyy
+    // kulkea pisteen palan päiden risteyssolmun kautta (suu_sql, johdettu koordinaattori 14.12.2026, ei käyttäjän päätös; tietomalli.md, osio Risteys).
     con.execute_batch(&suu_sql()).unwrap();
     con.execute_batch(&format!("
 -- Leveyden ryhmä. Käyttäjä 14.12.2026: sitä voi käyttää koko sille osuudelle mikä on ilmoitetusti saman leveyksistä.
 -- Osuus on Digiroadin leveysviiva (dr_id), jonka ilmoittama leveys on sama koko viivalla. Poikkileikkauksen lähin dr-viiva
 -- SADE_M:n sisällä (sama haku kuin digiroad-äänessä) antaa ryhmän (dr_id, vali, vali_puoli). Ryhmä ei jatku risteyksen yli:
--- vali on ketjuta-funktion risteysväli, ja ketju katkeaa risteyssolmuun (tietomalli.md, Risteys, rivi 123: risteys on jaettu
+-- vali on ketjuta-funktion risteysväli, ja ketju katkeaa risteyssolmuun (tietomalli.md, osio Risteys: risteys on jaettu
 -- OSM-solmu). Sama dr_id kehän palalla ja sen haaralla saa siis eri ryhmät. Ilman dr-viivaa ryhmä on (tie, puoli),
 -- eli OSM-tie, jonka width-tagi on ilmoitettu koko tielle. Tieleveys lasketaan ryhmittäin, ja reuna joinaa saman avaimen.
 {lahin}
@@ -758,8 +757,7 @@ mod testit {
         let paatteet = [paate(1, false, 0.0, 0.0, 1.0, 0.0), paate(1, true, 1.0, 0.0, 0.0, 0.0),
                         paate(2, false, 2.0, 0.0, 1.0, 0.0), paate(2, true, 1.0, 0.0, 2.0, 0.0),
                         paate(3, false, 2.0, 0.0, 3.0, 0.0), paate(3, true, 3.0, 0.0, 2.0, 0.0)];
-        let osuvat = [(0, 1.0, 0.0, 1), (0, 1.0, 0.0, 2), (0, 2.0, 0.0, 2), (0, 2.0, 0.0, 3)];
-        let k = ketjuta(4, &paatteet, &osuvat);
+        let k = ketjuta(4, &paatteet, &HashSet::new());
         assert_eq!(k[1].0, k[2].0);
         assert_eq!(k[2].0, k[3].0);
         assert!(k[1].1 != k[2].1, "keskimmäinen tie on käänteinen");
@@ -772,8 +770,7 @@ mod testit {
         // Välin puoli kääntyy tielle 2, koska sen oikea ja vasen ovat välissä päinvastoin.
         let paatteet = [paate(1, false, 0.0, 0.0, 1.0, 0.0), paate(1, true, 1.0, 0.0, 0.0, 0.0),
                         paate(2, false, 2.0, 0.0, 1.0, 0.0), paate(2, true, 1.0, 0.0, 2.0, 0.0)];
-        let osuvat = [(0, 1.0, 0.0, 1), (0, 1.0, 0.0, 2)];
-        let k = ketjuta(3, &paatteet, &osuvat);
+        let k = ketjuta(3, &paatteet, &HashSet::new());
         assert_eq!(k[1].0, k[2].0);
         assert!(k[1].1 != k[2].1, "vastakkaiseen suuntaan piirretty tie on käänteinen");
     }
@@ -787,8 +784,7 @@ mod testit {
         let p = |tie, loppu, e: (f64, f64)| Paate { tie, loppu, taso: 1, x: solmu.0, y: solmu.1, sx: e.0, sy: e.1 };
         let paatteet = [p(1, false, e1), Paate { tie: 1, loppu: true, taso: 1, x: e1.0, y: e1.1, sx: solmu.0, sy: solmu.1 },
                         p(2, false, e2), Paate { tie: 2, loppu: true, taso: 1, x: e2.0, y: e2.1, sx: solmu.0, sy: solmu.1 }];
-        let osuvat = [(1, solmu.0, solmu.1, 1), (1, solmu.0, solmu.1, 2)];
-        let k = ketjuta(3, &paatteet, &osuvat);
+        let k = ketjuta(3, &paatteet, &HashSet::new());
         assert_eq!(k[1].0, k[2].0);
         assert_eq!(k[1].1, k[2].1, "haarautuvat tiet samalla puolella, tie 2 ei saa kääntyä");
     }
@@ -800,10 +796,22 @@ mod testit {
                         paate(2, false, 2.0, 0.0, 1.0, 0.0), paate(2, true, 1.0, 0.0, 2.0, 0.0),
                         paate(3, false, 2.0, 0.0, 3.0, 0.0), paate(3, true, 3.0, 0.0, 2.0, 0.0),
                         paate(4, false, 1.0, 0.0, 1.0, 5.0), paate(4, true, 1.0, 5.0, 1.0, 0.0)];
-        let osuvat = [(0, 1.0, 0.0, 1), (0, 1.0, 0.0, 2), (0, 1.0, 0.0, 4), (0, 2.0, 0.0, 2), (0, 2.0, 0.0, 3)];
-        let k = ketjuta(5, &paatteet, &osuvat);
+        let k = ketjuta(5, &paatteet, &HashSet::new());
         assert_ne!(k[1].0, k[2].0, "haara katkaisee ketjun");
         assert_eq!(k[2].0, k[3].0);
+    }
+
+    #[test]
+    fn ketju_katkeaa_risteyssolmuun() {
+        // Tie 1 päättyy solmuun (1,0), johon tie 2 alkaa. Ilman risteyssolmua ne liittyisivät (ks. ketju_haarautuminen),
+        // mutta kahden tien liitos on risteys, joten väli katkeaa.
+        let paatteet = [paate(1, false, 0.0, 0.0, 1.0, 0.0), paate(1, true, 1.0, 0.0, 0.0, 0.0),
+                        paate(2, false, 1.0, 0.0, 2.0, 0.0), paate(2, true, 2.0, 0.0, 1.0, 0.0)];
+        let solmut: HashSet<(i64, u64, u64)> = [(0, 1.0f64.to_bits(), 0.0f64.to_bits())].into_iter().collect();
+        let k = ketjuta(3, &paatteet, &solmut);
+        assert_ne!(k[1].0, k[2].0, "liitos risteyssolmussa ei ketjuta teitä");
+        let ilman = ketjuta(3, &paatteet, &HashSet::new());
+        assert_eq!(ilman[1].0, ilman[2].0, "sama liitos ilman solmua ketjuuntuu");
     }
 
     /// Solmut asteesta, tiet (taso, pisteet), järjestettyinä (x, y).
@@ -815,10 +823,27 @@ mod testit {
     }
 
     #[test]
-    fn umpikuja_ja_liitos_eivat_ole_solmuja() {
-        // Umpikuja: yksi tie, päät (0 0) ja (10 0), aste 1 kumpikin. Liitos: kaksi päätettä (10 0), aste 1+1 = 2.
-        let s = solmut_testi(&[(0, &[(0.0, 0.0), (10.0, 0.0)]), (0, &[(10.0, 0.0), (20.0, 0.0)])]);
-        assert!(s.is_empty(), "umpikuja ja liitos (1+1) eivät ole solmuja: {s:?}");
+    fn liitos_on_risteys_umpikuja_ei() {
+        // Umpikuja: yksi tie, päät (0 0) ja (10 0), ei muita teitä. Ei ole risteys.
+        let umpikuja = solmut_testi(&[(0, &[(0.0, 0.0), (10.0, 0.0)])]);
+        assert!(umpikuja.is_empty(), "umpikuja ei ole risteys: {umpikuja:?}");
+        // Liitos: kaksi tietä päättyy samaan pisteeseen (10 0). Kahden tien liitos (1 + 1) on risteys.
+        let liitos = solmut_testi(&[(0, &[(0.0, 0.0), (10.0, 0.0)]), (0, &[(10.0, 0.0), (20.0, 0.0)])]);
+        assert_eq!(liitos, vec![(10.0, 0.0)], "kahden tien liitos on risteys");
+    }
+
+    #[test]
+    fn saman_tien_kaksi_kertaa_on_risteys() {
+        // Tie kulkee (10 0) kahdesti: ensin välipisteenä, sitten lopussa välipisteenä. Sama tie kahdesti on risteys.
+        let s = solmut_testi(&[(0, &[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0), (10.0, 0.0)])]);
+        assert_eq!(s, vec![(10.0, 0.0)], "saman tien solmulistassa kahdesti on risteys");
+    }
+
+    #[test]
+    fn suljetun_tien_loppusolmua_ei_lasketa_kahdesti() {
+        // Suljettu kolmio: ensimmäinen ja viimeinen solmu ovat sama (0 0), eikä se ole risteys.
+        let s = solmut_testi(&[(0, &[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 0.0)])]);
+        assert!(s.is_empty(), "suljetun tien alku ja loppu eivät ole risteys: {s:?}");
     }
 
     #[test]
@@ -837,9 +862,9 @@ mod testit {
 
     #[test]
     fn solmu_eri_tasolla_ei_yhdisty() {
-        // Sama piste, mutta eri tasot: 1 + 1 + 1 ei ole yhdellä tasolla solmu.
-        let s = solmut_testi(&[(0, &[(0.0, 0.0), (5.0, 0.0)]), (0, &[(5.0, 0.0), (10.0, 0.0)]), (1, &[(5.0, 0.0), (5.0, 5.0)])]);
-        assert!(s.is_empty(), "eri tasot eivät muodosta solmua");
+        // Tasolla 0 on vain yksi tien pää (5 0). Tasolla 1 kaksi tietä kohtaa (5 0), joten se on risteys vain tasolla 1.
+        let t = vec![(0i64, vec![(0.0, 0.0), (5.0, 0.0)]), (1, vec![(5.0, 0.0), (10.0, 0.0)]), (1, vec![(5.0, 0.0), (5.0, 5.0)])];
+        assert_eq!(solmut_asteesta(&t), vec![(1, 5.0, 0.0)], "eri tasot eivät yhdisty");
     }
 
     #[test]
@@ -1120,10 +1145,31 @@ CREATE TABLE solmu_suu (pid BIGINT);").unwrap();
     }
 
     #[test]
-    fn rinnakkainen_ajorata_ei_ole_suu_ilman_solmua() {
-        // Tie 1 kulkee x-akselilla. Ajorata 2 kulkee 10 m pohjoisessa ja koskettaa tietä vain päässä (100, 0), 1+1-liitoksessa.
+    fn rinnakkainen_ajorata_liitoksen_kautta_on_suu() {
+        // Tie 1 kulkee x-akselilla. Ajorata 2 kulkee 10 m pohjoisessa ja liittyy tiehen 1 päässä (100, 0), 1+1-liitoksessa.
+        // Liitos on risteys, ja tie 1 on yhtenä palana 0..100, jonka pää on (100, 0). Ajorata 2 kulkee sen kautta, joten
+        // säde pisteistä x 50..90 osuu siihen suuna (suu). Ajorata 2 ei ole suu pisteistä, joiden säde ei osu siihen.
         let suut = suu_testi(&[(1, 0, vec![(0.0, 0.0), (100.0, 0.0)]), (2, 0, vec![(50.0, 10.0), (90.0, 10.0), (100.0, 0.0)])], &[]);
-        assert!(suut.is_empty(), "1+1-liitos kaukana ei ole suu: {suut:?}");
+        assert!(suut.iter().any(|(x, y, p)| *x == 60.0 && *y == 0.0 && p == "vasen"), "liitoksen kautta kulkeva ajorata on suu: {suut:?}");
+        assert!(!suut.iter().any(|(x, _, _)| *x < 50.0), "ajoradan ulkopuolella ei suuta: {suut:?}");
+    }
+
+    #[test]
+    fn saede_osuu_tiehen_joka_kulkee_palan_paan_solmun_kautta() {
+        // Tie 1 kulkee x-akselilla, solmu (20, 0) on tien 2 ja tien 3 kohtaaminen. Tie 3 kulkee solmun kautta V-muotona.
+        // Pisteen (30, 0) palan pää on (20, 0), ja pohjoinen säde osuu tiehen 3 pisteessä (30, 10), joka kulkee solmun kautta.
+        let suut = suu_testi(&[(1, 0, vec![(0.0, 0.0), (20.0, 0.0), (100.0, 0.0)]), (2, 0, vec![(20.0, 0.0), (20.0, 30.0)]),
+                               (3, 0, vec![(40.0, 20.0), (20.0, 0.0), (0.0, 20.0)])], &[]);
+        assert!(suut.iter().any(|(x, y, p)| *x == 30.0 && *y == 0.0 && p == "vasen"), "osuma tiehen, joka kulkee solmun kautta, on suu: {suut:?}");
+    }
+
+    #[test]
+    fn saede_osuu_tiehen_joka_ei_kulje_solmun_kautta_ei_ole_suu() {
+        // Sama risteys (20, 0), mutta tie 3 ei kulje sen kautta. Pisteen (50, 0) palan pää on (20, 0), ja pohjoinen säde
+        // osuu tiehen 3 pisteessä (50, 20). Tie 3 ei ole palan pään solmun kautta, joten piste ei ole suu.
+        let suut = suu_testi(&[(1, 0, vec![(0.0, 0.0), (20.0, 0.0), (100.0, 0.0)]), (2, 0, vec![(20.0, 0.0), (20.0, 30.0)]),
+                               (3, 0, vec![(40.0, 20.0), (60.0, 20.0)])], &[]);
+        assert!(!suut.iter().any(|(x, y, p)| *x == 50.0 && *y == 0.0 && p == "vasen"), "osuma tiehen ilman solmua ei ole suu: {suut:?}");
     }
 
     #[test]
