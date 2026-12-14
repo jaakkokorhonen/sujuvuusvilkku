@@ -95,8 +95,12 @@ fn reunakivi(z: &Rasteri<f32>, l: &Rasteri<u8>, x: f64, y: f64, nx: f64, ny: f64
 }
 
 /// Poikkileikkaukset viivan c pisteistä VALI_M:n välein: (järjestys, x, y, oikea normaali nx, ny, matka alusta s).
+/// Alkupiste (i=0) on ensimmäinen poikkileikkaus. Viimeinen janan päätepiste lisätään viimeiseksi poikkileikkaukseksi,
+/// jos säännöllinen väli ei osu siihen (etäisyys > 1e-6 m), jotta nelikulmio ulottuu tien loppuun asti.
+/// Päätepisteen normaali on viimeisen janan normaali, kuten muissakin kohdissa.
 fn poikkileikkaukset(c: &[(f64, f64)]) -> Vec<(usize, f64, f64, f64, f64, f64)> {
     let mut out = vec![]; let mut seur = 0.0; let mut kuljettu = 0.0;
+    let mut viimeinen = None;
     for w in c.windows(2) {
         let (dx, dy) = (w[1].0 - w[0].0, w[1].1 - w[0].1); let l = (dx * dx + dy * dy).sqrt();
         if l <= 0.0 { continue; }
@@ -106,6 +110,11 @@ fn poikkileikkaukset(c: &[(f64, f64)]) -> Vec<(usize, f64, f64, f64, f64, f64)> 
             seur += VALI_M;
         }
         kuljettu += l;
+        viimeinen = Some((w[1], dy / l, -dx / l));
+    }
+    if let (Some((p, nx, ny)), Some(&(_, px, py, _, _, _))) = (viimeinen, out.last()) {
+        let (dx, dy) = (p.0 - px, p.1 - py);
+        if (dx * dx + dy * dy).sqrt() > 1e-6 { out.push((out.len(), p.0, p.1, nx, ny, kuljettu)); }
     }
     out
 }
@@ -673,6 +682,25 @@ mod testit {
         let p = poikkileikkaukset(&[(0.0, 0.0), (10.0, 0.0)]);
         assert_eq!(p.len(), 6);
         assert!((p[0].3 - 0.0).abs() < 1e-12 && (p[0].4 + 1.0).abs() < 1e-12, "itään kulkiessa oikea on etelä");
+    }
+
+    #[test]
+    fn poikkileikkaus_paattyy_tien_paatepisteeseen() {
+        // 9 m tie: säännölliset 0, 2, 4, 6, 8 m ja päätepiste 9 m viimeisenä (i=5). Nelikulmio ulottuu loppuun.
+        let p = poikkileikkaukset(&[(0.0, 0.0), (5.0, 0.0), (9.0, 0.0)]);
+        assert_eq!(p.len(), 6);
+        assert_eq!((p[0].0, p[0].1, p[0].2, p[0].5), (0, 0.0, 0.0, 0.0), "i=0 on alkupiste");
+        let v = p[p.len() - 1];
+        assert_eq!((v.0, v.1, v.2), (5, 9.0, 0.0), "viimeinen poikkileikkaus on tien päätepisteessä");
+        assert!((v.3 - 0.0).abs() < 1e-12 && (v.4 + 1.0).abs() < 1e-12, "päätepisteen normaali on viimeisen janan normaali");
+        assert!((v.5 - 9.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn poikkileikkaus_ei_lisaa_paatetta_kun_se_osuu_valiin() {
+        let p = poikkileikkaukset(&[(0.0, 0.0), (10.0, 0.0)]);
+        assert_eq!(p.last().unwrap().1, 10.0);
+        assert_eq!(p.len(), 6);
     }
 
     #[test]
