@@ -531,8 +531,8 @@ q AS (SELECT *, lead(i) OVER w i2, lead(ox) OVER w ox2, lead(oy) OVER w oy2, lea
 p0 AS (SELECT q.tie, ST_MakePolygon(ST_MakeLine([ST_Point(ox, oy), ST_Point(ox2, oy2), ST_Point(vx2, vy2), ST_Point(vx, vy), ST_Point(ox, oy)])) g
       FROM q WHERE i2 = i + 1)
 SELECT p0.tie, t.taso, p0.g, ST_IsValid(p0.g) kelpo FROM p0 JOIN tie t USING (tie);").unwrap();
-    let (reiat, sailyi, alueet) = ulkoreuna_raja(&con);
-    log(&format!("ulkoreunan reiät {reiat}, täytetty {}, säilyi liikenneympyrän sisällä {sailyi}, liikenneympyröiden alueita {alueet}", reiat - sailyi));
+    let (reiat, sailyi_keskisaareke, sailyi_muu, alueet) = ulkoreuna_raja(&con);
+    log(&format!("ulkoreunan reiät {reiat}, täytetty {}, säilyi keskisaareke {sailyi_keskisaareke}, säilyi muu {sailyi_muu}, risteysalueita {alueet}", reiat - sailyi_keskisaareke - sailyi_muu));
     // Reviewin huolet 13.12.2026: epäkelvot nelikulmiot ennen ST_MakeValidia, puuttuvien nelikulmioiden osuus ja muun kuin
     // tason 0 tiet. Unioni tehdään tasoittain (OSM layer, muuten bridge 1 ja tunnel -1), koska päätöksen 13.12.2026 mukaan
     // eri tasolla kulkeva ajorata ei katkaise alla tai päällä kulkevan tien reunaa.
@@ -584,31 +584,42 @@ SELECT p0.tie, t.taso, p0.g, ST_IsValid(p0.g) kelpo FROM p0 JOIN tie t USING (ti
 }
 
 /// Ulkoreunan viivat tasoittain nelikulmioiden unionin rajasta. Käyttäjä 14.12.2026: "jos risteyksellä on reunat, sen sisään
-/// ei jätetä reunoja jos ei ole liikenneympyrä". Unionin sisärengas (reikä) on risteyksen sisään jäänyt reuna, joten se täytetään
-/// eli poistetaan ulkorenkaan kanssa.
+/// ei jätetä reunoja jos ei ole liikenneympyrä". Johdettu koordinaattorin ohje 14.12.2026, kortteli ei ole risteys.
 ///
-/// Säilytettävä reikä on vain liikenneympyrän keskisaareke: se reikä, joka sisältää kehän keskipisteen. Kehä = OSM-tiet, joilla on
-/// junction=roundabout|circular, ST_Polygonize-kehäalueeksi (sama tunnistus kuin symmetriakerroksessa; yhdistetyt kehätiet yhtenä
-/// oliona). Keskipiste = kehäalueen ST_Centroid. Peruste: kehän sisällä oleva reikä, joka ei ole keskellä, on kehätien reunalle
-/// jäänyt aukko (asfalttirako), ei saareke, joten se täytetään. Keskipisteen sisältävää reikää ei rajoiteta koolla. Jos keskipiste
-/// ei ole missään reiässä, kaikki reiät täytetään. Palauttaa (reiät, säilyneet reiät, liikenneympyröiden alueet).
-fn ulkoreuna_raja(con: &duckdb::Connection) -> (i64, i64, i64) {
+/// Unionin sisärengas (reikä) täytetään vain, jos se on kokonaan yhden risteyssolmun alueen sisällä. Risteysalue on yhden solmun
+/// suupisteiden (taulu suu) pisteiden ST_ConvexHull: suupisteet, joiden pala päättyy tähän solmuun (taulu pala_paate), ja niiden
+/// poikkileikkauspiste sekä reunapisteet (rx, ry) molemmilta puolilta. Valinta: pala päättyy solmuun, ei lähin solmu, koska
+/// pala_paate kuvaa suoraan palan päiden risteyssolmut. Kortteli ei ole risteys, joten sen reikä ei ole risteysalueessa ja säilyy.
+///
+/// Säilytetään aina: liikenneympyrän keskisaareke (reikä, joka sisältää kehän keskipisteen; kehä = OSM-tiet, joilla on
+/// junction=roundabout|circular, ST_Polygonize-kehäalueeksi, keskipiste = ST_Centroid), ei kokorajaa. Säilytetään myös kaikki
+/// muut reiät, myös pienet, jotka eivät ole kokonaan risteysalueessa. Palauttaa (reiät, säilyneet keskisaarekkeet,
+/// säilyneet muut reiät, risteysalueita).
+fn ulkoreuna_raja(con: &duckdb::Connection) -> (i64, i64, i64, i64) {
     con.execute_batch("
 CREATE TABLE ympyra_alue AS SELECT g FROM (SELECT unnest(ST_Dump(p)).geom g FROM (SELECT ST_Polygonize(list(geom)) p FROM tie WHERE ympyra)) WHERE ST_GeometryType(g) = 'POLYGON';
 CREATE TABLE ympyra_keskus AS SELECT ST_Centroid(g) k FROM ympyra_alue;
+CREATE TABLE risteys_piste AS
+SELECT pp.x sx, pp.y sy, p.x px, p.y py FROM suu s JOIN pala_paate pp USING (pid) JOIN poikki p USING (pid)
+UNION ALL
+SELECT pp.x, pp.y, r.rx, r.ry FROM suu s JOIN pala_paate pp USING (pid) JOIN reuna r USING (pid) WHERE r.rx IS NOT NULL;
+CREATE TABLE risteys_alue AS SELECT sx, sy, ST_ConvexHull(ST_Union_Agg(ST_Point(px, py))) g FROM risteys_piste GROUP BY sx, sy;
 CREATE TABLE ulkoreuna_osa AS SELECT row_number() OVER () oid, taso, g FROM (SELECT taso, unnest(ST_Dump(ST_Union_Agg(ST_MakeValid(g)))).geom g FROM ulkoreuna GROUP BY taso);
 CREATE TABLE ulkoreuna_reika AS
 SELECT o.oid, k, ST_InteriorRingN(o.g, k) r, ST_MakePolygon(ST_InteriorRingN(o.g, k)) hp
 FROM ulkoreuna_osa o, LATERAL (SELECT unnest(range(1, ST_NumInteriorRings(o.g) + 1)) k) WHERE ST_GeometryType(o.g) = 'POLYGON';
 ALTER TABLE ulkoreuna_reika ADD COLUMN ympyra BOOLEAN;
 UPDATE ulkoreuna_reika SET ympyra = EXISTS (SELECT 1 FROM ympyra_keskus y WHERE ST_Contains(hp, y.k));
+ALTER TABLE ulkoreuna_reika ADD COLUMN risteys BOOLEAN;
+UPDATE ulkoreuna_reika SET risteys = EXISTS (SELECT 1 FROM risteys_alue a WHERE ST_Within(hp, a.g));
 CREATE TABLE ulkoreuna_taytetty AS
 SELECT o.oid, o.taso, CASE WHEN k.r IS NULL THEN ST_MakePolygon(ST_ExteriorRing(o.g)) ELSE ST_MakePolygon(ST_ExteriorRing(o.g), k.r) END g
-FROM ulkoreuna_osa o LEFT JOIN (SELECT oid, list(r) r FROM ulkoreuna_reika WHERE ympyra GROUP BY oid) k USING (oid);
+FROM ulkoreuna_osa o LEFT JOIN (SELECT oid, list(r) r FROM ulkoreuna_reika WHERE ympyra OR NOT risteys GROUP BY oid) k USING (oid);
 CREATE TABLE ulkoreuna_raja AS
 SELECT taso, unnest(ST_Dump(ST_LineMerge(ST_Boundary(ST_Union_Agg(g))))).geom g FROM ulkoreuna_taytetty GROUP BY taso;").unwrap();
-    con.query_row("SELECT (SELECT count(*) FROM ulkoreuna_reika), (SELECT count(*) FROM ulkoreuna_reika WHERE ympyra), (SELECT count(*) FROM ympyra_alue)",
-        [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap()
+    con.query_row("SELECT (SELECT count(*) FROM ulkoreuna_reika), (SELECT count(*) FROM ulkoreuna_reika WHERE ympyra),
+        (SELECT count(*) FROM ulkoreuna_reika WHERE NOT ympyra AND NOT risteys), (SELECT count(*) FROM risteys_alue)",
+        [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap()
 }
 
 /// Äänestetyn etäisyyden tasoitus kuten tieverkon rakennuksessa (tietomalli.md, "Viivan tasoitus"): geom::mediaani9 kullekin
@@ -910,7 +921,11 @@ mod testit {
         let con = duckdb::Connection::open_in_memory().unwrap();
         con.execute_batch("LOAD spatial;
 CREATE TABLE tie (taso BIGINT, ympyra BOOLEAN, geom GEOMETRY);
-CREATE TABLE ulkoreuna (tie BIGINT, taso BIGINT, g GEOMETRY);").unwrap();
+CREATE TABLE ulkoreuna (tie BIGINT, taso BIGINT, g GEOMETRY);
+CREATE TABLE poikki (pid BIGINT, x DOUBLE, y DOUBLE);
+CREATE TABLE pala_paate (pid BIGINT, x DOUBLE, y DOUBLE);
+CREATE TABLE suu (pid BIGINT);
+CREATE TABLE reuna (pid BIGINT, rx DOUBLE, ry DOUBLE);").unwrap();
         con.execute_batch(&format!("INSERT INTO ulkoreuna VALUES (1, 0, ST_GeomFromText('{ulkoreuna}'))")).unwrap();
         if ympyra {
             con.execute_batch("INSERT INTO tie VALUES (0, true, ST_GeomFromText('LINESTRING(5 5,25 5,25 25,5 25,5 5)'))").unwrap();
@@ -918,14 +933,43 @@ CREATE TABLE ulkoreuna (tie BIGINT, taso BIGINT, g GEOMETRY);").unwrap();
         con
     }
 
+    /// Risteyssuut (pid, solmun x, solmun y, suupisteen x, suupisteen y): suupiste ja sen pala päättyy solmuun.
+    fn risteys_testi(con: &duckdb::Connection, suut: &[(i64, f64, f64, f64, f64)]) {
+        for &(pid, sx, sy, x, y) in suut {
+            con.execute("INSERT INTO poikki VALUES (?, ?, ?)", duckdb::params![pid, x, y]).unwrap();
+            con.execute("INSERT INTO pala_paate VALUES (?, ?, ?)", duckdb::params![pid, sx, sy]).unwrap();
+            con.execute("INSERT INTO suu VALUES (?)", duckdb::params![pid]).unwrap();
+        }
+    }
+
     const KESKISAAREKE: &str = "POLYGON((0 0,30 0,30 30,0 30,0 0),(10 10,20 10,20 20,10 20,10 10))";
     const KESKISAAREKE_JA_RAKO: &str = "POLYGON((0 0,30 0,30 30,0 30,0 0),(10 10,20 10,20 20,10 20,10 10),(6 6,8 6,8 8,6 8,6 6))";
     const RAKO_VAIN: &str = "POLYGON((0 0,30 0,30 30,0 30,0 0),(6 6,8 6,8 8,6 8,6 6))";
+    /// T-risteyksen rako: 2 × 0,8 m reikä solmun (20, 16) suupisteiden kolmion sisällä.
+    const RISTEYS_REIKA: &str = "POLYGON((0 0,40 0,40 40,0 40,0 0),(19 14.6,21 14.6,21 15.4,19 15.4,19 14.6))";
 
+    /// Kortteli: neljä katua kehänä (30 m neliö), keskellä iso reikä. Jokaisessa kulmassa on risteyssolmu, jonka suupisteet ovat
+    /// kulman lähellä, joten reikä ei ole minkään risteysalueen sisällä.
     #[test]
-    fn risteyksen_reika_taytetaan() {
+    fn kortteli_reika_sailyy() {
         let con = ulkoreuna_testi(KESKISAAREKE, false);
-        assert_eq!(ulkoreuna_raja(&con), (1, 0, 0), "reikä on, mutta ei liikenneympyrää");
+        risteys_testi(&con, &[(1, 0.0, 0.0, 2.0, 0.0), (2, 0.0, 0.0, 0.0, 2.0), (3, 0.0, 0.0, 4.0, 4.0),
+            (4, 30.0, 0.0, 28.0, 0.0), (5, 30.0, 0.0, 30.0, 2.0), (6, 30.0, 0.0, 26.0, 4.0),
+            (7, 30.0, 30.0, 28.0, 30.0), (8, 30.0, 30.0, 30.0, 28.0), (9, 30.0, 30.0, 26.0, 26.0),
+            (10, 0.0, 30.0, 2.0, 30.0), (11, 0.0, 30.0, 0.0, 28.0), (12, 0.0, 30.0, 4.0, 26.0)]);
+        assert_eq!(ulkoreuna_raja(&con), (1, 0, 1, 4), "reikä ei ole risteysalueessa, joten se säilyy");
+        let rivit: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja", [], |r| r.get(0)).unwrap();
+        assert_eq!(rivit, 2, "ulkorengas ja säilynyt iso reikä");
+        let reika: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja WHERE ST_XMin(g) = 10", [], |r| r.get(0)).unwrap();
+        assert_eq!(reika, 1, "kadun sisäreuna on olemassa");
+    }
+
+    /// T-risteyksen rako: reikä on kokonaan solmun suupisteiden kolmion sisällä, joten se täytetään.
+    #[test]
+    fn risteyksen_rako_taytetaan() {
+        let con = ulkoreuna_testi(RISTEYS_REIKA, false);
+        risteys_testi(&con, &[(1, 20.0, 16.0, 16.0, 16.0), (2, 20.0, 16.0, 24.0, 16.0), (3, 20.0, 16.0, 20.0, 14.0)]);
+        assert_eq!(ulkoreuna_raja(&con), (1, 0, 0, 1), "reikä on risteysalueessa");
         let rivit: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja", [], |r| r.get(0)).unwrap();
         assert_eq!(rivit, 1, "reunalla on vain ulkorengas");
     }
@@ -933,7 +977,7 @@ CREATE TABLE ulkoreuna (tie BIGINT, taso BIGINT, g GEOMETRY);").unwrap();
     #[test]
     fn liikenneympyran_keskisaarekkeen_reika_sailyy() {
         let con = ulkoreuna_testi(KESKISAAREKE, true);
-        assert_eq!(ulkoreuna_raja(&con), (1, 1, 1), "reikä sisältää kehän keskipisteen");
+        assert_eq!(ulkoreuna_raja(&con), (1, 1, 0, 0), "reikä sisältää kehän keskipisteen");
         let rivit: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja", [], |r| r.get(0)).unwrap();
         assert_eq!(rivit, 2, "ulkorengas ja säilynyt keskisaareke");
         let saareke: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja WHERE ST_XMin(g) = 10", [], |r| r.get(0)).unwrap();
@@ -941,23 +985,23 @@ CREATE TABLE ulkoreuna (tie BIGINT, taso BIGINT, g GEOMETRY);").unwrap();
     }
 
     #[test]
-    fn kehan_toinen_reika_taytetaan() {
-        // Keskisaareke säilyy, mutta kehäalueella oleva toinen reikä (6–8 m, ei keskellä) täytetään.
+    fn kehan_rako_ilman_risteysta_sailyy() {
+        // Keskisaareke säilyy. Kehäalueella oleva toinen reikä (6–8 m, ei keskellä) ei ole risteysalueessa, joten se säilyy.
         let con = ulkoreuna_testi(KESKISAAREKE_JA_RAKO, true);
-        assert_eq!(ulkoreuna_raja(&con), (2, 1, 1), "kaksi reikää, vain keskisaareke säilyy");
+        assert_eq!(ulkoreuna_raja(&con), (2, 1, 1, 0), "kaksi reikää, molemmat säilyvät");
         let rivit: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja", [], |r| r.get(0)).unwrap();
-        assert_eq!(rivit, 2, "ulkorengas ja keskisaareke, ei toisen reiän reunaa");
+        assert_eq!(rivit, 3, "ulkorengas, keskisaareke ja rako");
         let rako: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja WHERE ST_XMin(g) = 6", [], |r| r.get(0)).unwrap();
-        assert_eq!(rako, 0, "toisen reiän reunaa ei ole");
+        assert_eq!(rako, 1, "rako säilyy");
     }
 
     #[test]
-    fn kehä_ilman_reikaa_keskipisteessa_taytetaan_kaikki() {
-        // Kehä on, mutta sen keskipisteessä ei ole reikää: ainoa reikä (6–8 m) täytetään.
+    fn kehan_rako_ilman_keskisaareketta_sailyy() {
+        // Kehä on, mutta sen keskipisteessä ei ole reikää: ainoa reikä (6–8 m) ei ole risteysalueessa, joten se säilyy.
         let con = ulkoreuna_testi(RAKO_VAIN, true);
-        assert_eq!(ulkoreuna_raja(&con), (1, 0, 1), "reikä on, mutta keskipiste ei ole reiässä");
+        assert_eq!(ulkoreuna_raja(&con), (1, 0, 1, 0), "reikä on, mutta keskipiste ei ole reiässä");
         let rivit: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja", [], |r| r.get(0)).unwrap();
-        assert_eq!(rivit, 1, "reunalla on vain ulkorengas");
+        assert_eq!(rivit, 2, "ulkorengas ja rako");
     }
 
     /// Suun testi: tiet (tie, taso, viiva) ja renkaat (tie, rengas). Poikkileikkaukset, palat ja suu-SQL kuten reunaaanestys.
