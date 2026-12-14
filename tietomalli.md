@@ -572,6 +572,28 @@ Kullakin kulkutavalla on oma segmenttinsä ja oma viivansa. Etäisyys mitataan k
 
 **Päätös 12.12.2026.** Oletusleveys 6 m säilyy, ja väylällä on aina vähintään kaksi kaistaa. **Peruste.** Käyttäjän päätös 12.12.2026, sanamuoto sessiorepossa. Kaksi kulkutapaa ei koskaan ole samalla viivalla, joten viivojen jättäminen keskiviivalle ei kelpaa. Oletusleveys on kaksi 3 m kaistaa.
 
+**Johdettu 14.12.2026, harmonisoinnin suunta.** Harmonisoinnissa risteysryhmän rivi kiinnitetään edustajaan vain olemassa olevaa sallittua polkua pitkin. Jos polkua ei ole, ryhmää ei yhdistetä ja tilanne kirjataan varoituksena. Johdettu tietomalli.md:529 (koordinaattori, ei käyttäjän päätös). Commit 3d16d90.
+
+**Johdettu 14.12.2026, leveysryhmä katkeaa risteykseen.** Saman levyisen osuuden leveysryhmä katkeaa risteyssolmuun, joten risteyksen eri puolilla olevat osuudet eivät jaa leveyttä. Johdettu tietomalli.md:125 (koordinaattori, ei käyttäjän päätös). Commitit 42799b1 ja b72ef40.
+
+**Johdettu 14.12.2026, pelkkien suupisteiden ryhmä.** Jos leveysryhmässä on vain suupisteitä, ryhmä saa leveyden saman tien ja puolen lähimmästä ei-suupisteestä. Jos sellaista ei ole, käytetään Digiroadin leveyden puolikasta ja muuten 3 m eli oletusleveyden 6 m puolikasta. Johdettu tietomalli.md:573 (koordinaattori, ei käyttäjän päätös). Commit e45718c.
+
+**Johdettu 14.12.2026, risteyssolmu asteesta.** Solmun aste lasketaan suunnista: läpikulkeva tie antaa 2 ja solmuun päättyvä tie 1. Risteyssolmu on solmu, jonka aste on vähintään 3. Risteyssolmun kohdalla oleva poikkileikkaus on aina suu. Johdettu tietomalli.md:125 (koordinaattori, ei käyttäjän päätös). Commitit 1b0b22f ja f756265.
+
+**Johdettu 14.12.2026, säteen osuma.** Poikkileikkauksen säteen osuma toiseen tiehen tekee pisteestä suun vain, jos osuttu tie kulkee pisteen palan jommankumman pään risteyssolmun kautta. Saman liikenneympyrän kehän palat eivät ole toistensa osumia. Johdettu tietomalli.md:125 (koordinaattori, ei käyttäjän päätös). Commit 889f3a7.
+
+**Johdettu 14.12.2026, reiät.** Ulkoreunan reikä täytetään, ellei se ole kortteli tai liikenneympyrän keskisaareke. Kortteli on reikä, jonka sisällä on OSM-keskiviivoista muodostetun pinnan sisäpiste. Keskisaareke on reikä, jonka sisällä on liikenneympyrän kehän keskipiste. Johdettu käyttäjän sanoista 14.12.2026 "jos risteyksellä on reunat, sen sisään ei jätetä reunoja jos ei ole liikenneympyrä" ja tietomalli.md:565 (koordinaattori, ei käyttäjän päätös). Commitit 4ccfc5d ja caea384.
+
+**Johdettu 14.12.2026, tien päätepiste.** Tien viimeinen piste on poikkileikkaus, joten reuna ulottuu tien loppuun. Johdettu tietomalli.md:565 (koordinaattori, ei käyttäjän päätös). Commit 54fa8b5.
+
+**Johdettu 14.12.2026, Digiroad-linkin valinta.** Poikkileikkauksen Digiroad-linkki valitaan järjestyksessä taso, nimi, lähin. Sillan piste (OSM `bridge` tai `layer` > 0) valitsee ensin siltalinkin (`SILTA_ALIK` > 0). Maantason piste ohittaa siltalinkin, jos hakusäteellä on muu linkki. Seuraavaksi valitaan linkki, jonka `TIENIMI_SU` on sama kuin OSM-tien `name`, ja muuten lähin. `SILTA_ALIK`-koodit ovat Digitraffic Road Network, Tietolajien kuvaus 2/2026, luku 4.1.5: −11 tunneli, −3 ja −2 maan pinnan alla, −1 alikulku, 0 maan pinnalla ja 1–5 silta tasoilla 1–5. Johdettu tietomalli.md:544 (koordinaattori, ei käyttäjän päätös). Commitit a9c5f35 ja 3189eba.
+
+**Avoimet asiat 14.12.2026, reunaäänestys.**
+
+- Rinnakkaiset ajoradat: säteen osuma lähes samansuuntaiseen yksisuuntaiseen ajorataan, 646 suupistettä 47 palassa alueella 00430. Samaan asiaan kuuluu rampin ja pääväylän limitys, esimerkiksi tiet 114 ja 179.
+- 90 suppiloryhmää.
+- 24 yhden pisteen leveysryhmää, joissa lähin Digiroad-viiva poikkeaa vain suunnaltaan.
+
 ```text
 keskiviiva 0                    0,25 W        0,375 W       reuna 0,5 W
 |                               |             |             |
