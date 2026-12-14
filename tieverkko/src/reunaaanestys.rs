@@ -13,7 +13,7 @@
 //! viiva-osm-tie.geojson, polygoni-hki-ajorata-alue.geojson ja viiva-digiroad-leveys.geojson. RASTERIT sisältää
 //! ETULIITE-luokat.bin/.hdr (uint8) ja ETULIITE-korkeus.bin/.hdr (float32, nodata -9999), samassa 0,25 m:n hilassa.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 const VALI_M: f64 = 2.0;
@@ -94,15 +94,15 @@ fn reunakivi(z: &Rasteri<f32>, l: &Rasteri<u8>, x: f64, y: f64, nx: f64, ny: f64
     Some((d, b > a))
 }
 
-/// Poikkileikkaukset viivan c pisteistä VALI_M:n välein: (järjestys, x, y, oikea normaali nx, ny).
-fn poikkileikkaukset(c: &[(f64, f64)]) -> Vec<(usize, f64, f64, f64, f64)> {
+/// Poikkileikkaukset viivan c pisteistä VALI_M:n välein: (järjestys, x, y, oikea normaali nx, ny, matka alusta s).
+fn poikkileikkaukset(c: &[(f64, f64)]) -> Vec<(usize, f64, f64, f64, f64, f64)> {
     let mut out = vec![]; let mut seur = 0.0; let mut kuljettu = 0.0;
     for w in c.windows(2) {
         let (dx, dy) = (w[1].0 - w[0].0, w[1].1 - w[0].1); let l = (dx * dx + dy * dy).sqrt();
         if l <= 0.0 { continue; }
         while seur <= kuljettu + l {
             let t = (seur - kuljettu) / l;
-            out.push((out.len(), w[0].0 + dx * t, w[0].1 + dy * t, dy / l, -dx / l));
+            out.push((out.len(), w[0].0 + dx * t, w[0].1 + dy * t, dy / l, -dx / l, seur));
             seur += VALI_M;
         }
         kuljettu += l;
@@ -189,6 +189,41 @@ fn solmut_asteesta(tiet: &[(i64, Vec<(f64, f64)>)]) -> Vec<(i64, f64, f64)> {
         .map(|((t, xb, yb), _)| (t, f64::from_bits(xb), f64::from_bits(yb))).collect()
 }
 
+/// Risteyssolmut joukkona (taso, x-bitit, y-bitit): tien pisteen solmuus tarkistetaan tarkoilla koordinaateilla, kuten solmut_asteesta.
+fn solmu_joukko(solmut: &[(i64, f64, f64)]) -> HashSet<(i64, u64, u64)> {
+    solmut.iter().map(|&(t, x, y)| (t, x.to_bits(), y.to_bits())).collect()
+}
+
+/// Tien risteyssolmut matkan mukaan: (matka alkupäästä, x, y) järjestyksessä. Solmu kelpaa vain samalla tasolla kuin tie.
+fn solmut_viivalla(c: &[(f64, f64)], taso: i64, solmut: &HashSet<(i64, u64, u64)>) -> Vec<(f64, f64, f64)> {
+    let mut out = vec![]; let mut matka = 0.0;
+    for (j, &(x, y)) in c.iter().enumerate() {
+        if j > 0 { let (dx, dy) = (x - c[j - 1].0, y - c[j - 1].1); matka += (dx * dx + dy * dy).sqrt(); }
+        if solmut.contains(&(taso, x.to_bits(), y.to_bits())) { out.push((matka, x, y)); }
+    }
+    out
+}
+
+/// Pisteen palan päiden risteyssolmut: viimeinen solmu ennen matkaa s ja ensimmäinen solmu sen jälkeen. Tien pää ei ole solmu,
+/// joten pään puolella palalla ei ole solmua. Peruste: tietomalli.md, Risteys (rivi 123).
+fn palan_paatteet(solmut: &[(f64, f64, f64)], s: f64) -> Vec<(f64, f64)> {
+    solmut.iter().filter(|v| v.0 <= s).last().into_iter().chain(solmut.iter().find(|v| v.0 > s))
+        .map(|v| (v.1, v.2)).collect()
+}
+
+/// Suupisteet (taulu suu). Säteen osuma tiehen o kelpaa suuksi vain, jos o kulkee pisteen palan päiden risteyssolmun kautta
+/// (taulu pala_paate). Peruste: tietomalli.md, Risteys (rivi 123): risteys on jaettu OSM-solmu, joten suu on risteyksessä, ei missä
+/// tahansa kohdassa, jossa tiet koskettavat. 1+1-liitos ei ole risteys eikä tee suuta. Saman liikenneympyrän kehä (tie_rengas)
+/// ei kelpaa toistensa osumiksi, joten vastakkainen kehäpala saarekkeen yli ei ole suu. Solmu-suu säilyy ennallaan.
+fn suu_sql() -> String {
+    format!("CREATE TABLE suu AS SELECT pid FROM (
+  SELECT DISTINCT p.pid FROM poikki p JOIN tie t ON t.tie = p.tie JOIN tie o ON o.tie <> t.tie AND o.taso = t.taso AND ST_Intersects(t.geom, o.geom)
+    WHERE ST_Intersects(ST_MakeLine(ST_Point(p.x, p.y), ST_Point(p.x + p.nx * {SADE_M}, p.y + p.ny * {SADE_M})), o.geom)
+      AND NOT EXISTS (SELECT 1 FROM tie_rengas a JOIN tie_rengas b ON b.rengas = a.rengas WHERE a.tie = t.tie AND b.tie = o.tie)
+      AND EXISTS (SELECT 1 FROM pala_paate pp WHERE pp.pid = p.pid AND ST_Intersects(o.geom, ST_Point(pp.x, pp.y)))
+  UNION SELECT pid FROM solmu_suu);")
+}
+
 struct Solmut { ruudut: HashMap<(i64, i64, i64), Vec<(f64, f64)>> }
 
 /// Ruudun koko on VALI_M/2, joten solmun etsintä riittää 3×3 ruudun naapurustossa.
@@ -267,7 +302,8 @@ CREATE TABLE dr AS SELECT row_number() OVER () dr_id, ARVO arvo, geom FROM ST_Re
 CREATE TABLE poikki (pid BIGINT, tie BIGINT, i BIGINT, puoli VARCHAR, x DOUBLE, y DOUBLE, nx DOUBLE, ny DOUBLE);
 CREATE TABLE aani (pid BIGINT, lahde VARCHAR, d DOUBLE);
 CREATE TABLE piennar (pid BIGINT, d DOUBLE);
-CREATE TABLE solmu_suu (pid BIGINT);",
+CREATE TABLE solmu_suu (pid BIGINT);
+CREATE TABLE pala_paate (pid BIGINT, x DOUBLE, y DOUBLE);",
         q("viiva-osm-tie.geojson"), ajoneuvo.join(","), q("polygoni-hki-ajorata-alue.geojson"), q("viiva-digiroad-leveys.geojson"))).unwrap();
     // Poikkileikkaukset ja laseräänet Rustissa.
     let mut st = con.prepare("SELECT tie, width, ST_AsGeoJSON(geom), taso FROM tie ORDER BY tie").unwrap();
@@ -279,6 +315,7 @@ CREATE TABLE solmu_suu (pid BIGINT);",
     }).collect();
     let solmu_pisteet = solmut_asteesta(&geometriat);
     let solmu_n = solmu_pisteet.len();
+    let solmu_set = solmu_joukko(&solmu_pisteet);
     let solmut = Solmut::new(&solmu_pisteet);
     let mut pid = 0i64;
     let mut solmu_pisteita = 0usize;
@@ -287,13 +324,17 @@ CREATE TABLE solmu_suu (pid BIGINT);",
         let mut aa = con.appender("aani").unwrap();
         let mut pn = con.appender("piennar").unwrap();
         let mut ss = con.appender("solmu_suu").unwrap();
+        let mut pp = con.appender("pala_paate").unwrap();
         for (tie, width, gj, taso) in &tiet {
             let g: serde_json::Value = serde_json::from_str(gj).unwrap();
             let c: Vec<(f64, f64)> = g["coordinates"].as_array().unwrap().iter().map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap())).collect();
-            for (i, x, y, nx, ny) in poikkileikkaukset(&c) {
+            let sol = solmut_viivalla(&c, *taso, &solmu_set);
+            for (i, x, y, nx, ny, s) in poikkileikkaukset(&c) {
                 for (puoli, sx) in [("oikea", 1.0), ("vasen", -1.0)] {
                     let (ux, uy) = (nx * sx, ny * sx);
                     ap.append_row(duckdb::params![pid, tie, i as i64, puoli, x, y, ux, uy]).unwrap();
+                    // Palan päiden risteyssolmut (tietomalli.md, Risteys, rivi 123): suu vaatii, että osuttu tie kulkee näiden kautta.
+                    for (px, py) in palan_paatteet(&sol, s) { pp.append_row(duckdb::params![pid, px, py]).unwrap(); }
                     // laser_asfaltti (pintaluokka) pois äänestyksestä, vain korkeusrasteri. Käyttäjä 14.12.2026: "ota harmaa kerros
                     // pois ja jätä pelkkä rasteri/tienreunuskivi", "pitäisi olla vain korkeusrasteri".
                     if std::env::var_os("TIEVERKKO_LASER_ASFALTTI").is_some() { if let Some(d) = asfaltti(&l, x, y, ux, uy) { aa.append_row(duckdb::params![pid, "laser_asfaltti", d]).unwrap(); } }
@@ -415,13 +456,10 @@ FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, 
     }
     let suu_aanet = std::env::var("TIEVERKKO_SUU").map(|v| v != "ei").unwrap_or(true);
     let leveys_suu = leveys_suu_sql();
-    // Suu = risteyssolmun piste (solmu_suu, tietomalli.md rivi 123) tai säteen leikkaama toinen saman tason tie. Säteen testi jää
-    // lisäehdoksi muille pisteille.
+    // Suu = risteyssolmun piste (solmu_suu, tietomalli.md rivi 123) tai säteen leikkaama toinen saman tason tie, jonka täytyy
+    // kulkea pisteen palan päiden risteyssolmun kautta (suu_sql, Johdettu tietomalli.md:123 (koordinaattori 14.12.2026, ei käyttäjän päätös), tietomalli.md rivi 123).
+    con.execute_batch(&suu_sql()).unwrap();
     con.execute_batch(&format!("
-CREATE TABLE suu AS SELECT pid FROM (
-  SELECT DISTINCT p.pid FROM poikki p JOIN tie t ON t.tie = p.tie JOIN tie o ON o.tie <> t.tie AND o.taso = t.taso AND ST_Intersects(t.geom, o.geom)
-    WHERE ST_Intersects(ST_MakeLine(ST_Point(p.x, p.y), ST_Point(p.x + p.nx * {SADE_M}, p.y + p.ny * {SADE_M})), o.geom)
-  UNION SELECT pid FROM solmu_suu);
 -- Leveyden ryhmä. Käyttäjä 14.12.2026: sitä voi käyttää koko sille osuudelle mikä on ilmoitetusti saman leveyksistä.
 -- Osuus on Digiroadin leveysviiva (dr_id), jonka ilmoittama leveys on sama koko viivalla. Poikkileikkauksen lähin dr-viiva
 -- SADE_M:n sisällä (sama haku kuin digiroad-äänessä) antaa ryhmän (dr_id, vali, vali_puoli). Ryhmä ei jatku risteyksen yli:
@@ -892,5 +930,66 @@ CREATE TABLE ulkoreuna (tie BIGINT, taso BIGINT, g GEOMETRY);").unwrap();
         assert_eq!(ulkoreuna_raja(&con), (1, 0, 1), "reikä on, mutta keskipiste ei ole reiässä");
         let rivit: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja", [], |r| r.get(0)).unwrap();
         assert_eq!(rivit, 1, "reunalla on vain ulkorengas");
+    }
+
+    /// Suun testi: tiet (tie, taso, viiva) ja renkaat (tie, rengas). Poikkileikkaukset, palat ja suu-SQL kuten reunaaanestys.
+    /// Palauttaa suupisteet (x, y, puoli).
+    fn suu_testi(tiet: &[(i64, i64, Vec<(f64, f64)>)], renkaat: &[(i64, i64)]) -> Vec<(f64, f64, String)> {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("LOAD spatial;
+CREATE TABLE tie (tie BIGINT, taso BIGINT, geom GEOMETRY);
+CREATE TABLE tie_rengas (tie BIGINT, rengas BIGINT);
+CREATE TABLE poikki (pid BIGINT, tie BIGINT, i BIGINT, puoli VARCHAR, x DOUBLE, y DOUBLE, nx DOUBLE, ny DOUBLE);
+CREATE TABLE pala_paate (pid BIGINT, x DOUBLE, y DOUBLE);
+CREATE TABLE solmu_suu (pid BIGINT);").unwrap();
+        let geometriat: Vec<(i64, Vec<(f64, f64)>)> = tiet.iter().map(|(_, taso, c)| (*taso, c.clone())).collect();
+        let joukko = solmu_joukko(&solmut_asteesta(&geometriat));
+        let mut pid = 0i64;
+        for (t, taso, c) in tiet {
+            let wkt = format!("LINESTRING({})", c.iter().map(|(x, y)| format!("{x} {y}")).collect::<Vec<_>>().join(","));
+            con.execute("INSERT INTO tie VALUES (?, ?, ST_GeomFromText(?))", duckdb::params![*t, *taso, wkt]).unwrap();
+            for &(tr, r) in renkaat { if tr == *t { con.execute("INSERT INTO tie_rengas VALUES (?, ?)", duckdb::params![tr, r]).unwrap(); } }
+            let sol = solmut_viivalla(c, *taso, &joukko);
+            for (i, x, y, nx, ny, s) in poikkileikkaukset(c) {
+                for (puoli, sx) in [("oikea", 1.0), ("vasen", -1.0)] {
+                    let (ux, uy) = (nx * sx, ny * sx);
+                    con.execute("INSERT INTO poikki VALUES (?, ?, ?, ?, ?, ?, ?, ?)", duckdb::params![pid, *t, i as i64, puoli, x, y, ux, uy]).unwrap();
+                    for (px, py) in palan_paatteet(&sol, s) { con.execute("INSERT INTO pala_paate VALUES (?, ?, ?)", duckdb::params![pid, px, py]).unwrap(); }
+                    pid += 1;
+                }
+            }
+        }
+        con.execute_batch(&suu_sql()).unwrap();
+        let mut st = con.prepare("SELECT p.x, p.y, p.puoli FROM poikki p JOIN suu s USING (pid)").unwrap();
+        st.query_map([], |r| Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?, r.get::<_, String>(2)?))).unwrap().map(|x| x.unwrap()).collect()
+    }
+
+    #[test]
+    fn rinnakkainen_ajorata_ei_ole_suu_ilman_solmua() {
+        // Tie 1 kulkee x-akselilla. Ajorata 2 kulkee 10 m pohjoisessa ja koskettaa tietä vain päässä (100, 0), 1+1-liitoksessa.
+        let suut = suu_testi(&[(1, 0, vec![(0.0, 0.0), (100.0, 0.0)]), (2, 0, vec![(50.0, 10.0), (90.0, 10.0), (100.0, 0.0)])], &[]);
+        assert!(suut.is_empty(), "1+1-liitos kaukana ei ole suu: {suut:?}");
+    }
+
+    #[test]
+    fn t_risteyksen_sivutie_on_suu_palan_paassa() {
+        // Tie 1 kulkee x-akselilla ja sen välipisteenä on solmu (20, 0). Sivutie 2 alkaa solmusta ja kulkee vinosti pohjoiseen.
+        // Piste (14, 0) on palassa, jonka loppu on solmussa (20, 0). Pohjoinen säde osuu sivutiehen pisteessä (14, 18).
+        let suut = suu_testi(&[(1, 0, vec![(0.0, 0.0), (20.0, 0.0), (100.0, 0.0)]), (2, 0, vec![(20.0, 0.0), (10.0, 30.0)])], &[]);
+        assert!(suut.iter().any(|(x, y, p)| *x == 14.0 && *y == 0.0 && p == "vasen"), "T-risteyksen sivutie on suu: {suut:?}");
+    }
+
+    #[test]
+    fn liikenneympyran_vastakkainen_kehapala_ei_ole_suu() {
+        // Kehä 5–25 m on kahdessa palassa (tie 1 ja 2, rengas 1). Solmu (25, 25) on haaran (tie 3) kohdalla, joten tie 1:n
+        // pisteen (15, 5) palan loppu on solmussa ja tie 2 kulkee sen kautta. Pohjoinen säde osuu tie 2:een saarekkeen yli.
+        let a = (1, 0, vec![(5.0, 5.0), (25.0, 5.0), (25.0, 25.0)]);
+        let b = (2, 0, vec![(25.0, 25.0), (5.0, 25.0), (5.0, 5.0)]);
+        let haara = (3, 0, vec![(25.0, 25.0), (40.0, 40.0)]);
+        let osuu = |s: &Vec<(f64, f64, String)>| s.iter().any(|(x, y, p)| *x == 15.0 && *y == 5.0 && p == "vasen");
+        let ilman = suu_testi(&[a.clone(), b.clone(), haara.clone()], &[]);
+        assert!(osuu(&ilman), "ilman kehäehtoa osuma kelpaisi: {ilman:?}");
+        let kehassa = suu_testi(&[a, b, haara], &[(1, 1), (2, 1)]);
+        assert!(!osuu(&kehassa), "saman kehän pala ei ole suu: {kehassa:?}");
     }
 }
