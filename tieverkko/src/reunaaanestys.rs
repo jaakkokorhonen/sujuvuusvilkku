@@ -59,6 +59,9 @@ fn kaltevuus(z: &Rasteri<f32>, r: usize, c: usize) -> Option<f32> {
 
 
 /// Asfaltin raja: matka keskeltä ensimmäiseen ei-asfalttipikseliin, kun se on luokkaa 0 (muu) tai 2 (sora tai hiekka).
+/// Rasterin luokat (ENVI uint8, luokat.bin): 0 muu, 1 asfaltti, 2 hiekka tai sora, 3 varjo, 4 nodata. Lähde:
+/// /Volumes/pullautus/pinnat-00430/luokittele.py, tiedoston alun kommentti (kynnykset: asfaltti s < 0,12 ja v 0,25-0,75,
+/// varjo v < 0,25, nodata-pikselit 4).
 fn asfaltti(l: &Rasteri<u8>, x: f64, y: f64, nx: f64, ny: f64) -> Option<f64> {
     if l.arvo(x, y)? != 1 { return None; }
     let askel = l.p / 2.0; let mut s = 0.0;
@@ -70,7 +73,8 @@ fn asfaltti(l: &Rasteri<u8>, x: f64, y: f64, nx: f64, ny: f64) -> Option<f64> {
 }
 
 /// Reunakivi, käyttäjä 13.12.2026: "kohta, jossa kaltevuus laskee selvästi ympäristöään jyrkemmäksi". Säteen jyrkin kohta ennen
-/// ensimmäistä pikseliä, joka ei ole maanpintaa (luokka 1 asfaltti tai 2 sora tai hiekka). Rakennukset, puut ja varjot jäävät pois,
+/// ensimmäistä pikseliä, joka ei ole maanpintaa (luokka 1 asfaltti tai 2 sora tai hiekka; luokat 0 muu, 3 varjo, 4 nodata
+/// ovat katsottu ei-maanpinnaksi, ks. asfaltti-funktion kommentti ja luokittele.py). Rakennukset, puut ja varjot jäävät pois,
 /// eikä kiinteää kaltevuusrajaa tarvita. Ei ääntä, jos säde ei ala maanpinnalta. Palauttaa matkan ja suunnan: true, kun maanpinta
 /// nousee tieltä poispäin. Käyttäjä 13.12.2026: "jos on nouseva, on reunakivi ja ajorata loppuu siihen" ja "jos on laskeva,
 /// asvaltin ja pientareen välissä kulkee jalankulkija. tai jos on reunaviiva, reunaviivan ja pientareen välissä".
@@ -377,9 +381,9 @@ WITH r AS (SELECT tie, i, max(rx) FILTER (WHERE puoli = 'oikea') ox, max(ry) FIL
 q AS (SELECT *, lead(i) OVER w i2, lead(ox) OVER w ox2, lead(oy) OVER w oy2, lead(vx) OVER w vx2, lead(vy) OVER w vy2 FROM r WINDOW w AS (PARTITION BY tie ORDER BY i)),
 p0 AS (SELECT q.tie, ST_MakePolygon(ST_MakeLine([ST_Point(ox, oy), ST_Point(ox2, oy2), ST_Point(vx2, vy2), ST_Point(vx, vy), ST_Point(ox, oy)])) g
       FROM q WHERE i2 = i + 1)
-SELECT p0.tie, t.taso, p0.g, ST_IsValid(p0.g) kelpo FROM p0 JOIN tie t USING (tie);
-CREATE TABLE ulkoreuna_raja AS
-SELECT taso, unnest(ST_Dump(ST_LineMerge(ST_Boundary(ST_Union_Agg(ST_MakeValid(g)))))).geom g FROM ulkoreuna GROUP BY taso;").unwrap();
+SELECT p0.tie, t.taso, p0.g, ST_IsValid(p0.g) kelpo FROM p0 JOIN tie t USING (tie);").unwrap();
+    let (reiat, sailyi, alueet) = ulkoreuna_raja(&con);
+    log(&format!("ulkoreunan reiät {reiat}, täytetty {}, säilyi liikenneympyrän sisällä {sailyi}, liikenneympyröiden alueita {alueet}", reiat - sailyi));
     // Reviewin huolet 13.12.2026: epäkelvot nelikulmiot ennen ST_MakeValidia, puuttuvien nelikulmioiden osuus ja muun kuin
     // tason 0 tiet. Unioni tehdään tasoittain (OSM layer, muuten bridge 1 ja tunnel -1), koska päätöksen 13.12.2026 mukaan
     // eri tasolla kulkeva ajorata ei katkaise alla tai päällä kulkevan tien reunaa.
@@ -428,6 +432,34 @@ SELECT taso, unnest(ST_Dump(ST_LineMerge(ST_Boundary(ST_Union_Agg(ST_MakeValid(g
     }
     writeln!(f, "\n]}}").unwrap();
     log(&format!("äänestetyn reunan viivoja {n}"));
+}
+
+/// Ulkoreunan viivat tasoittain nelikulmioiden unionin rajasta. Käyttäjä 14.12.2026: "jos risteyksellä on reunat, sen sisään
+/// ei jätetä reunoja jos ei ole liikenneympyrä". Unionin sisärengas (reikä) on risteyksen sisään jäänyt reuna, joten se täytetään
+/// eli poistetaan ulkorenkaan kanssa.
+///
+/// Säilytettävä reikä on vain liikenneympyrän keskisaareke: se reikä, joka sisältää kehän keskipisteen. Kehä = OSM-tiet, joilla on
+/// junction=roundabout|circular, ST_Polygonize-kehäalueeksi (sama tunnistus kuin symmetriakerroksessa; yhdistetyt kehätiet yhtenä
+/// oliona). Keskipiste = kehäalueen ST_Centroid. Peruste: kehän sisällä oleva reikä, joka ei ole keskellä, on kehätien reunalle
+/// jäänyt aukko (asfalttirako), ei saareke, joten se täytetään. Keskipisteen sisältävää reikää ei rajoiteta koolla. Jos keskipiste
+/// ei ole missään reiässä, kaikki reiät täytetään. Palauttaa (reiät, säilyneet reiät, liikenneympyröiden alueet).
+fn ulkoreuna_raja(con: &duckdb::Connection) -> (i64, i64, i64) {
+    con.execute_batch("
+CREATE TABLE ympyra_alue AS SELECT g FROM (SELECT unnest(ST_Dump(p)).geom g FROM (SELECT ST_Polygonize(list(geom)) p FROM tie WHERE ympyra)) WHERE ST_GeometryType(g) = 'POLYGON';
+CREATE TABLE ympyra_keskus AS SELECT ST_Centroid(g) k FROM ympyra_alue;
+CREATE TABLE ulkoreuna_osa AS SELECT row_number() OVER () oid, taso, g FROM (SELECT taso, unnest(ST_Dump(ST_Union_Agg(ST_MakeValid(g)))).geom g FROM ulkoreuna GROUP BY taso);
+CREATE TABLE ulkoreuna_reika AS
+SELECT o.oid, k, ST_InteriorRingN(o.g, k) r, ST_MakePolygon(ST_InteriorRingN(o.g, k)) hp
+FROM ulkoreuna_osa o, LATERAL (SELECT unnest(range(1, ST_NumInteriorRings(o.g) + 1)) k) WHERE ST_GeometryType(o.g) = 'POLYGON';
+ALTER TABLE ulkoreuna_reika ADD COLUMN ympyra BOOLEAN;
+UPDATE ulkoreuna_reika SET ympyra = EXISTS (SELECT 1 FROM ympyra_keskus y WHERE ST_Contains(hp, y.k));
+CREATE TABLE ulkoreuna_taytetty AS
+SELECT o.oid, o.taso, CASE WHEN k.r IS NULL THEN ST_MakePolygon(ST_ExteriorRing(o.g)) ELSE ST_MakePolygon(ST_ExteriorRing(o.g), k.r) END g
+FROM ulkoreuna_osa o LEFT JOIN (SELECT oid, list(r) r FROM ulkoreuna_reika WHERE ympyra GROUP BY oid) k USING (oid);
+CREATE TABLE ulkoreuna_raja AS
+SELECT taso, unnest(ST_Dump(ST_LineMerge(ST_Boundary(ST_Union_Agg(g))))).geom g FROM ulkoreuna_taytetty GROUP BY taso;").unwrap();
+    con.query_row("SELECT (SELECT count(*) FROM ulkoreuna_reika), (SELECT count(*) FROM ulkoreuna_reika WHERE ympyra), (SELECT count(*) FROM ympyra_alue)",
+        [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap()
 }
 
 /// Äänestetyn etäisyyden tasoitus kuten tieverkon rakennuksessa (tietomalli.md, "Viivan tasoitus"): geom::mediaani9 kullekin
@@ -574,5 +606,60 @@ mod testit {
         let t = tasoita_patkittain(&s);
         // Pätkä 0..=2: mediaani [1,9,1] = 1 joka kohdassa. NULL säilyy. i=4 yksin. i=6..=8 [7,3,4] -> 4.
         assert_eq!(t, vec![Some(1.0), Some(1.0), Some(1.0), None, Some(5.0), Some(4.0), Some(4.0), Some(4.0)]);
+    }
+
+    /// Ulkoreuna 30 m neliöstä reikineen (WKT). Jos `ympyra`, kehä 5–25 m (ring-viiva), jonka keskipiste on (15, 15).
+    fn ulkoreuna_testi(ulkoreuna: &str, ympyra: bool) -> duckdb::Connection {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("LOAD spatial;
+CREATE TABLE tie (taso BIGINT, ympyra BOOLEAN, geom GEOMETRY);
+CREATE TABLE ulkoreuna (tie BIGINT, taso BIGINT, g GEOMETRY);").unwrap();
+        con.execute_batch(&format!("INSERT INTO ulkoreuna VALUES (1, 0, ST_GeomFromText('{ulkoreuna}'))")).unwrap();
+        if ympyra {
+            con.execute_batch("INSERT INTO tie VALUES (0, true, ST_GeomFromText('LINESTRING(5 5,25 5,25 25,5 25,5 5)'))").unwrap();
+        }
+        con
+    }
+
+    const KESKISAAREKE: &str = "POLYGON((0 0,30 0,30 30,0 30,0 0),(10 10,20 10,20 20,10 20,10 10))";
+    const KESKISAAREKE_JA_RAKO: &str = "POLYGON((0 0,30 0,30 30,0 30,0 0),(10 10,20 10,20 20,10 20,10 10),(6 6,8 6,8 8,6 8,6 6))";
+    const RAKO_VAIN: &str = "POLYGON((0 0,30 0,30 30,0 30,0 0),(6 6,8 6,8 8,6 8,6 6))";
+
+    #[test]
+    fn risteyksen_reika_taytetaan() {
+        let con = ulkoreuna_testi(KESKISAAREKE, false);
+        assert_eq!(ulkoreuna_raja(&con), (1, 0, 0), "reikä on, mutta ei liikenneympyrää");
+        let rivit: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja", [], |r| r.get(0)).unwrap();
+        assert_eq!(rivit, 1, "reunalla on vain ulkorengas");
+    }
+
+    #[test]
+    fn liikenneympyran_keskisaarekkeen_reika_sailyy() {
+        let con = ulkoreuna_testi(KESKISAAREKE, true);
+        assert_eq!(ulkoreuna_raja(&con), (1, 1, 1), "reikä sisältää kehän keskipisteen");
+        let rivit: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja", [], |r| r.get(0)).unwrap();
+        assert_eq!(rivit, 2, "ulkorengas ja säilynyt keskisaareke");
+        let saareke: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja WHERE ST_XMin(g) = 10", [], |r| r.get(0)).unwrap();
+        assert_eq!(saareke, 1, "säilyneen reunan x-alku on keskisaarekkeen reunalla");
+    }
+
+    #[test]
+    fn kehan_toinen_reika_taytetaan() {
+        // Keskisaareke säilyy, mutta kehäalueella oleva toinen reikä (6–8 m, ei keskellä) täytetään.
+        let con = ulkoreuna_testi(KESKISAAREKE_JA_RAKO, true);
+        assert_eq!(ulkoreuna_raja(&con), (2, 1, 1), "kaksi reikää, vain keskisaareke säilyy");
+        let rivit: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja", [], |r| r.get(0)).unwrap();
+        assert_eq!(rivit, 2, "ulkorengas ja keskisaareke, ei toisen reiän reunaa");
+        let rako: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja WHERE ST_XMin(g) = 6", [], |r| r.get(0)).unwrap();
+        assert_eq!(rako, 0, "toisen reiän reunaa ei ole");
+    }
+
+    #[test]
+    fn kehä_ilman_reikaa_keskipisteessa_taytetaan_kaikki() {
+        // Kehä on, mutta sen keskipisteessä ei ole reikää: ainoa reikä (6–8 m) täytetään.
+        let con = ulkoreuna_testi(RAKO_VAIN, true);
+        assert_eq!(ulkoreuna_raja(&con), (1, 0, 1), "reikä on, mutta keskipiste ei ole reiässä");
+        let rivit: i64 = con.query_row("SELECT count(*) FROM ulkoreuna_raja", [], |r| r.get(0)).unwrap();
+        assert_eq!(rivit, 1, "reunalla on vain ulkorengas");
     }
 }
