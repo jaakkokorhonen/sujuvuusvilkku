@@ -22,6 +22,8 @@
     <string name="paivitys_valmis_teksti">Napauta asentaaksesi päivityksen</string>
     <string name="paivitetty_otsikko">Sujuvuusvilkku päivitetty</string>
     <string name="paivitetty_teksti">Sujuvuusvilkku päivitetty, napauta jatkaaksesi tallennusta</string>
+    <string name="kaynnistetty_otsikko">Sujuvuusvilkku käynnistetty uudelleen</string>
+    <string name="kaynnistetty_teksti">Puhelin käynnistyi uudelleen, napauta jatkaaksesi tallennusta</string>
     <string name="kamera_kanava">Kojelautakameran käynnistys</string>
     <string name="kamera_kaynnistyy">Kojelautakamera käynnistyy</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Matkan tallennus</string>

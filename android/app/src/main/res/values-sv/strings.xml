@@ -20,6 +20,8 @@
     <string name="paivitys_valmis_teksti">Tryck för att installera uppdateringen</string>
     <string name="paivitetty_otsikko">Sujuvuusvilkku uppdaterad</string>
     <string name="paivitetty_teksti">Sujuvuusvilkku uppdaterad, tryck för att fortsätta inspelningen</string>
+    <string name="kaynnistetty_otsikko">Sujuvuusvilkku omstartad</string>
+    <string name="kaynnistetty_teksti">Telefonen startades om, tryck för att fortsätta inspelningen</string>
     <string name="kamera_kanava">Start av instrumentbrädeskamera</string>
     <string name="kamera_kaynnistyy">Instrumentbrädeskameran startar</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Inspelning av resa</string>

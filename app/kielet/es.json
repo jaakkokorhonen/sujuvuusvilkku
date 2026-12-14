@@ -155,7 +155,10 @@
       "bluetooth": "Bluetooth",
       "mikrofoni": "Micrófono",
       "aanitallenne": "Grabación de audio",
-      "kaatuminen": "Último cierre inesperado"
+      "kaatuminen": "Último cierre inesperado",
+      "taustasijainti": "Ubicación en segundo plano",
+      "pysaytys": "Recogida detenida",
+      "jumi": "Hilo de recogida bloqueado"
     },
     "tila": {
       "ei": "no se recoge",
@@ -165,13 +168,15 @@
       "virransaasto": "el ahorro de batería apaga el GPS con la pantalla apagada",
       "nakyvyys": "se inicia cuando la app está visible",
       "pois": "Bluetooth está apagado",
-      "lupa": "falta el permiso"
+      "lupa": "falta el permiso",
+      "taustasijainti": "no se reanuda sola tras reiniciar el teléfono, elige Permitir todo el tiempo para la ubicación"
     },
     "toiminto": {
       "virransaasto": "Ajustes de ahorro de batería",
       "luvat": "Permisos de la app",
       "sijainti": "Ajustes de ubicación",
       "bluetooth": "Ajustes de Bluetooth",
+      "taustasijainti": "Permitir todo el tiempo",
       "kuittaa": "Descartar"
     }
   },

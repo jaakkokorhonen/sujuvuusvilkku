@@ -2,7 +2,7 @@
  "tasks": [
   {
    "id": "U1",
-   "name": "tieverkot: scripts/rakenna-tieverkot.sh, Rust, mitattu 7.12.2026 noin 2,5 min",
+   "name": "tieverkot: cd tieverkko && cargo run --release -- tieverkot LAHDEKANSIO RAJAKANSIO ULOSKANSIO, mitattu 7.12.2026 noin 2,5 min",
    "kind": "script",
    "repo": "jaakkokorhonen/sujuvuusvilkku",
    "duration_min": 13,
@@ -10,14 +10,14 @@
   },
   {
    "id": "U2",
-   "name": "pohjakartat: scripts/rakenna-alueet.sh, vain kun Protomapsin kooste vaihtuu",
+   "name": "pohjakartat: cd tieverkko && cargo run --release -- pohjakartat RAJAKANSIO ULOSKANSIO, vain kun Protomapsin kooste vaihtuu",
    "kind": "script",
    "repo": "jaakkokorhonen/sujuvuusvilkku",
    "needs": []
   },
   {
    "id": "U3",
-   "name": "segmenttivertailu: scripts/vertaa-alueet.py VANHA UUSI",
+   "name": "tarkistus: cd tieverkko && cargo run --release -- tarkista UUSI",
    "kind": "script",
    "repo": "jaakkokorhonen/sujuvuusvilkku",
    "needs": [

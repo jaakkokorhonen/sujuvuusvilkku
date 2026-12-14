@@ -20,6 +20,8 @@
     <string name="paivitys_valmis_teksti">Toca para instalar la actualización</string>
     <string name="paivitetty_otsikko">Sujuvuusvilkku actualizada</string>
     <string name="paivitetty_teksti">Sujuvuusvilkku actualizada, toca para seguir grabando</string>
+    <string name="kaynnistetty_otsikko">Sujuvuusvilkku reiniciada</string>
+    <string name="kaynnistetty_teksti">El teléfono se reinició, toca para seguir grabando</string>
     <string name="kamera_kanava">Inicio de la cámara del salpicadero</string>
     <string name="kamera_kaynnistyy">La cámara del salpicadero se está iniciando</string>
     <string name="capacitor_background_geolocation_notification_channel_name">Grabación del trayecto</string>

@@ -1,0 +1,40 @@
+diff --git a/tiles/src/main/java/com/protomaps/basemap/Basemap.java b/tiles/src/main/java/com/protomaps/basemap/Basemap.java
+index 470bc3a..86bb5ee 100644
+--- a/tiles/src/main/java/com/protomaps/basemap/Basemap.java
++++ b/tiles/src/main/java/com/protomaps/basemap/Basemap.java
+@@ -307,12 +307,19 @@ public class Basemap extends ForwardingProfile {
+       // Add OSM and GeoPackage sources
+       planetiler
+         .addOsmSource("osm", Path.of("data", "sources", area + ".osm.pbf"), "geofabrik:" + area)
+-        .addShapefileSource("osm_water", sourcesDir.resolve("water-polygons-split-3857.zip"),
+-          "https://osmdata.openstreetmap.de/download/water-polygons-split-3857.zip")
+-        .addShapefileSource("osm_land", sourcesDir.resolve("land-polygons-split-3857.zip"),
+-          "https://osmdata.openstreetmap.de/download/land-polygons-split-3857.zip")
+         .addGeoPackageSource("landcover", sourcesDir.resolve("daylight-landcover.gpkg"),
+           "https://r2-public.protomaps.com/datasets/daylight-landcover.gpkg");
++      // Sujuvuusvilkku: vesi- ja maapolygonit voi antaa GeoPackagena polulla --osm_water_path=*.gpkg
++      for (String[] src : new String[][]{{"osm_water", "water"}, {"osm_land", "land"}}) {
++        Path def = sourcesDir.resolve(src[1] + "-polygons-split-3857.zip");
++        Path p = args.inputFile(src[0] + "_path", src[0] + " path", def);
++        if (p.toString().endsWith(".gpkg")) {
++          planetiler.addGeoPackageSource(src[0], p, null);
++        } else {
++          planetiler.addShapefileSource(src[0], def,
++            "https://osmdata.openstreetmap.de/download/" + src[1] + "-polygons-split-3857.zip");
++        }
++      }
+     }
+ 
+     Path pgfEncodingZip = sourcesDir.resolve("pgf-encoding.zip");
+diff --git a/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java b/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java
+index 03be049..6e68b96 100644
+--- a/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java
++++ b/tiles/src/main/java/com/protomaps/basemap/layers/Roads.java
+@@ -399,6 +399,7 @@ public class Roads implements ForwardingProfile.LayerPostProcessor, ForwardingPr
+       .setAttrWithMinzoom("ref", sf.getString("ref"), minZoomShieldText)
+       .setAttrWithMinzoom("oneway", sf.getString("oneway"), 14)
+       .setAttrWithMinzoom("access", sf.getTag("access"), 15)
++      .setAttrWithMinzoom("surface", sf.getString("surface"), 12)
+       // temporary attribute that gets removed in the post-process step
+       .setAttr("pm:highway", highway)
+       .setAttr("sort_rank", 400)

@@ -1,0 +1,4 @@
+# DuckDB-kirjasto Homebrew'stä, macOS: brew install duckdb. Muualla vaihda polku kirjaston kansioon.
+[env]
+DUCKDB_LIB_DIR = "/opt/homebrew/lib"
+PKG_CONFIG_PATH = "/opt/homebrew/lib/pkgconfig"

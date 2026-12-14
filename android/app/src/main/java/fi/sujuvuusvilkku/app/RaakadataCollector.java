@@ -232,6 +232,7 @@ class RaakadataCollector {
         @Override
         public void run() {
             flush();
+            viimeisinKirjoitus = System.currentTimeMillis();
             Handler h = handler;
             if (h != null) h.postDelayed(this, FLUSH_MS);
         }
@@ -244,11 +245,72 @@ class RaakadataCollector {
         reportPermissions();
         reportSavedStack();
         reportLastCrash();
+        reportLastStop();
         installCrashHandler();
+    }
+
+    /**
+     * Koko keruun pysäytyksen syy talteen. Todennettu 8.12.2026: 7.12. klo 22.14 kaikki lähteet pysähtyivät samalla
+     * sekunnilla elävässä prosessissa, eikä logcat ulottunut sinne. Syy säilyy SharedPreferencesissä logcatin
+     * kiertämisen yli ja näkyy tiedotteena seuraavassa käynnistyksessä.
+     */
+    private static final String PYSAYTYS = "keruun_pysaytys";
+    private static final String JUMI = "keruun_jumi";
+    /** Keruusäie on jumissa, jos kirjoitusta ei ole ollut tämän ajan. FLUSH_MS on paljon lyhyempi. */
+    private static final long JUMI_MS = 60_000;
+    private volatile long viimeisinKirjoitus;
+    private boolean jumiKirjattu;
+    private final Handler vahti = new Handler(android.os.Looper.getMainLooper());
+    private final Runnable vahtiAjo = new Runnable() {
+        @Override
+        public void run() {
+            if (!running) return;
+            long ika = System.currentTimeMillis() - viimeisinKirjoitus;
+            if (ika > JUMI_MS && !jumiKirjattu) {
+                jumiKirjattu = true;
+                HandlerThread t = thread;
+                StringBuilder sb = new StringBuilder("keruusäie jumissa " + ika / 1000 + " s");
+                if (t != null) for (StackTraceElement el : t.getStackTrace()) sb.append("\n  at ").append(el);
+                Log.w("Raakadata", sb.toString());
+                prefs.edit().putString(JUMI, new java.util.Date() + ": " + sb).commit();
+            } else if (ika <= JUMI_MS && jumiKirjattu) {
+                jumiKirjattu = false;
+                Log.i("Raakadata", "keruusäie jatkoi");
+            }
+            vahti.postDelayed(this, JUMI_MS / 2);
+        }
+    };
+
+    private void reportLastStop() {
+        String pysaytys = prefs.getString(PYSAYTYS, null);
+        String jumi = prefs.getString(JUMI, null);
+        if (pysaytys != null) ongelma("pysaytys", "tiedote", pysaytys, null);
+        if (jumi != null) ongelma("jumi", "tiedote", jumi, null);
+        prefs.edit().remove(PYSAYTYS).remove(JUMI).apply();
     }
 
     /** Puuttuvat luvat näkyvät ongelmana, koska etualapalvelu kaatuu ilman niitä. */
     private void reportPermissions() {
+        java.util.List<String> missing = missingPermissions();
+        lastMissing = missing;
+        if (!missing.isEmpty()) ongelma("luvat", "ei", String.join(", ", missing), "luvat");
+    }
+
+    private volatile java.util.List<String> lastMissing = new java.util.ArrayList<>();
+
+    /**
+     * Lähteet käynnistetään uudelleen, kun luvat muuttuvat keruun aikana. Ilman tätä asetuksista keruun jo
+     * käydessä myönnetty lupa ei käynnistä sijaintia, koska requestLocationUpdates kaatui aiemmin
+     * SecurityExceptioniin eikä yritystä uusittu. Todennettu 8.12.2026: lupa myönnettiin klo 3.42.01, mutta
+     * keruu alkoi vasta sovelluksen uudelleenkäynnistyksen jälkeen. startSources tarkistaa luvat uudelleen.
+     */
+    synchronized void recheckPermissions() {
+        if (missingPermissions().equals(lastMissing)) return;
+        if (!running || handler == null) return;
+        handler.post(this::restartSources);
+    }
+
+    private java.util.List<String> missingPermissions() {
         java.util.List<String> missing = new java.util.ArrayList<>();
         String[] perms = Build.VERSION.SDK_INT >= 33
                 ? new String[]{android.Manifest.permission.RECORD_AUDIO, android.Manifest.permission.CAMERA,
@@ -260,7 +322,7 @@ class RaakadataCollector {
                 missing.add(perm.substring(perm.lastIndexOf('.') + 1));
             }
         }
-        if (!missing.isEmpty()) ongelma("luvat", "ei", String.join(", ", missing), "luvat");
+        return missing;
     }
 
     private static final String CRASH_STACK = "kaatumisen_pino";
@@ -345,6 +407,10 @@ class RaakadataCollector {
     synchronized void start() {
         if (running) return;
         running = true;
+        Log.i("Raakadata", "keruu käynnistetty");
+        viimeisinKirjoitus = System.currentTimeMillis();
+        jumiKirjattu = false;
+        vahti.postDelayed(vahtiAjo, JUMI_MS / 2);
         thread = new HandlerThread("raakadata");
         thread.start();
         handler = new Handler(thread.getLooper());
@@ -357,9 +423,12 @@ class RaakadataCollector {
         context.registerReceiver(powerSaveReceiver, new IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), null, handler);
     }
 
-    synchronized void stop() {
+    synchronized void stop(String syy) {
         if (!running) return;
         running = false;
+        vahti.removeCallbacks(vahtiAjo);
+        Log.i("Raakadata", "keruu pysäytetty: " + syy);
+        prefs.edit().putString(PYSAYTYS, new java.util.Date() + ": " + syy).commit();
         prefs.unregisterOnSharedPreferenceChangeListener(prefsListener);
         try { context.unregisterReceiver(btReceiver); } catch (IllegalArgumentException ignored) { }
         try { context.unregisterReceiver(powerSaveReceiver); } catch (IllegalArgumentException ignored) { }

@@ -127,11 +127,11 @@ async function startRecording() {
     }
   } catch (e) {
     status(() => t('tila.sijaintiaEiSaatu', { virhe: (e as Error).message }), true);
-    await stopRecording();
+    await stopRecording(`sijaintia ei saatu: ${(e as Error).message}`);
   }
 }
 
-async function stopRecording() {
+async function stopRecording(syy: string) {
   if (stopWatching) await stopWatching();
   stopWatching = null;
   await transitionListener?.remove();
@@ -141,7 +141,7 @@ async function stopRecording() {
   renderModes();
   setDashcam(false);
   setNopeusnaytto(false);
-  await stopCollection();
+  await stopCollection(syy);
   // Odotetaan jonossa olevat pisteet ennen tallennuksen lopettamista.
   await queue;
   await recorder?.stop();
@@ -556,7 +556,7 @@ async function main() {
   if (!valitut.length) status(() => t('tila.valitseAlueet'));
 
   button.disabled = false;
-  button.addEventListener('click', () => (recording ? stopRecording() : startRecording()));
+  button.addEventListener('click', () => (recording ? stopRecording('tallennuspainike') : startRecording()));
   setupMenu();
   await setupPostinumeroDialog();
   setupVienti({
