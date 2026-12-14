@@ -261,6 +261,17 @@ impl Solmut {
     }
 }
 
+/// Digiroad-viivan valinta pisteelle (lahin_dr). Lähin dr-viiva SADE_M:n sisällä, mutta jos OSM-tien nimi (tie.nimi) ja dr-viivan
+/// nimi (dr.nimi = Digiroad-linkin TIENIMI_SU) ovat molemmat olemassa, valitaan ensisijaisesti lähin samanniminen dr-viiva
+/// (täsmällinen merkkijono trimmin jälkeen). Jos samannimistä ei ole hakusäteellä tai jompikumpi nimi puuttuu, käytetään lähintä.
+/// Johdettu koordinaattori 14.12.2026: lähin Digiroad-viiva voi olla toisen tien; sama nimi ensin.
+fn lahin_dr_sql() -> String {
+    format!("CREATE TABLE lahin_dr AS SELECT pid, coalesce(arg_min(dr_id, e) FILTER (WHERE sama), arg_min(dr_id, e)) dr_id FROM (
+  SELECT p.pid, d.dr_id, ST_Distance(ST_Point(p.x, p.y), d.geom) e,
+    NULLIF(trim(t.nimi), '') IS NOT NULL AND NULLIF(trim(d.nimi), '') IS NOT NULL AND trim(d.nimi) = trim(t.nimi) sama
+  FROM poikki p JOIN tie t ON t.tie = p.tie JOIN dr d ON ST_DWithin(ST_Point(p.x, p.y), d.geom, {SADE_M})) GROUP BY pid;")
+}
+
 /// Leveyden ryhmä poikkileikkauksittain. Avain: dr-viivan dr_id, risteysväli ja puoli risteysvälin suunnassa, tai ilman dr-viivaa (tie, puoli).
 /// Risteysväli mukana, koska ryhmä ei jatku risteyksen yli (tietomalli.md, Risteys, rivi 123).
 const LEVEYS_RYHMA_SQL: &str = "CREATE TABLE leveys_ryhma AS SELECT p.pid,
@@ -300,20 +311,21 @@ pub fn reunaaanestys(kerrokset: &Path, rasterit: &Path, etu: &str, ulos: &Path) 
     // Bussikatu on ajorata, käyttäjä 14.12.2026: "kyllä bussillekin tehdään kaistat ja sille tulee tien reunat".
     let ajoneuvo: Vec<String> = crate::digiroad::VEHICLE.iter().filter(|h| **h != "service").chain(["busway"].iter()).map(|h| format!("'{h}'")).collect();
     con.execute_batch(&format!("
-CREATE TABLE tie AS SELECT row_number() OVER () tie, osm_id, highway,
+CREATE TABLE tie AS SELECT row_number() OVER () tie, osm_id, highway, name nimi,
   TRY_CAST(regexp_extract(other_tags, '\"width\"=>\"([0-9.]+)\"', 1) AS DOUBLE) width,
   coalesce(TRY_CAST(regexp_extract(other_tags, '\"layer\"=>\"(-?[0-9]+)\"', 1) AS INTEGER), CASE WHEN other_tags LIKE '%\"bridge\"=>%' THEN 1 WHEN other_tags LIKE '%\"tunnel\"=>%' THEN -1 ELSE 0 END) taso,
   regexp_extract(other_tags, '\"junction\"=>\"(roundabout|circular)\"', 1) <> '' ympyra, geom
 FROM ST_Read({}) WHERE highway IN ({});
 CREATE TABLE hki AS SELECT ST_Union_Agg(ST_MakeValid(geom)) g FROM ST_Read({});
 CREATE TABLE hki_raja AS SELECT ST_Boundary(g) b, g FROM hki;
-CREATE TABLE dr AS SELECT row_number() OVER () dr_id, ARVO arvo, geom FROM ST_Read({}) WHERE ARVO IS NOT NULL;
+CREATE TABLE dr AS WITH d0 AS (SELECT row_number() OVER () dr_id, ARVO arvo, LINK_ID link_id, geom FROM ST_Read({}) WHERE ARVO IS NOT NULL)
+  SELECT d0.dr_id, d0.arvo, d0.link_id, d0.geom, k.nimi FROM d0 LEFT JOIN (SELECT LINK_ID link_id, any_value(TIENIMI_SU) nimi FROM ST_Read({}) GROUP BY LINK_ID) k USING (link_id);
 CREATE TABLE poikki (pid BIGINT, tie BIGINT, i BIGINT, puoli VARCHAR, x DOUBLE, y DOUBLE, nx DOUBLE, ny DOUBLE);
 CREATE TABLE aani (pid BIGINT, lahde VARCHAR, d DOUBLE);
 CREATE TABLE piennar (pid BIGINT, d DOUBLE);
 CREATE TABLE solmu_suu (pid BIGINT);
 CREATE TABLE pala_paate (pid BIGINT, x DOUBLE, y DOUBLE);",
-        q("viiva-osm-tie.geojson"), ajoneuvo.join(","), q("polygoni-hki-ajorata-alue.geojson"), q("viiva-digiroad-leveys.geojson"))).unwrap();
+        q("viiva-osm-tie.geojson"), ajoneuvo.join(","), q("polygoni-hki-ajorata-alue.geojson"), q("viiva-digiroad-leveys.geojson"), q("viiva-digiroad-linkki.geojson"))).unwrap();
     // Poikkileikkaukset ja laseräänet Rustissa.
     let mut st = con.prepare("SELECT tie, width, ST_AsGeoJSON(geom), taso FROM tie ORDER BY tie").unwrap();
     let tiet: Vec<(i64, Option<f64>, String, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(|x| x.unwrap()).collect();
@@ -465,6 +477,7 @@ FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, 
     }
     let suu_aanet = std::env::var("TIEVERKKO_SUU").map(|v| v != "ei").unwrap_or(true);
     let leveys_suu = leveys_suu_sql();
+    let lahin = lahin_dr_sql();
     // Suu = risteyssolmun piste (solmu_suu, tietomalli.md rivi 123) tai säteen leikkaama toinen saman tason tie, jonka täytyy
     // kulkea pisteen palan päiden risteyssolmun kautta (suu_sql, Johdettu tietomalli.md:123 (koordinaattori 14.12.2026, ei käyttäjän päätös), tietomalli.md rivi 123).
     con.execute_batch(&suu_sql()).unwrap();
@@ -475,8 +488,7 @@ FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, 
 -- vali on ketjuta-funktion risteysväli, ja ketju katkeaa risteyssolmuun (tietomalli.md, Risteys, rivi 123: risteys on jaettu
 -- OSM-solmu). Sama dr_id kehän palalla ja sen haaralla saa siis eri ryhmät. Ilman dr-viivaa ryhmä on (tie, puoli),
 -- eli OSM-tie, jonka width-tagi on ilmoitettu koko tielle. Tieleveys lasketaan ryhmittäin, ja reuna joinaa saman avaimen.
-CREATE TABLE lahin_dr AS SELECT pid, arg_min(dr_id, e) dr_id FROM (
-  SELECT p.pid, d.dr_id, ST_Distance(ST_Point(p.x, p.y), d.geom) e FROM poikki p JOIN dr d ON ST_DWithin(ST_Point(p.x, p.y), d.geom, {SADE_M})) GROUP BY pid;
+{lahin}
 {LEVEYS_RYHMA_SQL}
 CREATE TABLE tieleveys AS SELECT lr.avain, median(r.d) l, count(*) n, quantile_cont(r.d, 0.9) - quantile_cont(r.d, 0.1) vaihtelu
   FROM reuna r JOIN leveys_ryhma lr ON lr.pid = r.pid WHERE r.d IS NOT NULL AND r.pid NOT IN (SELECT pid FROM suu) GROUP BY lr.avain;
@@ -514,9 +526,12 @@ UPDATE reuna SET rx = NULL, ry = NULL WHERE d IS NULL;")).unwrap();
     }
     // Virheenjäljitys: TIEVERKKO_AANET=POLKU.csv kirjoittaa jokaisen äänen ja painon sekä äänestetyn reunan poikkileikkauksittain.
     if let Some(p) = std::env::var_os("TIEVERKKO_AANET") {
-        con.execute(&format!("COPY (SELECT p.tie, p.i, p.puoli, p.x, p.y, p.nx, p.ny, a.lahde, a.d, l.c paino, l.kattavuus, l.mad, r.d reuna, p.pid IN (SELECT pid FROM suu) suu
+        // ryhma_avain = leveysryhmä (leveys_ryhma), dr_link = valitun Digiroad-viivan LINK_ID (lahin_dr).
+        con.execute(&format!("COPY (SELECT p.tie, p.i, p.puoli, p.x, p.y, p.nx, p.ny, a.lahde, a.d, l.c paino, l.kattavuus, l.mad, r.d reuna, p.pid IN (SELECT pid FROM suu) suu, lr.avain ryhma_avain, dd.link_id dr_link
   FROM a JOIN poikki p USING (pid) JOIN luotto l ON l.tie = a.tie AND l.puoli = a.puoli AND l.lahde = a.lahde LEFT JOIN reuna r USING (pid)
-  UNION ALL SELECT p.tie, p.i, p.puoli, p.x, p.y, p.nx, p.ny, 'laser_piennar', n.d, NULL, NULL, NULL, r.d, p.pid IN (SELECT pid FROM suu) FROM piennar n JOIN poikki p USING (pid) LEFT JOIN reuna r USING (pid)
+  LEFT JOIN leveys_ryhma lr USING (pid) LEFT JOIN lahin_dr ld USING (pid) LEFT JOIN dr dd ON dd.dr_id = ld.dr_id
+  UNION ALL SELECT p.tie, p.i, p.puoli, p.x, p.y, p.nx, p.ny, 'laser_piennar', n.d, NULL, NULL, NULL, r.d, p.pid IN (SELECT pid FROM suu), lr.avain, dd.link_id FROM piennar n JOIN poikki p USING (pid) LEFT JOIN reuna r USING (pid)
+  LEFT JOIN leveys_ryhma lr USING (pid) LEFT JOIN lahin_dr ld USING (pid) LEFT JOIN dr dd ON dd.dr_id = ld.dr_id
   ORDER BY 1, 3, 2, 8) TO '{}' (HEADER)", p.to_string_lossy().replace('\'', "''")), []).unwrap();
     }
     // Ulkoreuna, käyttäjä 13.12.2026: "no siihen varmaan saa jonkun algoritmin että ulkoreuna on reunimmainen ulkona eikä muualla".
@@ -912,6 +927,33 @@ mod testit {
         assert_eq!(leveys_pisteelle(&con, 1), 3.5, "varalähde Digiroadin puolikas");
         let lahde: String = con.query_row("SELECT lahde FROM leveys_suu_ryhma", [], |r| r.get(0)).unwrap();
         assert_eq!(lahde, "digiroad");
+    }
+
+    /// Digiroad-viivan valinta (lahin_dr): samanniminen ensin, kun molemmilla on nimi ja se on SADE_M:n sisällä.
+    /// Johdettu koordinaattori 14.12.2026: lähin Digiroad-viiva voi olla toisen tien; sama nimi ensin.
+    #[test]
+    fn lahin_dr_valitsee_samannimisen_ensin() {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("LOAD spatial;
+            CREATE TABLE tie (tie BIGINT, nimi VARCHAR);
+            CREATE TABLE poikki (pid BIGINT, tie BIGINT, x DOUBLE, y DOUBLE);
+            CREATE TABLE dr (dr_id BIGINT, nimi VARCHAR, geom GEOMETRY);
+            -- tie 231 'Foo': lähin dr 'Bar' 1 m, samanniminen 'Foo' 4 m -> Foo
+            -- tie 5 ilman nimeä: lähin dr 'Bar' 1 m
+            -- tie 6 'Baz': ei samannimistä -> lähin 'Bar'
+            -- tie 7 'Qux': samannimisen 'Qux' dr 40 m, yli SADE_M (30) -> lähin 'Bar'
+            INSERT INTO tie VALUES (231, 'Foo'), (5, NULL), (6, 'Baz'), (7, 'Qux');
+            INSERT INTO poikki VALUES (1, 231, 0, 0), (2, 5, 0, 0), (3, 6, 0, 0), (4, 7, 0, 0);
+            INSERT INTO dr VALUES
+              (1, 'Bar', ST_GeomFromText('LINESTRING(-10 1,10 1)')),
+              (2, 'Foo', ST_GeomFromText('LINESTRING(-10 4,10 4)')),
+              (3, 'Qux', ST_GeomFromText('LINESTRING(-10 40,10 40)'));").unwrap();
+        con.execute_batch(&lahin_dr_sql()).unwrap();
+        let valittu = |pid: i64| -> i64 { con.query_row(&format!("SELECT dr_id FROM lahin_dr WHERE pid = {pid}"), [], |r| r.get(0)).unwrap() };
+        assert_eq!(valittu(1), 2, "samanniminen 4 m päässä voittaa lähimmän eri nimisen 1 m päässä");
+        assert_eq!(valittu(2), 1, "tie ilman nimeä: lähin");
+        assert_eq!(valittu(3), 1, "ei samannimistä: lähin");
+        assert_eq!(valittu(4), 1, "samannimisen dr yli SADE_M:n ei kelpaa: lähin");
     }
 
     /// Ulkoreuna 30 m neliöstä reikineen (WKT). Jos `ympyra`, kehä 5–25 m (ring-viiva), jonka keskipiste on (15, 15).
