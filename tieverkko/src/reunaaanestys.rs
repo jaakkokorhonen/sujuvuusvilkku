@@ -13,6 +13,7 @@
 //! viiva-osm-tie.geojson, polygoni-hki-ajorata-alue.geojson ja viiva-digiroad-leveys.geojson. RASTERIT sisältää
 //! ETULIITE-luokat.bin/.hdr (uint8) ja ETULIITE-korkeus.bin/.hdr (float32, nodata -9999), samassa 0,25 m:n hilassa.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 const VALI_M: f64 = 2.0;
@@ -105,6 +106,67 @@ fn poikkileikkaukset(c: &[(f64, f64)]) -> Vec<(usize, f64, f64, f64, f64)> {
     out
 }
 
+/// Tien päätepiste EPSG:3067-pisteessä. tie on tien indeksi, loppu = false alkupäälle, true loppupäälle.
+/// (sx, sy) on tien ensimmäinen välipiste alkupäässä ja toiseksi viimeinen loppupäässä. Suunta solmusta tien sisään on (s - p).
+#[derive(Clone, Copy)]
+struct Paate { tie: usize, loppu: bool, taso: i64, x: f64, y: f64, sx: f64, sy: f64 }
+
+/// Yksikkövektori solmusta tien sisään.
+fn suunta(p: &Paate) -> (f64, f64) {
+    let (dx, dy) = (p.sx - p.x, p.sy - p.y);
+    let l = (dx * dx + dy * dy).sqrt();
+    if l > 0.0 { (dx / l, dy / l) } else { (0.0, 0.0) }
+}
+
+/// Union-find pariteetilla: solmun juuri ja onko solmu käänteinen juureen nähden. Puu pidetään matalana koon mukaan.
+struct Ketjut { ylin: Vec<usize>, kaanto: Vec<bool>, koko: Vec<usize> }
+
+impl Ketjut {
+    fn new(n: usize) -> Self { Ketjut { ylin: (0..n).collect(), kaanto: vec![false; n], koko: vec![1; n] } }
+    fn etsi(&self, mut a: usize) -> (usize, bool) {
+        let mut k = false;
+        while self.ylin[a] != a { k ^= self.kaanto[a]; a = self.ylin[a]; }
+        (a, k)
+    }
+    /// Liittää a:n ja b:n. kaanto_ab = true, kun b on käänteinen a:han nähden. Jo samaan ketjuun kuuluvat ohitetaan.
+    fn liita(&mut self, a: usize, b: usize, kaanto_ab: bool) {
+        let (ra, ka) = self.etsi(a);
+        let (rb, kb) = self.etsi(b);
+        if ra == rb { return; }
+        let q = ka ^ kb ^ kaanto_ab;
+        let (lapsi, emo) = if self.koko[ra] < self.koko[rb] { (ra, rb) } else { (rb, ra) };
+        self.ylin[lapsi] = emo; self.kaanto[lapsi] = q; self.koko[emo] += self.koko[lapsi];
+    }
+}
+
+/// Tiet ketjuiksi risteysväleiksi. Kaksi päätä liittyy, kun samassa pisteessä (sama taso) on täsmälleen kaksi tien päätä eikä
+/// mikään muu saman tason tie kulje pisteen kautta. osuvat = (taso, x, y, tie) kaikki tiet, joiden geometria sisältää pisteen.
+/// Peruste: solmu, jossa on tasan kaksi naapuria, ei ole risteys, ja vähintään kolme naapuria on risteys (tietomalli.md,
+/// Risteys: solmu esiintyy useamman tien solmulistassa; harmonisointi: tasan kaksi sallittua naapuria ei ole risteys).
+/// Naapurit lasketaan vain taulun `tie` teistä (ajoneuvotiet), joten kolmas tie, joka kulkee pisteen läpi, katkaisee ketjun.
+/// Kääntö solmussa: kummallekin tielle yksikkövektori solmusta tien sisään (ks. suunta). Jos vektorit osoittavat vastakkaisiin
+/// suuntiin (pistetulo < 0), tiet jatkavat samaa ketjua samaan suuntaan ja kaanto = (loppu_a == loppu_b). Muuten (pistetulo >= 0)
+/// kaanto = NOT (loppu_a == loppu_b). Käyttäjä 14.12.2026: tien kulkusuunta ratkaisee kääntöpäätöksen, ei pelkkä pään nimi.
+/// Palauttaa (juuri, kaanto) indeksin mukaan; kaanto = tie on käänteinen juureen nähden.
+fn ketjuta(n: usize, paatteet: &[Paate], osuvat: &[(i64, f64, f64, usize)]) -> Vec<(usize, bool)> {
+    let avain = |taso: i64, x: f64, y: f64| (taso, x.to_bits(), y.to_bits());
+    let mut paikat: BTreeMap<(i64, u64, u64), Vec<Paate>> = BTreeMap::new();
+    for p in paatteet { paikat.entry(avain(p.taso, p.x, p.y)).or_default().push(*p); }
+    let mut lapi: BTreeMap<(i64, u64, u64), Vec<usize>> = BTreeMap::new();
+    for &(taso, x, y, t) in osuvat { lapi.entry(avain(taso, x, y)).or_default().push(t); }
+    let mut k = Ketjut::new(n);
+    for (a, ps) in &paikat {
+        if ps.len() != 2 || ps[0].tie == ps[1].tie { continue; }
+        let kulkee = lapi.get(a).is_some_and(|v| v.iter().any(|t| *t != ps[0].tie && *t != ps[1].tie));
+        if kulkee { continue; }
+        let ((ux, uy), (vx, vy)) = (suunta(&ps[0]), suunta(&ps[1]));
+        let samat_paat = ps[0].loppu == ps[1].loppu;
+        let kaanto = if ux * vx + uy * vy < 0.0 { samat_paat } else { !samat_paat };
+        k.liita(ps[0].tie, ps[1].tie, kaanto);
+    }
+    (0..n).map(|t| k.etsi(t)).collect()
+}
+
 pub fn reunaaanestys(kerrokset: &Path, rasterit: &Path, etu: &str, ulos: &Path) {
     let t0 = std::time::Instant::now();
     let log = |m: &str| eprintln!("[{:7.1}s] {m}", t0.elapsed().as_secs_f64());
@@ -124,7 +186,7 @@ CREATE TABLE tie AS SELECT row_number() OVER () tie, osm_id, highway,
 FROM ST_Read({}) WHERE highway IN ({});
 CREATE TABLE hki AS SELECT ST_Union_Agg(ST_MakeValid(geom)) g FROM ST_Read({});
 CREATE TABLE hki_raja AS SELECT ST_Boundary(g) b, g FROM hki;
-CREATE TABLE dr AS SELECT ARVO arvo, geom FROM ST_Read({}) WHERE ARVO IS NOT NULL;
+CREATE TABLE dr AS SELECT row_number() OVER () dr_id, ARVO arvo, geom FROM ST_Read({}) WHERE ARVO IS NOT NULL;
 CREATE TABLE poikki (pid BIGINT, tie BIGINT, i BIGINT, puoli VARCHAR, x DOUBLE, y DOUBLE, nx DOUBLE, ny DOUBLE);
 CREATE TABLE aani (pid BIGINT, lahde VARCHAR, d DOUBLE);
 CREATE TABLE piennar (pid BIGINT, d DOUBLE);",
@@ -220,24 +282,71 @@ FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, 
     // Tien leveys ensin, risteys levennyksenä. Käyttäjä 14.12.2026: "eikö voisi ensin päätellä teiden leveydet ja vasta
     // sitten niiden väliin piirtää risteyksen?", "kulman muoto on sitä risteystä. vain tien leveys pätee, ja risteys on
     // siihen aina levennys". Suu: poikkileikkauksen säde leikkaa toisen saman tason tien, joka koskee tähän tiehen (yhteinen
-    // solmu, tietomalli.md Risteys). Tien leveys per tie+puoli = mediaani äänestetyistä d:istä suun ulkopuolella.
+    // solmu, tietomalli.md Risteys). Tien leveys per leveysryhmä = mediaani äänestetyistä d:istä suun ulkopuolella.
     // Suun ulkopuolella reuna = tien leveys. Suulla reuna = max(tien leveys, äänestetty d), kun TIEVERKKO_SUU=aanet (oletus),
     // tai tien leveys, kun TIEVERKKO_SUU=ei (vertailu, review 14.12.2026). Ei uusia lukuja.
+    // Risteysvälit: tiet ketjutetaan ketjuta-funktiolla (tie_vali). Leveys ei enää ole per risteysväli, ks. leveys_ryhma.
+    con.execute_batch("CREATE TABLE tie_vali (tie BIGINT, vali BIGINT, kaanto BOOLEAN)").unwrap();
+    {
+        let paatteet: Vec<Paate> = {
+            let mut st = con.prepare("SELECT tie, taso, ST_X(ST_StartPoint(geom)), ST_Y(ST_StartPoint(geom)), ST_X(ST_EndPoint(geom)), ST_Y(ST_EndPoint(geom)),
+                ST_X(ST_PointN(geom, 2)), ST_Y(ST_PointN(geom, 2)), ST_X(ST_PointN(geom, ST_NPoints(geom)::INTEGER - 1)), ST_Y(ST_PointN(geom, ST_NPoints(geom)::INTEGER - 1)) FROM tie").unwrap();
+            let mut v = vec![];
+            let rivit = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?, r.get::<_, f64>(5)?,
+                r.get::<_, f64>(6)?, r.get::<_, f64>(7)?, r.get::<_, f64>(8)?, r.get::<_, f64>(9)?))).unwrap();
+            for r in rivit {
+                let (tie, taso, ax, ay, bx, by, s2x, s2y, sbx, sby) = r.unwrap();
+                v.push(Paate { tie: tie as usize, loppu: false, taso, x: ax, y: ay, sx: s2x, sy: s2y });
+                v.push(Paate { tie: tie as usize, loppu: true, taso, x: bx, y: by, sx: sbx, sy: sby });
+            }
+            v
+        };
+        let osuvat: Vec<(i64, f64, f64, usize)> = {
+            let mut st = con.prepare("SELECT DISTINCT p.taso, ST_X(p.g), ST_Y(p.g), o.tie FROM (SELECT taso, ST_StartPoint(geom) g FROM tie UNION ALL SELECT taso, ST_EndPoint(geom) FROM tie) p JOIN tie o ON o.taso = p.taso AND ST_Intersects(o.geom, p.g)").unwrap();
+            let rivit = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, i64>(3)? as usize))).unwrap();
+            rivit.map(|x| x.unwrap()).collect()
+        };
+        let n = con.query_row("SELECT count(*) + 1 FROM tie", [], |r| r.get::<_, i64>(0)).unwrap() as usize;
+        let ketjut = ketjuta(n, &paatteet, &osuvat);
+        let mut ap = con.appender("tie_vali").unwrap();
+        for t in 1..n { let (v, k) = ketjut[t]; ap.append_row(duckdb::params![t as i64, v as i64, k]).unwrap(); }
+    }
+    {
+        let (nv, nt): (i64, i64) = con.query_row("SELECT count(DISTINCT vali), count(*) FROM tie_vali", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        log(&format!("risteysvälejä {nv}, teitä {nt}"));
+    }
+    // Hajonta risteysväleittäin: 10–90 %:n väli d:stä, mediaani ja maksimi väleistä. Käyttäjä 14.12.2026: "katsoa koko sitä tien
+    // segmenttiä tai jopa risteysväliä". Ei uusia lukuja.
+    {
+        let (hm, hx): (Option<f64>, Option<f64>) = con.query_row("SELECT median(v), max(v) FROM (SELECT tv.vali, quantile_cont(r.d, 0.9) - quantile_cont(r.d, 0.1) v
+            FROM reuna r JOIN tie_vali tv ON tv.tie = r.tie WHERE r.d IS NOT NULL GROUP BY tv.vali)", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        log(&format!("risteysvälien d:n 10–90 %:n väli, mediaani {hm:?} m, maksimi {hx:?} m"));
+    }
     let suu_aanet = std::env::var("TIEVERKKO_SUU").map(|v| v != "ei").unwrap_or(true);
     con.execute_batch(&format!("
 CREATE TABLE suu AS SELECT DISTINCT p.pid FROM poikki p JOIN tie t ON t.tie = p.tie JOIN tie o ON o.tie <> t.tie AND o.taso = t.taso AND ST_Intersects(t.geom, o.geom)
   WHERE ST_Intersects(ST_MakeLine(ST_Point(p.x, p.y), ST_Point(p.x + p.nx * {SADE_M}, p.y + p.ny * {SADE_M})), o.geom);
-CREATE TABLE tieleveys AS SELECT r.tie, r.puoli, median(r.d) l, count(*) n, quantile_cont(r.d, 0.9) - quantile_cont(r.d, 0.1) vaihtelu
-  FROM reuna r WHERE r.d IS NOT NULL AND r.pid NOT IN (SELECT pid FROM suu) GROUP BY ALL;
+-- Leveyden ryhmä. Käyttäjä 14.12.2026: sitä voi käyttää koko sille osuudelle mikä on ilmoitetusti saman leveyksistä.
+-- Osuus on Digiroadin leveysviiva (dr_id), jonka ilmoittama leveys on sama koko viivalla. Poikkileikkauksen lähin dr-viiva
+-- SADE_M:n sisällä (sama haku kuin digiroad-äänessä) antaa ryhmän (dr_id, vali_puoli). Ilman dr-viivaa ryhmä on (tie, puoli),
+-- eli OSM-tie, jonka width-tagi on ilmoitettu koko tielle. Tieleveys lasketaan ryhmittäin, ja reuna joinaa saman avaimen.
+CREATE TABLE lahin_dr AS SELECT pid, arg_min(dr_id, e) dr_id FROM (
+  SELECT p.pid, d.dr_id, ST_Distance(ST_Point(p.x, p.y), d.geom) e FROM poikki p JOIN dr d ON ST_DWithin(ST_Point(p.x, p.y), d.geom, {SADE_M})) GROUP BY pid;
+CREATE TABLE leveys_ryhma AS SELECT p.pid,
+  CASE WHEN ld.dr_id IS NOT NULL THEN 'dr ' || ld.dr_id || ' ' || CASE WHEN tv.kaanto THEN CASE p.puoli WHEN 'oikea' THEN 'vasen' ELSE 'oikea' END ELSE p.puoli END
+       ELSE 'tie ' || p.tie || ' ' || p.puoli END avain
+FROM poikki p LEFT JOIN lahin_dr ld ON ld.pid = p.pid JOIN tie_vali tv ON tv.tie = p.tie;
+CREATE TABLE tieleveys AS SELECT lr.avain, median(r.d) l, count(*) n, quantile_cont(r.d, 0.9) - quantile_cont(r.d, 0.1) vaihtelu
+  FROM reuna r JOIN leveys_ryhma lr ON lr.pid = r.pid WHERE r.d IS NOT NULL AND r.pid NOT IN (SELECT pid FROM suu) GROUP BY lr.avain;
 CREATE OR REPLACE TABLE reuna AS SELECT p.pid, p.tie, p.i, p.puoli,
   CASE WHEN p.pid IN (SELECT pid FROM suu) AND {suu_aanet} THEN greatest(tl.l, coalesce(r.d, tl.l)) ELSE coalesce(tl.l, r.d) END d,
   r.aania, 0.0::DOUBLE rx, 0.0::DOUBLE ry
-FROM poikki p LEFT JOIN reuna r USING (pid) LEFT JOIN tieleveys tl ON tl.tie = p.tie AND tl.puoli = p.puoli;
+FROM poikki p LEFT JOIN reuna r ON r.pid = p.pid LEFT JOIN leveys_ryhma lr ON lr.pid = p.pid LEFT JOIN tieleveys tl ON tl.avain = lr.avain;
 UPDATE reuna SET rx = p.x + p.nx * reuna.d, ry = p.y + p.ny * reuna.d FROM poikki p WHERE p.pid = reuna.pid;
 UPDATE reuna SET rx = NULL, ry = NULL WHERE d IS NULL;")).unwrap();
     {
         let (ns, nt, nv): (i64, i64, Option<f64>) = con.query_row("SELECT (SELECT count(*) FROM suu), count(*), median(vaihtelu) FROM tieleveys", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
-        log(&format!("suun poikkileikkauksia {ns}, tien leveyksiä {nt}, leveyden 10–90 %:n vaihtelu mediaani {nv:?} m, suun äänet {suu_aanet}"));
+        log(&format!("suun poikkileikkauksia {ns}, leveysryhmiä {nt}, leveyden 10–90 %:n vaihtelu mediaani {nv:?} m, suun äänet {suu_aanet}"));
     }
     // Tasoitustapa vertailuun, käyttäjä 14.12.2026: "tee toinen vertailuksi chaikinilla ja kolmas risteys::sovita metodilla".
     // mediaani9 (oletus): geom::mediaani9 äänestettyyn d:hen. chaikin: risteys::chaikin 4 kierrosta (kuten ajolinja::tasoita)
@@ -400,6 +509,63 @@ mod testit {
         let mk = |loppu: u8| Rasteri { w: 8, h: 1, x0: 0.0, y0: 1.0, p: 1.0, d: vec![1, 1, 1, 1, loppu, loppu, loppu, loppu] };
         assert!((asfaltti(&mk(0), 0.5, 0.5, 1.0, 0.0).unwrap() - 3.5).abs() < 1e-9);
         assert_eq!(asfaltti(&mk(3), 0.5, 0.5, 1.0, 0.0), None);
+    }
+
+    /// Päätepiste p ja tien toinen piste s (tien ainoa muu piste, kun tie on kaksipisteinen).
+    fn paate(tie: usize, loppu: bool, x: f64, y: f64, sx: f64, sy: f64) -> Paate { Paate { tie, loppu, taso: 0, x, y, sx, sy } }
+
+    #[test]
+    fn ketju_kolme_tieta_keskimmainen_kaantyy() {
+        // Tie 1: 0→1, tie 2: 2→1 (käänteinen), tie 3: 2→3. Solmut (1,0) ja (2,0), kummassakin kaksi päätä.
+        let paatteet = [paate(1, false, 0.0, 0.0, 1.0, 0.0), paate(1, true, 1.0, 0.0, 0.0, 0.0),
+                        paate(2, false, 2.0, 0.0, 1.0, 0.0), paate(2, true, 1.0, 0.0, 2.0, 0.0),
+                        paate(3, false, 2.0, 0.0, 3.0, 0.0), paate(3, true, 3.0, 0.0, 2.0, 0.0)];
+        let osuvat = [(0, 1.0, 0.0, 1), (0, 1.0, 0.0, 2), (0, 2.0, 0.0, 2), (0, 2.0, 0.0, 3)];
+        let k = ketjuta(4, &paatteet, &osuvat);
+        assert_eq!(k[1].0, k[2].0);
+        assert_eq!(k[2].0, k[3].0);
+        assert!(k[1].1 != k[2].1, "keskimmäinen tie on käänteinen");
+        assert_eq!(k[1].1, k[3].1, "reunimmaiset tiet kulkevat samaan suuntaan");
+    }
+
+    #[test]
+    fn ketju_vastakkaiset_tiet_kaantavat_puolen() {
+        // Tie 1: 0→1, tie 2: 2→1. Päät kohtaavat, joten tiet ovat samassa välissä ja suunnat vastakkaiset.
+        // Välin puoli kääntyy tielle 2, koska sen oikea ja vasen ovat välissä päinvastoin.
+        let paatteet = [paate(1, false, 0.0, 0.0, 1.0, 0.0), paate(1, true, 1.0, 0.0, 0.0, 0.0),
+                        paate(2, false, 2.0, 0.0, 1.0, 0.0), paate(2, true, 1.0, 0.0, 2.0, 0.0)];
+        let osuvat = [(0, 1.0, 0.0, 1), (0, 1.0, 0.0, 2)];
+        let k = ketjuta(3, &paatteet, &osuvat);
+        assert_eq!(k[1].0, k[2].0);
+        assert!(k[1].1 != k[2].1, "vastakkaiseen suuntaan piirretty tie on käänteinen");
+    }
+
+    #[test]
+    fn ketju_haarautuminen_ei_kaanna_puolta() {
+        // Data: tie 45 (osm 17244798, trunk, taso 1) ja tie 89 (osm 55587098, trunk_link, taso 1) alkavat samasta solmusta
+        // ja menevät samaan suuntaan (kulmaero pieni, tulo > 0): haarautuminen, ei käännös. Puoli ei kääntyisi.
+        let solmu = (383976.1805193473, 6679595.80392712);
+        let (e1, e2) = ((383927.86910150864, 6679571.572233127), (383917.36209375726, 6679577.500695339));
+        let p = |tie, loppu, e: (f64, f64)| Paate { tie, loppu, taso: 1, x: solmu.0, y: solmu.1, sx: e.0, sy: e.1 };
+        let paatteet = [p(1, false, e1), Paate { tie: 1, loppu: true, taso: 1, x: e1.0, y: e1.1, sx: solmu.0, sy: solmu.1 },
+                        p(2, false, e2), Paate { tie: 2, loppu: true, taso: 1, x: e2.0, y: e2.1, sx: solmu.0, sy: solmu.1 }];
+        let osuvat = [(1, solmu.0, solmu.1, 1), (1, solmu.0, solmu.1, 2)];
+        let k = ketjuta(3, &paatteet, &osuvat);
+        assert_eq!(k[1].0, k[2].0);
+        assert_eq!(k[1].1, k[2].1, "haarautuvat tiet samalla puolella, tie 2 ei saa kääntyä");
+    }
+
+    #[test]
+    fn ketju_katkeaa_haaraan() {
+        // Sama ketju, mutta tie 4 alkaa solmusta (1,0): solmussa kolme päätä, joten A ja B eivät liity.
+        let paatteet = [paate(1, false, 0.0, 0.0, 1.0, 0.0), paate(1, true, 1.0, 0.0, 0.0, 0.0),
+                        paate(2, false, 2.0, 0.0, 1.0, 0.0), paate(2, true, 1.0, 0.0, 2.0, 0.0),
+                        paate(3, false, 2.0, 0.0, 3.0, 0.0), paate(3, true, 3.0, 0.0, 2.0, 0.0),
+                        paate(4, false, 1.0, 0.0, 1.0, 5.0), paate(4, true, 1.0, 5.0, 1.0, 0.0)];
+        let osuvat = [(0, 1.0, 0.0, 1), (0, 1.0, 0.0, 2), (0, 1.0, 0.0, 4), (0, 2.0, 0.0, 2), (0, 2.0, 0.0, 3)];
+        let k = ketjuta(5, &paatteet, &osuvat);
+        assert_ne!(k[1].0, k[2].0, "haara katkaisee ketjun");
+        assert_eq!(k[2].0, k[3].0);
     }
 
     #[test]
