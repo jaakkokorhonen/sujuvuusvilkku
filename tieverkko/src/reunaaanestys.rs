@@ -13,7 +13,7 @@
 //! viiva-osm-tie.geojson, polygoni-hki-ajorata-alue.geojson ja viiva-digiroad-leveys.geojson. RASTERIT sisältää
 //! ETULIITE-luokat.bin/.hdr (uint8) ja ETULIITE-korkeus.bin/.hdr (float32, nodata -9999), samassa 0,25 m:n hilassa.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 const VALI_M: f64 = 2.0;
@@ -171,6 +171,45 @@ fn ketjuta(n: usize, paatteet: &[Paate], osuvat: &[(i64, f64, f64, usize)]) -> V
     (0..n).map(|t| k.etsi(t)).collect()
 }
 
+/// Risteyssolmut (tietomalli.md, Risteys, rivi 123: risteys on solmu, johon useampi tie liittyy, ja se on jaettu OSM-solmu).
+/// Koordinaattori johti speksistä: risteyssolmu on piste, jossa vähintään kolme saman tason tietä kohtaa. Kohtaaminen = tien
+/// päätepiste tai tien sisäpiste solmussa, ja tie, jonka sisäpiste on solmussa, lasketaan yhdeksi. Umpikuja (1 tie) ja kahden
+/// tien liitos (2 tietä) eivät ole solmuja. Solmut lasketaan SQL:llä (SOLMU_SQL). Ehdokkaat ovat tien päätepisteitä, joten
+/// tie, joka kulkee solmun läpi ilman päätepistettä muualla, ei yksin tee solmua; vain ehdokkaita tutkitaan.
+const SOLMU_SQL: &str = "CREATE TABLE solmu AS
+WITH e AS (SELECT DISTINCT taso, ST_X(ST_StartPoint(geom)) x, ST_Y(ST_StartPoint(geom)) y FROM tie
+           UNION SELECT DISTINCT taso, ST_X(ST_EndPoint(geom)), ST_Y(ST_EndPoint(geom)) FROM tie)
+SELECT e.taso, e.x, e.y FROM e JOIN tie o ON o.taso = e.taso AND ST_Intersects(o.geom, ST_Point(e.x, e.y))
+GROUP BY ALL HAVING count(DISTINCT o.tie) >= 3;";
+
+struct Solmut { ruudut: HashMap<(i64, i64, i64), Vec<(f64, f64)>> }
+
+/// Ruudun koko on VALI_M/2, joten solmun etsintä riittää 3×3 ruudun naapurustossa.
+fn ruutu(taso: i64, x: f64, y: f64) -> (i64, i64, i64) {
+    let h = VALI_M / 2.0;
+    (taso, (x / h).floor() as i64, (y / h).floor() as i64)
+}
+
+impl Solmut {
+    /// solmut: (taso, x, y) risteyssolmuista (taulu solmu).
+    fn new(solmut: &[(i64, f64, f64)]) -> Self {
+        let mut ruudut: HashMap<(i64, i64, i64), Vec<(f64, f64)>> = HashMap::new();
+        for &(taso, x, y) in solmut { ruudut.entry(ruutu(taso, x, y)).or_default().push((x, y)); }
+        Solmut { ruudut }
+    }
+
+    /// Onko risteyssolmu alle VALI_M/2 päässä pisteestä samalla tasolla.
+    fn lahella(&self, taso: i64, x: f64, y: f64) -> bool {
+        let h = VALI_M / 2.0;
+        let (_, cx, cy) = ruutu(taso, x, y);
+        for dx in -1..=1 { for dy in -1..=1 {
+            let Some(v) = self.ruudut.get(&(taso, cx + dx, cy + dy)) else { continue };
+            if v.iter().any(|&(sx, sy)| ((sx - x).powi(2) + (sy - y).powi(2)).sqrt() < h) { return true; }
+        } }
+        false
+    }
+}
+
 /// Leveyden ryhmä poikkileikkauksittain. Avain: dr-viivan dr_id, risteysväli ja puoli risteysvälin suunnassa, tai ilman dr-viivaa (tie, puoli).
 /// Risteysväli mukana, koska ryhmä ei jatku risteyksen yli (tietomalli.md, Risteys, rivi 123).
 const LEVEYS_RYHMA_SQL: &str = "CREATE TABLE leveys_ryhma AS SELECT p.pid,
@@ -220,17 +259,27 @@ CREATE TABLE hki_raja AS SELECT ST_Boundary(g) b, g FROM hki;
 CREATE TABLE dr AS SELECT row_number() OVER () dr_id, ARVO arvo, geom FROM ST_Read({}) WHERE ARVO IS NOT NULL;
 CREATE TABLE poikki (pid BIGINT, tie BIGINT, i BIGINT, puoli VARCHAR, x DOUBLE, y DOUBLE, nx DOUBLE, ny DOUBLE);
 CREATE TABLE aani (pid BIGINT, lahde VARCHAR, d DOUBLE);
-CREATE TABLE piennar (pid BIGINT, d DOUBLE);",
+CREATE TABLE piennar (pid BIGINT, d DOUBLE);
+CREATE TABLE solmu_suu (pid BIGINT);",
         q("viiva-osm-tie.geojson"), ajoneuvo.join(","), q("polygoni-hki-ajorata-alue.geojson"), q("viiva-digiroad-leveys.geojson"))).unwrap();
     // Poikkileikkaukset ja laseräänet Rustissa.
-    let mut st = con.prepare("SELECT tie, width, ST_AsGeoJSON(geom) FROM tie ORDER BY tie").unwrap();
-    let tiet: Vec<(i64, Option<f64>, String)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().map(|x| x.unwrap()).collect();
+    let mut st = con.prepare("SELECT tie, width, ST_AsGeoJSON(geom), taso FROM tie ORDER BY tie").unwrap();
+    let tiet: Vec<(i64, Option<f64>, String, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(|x| x.unwrap()).collect();
+    // Risteyssolmut kaikista teistä ennen poikkileikkauksia, jotta jokaisen pisteen solmutarkistus näkee koko verkon.
+    con.execute_batch(SOLMU_SQL).unwrap();
+    let solmut = {
+        let mut st = con.prepare("SELECT taso, x, y FROM solmu").unwrap();
+        let v: Vec<(i64, f64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().map(|x| x.unwrap()).collect();
+        Solmut::new(&v)
+    };
     let mut pid = 0i64;
+    let mut solmu_pisteita = 0usize;
     {
         let mut ap = con.appender("poikki").unwrap();
         let mut aa = con.appender("aani").unwrap();
         let mut pn = con.appender("piennar").unwrap();
-        for (tie, width, gj) in &tiet {
+        let mut ss = con.appender("solmu_suu").unwrap();
+        for (tie, width, gj, taso) in &tiet {
             let g: serde_json::Value = serde_json::from_str(gj).unwrap();
             let c: Vec<(f64, f64)> = g["coordinates"].as_array().unwrap().iter().map(|p| (p[0].as_f64().unwrap(), p[1].as_f64().unwrap())).collect();
             for (i, x, y, nx, ny) in poikkileikkaukset(&c) {
@@ -247,12 +296,15 @@ CREATE TABLE piennar (pid BIGINT, d DOUBLE);",
                         None => {}
                     }
                     if let Some(w) = width { aa.append_row(duckdb::params![pid, "osm_width", w / 2.0]).unwrap(); }
+                    // Risteyssolmussa (alle VALI_M/2) piste on suu säteistä riippumatta (tietomalli.md, Risteys, rivi 123).
+                    if solmut.lahella(*taso, x, y) { ss.append_row(duckdb::params![pid]).unwrap(); solmu_pisteita += 1; }
                     pid += 1;
                 }
             }
         }
     }
     drop(l); drop(z);
+    log(&format!("risteyssolmuja {}, solmussa olevia poikkileikkauspisteitä {solmu_pisteita}", con.query_row("SELECT count(*) FROM solmu", [], |r| r.get::<_, i64>(0)).unwrap()));
     log(&format!("pientareita (laskeva, ei ääntä) {}", con.query_row("SELECT count(*) FROM piennar", [], |r| r.get::<_, i64>(0)).unwrap()));
     log(&format!("teitä {}, poikkileikkauksia {pid}", tiet.len()));
     // Helsingin ajorata-alue: lähin ajorata-alueen raja säteellä, kun piste on alueen sisällä.
@@ -355,9 +407,13 @@ FROM w JOIN poikki p USING (pid) GROUP BY p.pid, p.tie, p.i, p.puoli, p.x, p.y, 
     }
     let suu_aanet = std::env::var("TIEVERKKO_SUU").map(|v| v != "ei").unwrap_or(true);
     let leveys_suu = leveys_suu_sql();
+    // Suu = risteyssolmun piste (solmu_suu, tietomalli.md rivi 123) tai säteen leikkaama toinen saman tason tie. Säteen testi jää
+    // lisäehdoksi muille pisteille.
     con.execute_batch(&format!("
-CREATE TABLE suu AS SELECT DISTINCT p.pid FROM poikki p JOIN tie t ON t.tie = p.tie JOIN tie o ON o.tie <> t.tie AND o.taso = t.taso AND ST_Intersects(t.geom, o.geom)
-  WHERE ST_Intersects(ST_MakeLine(ST_Point(p.x, p.y), ST_Point(p.x + p.nx * {SADE_M}, p.y + p.ny * {SADE_M})), o.geom);
+CREATE TABLE suu AS SELECT pid FROM (
+  SELECT DISTINCT p.pid FROM poikki p JOIN tie t ON t.tie = p.tie JOIN tie o ON o.tie <> t.tie AND o.taso = t.taso AND ST_Intersects(t.geom, o.geom)
+    WHERE ST_Intersects(ST_MakeLine(ST_Point(p.x, p.y), ST_Point(p.x + p.nx * {SADE_M}, p.y + p.ny * {SADE_M})), o.geom)
+  UNION SELECT pid FROM solmu_suu);
 -- Leveyden ryhmä. Käyttäjä 14.12.2026: sitä voi käyttää koko sille osuudelle mikä on ilmoitetusti saman leveyksistä.
 -- Osuus on Digiroadin leveysviiva (dr_id), jonka ilmoittama leveys on sama koko viivalla. Poikkileikkauksen lähin dr-viiva
 -- SADE_M:n sisällä (sama haku kuin digiroad-äänessä) antaa ryhmän (dr_id, vali, vali_puoli). Ryhmä ei jatku risteyksen yli:
@@ -636,6 +692,57 @@ mod testit {
         let k = ketjuta(5, &paatteet, &osuvat);
         assert_ne!(k[1].0, k[2].0, "haara katkaisee ketjun");
         assert_eq!(k[2].0, k[3].0);
+    }
+
+    /// Solmut SOLMU_SQL:llä tiedoista (tie, taso, WKT), järjestettyinä (x, y).
+    fn solmut_sql(tiet: &[(i64, i64, &str)]) -> Vec<(f64, f64)> {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("LOAD spatial; CREATE TABLE tie (tie BIGINT, taso BIGINT, geom GEOMETRY);").unwrap();
+        for (t, taso, wkt) in tiet {
+            con.execute_batch(&format!("INSERT INTO tie VALUES ({t}, {taso}, ST_GeomFromText('{wkt}'))")).unwrap();
+        }
+        con.execute_batch(SOLMU_SQL).unwrap();
+        let mut st = con.prepare("SELECT x, y FROM solmu ORDER BY x, y").unwrap();
+        st.query_map([], |r| Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?))).unwrap().map(|x| x.unwrap()).collect()
+    }
+
+    #[test]
+    fn umpikuja_ja_kahden_tien_liitos_eivat_ole_solmuja() {
+        // Tie 1 päättyy (10 0) umpikujaan (0 0 ja 10 0 ovat yhden tien päitä). Tie 2 jatkaa tietä 1 pisteeseen (20 0).
+        let s = solmut_sql(&[(1, 0, "LINESTRING(0 0, 10 0)"), (2, 0, "LINESTRING(10 0, 20 0)")]);
+        assert!(s.is_empty(), "umpikuja ja kahden tien liitos eivät ole solmuja: {s:?}");
+    }
+
+    #[test]
+    fn t_risteys_jatkuva_tie_jaettu_solmussa_on_solmu() {
+        // Jatkuva tie on jaettu kahdeksi OSM-tieksi solmussa (30 0), ja sivutie 5 päättyy siihen: kolme tietä kohtaa.
+        // Tie 2 ja 3 liittyvät pisteessä (20 0), eli kaksi tietä, joten se ei ole solmu.
+        let s = solmut_sql(&[(2, 0, "LINESTRING(10 0, 20 0)"), (3, 0, "LINESTRING(20 0, 30 0)"),
+                             (4, 0, "LINESTRING(30 0, 40 0)"), (5, 0, "LINESTRING(30 0, 30 10)")]);
+        assert_eq!(s, vec![(30.0, 0.0)], "T-risteyksen solmu on (30 0), kaksi tien liitosta ei ole");
+    }
+
+    #[test]
+    fn solmun_lapi_kulkeva_tie_lasketaan_yhdeksi() {
+        // Tie 6 kulkee (50 0) läpi sisäpisteenä. Päätteet 7 ja 8 osuvat siihen: kolme tietä, joten solmu.
+        // Tie 6 on yksi tie, vaikka se koskettaa solmua kahdella pisteellä (ei vain yhdellä).
+        let s = solmut_sql(&[(6, 0, "LINESTRING(50 -10, 50 0, 50 10)"), (7, 0, "LINESTRING(50 0, 60 0)"), (8, 0, "LINESTRING(50 0, 45 5)")]);
+        assert_eq!(s, vec![(50.0, 0.0)]);
+        // Yksi läpikulkeva tie ja yksi päätepiste ovat vain kaksi tietä, joten ei solmu.
+        let kaksi = solmut_sql(&[(6, 0, "LINESTRING(50 -10, 50 0, 50 10)"), (7, 0, "LINESTRING(50 0, 60 0)")]);
+        assert!(kaksi.is_empty(), "läpikulkeva tie ja yksi päätepiste ovat kaksi tietä");
+    }
+
+    #[test]
+    fn solmu_suu_vaikka_sade_ei_leikkaa() {
+        // Tie 152 i=0:n kaltainen tapaus: solmu (1, 0) tasolla 0. Pisteen säde ei leikkaa muuta tietä, mutta piste on solmussa.
+        // Toisella tasolla ja 2 m päässä ei ole solmua.
+        let s = Solmut::new(&[(0, 1.0, 0.0), (0, 5.0, 5.0)]);
+        assert!(s.lahella(0, 1.0, 0.0), "solmun kohdalla");
+        assert!(s.lahella(0, 1.4, 0.0), "alle VALI_M/2 solmusta");
+        assert!(!s.lahella(0, 2.0, 0.0), "yli VALI_M/2 solmusta ei ole solmussa");
+        assert!(!s.lahella(1, 1.0, 0.0), "toisella tasolla ei ole solmua");
+        assert!(Solmut::new(&[(0, 1.1, 0.0)]).lahella(0, 0.9, 0.0), "ruudun raja ei katkaise hakua");
     }
 
     #[test]
