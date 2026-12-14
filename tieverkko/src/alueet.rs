@@ -166,7 +166,7 @@ mod pienet_testit {
 
     fn kanta() -> duckdb::Connection {
         let con = duckdb::Connection::open_in_memory().unwrap();
-        con.execute_batch("INSTALL spatial; LOAD spatial; CREATE TABLE alueraja (alue VARCHAR, geom GEOMETRY)").unwrap();
+        con.execute_batch("INSTALL spatial; LOAD spatial; CREATE TABLE alueraja (alue VARCHAR, geom GEOMETRY); CREATE TABLE postinumeroalue (posti_alue VARCHAR, geom GEOMETRY)").unwrap();
         con
     }
 
@@ -257,7 +257,7 @@ INSERT INTO segmentti VALUES (0, 1, 2, [], 'service,walk,running', NULL, 0), (1,
     #[test]
     fn saavuttamaton_auto_poistuu() {
         let con = kanta();
-        con.execute_batch("CREATE TABLE osm_node (id BIGINT); INSERT INTO osm_node VALUES (1), (2), (3), (4), (5), (6), (7), (8), (30), (31);
+        con.execute_batch("CREATE TABLE osm_node (id BIGINT, lon DOUBLE, lat DOUBLE); INSERT INTO osm_node (id) VALUES (1), (2), (3), (4), (5), (6), (7), (8), (30), (31);
 CREATE TABLE osm_way (id BIGINT, nodes BIGINT[]); INSERT INTO osm_way VALUES (1, [100, 1, 2, 3, 4, 101]), (2, [30, 31, 3]);
 CREATE TABLE pala (id BIGINT, way_id BIGINT, nodes BIGINT[]); INSERT INTO pala VALUES (0, 1, [1, 2, 3, 4]);
 CREATE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT);
@@ -280,7 +280,7 @@ INSERT INTO segmentti VALUES (0, 1, 2, [], 'tertiary,car', NULL, 0), (1, 2, 1, [
     #[test]
     fn digiroadin_yksisuuntainen_tulotie_jaa() {
         let con = kanta();
-        con.execute_batch("CREATE TABLE osm_node (id BIGINT); INSERT INTO osm_node VALUES (1), (2), (3), (9), (10), (11), (12);
+        con.execute_batch("CREATE TABLE osm_node (id BIGINT, lon DOUBLE, lat DOUBLE); INSERT INTO osm_node (id) VALUES (1), (2), (3), (9), (10), (11), (12);
 CREATE TABLE osm_way (id BIGINT, nodes BIGINT[]); INSERT INTO osm_way VALUES (1, [100, 1, 2, 3]);
 CREATE TABLE pala (id BIGINT, way_id BIGINT, nodes BIGINT[]); INSERT INTO pala VALUES (0, 1, [1, 2, 3]);
 CREATE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT);
@@ -291,6 +291,27 @@ INSERT INTO segmentti VALUES (0, 1, 2, [], 'tertiary,car', NULL, 0), (1, 2, 1, [
         let v: Vec<i64> = con.prepare("SELECT id FROM segmentti ORDER BY id").unwrap()
             .query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
         assert_eq!(v, vec![0, 1, 2, 3, 4]);
+    }
+
+    /// Alueen polygoni on 0..10 x 0..10. Kaksisuuntainen tie 1-2-3 on sisällä, ja yksisuuntainen tie 3->4 jatkuu
+    /// polygonin ulkopuolelle umpipäähän. Simple-lähteessä solmu 4 puuttuu taulusta osm_node, complete_ways-rajauksessa
+    /// se on taulussa mutta polygonin ulkopuolella. Molemmissa solmu 3 on rajasolmu, joten tulotie ja sisäpuolinen osa säilyvät.
+    #[test]
+    fn rajan_yli_jatkuva_tie_sailyy() {
+        for complete in [false, true] {
+            let con = kanta();
+            let solmut = if complete { "(1, 1.0, 5.0), (2, 4.0, 5.0), (3, 7.0, 5.0), (4, 12.0, 5.0)" } else { "(1, 1.0, 5.0), (2, 4.0, 5.0), (3, 7.0, 5.0)" };
+            con.execute_batch(&format!("CREATE TABLE osm_node (id BIGINT, lon DOUBLE, lat DOUBLE); INSERT INTO osm_node VALUES {solmut};
+CREATE TABLE osm_way (id BIGINT, nodes BIGINT[]); INSERT INTO osm_way VALUES (1, [1, 2, 3, 4]);
+CREATE TABLE pala (id BIGINT, way_id BIGINT, nodes BIGINT[]); INSERT INTO pala VALUES (0, 1, [1, 2, 3, 4]);
+CREATE TABLE segmentti (id BIGINT PRIMARY KEY, s BIGINT, e BIGINT, ll DOUBLE[], tags VARCHAR, lim BIGINT, lahteet UTINYINT);
+INSERT INTO segmentti VALUES (0, 1, 2, [], 'tertiary,car', NULL, 0), (1, 2, 1, [], 'tertiary,car', NULL, 0),
+ (2, 2, 3, [], 'tertiary,car', NULL, 0), (3, 3, 2, [], 'tertiary,car', NULL, 0), (4, 3, 4, [], 'tertiary,car', NULL, 0);
+INSERT INTO postinumeroalue VALUES ('00430', ST_GeomFromText('POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))'))")).unwrap();
+            assert_eq!(poista_saavuttamaton_auto(&con), 0, "complete = {complete}");
+            let car: i64 = con.query_row("SELECT count(*) FROM segmentti WHERE list_contains(string_split(tags, ',')[2:], 'car')", [], |r| r.get(0)).unwrap();
+            assert_eq!(car, 5, "complete = {complete}");
+        }
     }
 
     #[test]
@@ -619,7 +640,9 @@ FROM segmentti g JOIN uusi u USING (id) WHERE NOT u.jaa OR u.tags <> g.tags").un
 /// car-verkon vahvasti yhtenäinen komponentti, joka sisältää ulkomaailman: rajasolmuista pääsee ulos ja ulkoa
 /// rajasolmuihin. Rajasolmu on negatiivinen tunniste tai solmu, jonka vieressä tien osm_way solmulistassa on solmu,
 /// jota ei ole taulussa osm_node, eli alueen reunalla katkaistun tien pää, tai solmu tiellä, jolla ei ole palaa
-/// taulussa pala, eli rajauksessa pois jääneellä tiellä. Jos rajasolmuja ei ole, lähtösolmu on
+/// taulussa pala, eli rajauksessa pois jääneellä tiellä. Johdettu koordinaattori 14.12.2026: rajasolmu on myös solmu,
+/// jonka naapuri on alueen polygonin (taulu postinumeroalue, sama rajatiedosto, jolla rakennus rajataan) ulkopuolella,
+/// jolloin rajasolmu riippuu alueen rajasta eikä rajaustavasta (osmium simple vs complete_ways). Jos rajasolmuja ei ole, lähtösolmu on
 /// solmu, jossa on eniten car-segmenttien päitä, tasatilanteessa pienin tunniste. Pääosa on lähtösolmuista
 /// eteenpäin ja taaksepäin saavutettavien solmujen leikkaus. Segmentti kuuluu pääosaan, kun molemmat päät ovat
 /// pääosassa tai jompikumpi pää on rajasolmu. Digiroadiin liitetty segmentti, lahteet-bitti LAHDE_DR, säilyy myös, kun
@@ -634,11 +657,14 @@ SELECT g.id, g.s, g.e, g.lahteet FROM segmentti g WHERE list_contains(string_spl
 CREATE OR REPLACE TEMP TABLE auto_raja AS
 WITH solmut AS (SELECT s x FROM auto_reuna UNION SELECT e FROM auto_reuna),
 w AS (SELECT nodes::BIGINT[] n FROM osm_way),
+naapuri AS (
+  SELECT n[i] x, n[i - 1] y FROM w, range(2, len(n) + 1) r(i)
+  UNION ALL SELECT n[i], n[i + 1] FROM w, range(1, len(n)) r(i)),
+ulko AS (
+  SELECT DISTINCT o.id FROM osm_node o, (SELECT ST_Union_Agg(geom) g FROM postinumeroalue) a
+  WHERE o.id IN (SELECT y FROM naapuri) AND NOT ST_Contains(a.g, ST_Point(o.lon, o.lat))),
 vieras AS (
-  SELECT DISTINCT x FROM (
-    SELECT n[i] x, n[i - 1] y FROM w, range(2, len(n) + 1) r(i)
-    UNION ALL SELECT n[i], n[i + 1] FROM w, range(1, len(n)) r(i))
-  WHERE y NOT IN (SELECT id FROM osm_node)
+  SELECT DISTINCT x FROM naapuri WHERE y NOT IN (SELECT id FROM osm_node) OR y IN (SELECT id FROM ulko)
   UNION SELECT unnest(nodes::BIGINT[]) FROM osm_way WHERE id NOT IN (SELECT way_id FROM pala))
 SELECT x FROM solmut WHERE x < 0 OR x IN (SELECT x FROM vieras);
 CREATE OR REPLACE TEMP TABLE auto_alku AS
