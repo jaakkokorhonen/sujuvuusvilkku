@@ -593,6 +593,7 @@ Kullakin kulkutavalla on oma segmenttinsä ja oma viivansa. Etäisyys mitataan k
 - Rinnakkaiset ajoradat: säteen osuma lähes samansuuntaiseen yksisuuntaiseen ajorataan, 646 suupistettä 47 palassa alueella 00430. Samaan asiaan kuuluu rampin ja pääväylän limitys, esimerkiksi tiet 114 ja 179.
 - 90 suppiloryhmää.
 - 24 yhden pisteen leveysryhmää, joissa lähin Digiroad-viiva poikkeaa vain suunnaltaan.
+- Neljä maantason poikkileikkausta, joissa valittu Digiroad-linkki on risteävän tien, liittymän tai liikenneympyrän säteittäinen linkki, vaikka tien oma linkki on hakusäteellä 0,02–2,3 m kauempana: tie 132 i3, tie 220 i18, tie 251 i0 ja tie 308 i0 alueella 00430 (tila 3189eba). Sillan tapaukset 69 i20 ja 89 i15 korjasi tasosääntö. Lisätty 14.12.2026, koordinaattori.
 
 ```text
 keskiviiva 0                    0,25 W        0,375 W       reuna 0,5 W
