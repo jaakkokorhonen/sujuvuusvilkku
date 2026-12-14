@@ -264,12 +264,26 @@ impl Solmut {
 /// Digiroad-viivan valinta pisteelle (lahin_dr). Lähin dr-viiva SADE_M:n sisällä, mutta jos OSM-tien nimi (tie.nimi) ja dr-viivan
 /// nimi (dr.nimi = Digiroad-linkin TIENIMI_SU) ovat molemmat olemassa, valitaan ensisijaisesti lähin samanniminen dr-viiva
 /// (täsmällinen merkkijono trimmin jälkeen). Jos samannimistä ei ole hakusäteellä tai jompikumpi nimi puuttuu, käytetään lähintä.
-/// Johdettu koordinaattori 14.12.2026: lähin Digiroad-viiva voi olla toisen tien; sama nimi ensin.
+/// Tasosuodatus silta_alik-arvon mukaan (dr.silta_alik = Digiroad-linkin SILTA_ALIK, LINK_ID:llä).
+/// Johdettu koordinaattori 14.12.2026. Lähde: Digiroad Tietolajien kuvaus 2/2026, luku 4.1.5 "Silta, alikulku tai tunneli"
+/// (paikallinen kopio selvitykset/digiroad-tietolajien-kuvaus-2-2026.txt rivit 725–761). Koodiarvot:
+/// −11 tunneli; −3 ja −2 maan pinnan alla; −1 alikulku; 0 maan pinnalla; 1–5 silta taso 1–5.
+/// Pisteen taso = tie-taulun taso (OSM bridge tai layer > 0 → silta). Silta = silta_alik > 0.
+/// Sillan piste (taso > 0): sillan dr-viivat SADE_M:n sisällä, jos niitä on; muuten kuten ennen.
+/// Maantason piste (taso = 0): silta-dr-viivat pois, jos hakusäteellä on muu dr-viiva; muuten kuten ennen.
+/// Muut tasot (negatiiviset, esim. alikulku tai tunneli): ennallaan.
+/// Järjestys: ensin tasosuodatus, sitten samanniminen, sitten lähin.
 fn lahin_dr_sql() -> String {
     format!("CREATE TABLE lahin_dr AS SELECT pid, coalesce(arg_min(dr_id, e) FILTER (WHERE sama), arg_min(dr_id, e)) dr_id FROM (
-  SELECT p.pid, d.dr_id, ST_Distance(ST_Point(p.x, p.y), d.geom) e,
-    NULLIF(trim(t.nimi), '') IS NOT NULL AND NULLIF(trim(d.nimi), '') IS NOT NULL AND trim(d.nimi) = trim(t.nimi) sama
-  FROM poikki p JOIN tie t ON t.tie = p.tie JOIN dr d ON ST_DWithin(ST_Point(p.x, p.y), d.geom, {SADE_M})) GROUP BY pid;")
+  SELECT pid, dr_id, e, sama FROM (
+    SELECT p.pid, d.dr_id, ST_Distance(ST_Point(p.x, p.y), d.geom) e, t.taso taso,
+      NULLIF(trim(t.nimi), '') IS NOT NULL AND NULLIF(trim(d.nimi), '') IS NOT NULL AND trim(d.nimi) = trim(t.nimi) sama,
+      coalesce(d.silta_alik, 0) > 0 silta,
+      bool_or(coalesce(d.silta_alik, 0) > 0) OVER (PARTITION BY p.pid) pisteella_silta,
+      bool_or(coalesce(d.silta_alik, 0) <= 0) OVER (PARTITION BY p.pid) pisteella_muu
+    FROM poikki p JOIN tie t ON t.tie = p.tie JOIN dr d ON ST_DWithin(ST_Point(p.x, p.y), d.geom, {SADE_M}))
+  WHERE CASE WHEN taso > 0 THEN NOT pisteella_silta OR silta WHEN taso = 0 THEN NOT silta OR NOT pisteella_muu ELSE TRUE END
+) GROUP BY pid;")
 }
 
 /// Leveyden ryhmä poikkileikkauksittain. Avain: dr-viivan dr_id, risteysväli ja puoli risteysvälin suunnassa, tai ilman dr-viivaa (tie, puoli).
@@ -319,7 +333,7 @@ FROM ST_Read({}) WHERE highway IN ({});
 CREATE TABLE hki AS SELECT ST_Union_Agg(ST_MakeValid(geom)) g FROM ST_Read({});
 CREATE TABLE hki_raja AS SELECT ST_Boundary(g) b, g FROM hki;
 CREATE TABLE dr AS WITH d0 AS (SELECT row_number() OVER () dr_id, ARVO arvo, LINK_ID link_id, geom FROM ST_Read({}) WHERE ARVO IS NOT NULL)
-  SELECT d0.dr_id, d0.arvo, d0.link_id, d0.geom, k.nimi FROM d0 LEFT JOIN (SELECT LINK_ID link_id, any_value(TIENIMI_SU) nimi FROM ST_Read({}) GROUP BY LINK_ID) k USING (link_id);
+  SELECT d0.dr_id, d0.arvo, d0.link_id, d0.geom, k.nimi, k.silta_alik FROM d0 LEFT JOIN (SELECT LINK_ID link_id, any_value(TIENIMI_SU) nimi, any_value(SILTA_ALIK) silta_alik FROM ST_Read({}) GROUP BY LINK_ID) k USING (link_id);
 CREATE TABLE poikki (pid BIGINT, tie BIGINT, i BIGINT, puoli VARCHAR, x DOUBLE, y DOUBLE, nx DOUBLE, ny DOUBLE);
 CREATE TABLE aani (pid BIGINT, lahde VARCHAR, d DOUBLE);
 CREATE TABLE piennar (pid BIGINT, d DOUBLE);
@@ -935,25 +949,67 @@ mod testit {
     fn lahin_dr_valitsee_samannimisen_ensin() {
         let con = duckdb::Connection::open_in_memory().unwrap();
         con.execute_batch("LOAD spatial;
-            CREATE TABLE tie (tie BIGINT, nimi VARCHAR);
+            CREATE TABLE tie (tie BIGINT, nimi VARCHAR, taso BIGINT);
             CREATE TABLE poikki (pid BIGINT, tie BIGINT, x DOUBLE, y DOUBLE);
-            CREATE TABLE dr (dr_id BIGINT, nimi VARCHAR, geom GEOMETRY);
+            CREATE TABLE dr (dr_id BIGINT, nimi VARCHAR, silta_alik BIGINT, geom GEOMETRY);
             -- tie 231 'Foo': lähin dr 'Bar' 1 m, samanniminen 'Foo' 4 m -> Foo
             -- tie 5 ilman nimeä: lähin dr 'Bar' 1 m
             -- tie 6 'Baz': ei samannimistä -> lähin 'Bar'
             -- tie 7 'Qux': samannimisen 'Qux' dr 40 m, yli SADE_M (30) -> lähin 'Bar'
-            INSERT INTO tie VALUES (231, 'Foo'), (5, NULL), (6, 'Baz'), (7, 'Qux');
+            INSERT INTO tie VALUES (231, 'Foo', 0), (5, NULL, 0), (6, 'Baz', 0), (7, 'Qux', 0);
             INSERT INTO poikki VALUES (1, 231, 0, 0), (2, 5, 0, 0), (3, 6, 0, 0), (4, 7, 0, 0);
             INSERT INTO dr VALUES
-              (1, 'Bar', ST_GeomFromText('LINESTRING(-10 1,10 1)')),
-              (2, 'Foo', ST_GeomFromText('LINESTRING(-10 4,10 4)')),
-              (3, 'Qux', ST_GeomFromText('LINESTRING(-10 40,10 40)'));").unwrap();
+              (1, 'Bar', 0, ST_GeomFromText('LINESTRING(-10 1,10 1)')),
+              (2, 'Foo', 0, ST_GeomFromText('LINESTRING(-10 4,10 4)')),
+              (3, 'Qux', 0, ST_GeomFromText('LINESTRING(-10 40,10 40)'));").unwrap();
         con.execute_batch(&lahin_dr_sql()).unwrap();
         let valittu = |pid: i64| -> i64 { con.query_row(&format!("SELECT dr_id FROM lahin_dr WHERE pid = {pid}"), [], |r| r.get(0)).unwrap() };
         assert_eq!(valittu(1), 2, "samanniminen 4 m päässä voittaa lähimmän eri nimisen 1 m päässä");
         assert_eq!(valittu(2), 1, "tie ilman nimeä: lähin");
         assert_eq!(valittu(3), 1, "ei samannimistä: lähin");
         assert_eq!(valittu(4), 1, "samannimisen dr yli SADE_M:n ei kelpaa: lähin");
+    }
+
+    /// Tasosuodatus (lahin_dr_sql, Digiroad SILTA_ALIK, luku 4.1.5): tien 89 i15:n kaltainen sillan piste.
+    /// Johdettu koordinaattori 14.12.2026.
+    #[test]
+    fn lahin_dr_sillan_piste_valitsee_siltalinkin() {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("LOAD spatial;
+            CREATE TABLE tie (tie BIGINT, nimi VARCHAR, taso BIGINT);
+            CREATE TABLE poikki (pid BIGINT, tie BIGINT, x DOUBLE, y DOUBLE);
+            CREATE TABLE dr (dr_id BIGINT, nimi VARCHAR, silta_alik BIGINT, geom GEOMETRY);
+            -- tie 89 taso 1 (silta): siltalinkki 0,195 m, alikulkulinkki 0,189 m -> siltalinkki
+            INSERT INTO tie VALUES (89, NULL, 1);
+            INSERT INTO poikki VALUES (1, 89, 0, 0), (2, 89, 50, 0);
+            INSERT INTO dr VALUES
+              (1, NULL, 1, ST_GeomFromText('LINESTRING(-10 0.195,10 0.195)')),
+              (2, NULL, -1, ST_GeomFromText('LINESTRING(-10 -0.189,10 -0.189)')),
+              (3, NULL, 0, ST_GeomFromText('LINESTRING(40 5,60 5)'));").unwrap();
+        con.execute_batch(&lahin_dr_sql()).unwrap();
+        let valittu = |pid: i64| -> i64 { con.query_row(&format!("SELECT dr_id FROM lahin_dr WHERE pid = {pid}"), [], |r| r.get(0)).unwrap() };
+        assert_eq!(valittu(1), 1, "sillan pisteelle valitaan siltalinkki, vaikka alikulkulinkki on lähempänä");
+        assert_eq!(valittu(2), 3, "sillan pisteen 2 lähin on maan pinnan linkki, silta-linkkiä ei ole SADE_M:n sisällä");
+    }
+
+    /// Maantason piste (taso 0): lähin on siltalinkki, toinen maantason linkki on hakusäteellä -> maantason linkki.
+    #[test]
+    fn lahin_dr_maantason_piste_ohittaa_siltalinkin() {
+        let con = duckdb::Connection::open_in_memory().unwrap();
+        con.execute_batch("LOAD spatial;
+            CREATE TABLE tie (tie BIGINT, nimi VARCHAR, taso BIGINT);
+            CREATE TABLE poikki (pid BIGINT, tie BIGINT, x DOUBLE, y DOUBLE);
+            CREATE TABLE dr (dr_id BIGINT, nimi VARCHAR, silta_alik BIGINT, geom GEOMETRY);
+            INSERT INTO tie VALUES (1, NULL, 0);
+            INSERT INTO poikki VALUES (1, 1, 0, 0), (2, 1, 100, 0);
+            INSERT INTO dr VALUES
+              (1, NULL, 1, ST_GeomFromText('LINESTRING(-10 1,10 1)')),
+              (2, NULL, 0, ST_GeomFromText('LINESTRING(-10 4,10 4)')),
+              (3, NULL, 2, ST_GeomFromText('LINESTRING(90 1,110 1)'));").unwrap();
+        con.execute_batch(&lahin_dr_sql()).unwrap();
+        let valittu = |pid: i64| -> i64 { con.query_row(&format!("SELECT dr_id FROM lahin_dr WHERE pid = {pid}"), [], |r| r.get(0)).unwrap() };
+        assert_eq!(valittu(1), 2, "maantason piste ohittaa siltalinkin, kun maantason linkki on hakusäteellä");
+        assert_eq!(valittu(2), 3, "ilman maantason linkkiä siltalinkki kelpaa (kuten ennen)");
     }
 
     /// Ulkoreuna 30 m neliöstä reikineen (WKT). Jos `ympyra`, kehä 5–25 m (ring-viiva), jonka keskipiste on (15, 15).
