@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "@capacitor/android": "^9.1.0",
-    "@capacitor/cli": "^9.1.0",
+    "@capacitor/cli": "^9.2.1",
     "@capacitor/ios": "^9.1.0",
     "@types/sql.js": "^1.16.1",
     "patch-package": "^8.0.1",
